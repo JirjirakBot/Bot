@@ -2145,4 +2145,144 @@ class OviraPanelTest extends TestCase
         $this->assertSame(0, $remote['expireAt']);
         $this->assertNull($account->expires_at, 'no date until the customer connects');
     }
+
+    // ── an account that holds the client's NAME (imported from another bot) ──
+
+    public function test_an_account_holding_the_clients_name_is_resolved_to_its_numeric_id(): void
+    {
+        $id = $this->existing(['name' => 'MirzaUser1']);
+        $other = $this->existing(['name' => 'MirzaUser10']);
+        $a = $this->adapter();
+
+        $read = $a->getAccount('mirzauser1');
+        $this->assertSame((string) $id, $read->externalId, 'the panel is asked by id; the name is only looked up, case-insensitively and exactly');
+
+        $a->setEnabled('MirzaUser1', false);
+        $this->assertFalse($this->clients[$id]['enabled']);
+        $this->assertTrue($this->clients[$other]['enabled'], 'MirzaUser10 is another client');
+
+        $a->extend('MirzaUser1', CarbonImmutable::now()->addDays(40));
+        $this->assertGreaterThan(time() + 39 * 86400, $this->clients[$id]['expireAt']);
+
+        $a->deleteAccount('MirzaUser1');
+        $this->assertArrayNotHasKey($id, $this->clients);
+        $this->assertArrayHasKey($other, $this->clients);
+    }
+
+    public function test_a_name_that_is_not_on_the_panel_is_a_refusal_not_another_clients_data(): void
+    {
+        $this->existing(['name' => 'someone-else']);
+
+        $this->expectFailure(fn () => $this->adapter()->getAccount('ghost-user'), null, 404);
+    }
+
+    public function test_a_bulk_read_matches_name_holding_accounts_by_name_and_answers_under_what_was_asked(): void
+    {
+        $ids = [];
+        for ($i = 1; $i <= 11; $i++) {
+            $ids[$i] = $this->existing(['name' => "bulk-{$i}"]);
+        }
+        $asked = array_map('strval', array_slice($ids, 0, 9));
+        $asked[] = 'BULK-10';
+        $asked[] = 'nobody-at-all';
+        $this->assertGreaterThan(10, count($asked));
+
+        $got = $this->adapter()->getAccounts($asked);
+
+        $this->assertArrayHasKey('BULK-10', $got);
+        $this->assertSame((string) $ids[10], $got['BULK-10']->externalId);
+        $this->assertArrayNotHasKey('nobody-at-all', $got, 'absent from the panel = missing');
+        $this->assertCount(10, $got);
+    }
+
+    // ── editing the address or the token of a panel that already sells ──
+
+    public function test_editing_the_address_tells_the_admin_at_once_when_the_new_one_does_not_reach_the_panel(): void
+    {
+        $tenant = $this->shop();
+        $panel = Panel::create(['tenant_id' => $tenant->id, 'type' => 'ovira', 'name' => 'OV', 'base_url' => self::BASE, 'token' => self::TOKEN, 'status' => 'active', 'audience' => 'all']);
+
+        $this->tap($tenant, "peset:url:{$panel->id}");
+        $out = $this->type($tenant, 'https://ov.test/wrong-secret/api');
+
+        $this->assertSame('https://ov.test/wrong-secret', $panel->fresh()->base_url, 'the edit is kept, tidied');
+        $this->assertStringContainsString('پنل به‌روزرسانی شد', $out);
+        $this->assertStringContainsString('⚠️', $out);
+        $this->assertStringContainsString('ارتباط با پنل برقرار نشد', $out);
+    }
+
+    public function test_editing_the_address_to_a_working_one_confirms_the_connection(): void
+    {
+        $tenant = $this->shop();
+        $panel = Panel::create(['tenant_id' => $tenant->id, 'type' => 'ovira', 'name' => 'OV', 'base_url' => 'https://ov.test/old', 'token' => self::TOKEN, 'status' => 'active', 'audience' => 'all']);
+
+        $this->tap($tenant, "peset:url:{$panel->id}");
+        $out = $this->type($tenant, self::BASE.'/api');
+
+        $this->assertSame(self::BASE, $panel->fresh()->base_url);
+        $this->assertStringContainsString('🟢', $out);
+        $this->assertStringNotContainsString('⚠️', $out);
+    }
+
+    public function test_editing_the_token_to_one_the_panel_refuses_says_why_in_persian(): void
+    {
+        $tenant = $this->shop();
+        $panel = Panel::create(['tenant_id' => $tenant->id, 'type' => 'ovira', 'name' => 'OV', 'base_url' => self::BASE, 'token' => self::TOKEN, 'status' => 'active', 'audience' => 'all']);
+
+        $this->tap($tenant, "peset:token:{$panel->id}");
+        $out = $this->type($tenant, 'ovk_revoked_or_typo_000');
+
+        $this->assertSame('ovk_revoked_or_typo_000', $panel->fresh()->token);
+        $this->assertStringContainsString('⚠️', $out);
+        $this->assertStringContainsString('توکن', $out, 'the panel\'s own reason (token_invalid) in Persian');
+    }
+
+    public function test_editing_the_name_does_not_touch_the_panel(): void
+    {
+        $tenant = $this->shop();
+        $panel = Panel::create(['tenant_id' => $tenant->id, 'type' => 'ovira', 'name' => 'OV', 'base_url' => self::BASE, 'token' => self::TOKEN, 'status' => 'active', 'audience' => 'all']);
+        $this->calls = [];
+
+        $this->tap($tenant, "peset:name:{$panel->id}");
+        $this->type($tenant, 'New name');
+
+        $this->assertSame([], $this->calls);
+    }
+
+    // ── a group deleted or renamed on the panel ─────────────────────────
+
+    public function test_a_group_deleted_on_the_panel_stops_selling_and_a_renamed_one_keeps_the_admins_label(): void
+    {
+        $panel = $this->panel();
+        $sync = app(PanelNodeSyncService::class);
+        $sync->sync($panel);
+        Location::where('panel_id', $panel->id)->where('external_ref', 'g:4')->update(['name' => 'اروپا (ویژه)']);
+
+        $this->groups = array_values(array_filter($this->groups, fn ($g) => $g['id'] !== 3));   // «Iran» deleted
+        foreach ($this->groups as &$g) {
+            if ($g['id'] === 4) {
+                $g['name'] = 'Europe NEW';
+            }
+        }
+        unset($g);
+        $stats = $sync->sync($panel);
+
+        $loc = Location::where('panel_id', $panel->id)->get()->keyBy('external_ref');
+        $this->assertSame(1, $stats['missing']);
+        $this->assertSame('missing', $loc['g:3']->sync_status);
+        $this->assertFalse((bool) $loc['g:3']->sale_enabled, 'a deleted group is not sold; its history stays');
+        $this->assertSame('Europe NEW', $loc['g:4']->remote_name);
+        $this->assertSame('اروپا (ویژه)', $loc['g:4']->name, 'the admin\'s own label survives a rename on the panel');
+    }
+
+    public function test_a_plan_pinned_to_a_group_deleted_on_the_panel_fails_with_the_panels_reason_in_persian(): void
+    {
+        $this->groups = array_values(array_filter($this->groups, fn ($g) => $g['id'] !== 3));
+        $this->script['POST /clients'] = [[400, ['error' => 'group 3 does not exist', 'field' => 'groups']]];
+
+        $e = $this->expectFailure(fn () => $this->adapter()->createAccount($this->spec(['locationRef' => 'g:3'])), 'field_groups', 400);
+
+        $this->assertStringContainsString('گروه', (string) $e->persian());
+        $this->assertSame([], $this->clients, 'nothing half-made is left on the panel');
+    }
 }

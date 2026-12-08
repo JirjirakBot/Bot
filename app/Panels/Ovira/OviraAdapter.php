@@ -77,6 +77,13 @@ class OviraAdapter extends AbstractPanelAdapter implements ListsNodes
 
     private const MAX_DAYS = 3650;
 
+    /**
+     * The largest traffic cap ever written: 2^60 bytes (about a billion GB). The panel stores signed 64-bit numbers and
+     * `extend` ADDS to the cap without a bounds check — live (2.4.0) a cap of 2^63-1 plus any bytes came back as -2 — so
+     * nothing here sends a number whose sum could wrap, and a float too big for an int is never cast.
+     */
+    private const MAX_BYTES = 1152921504606846976;
+
     private const MAX_DEVICES = 1000;
 
     /** `note` is at most 500 UTF-8 BYTES. */
@@ -486,7 +493,7 @@ class OviraAdapter extends AbstractPanelAdapter implements ListsNodes
     {
         $payload = [
             'enabled' => true,
-            'trafficLimit' => $spec->dataLimitGb !== null && $spec->dataLimitGb > 0 ? (int) round($spec->dataLimitGb * self::GB) : 0,
+            'trafficLimit' => $this->bytesOf($spec->dataLimitGb),
             'note' => $this->note($spec->note),
         ];
 
@@ -603,10 +610,45 @@ class OviraAdapter extends AbstractPanelAdapter implements ListsNodes
         return mb_strcut(trim((string) $note), 0, self::NOTE_BYTES, 'UTF-8');
     }
 
+    /** Gigabytes → bytes for the panel: 0 stays «unlimited», anything else is exact and never beyond MAX_BYTES. */
+    private function bytesOf(?float $gb): int
+    {
+        if ($gb === null || is_nan($gb) || $gb <= 0) {
+            return 0;
+        }
+        if ($gb >= self::MAX_BYTES / self::GB) {
+            return self::MAX_BYTES;
+        }
+
+        return (int) round($gb * self::GB);
+    }
+
     public function getAccount(string $externalId): AccountResult
     {
         return $this->toResult($this->readClient($externalId));
     }
+
+    /**
+     * The path segment for an account: its numeric id. An account that came in through the Mirza / WizWiz importer
+     * (or was typed by hand) holds the client's NAME as its external id — the panel answers `invalid id` for that — so a
+     * non-numeric id is resolved to the client of that name once per adapter. A name that cannot be found stays as
+     * it is and gets the panel's own refusal. (A client whose name is all digits cannot be told from an id.)
+     */
+    private function cid(string $externalId): string
+    {
+        if ($externalId === '' || ctype_digit($externalId)) {
+            return rawurlencode($externalId);
+        }
+        if (! array_key_exists($externalId, $this->byName)) {
+            $found = $this->tryFindByName($externalId);
+            $this->byName[$externalId] = $found?->externalId;
+        }
+
+        return rawurlencode($this->byName[$externalId] ?? $externalId);
+    }
+
+    /** @var array<string,string|null> */
+    private array $byName = [];
 
     /** The client whose name is exactly this one (any case), else null. Never throws — the caller creates. */
     private function tryFindByName(string $name): ?AccountResult
@@ -644,6 +686,13 @@ class OviraAdapter extends AbstractPanelAdapter implements ListsNodes
 
         $this->resetUnreadable();
         $wanted = array_fill_keys(array_map('strval', $externalIds), true);
+        // Accounts that hold the client's NAME (imported from another bot) are matched by name, answered under what was asked.
+        $names = [];
+        foreach (array_keys($wanted) as $asked) {
+            if (! ctype_digit($asked)) {
+                $names[mb_strtolower($asked)] = $asked;
+            }
+        }
         $out = [];
 
         try {
@@ -653,6 +702,8 @@ class OviraAdapter extends AbstractPanelAdapter implements ListsNodes
                 $id = $this->intId($row['id'] ?? null);
                 if ($id !== null && isset($wanted[(string) $id])) {
                     $out[(string) $id] = $this->toResult($row);
+                } elseif ($id !== null && $names !== [] && isset($names[mb_strtolower((string) ($row['name'] ?? ''))])) {
+                    $out[$names[mb_strtolower((string) $row['name'])]] = $this->toResult($row);
                 }
             }
         } catch (Throwable $e) {
@@ -707,9 +758,12 @@ class OviraAdapter extends AbstractPanelAdapter implements ListsNodes
         $c = $this->readClient($externalId);
 
         // An unlimited client has no cap to raise (the action has no effect on it); leave it unlimited.
-        if ((int) ($c['trafficLimit'] ?? 0) > 0 && $extraGb > 0) {
+        $cap = (int) ($c['trafficLimit'] ?? 0);
+        // Never more than the room under MAX_BYTES: the panel adds without checking and wraps a sum past 2^63 to a negative.
+        $bytes = min($this->bytesOf((float) $extraGb), max(0, self::MAX_BYTES - $cap));
+        if ($cap > 0 && $bytes > 0) {
             $this->ok(
-                $this->api()->post('/clients/'.rawurlencode($externalId).'/extend', ['bytes' => $extraGb * self::GB]),
+                $this->api()->post('/clients/'.$this->cid($externalId).'/extend', ['bytes' => $bytes]),
                 'addTraffic',
             );
         }
@@ -720,7 +774,7 @@ class OviraAdapter extends AbstractPanelAdapter implements ListsNodes
     public function setDataLimit(string $externalId, ?float $dataLimitGb): AccountResult
     {
         $body = $this->wholeBody($this->readClient($externalId));
-        $body['trafficLimit'] = ($dataLimitGb !== null && $dataLimitGb > 0) ? (int) round($dataLimitGb * self::GB) : 0;
+        $body['trafficLimit'] = $this->bytesOf($dataLimitGb);
         $this->put($externalId, $body, 'setDataLimit');
 
         return $this->getAccount($externalId);
@@ -775,7 +829,7 @@ class OviraAdapter extends AbstractPanelAdapter implements ListsNodes
 
     public function deleteAccount(string $externalId): void
     {
-        $res = $this->api()->delete('/clients/'.rawurlencode($externalId));
+        $res = $this->api()->delete('/clients/'.$this->cid($externalId));
 
         // Already gone is the desired end state. Anything else is a real failure the caller must see —
         // the purge cron would otherwise drop our row while the panel keeps serving the profile.
@@ -812,7 +866,7 @@ class OviraAdapter extends AbstractPanelAdapter implements ListsNodes
     public function getOnlineIpCount(string $externalId): ?int
     {
         try {
-            $res = $this->api()->get('/clients/'.rawurlencode($externalId));
+            $res = $this->api()->get('/clients/'.$this->cid($externalId));
             $body = $res->successful() ? $res->json() : null;
             if (! is_array($body) || ! is_array($body['live'] ?? null)) {
                 return null;
@@ -868,7 +922,7 @@ class OviraAdapter extends AbstractPanelAdapter implements ListsNodes
      */
     private function readClient(string $externalId): array
     {
-        $body = $this->ok($this->api()->get('/clients/'.rawurlencode($externalId)), 'getAccount');
+        $body = $this->ok($this->api()->get('/clients/'.$this->cid($externalId)), 'getAccount');
         $client = is_array($body) ? ($body['client'] ?? $body) : null;
 
         if (! is_array($client) || $this->intId($client['id'] ?? null) === null) {
@@ -881,13 +935,13 @@ class OviraAdapter extends AbstractPanelAdapter implements ListsNodes
     /** A bodyless action: enable, disable, reset, rotate-sub. `{}` rather than `[]`, which is not an object. */
     private function action(string $externalId, string $action): Response
     {
-        return $this->api()->withBody('{}', 'application/json')->post('/clients/'.rawurlencode($externalId).'/'.$action);
+        return $this->api()->withBody('{}', 'application/json')->post('/clients/'.$this->cid($externalId).'/'.$action);
     }
 
     /** @param  array<string,mixed>  $body */
     private function put(string $externalId, array $body, string $op): void
     {
-        $this->ok($this->api()->put('/clients/'.rawurlencode($externalId), $body), $op);
+        $this->ok($this->api()->put('/clients/'.$this->cid($externalId), $body), $op);
     }
 
     /**

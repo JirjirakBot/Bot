@@ -1477,9 +1477,36 @@ class PanelScreen extends BotScreen
         };
 
         $context->bot->sendMessage(
-            text: '✅ پنل به‌روزرسانی شد.',
+            text: '✅ پنل به‌روزرسانی شد.'.$this->oviraEditCheck($panel, $field),
             reply_markup: InlineKeyboardMarkup::make()->addRow($this->fieldBack($field, $panel)),
         );
+    }
+
+    /**
+     * An Ovira panel that already sells has every service behind its address and token, so a changed one is asked once, right
+     * away: a wrong secret path or a token the panel refuses is told to the admin now, not found by the first customer's
+     * renewal. One request; the answer never undoes the edit.
+     */
+    private function oviraEditCheck(Panel $panel, string $field): string
+    {
+        if ($panel->type !== 'ovira' || ! in_array($field, ['url', 'token'], true)) {
+            return '';
+        }
+
+        try {
+            $health = app(PanelAdapterFactory::class)->make($panel->refresh())->health();
+        } catch (Throwable $e) {
+            report($e);
+
+            return "\n\n⚠️ ارتباط با پنل بررسی نشد.";
+        }
+        if ($health->reachable) {
+            return "\n🟢 ارتباط با پنل برقرار است.";
+        }
+
+        $why = OviraErrors::persian(OviraErrors::keyIn($health->error), $health->error);
+
+        return "\n\n⚠️ با این مقدار، ارتباط با پنل برقرار نشد؛ سرویس‌های فعلی تا اصلاح آن از پنل خوانده نمی‌شوند.\n".($why ?? 'آدرس (همراه با مسیر مخفی) و توکن را بررسی کنید.');
     }
 
     public function detail(BotContext $context, int $id): void
