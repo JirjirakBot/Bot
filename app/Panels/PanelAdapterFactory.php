@@ -11,6 +11,7 @@ use App\Panels\Marzban\MarzbanAdapter;
 use App\Panels\Marzneshin\MarzneshinAdapter;
 use App\Panels\MikroTik\MikroTikAdapter;
 use App\Panels\Nexora\NexoraAdapter;
+use App\Panels\Ovira\OviraAdapter;
 use App\Panels\PasarGuard\PasarGuardAdapter;
 use App\Panels\Rebecca\RebeccaAdapter;
 use App\Panels\Remnawave\RemnawaveAdapter;
@@ -43,6 +44,7 @@ class PanelAdapterFactory
             'mikrotik' => new MikroTikAdapter($panel),
             'ibsng' => new IbsngAdapter($panel),
             'wgmate' => new WgMateAdapter($panel),
+            'ovira' => new OviraAdapter($panel),
             default => throw new InvalidArgumentException("Unsupported panel type [{$panel->type}]"),
         };
     }

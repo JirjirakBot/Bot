@@ -1,0 +1,87 @@
+{
+ "body": {
+  "admin": {
+   "balance": 0,
+   "createdAt": 1796762153,
+   "creditLimit": 0,
+   "disabled": false,
+   "expireAt": 0,
+   "id": 1,
+   "lastLoginAt": 1796762175,
+   "lowBalanceThreshold": 0,
+   "manualPricing": false,
+   "note": "",
+   "overrides": {},
+   "passChangedAt": 1796762162,
+   "role": "owner",
+   "roleId": 0,
+   "totpEnabled": false,
+   "trafficLimit": 0,
+   "usedBytes": 0,
+   "username": "admin",
+   "walletEnabled": false
+  },
+  "csrf": "",
+  "license": {
+   "checkedAt": 1796762238,
+   "daysLeft": 0,
+   "limits": {
+    "features": [
+     "nodes"
+    ],
+    "maxAdmins": 1,
+    "maxClients": 5,
+    "maxInstances": 0,
+    "maxNodes": 2,
+    "maxPanels": 1
+   },
+   "machine": "XXXX-XXXX-XXXX-XXXX",
+   "mode": "free",
+   "readOnly": false
+  },
+  "limits": {
+   "allowUnlimited": true,
+   "allowedGroups": [],
+   "allowedInbounds": [],
+   "allowedTemplates": [],
+   "maxClientDays": 0,
+   "maxClientTraffic": 0,
+   "maxClients": 0,
+   "maxDevices": 0,
+   "requireGroup": false,
+   "templatesOnly": false,
+   "trafficLimit": 0
+  },
+  "perms": {
+   "clients.create": "all",
+   "clients.delete": "all",
+   "clients.edit": "all",
+   "clients.kick": "all",
+   "clients.reset": "all",
+   "clients.view": "all",
+   "connections.kick": "all",
+   "connections.view": "all",
+   "groups.manage": "all",
+   "groups.view": "all",
+   "inbounds.manage": "all",
+   "inbounds.view": "all",
+   "metrics.read": "all",
+   "mtproto.manage": "all",
+   "nodes.manage": "all",
+   "nodes.view": "all",
+   "smartdns.manage": "all",
+   "subdomains.manage": "all",
+   "wallets.manage": "all",
+   "webhooks.manage": "all"
+  },
+  "roleName": "owner",
+  "system": "systemd",
+  "token": {
+   "expiresAt": 0,
+   "full": true,
+   "id": 1,
+   "name": "bot-full"
+  }
+ },
+ "status": 200
+}

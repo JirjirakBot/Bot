@@ -1,0 +1,53 @@
+{
+ "body": {
+  "items": [
+   {
+    "allServers": true,
+    "clients": 0,
+    "createdAt": 1796762238,
+    "disabled": false,
+    "id": 3,
+    "instances": [],
+    "name": "Everything",
+    "note": "",
+    "speedLimitDown": 0,
+    "speedLimitUp": 0,
+    "speedTierResetOnRenew": true,
+    "speedTiers": []
+   },
+   {
+    "allServers": false,
+    "clients": 1,
+    "createdAt": 1796762217,
+    "disabled": true,
+    "id": 1,
+    "instances": [
+     1
+    ],
+    "name": "Iran",
+    "note": "",
+    "speedLimitDown": 0,
+    "speedLimitUp": 0,
+    "speedTierResetOnRenew": true,
+    "speedTiers": []
+   },
+   {
+    "allServers": false,
+    "clients": 2,
+    "createdAt": 1796762238,
+    "disabled": false,
+    "id": 2,
+    "instances": [
+     1
+    ],
+    "name": "Pool",
+    "note": "",
+    "speedLimitDown": 0,
+    "speedLimitUp": 0,
+    "speedTierResetOnRenew": true,
+    "speedTiers": []
+   }
+  ]
+ },
+ "status": 200
+}

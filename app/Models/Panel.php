@@ -150,7 +150,7 @@ class Panel extends Model
      * adapter that cannot report online status needs somewhere to say so, and «not in this list» has
      * to keep meaning «do not tell this customer their service looks unused».
      */
-    public const REPORTS_ONLINE = ['3x-ui', 'alireza', 'marzban', 'pasarguard', 'marzneshin', 'rebecca', 's-ui', 'hiddify', 'vpn-ui', 'wgdashboard', 'wgpanel', 'nexora', 'remnawave', 'mikrotik'];
+    public const REPORTS_ONLINE = ['3x-ui', 'alireza', 'marzban', 'pasarguard', 'marzneshin', 'rebecca', 's-ui', 'hiddify', 'vpn-ui', 'wgdashboard', 'wgpanel', 'nexora', 'remnawave', 'mikrotik', 'ovira'];
 
     /**
      * Types that CANNOT say who is connected, on purpose and with a reason — the opt-out PanelCapabilityTest reads.
@@ -219,7 +219,7 @@ class Panel extends Model
      */
     // PasarGuard's is HWID — devices bound to the subscription, not concurrent connections; the
     // seller is told so wherever the setting is explained (DeviceLimit).
-    private const IP_LIMIT_TYPES = ['3x-ui', 'alireza', 'rebecca', 'vpn-ui', 'pasarguard', 'nexora'];
+    private const IP_LIMIT_TYPES = ['3x-ui', 'alireza', 'rebecca', 'vpn-ui', 'pasarguard', 'nexora', 'ovira'];
 
     /**
      * Whether this panel enforces a per-account concurrent-connection (device) cap.

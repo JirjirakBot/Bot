@@ -257,7 +257,7 @@ class PanelNodeSyncService
 
         if (! $failed) {
             return "🔄 آخرین همگام‌سازی: {$when} ✅
-".self::limitsLine($state).self::subOriginLine($state);
+".self::limitsLine($state, $panel).self::subOriginLine($state);
         }
 
         return "🔄 آخرین همگام‌سازی: {$when} ❌ ناموفق
@@ -265,7 +265,7 @@ class PanelNodeSyncService
             .'   ↳ '.mb_substr((string) ($state['error'] ?? 'دلیل ثبت نشده است.'), 0, 200).'
 '
             .'   ↳ فهرست زیر از آخرین همگام‌سازی موفق است و ممکن است قدیمی باشد.
-'.self::limitsLine($state);
+'.self::limitsLine($state, $panel);
     }
 
     /**
@@ -310,11 +310,19 @@ class PanelNodeSyncService
      *
      * @param  array<string,mixed>  $state
      */
-    private static function limitsLine(array $state): string
+    private static function limitsLine(array $state, ?Panel $panel = null): string
     {
         $limits = array_values(array_filter((array) ($state['limits'] ?? []), 'is_string'));
         if ($limits === []) {
             return '';
+        }
+
+        // Ovira's gaps are the API TOKEN's permissions, and what they cost is sales and locations — not a protocol label.
+        if ($panel?->type === 'ovira') {
+            return '⚠️ توکن API این پنل دسترسی «'.implode('، ', $limits).'» را ندارد؛ بدون آن، بعضی کارهای ربات روی این پنل (ساخت، تمدید، ریست حجم یا خواندن لوکیشن‌ها) انجام نمی‌شود.
+'
+                .'   ↳ در Ovira ← Settings ← API توکن تازه‌ای با این دسترسی‌ها بسازید و در «✏️ ویرایش» پنل جایگزین کنید.
+';
         }
 
         return '⚠️ ادمین پنل اجازهٔ «'.implode('، ', $limits).'» را ندارد؛ پروتکل گروه‌ها (مثل WireGuard) از پنل خوانده نمی‌شود.
@@ -336,6 +344,7 @@ class PanelNodeSyncService
             'mikrotik' => 'profile',
             'ibsng' => 'group',
             'wgmate' => 'server',
+            'ovira' => 'group_or_inbound',
             default => 'node',
         };
     }
@@ -369,6 +378,7 @@ class PanelNodeSyncService
             'mikrotik' => 'پروفایل (Profile) در User Manager میکروتیک',
             'ibsng' => 'گروه (Group) در IBSng',
             'wgmate' => 'سرور (Server) در WG-Mate',
+            'ovira' => 'گروه (Group) یا اینباند (Inbound) در Ovira',
             default => 'منبع پنل',
         };
     }
@@ -392,6 +402,7 @@ class PanelNodeSyncService
             'mikrotik' => 'پروفایل',
             'ibsng' => 'گروه',
             'wgmate' => 'سرور',
+            'ovira' => 'گروه/اینباند',
             default => 'منبع',
         };
     }

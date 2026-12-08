@@ -12,6 +12,7 @@ use App\Models\AuditLog;
 use App\Models\BotUser;
 use App\Models\Location;
 use App\Panels\Ibsng\IbsngAdapter;
+use App\Panels\Ovira\OviraAdapter;
 use App\Services\PanelNodeSyncService;
 use App\Services\PanelServiceSync;
 use App\Services\PanelTeardown;
@@ -563,6 +564,8 @@ class NodeScreen extends BotScreen
             'ibsng' => 'نام دقیق گروه (Group) در IBSng',
             // «auto» lets WG-Mate place the user; an id pins one of its servers.
             'wgmate' => '«auto» برای انتخاب خودکار توسط پنل، یا شناسهٔ (serverId) یک سرور WG-Mate',
+            // A group (a bundle of inbounds) or a single inbound, by the panel's own ids.
+            'ovira' => 'شناسهٔ گروه یا اینباند Ovira: «g:3» برای گروه شمارهٔ 3 (عدد تنها هم گروه حساب می‌شود)، «i:12» برای اینباند شمارهٔ 12',
             default => 'شناسه منبع',
         };
         $context->bot->editMessageText(text: "🧩 افزودن لوکیشن دستی (۱ از ۳)\n{$hint} را بفرستید:", reply_markup: $this->cancelRow(false));
@@ -580,6 +583,13 @@ class NodeScreen extends BotScreen
         // An IBSng group ends up in a form field and a URL: one the adapter would refuse is refused here, not after
         // a customer has paid for a service on it.
         $badGroup = $panel?->type === 'ibsng' && ! IbsngAdapter::validGroup($value);
+        // An Ovira location is «g:<group id>» or «i:<inbound id>»; anything else (auto, a name) would be sent as
+        // no placement at all, so it is refused here and the typed form is stored in its one canonical spelling.
+        if ($panel?->type === 'ovira') {
+            $parsed = OviraAdapter::parseRef(Num::normalize($value));
+            $badGroup = $parsed === null;
+            $value = $parsed !== null ? $parsed[0].':'.$parsed[1] : $value;
+        }
         if (! $panel || $value === '' || mb_strlen($value) > 190 || $badGroup || ($numericRequired && ! ctype_digit(Num::normalize($value)))) {
             $this->wizard->arm($admin, "noderef:{$panelId}");
             $context->bot->sendMessage(text: 'شناسه منبع نامعتبر است. مقدار صحیح را دوباره بفرستید:', reply_markup: $this->stepKeyboard($admin));

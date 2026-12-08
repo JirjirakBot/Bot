@@ -17,6 +17,7 @@ use App\Models\Location;
 use App\Models\Panel;
 use App\Models\PanelTransferRule;
 use App\Models\ResellerLevel;
+use App\Panels\Ovira\OviraErrors;
 use App\Panels\PanelAdapterFactory;
 use App\Panels\PanelType;
 use App\Services\PanelNodeSyncService;
@@ -361,6 +362,25 @@ class PanelScreen extends BotScreen
                     ."از «➕ لوکیشن» شناسهٔ سرور (serverId) را اضافه کنید.\n"
                     .'🔸 مشتری لینک اشتراک پنل و لینک‌های WireGuard/AmneziaWG را می‌گیرد.',
             ],
+            // «Ovira» (اویرا): bearer API token (ovk_…); every route under the panel's secret base path + /api;
+            // locations are GROUPS (g:<id>) or single INBOUNDS (i:<id>).
+            'ovira' => [
+                'url' => "📝 نمونه:\nhttps://panel.example.com/ovira-7f3c\nhttps://panel.example.com:8443/ovira-7f3c/api\n\n"
+                    ."🔸 آدرس پنل همراه با «مسیر مخفی» (secret path) پنل؛ ساده‌ترینش این است که در Ovira به Settings ← API بروید و مقدار «API base URL» را با دکمهٔ کپی بردارید و همان را بفرستید (پایانش /api باشد یا نباشد، مهم نیست).\n"
+                    .'🔸 بدون «/» آخر و بدون نام صفحه‌ها (مثل /clients).',
+                'credential' => "📍 مسیر ساخت توکن در پنل:\n"
+                    ."۱) وارد Ovira شوید (ترجیحاً با حساب «نماینده/Reseller» مخصوص ربات)\n"
+                    ."۲) Settings ← API ← «Create API token»\n"
+                    .'۳) «Full access» را خاموش کنید و این دسترسی‌ها را بدهید: clients.view، clients.create، clients.edit، clients.reset، groups.view و inbounds.view. '
+                    ."برای حذف سرویس از ربات clients.delete و برای پایش نودها nodes.view را هم اضافه کنید (فقط حساب مدیر nodes.view دارد)\n"
+                    ."   اگر توکن را با حساب مدیر (Owner) و با دسترسی سفارشی می‌سازید، «Scope» دسترسی‌ها را روی «All» بگذارید\n"
+                    ."۴) «Allowed IPs» را روی آی‌پی عمومی سرور ربات بگذارید؛ یعنی آدرس همان سروری که ربات روی آن نصب شده (در پنل VPS یا با اجرای curl ifconfig.me روی همان سرور پیدا می‌شود). اگر مطمئن نیستید، خالی بگذارید\n"
+                    ."   «Expiry» را «Never» یا بلندمدت انتخاب کنید — توکن منقضی‌شده یعنی فروش متوقف\n"
+                    ."۵) رمز حساب را وارد و توکن را کپی کنید — فقط همین یک بار نشان داده می‌شود و با ovk_ شروع می‌شود\n\n"
+                    .'ℹ️ هر «گروه» (Group) و هر «اینباند» (Inbound) پنل یک لوکیشن در ربات می‌شود؛ گروه‌ها بهترین انتخاب‌اند چون چند اینباند را یکجا می‌دهند. '
+                    ."مشتری لینک اشتراک (و QR آن) را می‌گیرد؛ برنامه‌ها و فایل‌های هر پروتکل داخل همان صفحهٔ اشتراک است.\n"
+                    .'⚠️ حساب نماینده باید دست‌کم یک گروه یا اینباند مجاز، و حجم و مدت باقی‌مانده داشته باشد؛ وگرنه پنل ساخت و تمدید را رد می‌کند (account_blocked).',
+            ],
             default => [ // 3x-ui
                 'url' => "📝 نمونه:\nhttps://panel.example.com:2053/aBcD1234\nhttp://198.51.100.10:2053\n\n"
                     .'⚠️ نصب‌کنندهٔ 3x-ui معمولاً یک «مسیر تصادفی» می‌سازد (web base path) — مثل /aBcD1234. '
@@ -570,6 +590,7 @@ class PanelScreen extends BotScreen
                         'nexora' => 'توکن API پنل نکسورا',
                         'remnawave' => 'توکن API پنل Remnawave',
                         'wgmate' => 'کلید API پنل WG-Mate',
+                        'ovira' => 'توکن API پنل Ovira (با ovk_ شروع می‌شود)',
                         default => 'توکن API پنل 3x-ui',
                     }." را بفرستید.\n\n"
                     .$this->setupHints((string) $w['type'])['credential'],
@@ -701,6 +722,11 @@ class PanelScreen extends BotScreen
         if ($type === 'wgmate') {
             return rtrim((string) preg_replace('~/(api|sub)(/.*)?$~i', '', (string) preg_replace('~/?#.*$~', '', $url)), '/');
         }
+        if ($type === 'ovira') {
+            // «API base URL» on Settings → API ends in /api; the adapter adds it itself. The secret base path in
+            // front of it is the address, so only the SPA's own hash route and the /api tail come off.
+            return rtrim((string) preg_replace('~/api(/.*)?$~i', '', (string) preg_replace('~/?#.*$~', '', $url)), '/');
+        }
         if ($type === 'mikrotik') {
             // The REST API lives at the router's root; the web UI's own routes and /rest never belong to the address.
             return rtrim((string) preg_replace('~/(rest|webfig|winbox)(/[^?#]*)?$~i', '', (string) preg_replace('~/?#.*$~', '', $url)), '/');
@@ -777,6 +803,19 @@ class PanelScreen extends BotScreen
         // PasarGuard reaches it through the credential picker — and hardcoding it here would file a
         // seller's PasarGuard panel as a 3x-ui one, which then fails every call it makes.
         $type = (string) ($w['type'] ?? '3x-ui');
+        $token = trim($token);
+        // An Ovira secret always starts with «ovk_» (the panel answers token_invalid for anything else) — a
+        // pasted password or a half-copied token is caught here, with the step still armed, not after a probe.
+        if ($type === 'ovira' && ! str_starts_with($token, 'ovk_')) {
+            $this->wizard->arm($admin, 'paneltoken');
+            $context->bot->sendMessage(
+                text: "❌ این توکن Ovira نیست؛ توکن API با «ovk_» شروع می‌شود.\n\n"
+                    .'توکن را کامل از Settings ← API کپی کنید (فقط هنگام ساخت نشان داده می‌شود) و دوباره بفرستید:',
+                reply_markup: $this->stepKeyboard($admin),
+            );
+
+            return;
+        }
         $admin->update(['meta' => array_merge($admin->meta ?? [], ['panel_wizard' => null])]);
         $this->createAndDiscover($context, ['type' => $type, 'name' => $w['name'], 'base_url' => $w['base_url'], 'token' => $token]);
     }
@@ -877,15 +916,33 @@ class PanelScreen extends BotScreen
         // credential, so a wrong proxy path or a stale admin uuid would be saved happily and surface
         // only as a customer's failed order.
         // WGPanel too: a key id and secret typed by hand are a credential nothing else checks.
-        if (in_array($type, ['3x-ui', 'alireza', 'hiddify', 'wgdashboard', 'wgpanel', 'nexora', 'remnawave', 'mikrotik', 'ibsng', 'wgmate'], true)) {
+        if (in_array($type, ['3x-ui', 'alireza', 'hiddify', 'wgdashboard', 'wgpanel', 'nexora', 'remnawave', 'mikrotik', 'ibsng', 'wgmate', 'ovira'], true)) {
             $probe = new Panel(array_merge(['tenant_id' => $context->tenant->id, 'status' => 'active', 'audience' => 'all'], $data));
             $ok = false;
+            $probeError = null;
             try {
-                $ok = app(PanelAdapterFactory::class)->make($probe)->health()->reachable;
+                $health = app(PanelAdapterFactory::class)->make($probe)->health();
+                $ok = $health->reachable;
+                $probeError = $health->error;
             } catch (Throwable $e) {
                 report($e);
             }
             if (! $ok) {
+                if ($type === 'ovira') {
+                    // The panel's own reason first (a wrong IP list, an expired token, a blocked reseller) — the
+                    // checklist below is for when it said nothing useful.
+                    $why = OviraErrors::persian(OviraErrors::keyIn($probeError), $probeError);
+                    $context->bot->sendMessage(text: "❌ ارتباط با پنل Ovira برقرار نشد؛ پنل اضافه نشد.\n━━━━━━━━━━━━━━\n"
+                        .($why !== null ? "{$why}\n\n" : '')
+                        ."موارد زیر را بررسی کنید:\n"
+                        ."۱) آدرس همراه با مسیر مخفی پنل باشد — بهترین راه کپی «API base URL» از Settings ← API است\n"
+                        ."۲) پورت و http/https درست باشد و پنل از این سرور در دسترس باشد\n"
+                        ."۳) توکن API کامل کپی شده (با ovk_ شروع شود) و حذف یا منقضی نشده باشد\n"
+                        ."۴) آی‌پی سرور ربات در «Allowed IPs» توکن باشد (یا آن فهرست خالی باشد)\n"
+                        .'۵) حساب صاحب توکن غیرفعال، منقضی یا بدون حجم نباشد');
+
+                    return;
+                }
                 if ($type === 'wgdashboard') {
                     $context->bot->sendMessage(text: "❌ ارتباط با WGDashboard برقرار نشد؛ پنل اضافه نشد.\n━━━━━━━━━━━━━━\n"
                         ."موارد زیر را بررسی کنید:\n"
@@ -1391,6 +1448,23 @@ class PanelScreen extends BotScreen
             );
 
             return;
+        }
+
+        // Same guard as the add wizard: an Ovira secret always starts with «ovk_». A pasted password or a half-copied token
+        // saved here would be asked about by every health check and sweep (and a handful of refused requests lock the
+        // bot's address out of the panel for ten minutes), so it is refused with the step still armed.
+        if ($field === 'token' && $panel->type === 'ovira') {
+            $value = trim($value);
+            if (! str_starts_with($value, 'ovk_')) {
+                $this->wizard->arm($admin, "pefield:{$field}:{$id}");
+                $context->bot->sendMessage(
+                    text: "❌ این توکن Ovira نیست؛ توکن API با «ovk_» شروع می‌شود.\n\n"
+                        .'توکن را کامل از Settings ← API کپی کنید (فقط هنگام ساخت نشان داده می‌شود) و دوباره بفرستید:',
+                    reply_markup: $this->stepKeyboard($admin),
+                );
+
+                return;
+            }
         }
 
         match ($field) {

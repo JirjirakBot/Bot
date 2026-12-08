@@ -1,0 +1,52 @@
+{
+ "body": {
+  "allowed": true,
+  "defaultPort": 62060,
+  "items": [
+   {
+    "address": "",
+    "apiPort": 0,
+    "certFp": "",
+    "createdAt": 1796762153,
+    "enabled": false,
+    "endpoints": [],
+    "id": 0,
+    "instances": 0,
+    "kind": "local",
+    "lastSeen": 0,
+    "localInstall": {
+     "installError": "",
+     "installing": false
+    },
+    "localProtocols": {
+     "openvpn": "",
+     "wireguard": false
+    },
+    "name": "Main server",
+    "note": "",
+    "ocLocal": {
+     "installing": false,
+     "version": ""
+    },
+    "online": true,
+    "protocols": {
+     "openvpn": {
+      "busy": false,
+      "installed": false,
+      "logs": [],
+      "owned": false,
+      "stage": ""
+     }
+    },
+    "ratio": 1,
+    "sessions": 0,
+    "trafficDown": 0,
+    "trafficUp": 0,
+    "updateAvailable": false,
+    "updatedAt": 1796762153
+   }
+  ],
+  "maxNodes": 2
+ },
+ "status": 200
+}

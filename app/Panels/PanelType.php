@@ -43,6 +43,7 @@ final class PanelType
         'mikrotik' => 'MikroTik (یوزرمنیجر)',
         'ibsng' => 'IBSng (آی‌بی‌اس‌ان‌جی)',
         'wgmate' => 'WG-Mate (وایرگارد)',
+        'ovira' => 'Ovira (اویرا)',
     ];
 
     /**
@@ -51,7 +52,7 @@ final class PanelType
      *
      * @var list<string>
      */
-    public const TOKEN_ONLY = ['3x-ui', 'wgdashboard', 'nexora', 'remnawave', 'wgmate'];
+    public const TOKEN_ONLY = ['3x-ui', 'wgdashboard', 'nexora', 'remnawave', 'wgmate', 'ovira'];
 
     /**
      * Types whose credentials are a username and password rather than an API token.
@@ -134,7 +135,7 @@ final class PanelType
     {
         return match ($type) {
             'hiddify' => 3,     // name → admin link
-            '3x-ui', 'wgdashboard', 'nexora', 'remnawave', 'wgmate' => 4,       // name → url → token
+            '3x-ui', 'wgdashboard', 'nexora', 'remnawave', 'wgmate', 'ovira' => 4,       // name → url → token
             default => 5,       // name → url → username → password
         };
     }

@@ -181,7 +181,7 @@ class PlanConnectionLimitTest extends TestCase
         // vpn-ui enforces a cap in TWO places and the adapter writes both: `limitIp` (the
         // access-log IP limiter, Xray protocols) and `userLimitOverride` (the device cap the
         // address-pool protocols clamp on, in radius.go / openvpn.go / ssh.go / mtproto.go).
-        $this->assertSame(['3x-ui', 'alireza', 'rebecca', 'vpn-ui', 'pasarguard', 'nexora'], Panel::ipLimitTypes());
+        $this->assertSame(['3x-ui', 'alireza', 'rebecca', 'vpn-ui', 'pasarguard', 'nexora', 'ovira'], Panel::ipLimitTypes());
 
         foreach (['marzban', 'marzneshin', 's-ui', 'hiddify'] as $type) {
             $this->assertFalse(

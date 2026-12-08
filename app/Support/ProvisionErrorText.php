@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Panels\Ovira\OviraErrors;
 use App\Panels\WgPanel\WgPanelErrors;
 
 /**
@@ -149,6 +150,11 @@ final class ProvisionErrorText
             return $wg;
         }
 
+        // Ovira names its refusals with a code or the bad field, carried in the message as «[key]».
+        if (str_starts_with($raw, 'Ovira ') && ($ovira = OviraErrors::persian(OviraErrors::keyIn($raw), $raw)) !== null) {
+            return $ovira;
+        }
+
         foreach (self::MAP as [$pattern, $message]) {
             if (preg_match($pattern, $raw) === 1) {
                 return $message;
@@ -201,6 +207,10 @@ final class ProvisionErrorText
         }
 
         if (preg_match('/^WGPanel .*?\[([a-z_]+)\]/', $raw, $m) === 1 && WgPanelErrors::isPermanent($m[1])) {
+            return true;
+        }
+
+        if (str_starts_with($raw, 'Ovira ') && OviraErrors::isPermanent(OviraErrors::keyIn($raw))) {
             return true;
         }
 

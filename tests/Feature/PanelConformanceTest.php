@@ -89,6 +89,8 @@ class PanelConformanceTest extends TestCase
             'ibsng' => ['ibsng', ['username' => 'system', 'password' => 'pw']],
             // WG-Mate: an API key in X-API-Key, routes under /api, answers wrapped in {data}.
             'wgmate' => ['wgmate', ['token' => 'tok']],
+            // Ovira: a bearer API token (ovk_…), routes under <secret path>/api.
+            'ovira' => ['ovira', ['token' => 'ovk_tok']],
         ];
     }
 

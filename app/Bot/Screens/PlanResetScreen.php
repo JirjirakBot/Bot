@@ -201,7 +201,7 @@ class PlanResetScreen extends BotScreen
         $names = $panels->pluck('name')->implode('، ');
         if ($allowed === []) {
             return "⚠️ سرورهای این پلن ({$names}) ریست دوره‌ای حجم را پشتیبانی نمی‌کنند؛ فقط «بدون ریست» ممکن است.\n"
-                .'(پشتیبانی: Marzban، Marzneshin، Rebecca، PasarGuard، Hiddify و 3x-ui نسخهٔ ۳.۷ به بالا)';
+                .'(پشتیبانی: Marzban، Marzneshin، Rebecca، PasarGuard، Hiddify، Ovira و 3x-ui نسخهٔ ۳.۷ به بالا)';
         }
         $missing = array_diff(ResetStrategy::PERIODIC, $allowed);
 

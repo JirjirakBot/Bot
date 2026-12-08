@@ -1,0 +1,155 @@
+{
+ "body": {
+  "bad_group": {
+   "body": {
+    "error": "group 99 does not exist",
+    "field": "groups"
+   },
+   "status": 400
+  },
+  "bad_instance": {
+   "body": {
+    "error": "instance 99 does not exist",
+    "field": "instances"
+   },
+   "status": 400
+  },
+  "bad_token": {
+   "body": {
+    "code": "token_invalid",
+    "error": "this API token is not valid"
+   },
+   "status": 401
+  },
+  "clash_case": {
+   "body": {
+    "error": "a client with this name already exists",
+    "field": "name"
+   },
+   "status": 400
+  },
+  "clash_exact": {
+   "body": {
+    "error": "a client with this name already exists",
+    "field": "name"
+   },
+   "status": 400
+  },
+  "days_9999": {
+   "body": {
+    "error": "invalid expiry",
+    "field": "expireAt"
+   },
+   "status": 400
+  },
+  "delete_again": {
+   "body": {
+    "error": "client not found"
+   },
+   "status": 404
+  },
+  "extend_days_neg": {
+   "body": {
+    "error": "invalid extension",
+    "field": "days"
+   },
+   "status": 400
+  },
+  "get_str_id": {
+   "body": {
+    "error": "invalid id"
+   },
+   "status": 400
+  },
+  "invalid_name_1a": {
+   "body": {
+    "error": "2-48 characters: letters, digits, dot, dash, underscore or @",
+    "field": "name"
+   },
+   "status": 400
+  },
+  "license_limit": {
+   "body": {
+    "error": "license limit reached: your plan allows 5 active clients"
+   },
+   "status": 402
+  },
+  "md_toomany": {
+   "body": {
+    "error": "0-1000",
+    "field": "maxDevices"
+   },
+   "status": 400
+  },
+  "neg_traffic": {
+   "body": {
+    "error": "cannot be negative",
+    "field": "trafficLimit"
+   },
+   "status": 400
+  },
+  "no_token": {
+   "body": {
+    "error": "sign in required"
+   },
+   "status": 401
+  },
+  "note_501": {
+   "body": {
+    "error": "at most 500 characters",
+    "field": "note"
+   },
+   "status": 400
+  },
+  "put_missing_name": {
+   "body": {
+    "error": "2-48 characters: letters, digits, dot, dash, underscore or @",
+    "field": "name"
+   },
+   "status": 400
+  },
+  "reset_bad": {
+   "body": {
+    "error": "none, daily, weekly, monthly, yearly, every_n_days, jalali_monthly or jalali_yearly",
+    "field": "resetStrategy"
+   },
+   "status": 400
+  },
+  "scoped_forbidden": {
+   "body": {
+    "error": "this API token cannot do this"
+   },
+   "status": 403
+  },
+  "token_ip": {
+   "body": {
+    "code": "token_ip",
+    "error": "this API token is not allowed from your address",
+    "params": {
+     "ip": "203.0.113.9"
+    }
+   },
+   "status": 403
+  },
+  "too_many_failed_attempts": {
+   "body": {
+    "error": "too many failed attempts; try again later",
+    "retryAfter": 600
+   },
+   "status": 429
+  },
+  "unknown_action": {
+   "body": {
+    "error": "unknown action"
+   },
+   "status": 404
+  },
+  "wrong_path": {
+   "body": {
+    "error": "no such endpoint"
+   },
+   "status": 404
+  }
+ },
+ "status": 0
+}

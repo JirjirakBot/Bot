@@ -64,7 +64,7 @@ bash <(curl -Ls https://raw.githubusercontent.com/JirjirakBot/Bot/main/scripts/u
 
 ### پنل‌های پشتیبانی‌شده
 
-ربات به این ۱۶ نوع پنل وصل می‌شود و روی چند پنل و چند لوکیشن همزمان می‌فروشد:
+ربات به این ۱۷ نوع پنل وصل می‌شود و روی چند پنل و چند لوکیشن همزمان می‌فروشد:
 
 | پنل | پنل | پنل | پنل |
 |---|---|---|---|
@@ -72,6 +72,7 @@ bash <(curl -Ls https://raw.githubusercontent.com/JirjirakBot/Bot/main/scripts/u
 | مرزنشین (Marzneshin) | S-UI | Rebecca (ربکا) | هیدیفای (Hiddify) |
 | VPN-UI | WGDashboard | WGPanel جیرجیرک | WG-Mate |
 | Nexora | Remnawave | MikroTik (یوزرمنیجر) | IBSng |
+| Ovira (اویرا) | | | |
 
 روی هر پنل، اتصال با توکن API یا با نام‌کاربری و رمز انجام می‌شود، لوکیشن‌ها و ظرفیت هر پنل جدا مدیریت می‌شود، و سرویس‌های ساخته‌شده مرتب با پنل همگام می‌شوند (حجم مصرف‌شده، انقضا، حذف‌شده روی پنل).
 
@@ -271,7 +272,7 @@ jir update
 «🔧 مدیریت ربات ← 🖥 سرورها و پلن‌ها ← 🖥 پنل‌ها و سرورها ← افزودن». نوع پنل را انتخاب کنید و مرحله‌به‌مرحله آدرس و نام‌کاربری/رمز یا توکن را بدهید. برای ثنایی (3x-ui) توکن API و برای مرزبان/پاسارگارد نام‌کاربری و رمز ادمین لازم است. آدرس پنل باید از سرور ربات در دسترس باشد.
 
 ### جیرجیرک با میرزا (Mirza) و ویزویز چه تفاوتی دارد؟
-هر سه ربات فروش VPN برای تلگرام‌اند. جیرجیرک با Laravel و داکر ساخته شده، نصب یک‌خطی دارد، پنل وب و مینی‌اپ دارد، ۱۶ نوع پنل را پشتیبانی می‌کند، تنظیمات را با دکمه و مرحله‌به‌مرحله می‌گیرد (بدون فرمت‌هایی مثل `الف|ب`) و از میرزا و ویزویز مهاجرت دارد. انتخاب بین‌شان به نیاز شما برمی‌گردد؛ اگر از ربات فعلی راضی هستید لزومی به عوض‌کردن نیست.
+هر سه ربات فروش VPN برای تلگرام‌اند. جیرجیرک با Laravel و داکر ساخته شده، نصب یک‌خطی دارد، پنل وب و مینی‌اپ دارد، ۱۷ نوع پنل را پشتیبانی می‌کند، تنظیمات را با دکمه و مرحله‌به‌مرحله می‌گیرد (بدون فرمت‌هایی مثل `الف|ب`) و از میرزا و ویزویز مهاجرت دارد. انتخاب بین‌شان به نیاز شما برمی‌گردد؛ اگر از ربات فعلی راضی هستید لزومی به عوض‌کردن نیست.
 
 ### آیا می‌توانم نمایندگی (فروش عمده) هم داشته باشم؟
 بله. نماینده‌ها درخواست می‌دهند، سطح و قیمت جدا دارند و هرکدام می‌توانند ربات اختصاصی خودشان را داشته باشند.
@@ -335,7 +336,7 @@ jir update
 ## English
 
 **Jirjirak — free, open-source Telegram VPN sales bot.**
-Self-hosted Telegram bot (Laravel 13 + Nutgram, Docker) for selling V2Ray / Xray / WireGuard subscriptions. Connects to **Marzban, 3x-ui (Sanaei), x-ui, PasarGuard, Marzneshin, S-UI, Rebecca, Hiddify, Remnawave, WGDashboard, MikroTik and more (16 panel types)**; takes card-to-card, wallet, Iranian bank gateways and crypto payments; includes trials, discount codes, referrals, resellers with their own sub-bots, a Telegram mini app, a web admin panel, automatic backups and migration from Mirza / WizWiz / WizSky. The interface is Persian.
+Self-hosted Telegram bot (Laravel 13 + Nutgram, Docker) for selling V2Ray / Xray / WireGuard subscriptions. Connects to **Marzban, 3x-ui (Sanaei), x-ui, PasarGuard, Marzneshin, S-UI, Rebecca, Hiddify, Remnawave, WGDashboard, MikroTik and more (17 panel types)**; takes card-to-card, wallet, Iranian bank gateways and crypto payments; includes trials, discount codes, referrals, resellers with their own sub-bots, a Telegram mini app, a web admin panel, automatic backups and migration from Mirza / WizWiz / WizSky. The interface is Persian.
 
 **VPS only:** it needs a VPS or dedicated server with root access (Docker, always-on queue and scheduler); shared hosting (cPanel, DirectAdmin, Plesk) is not supported.
 

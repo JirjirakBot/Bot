@@ -1,0 +1,21 @@
+{
+ "body": [
+  {
+   "authMode": "cert",
+   "description": "",
+   "enabled": true,
+   "id": 1,
+   "kind": "openvpn",
+   "name": "udp1194",
+   "network": "10.128.0.0/16",
+   "node": "",
+   "nodeId": -1,
+   "port": 1194,
+   "proto": "udp",
+   "staticEnd": "10.128.255.254",
+   "staticStart": "10.128.192.0",
+   "technicalName": "udp1194"
+  }
+ ],
+ "status": 200
+}

@@ -49,7 +49,7 @@ class PanelTlsHandshakeTest extends TestCase
         $tenant = Tenant::create(['slug' => 'prx', 'name' => 'T', 'type' => 'seller', 'status' => 'active', 'currency' => 'IRT', 'bot_token' => '1:PRX', 'bot_username' => 'prxbot']);
         $proxy = 'socks5h://u:p@93.184.216.34:1080';
 
-        foreach (['3x-ui', 'alireza', 'marzban', 'marzneshin', 's-ui', 'rebecca', 'hiddify', 'pasarguard', 'vpn-ui', 'wgdashboard', 'wgpanel', 'nexora'] as $type) {
+        foreach (['3x-ui', 'alireza', 'marzban', 'marzneshin', 's-ui', 'rebecca', 'hiddify', 'pasarguard', 'vpn-ui', 'wgdashboard', 'wgpanel', 'nexora', 'ovira'] as $type) {
             $panel = Panel::create([
                 'tenant_id' => $tenant->id, 'type' => $type, 'name' => $type, 'base_url' => 'https://panel.test:8000',
                 'username' => 'u', 'password' => 'p', 'status' => 'active', 'audience' => 'all', 'meta' => ['proxy' => $proxy],
