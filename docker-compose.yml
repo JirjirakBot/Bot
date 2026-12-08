@@ -1,0 +1,200 @@
+name: jirjirak
+
+# Shared definition reused by the web app, Horizon and the scheduler.
+x-app: &app
+  image: jirjirak-app:latest
+  build:
+    context: .
+    dockerfile: Dockerfile
+  env_file: .env
+  restart: unless-stopped
+  depends_on:
+    mysql:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  volumes:
+    - app_storage:/app/storage
+
+services:
+  # ── Telegram webhook gateway + Filament admin (Octane/FrankenPHP) ────
+  app:
+    <<: *app
+    environment:
+      RUN_MIGRATIONS: "true"
+    ports:
+      # Loopback only: with built-in HTTPS the tls overlay replaces this list; behind your own reverse
+      # proxy it is the proxy that talks to this port, never the internet.
+      - "127.0.0.1:${APP_HTTP_PORT:-8080}:80"
+    # Asks whether this instance can SERVE, not whether its port is open.
+    #
+    # Once the disk filled, Redis started refusing every write with MISCONF, and every
+    # Telegram update 500'd for half an hour — while the previous probe passed on every single
+    # run. It was `fsockopen` on port 80, finding the port open, which it was: Octane had not
+    # crashed, had not restarted, and was serving 500s perfectly promptly. The probe could not have
+    # failed, so `docker ps` said «healthy» throughout.
+    #
+    # In-process rather than over HTTP, and deliberately: FrankenPHP redirects HTTP to HTTPS while
+    # nothing listens on 443 inside the container (TLS is terminated in front of it), so an
+    # in-container curl gets a 308 to a refused port — and `curl -f` counts a 3xx as SUCCESS, which
+    # is the same blindness wearing a different command. `php artisan` is how the horizon service
+    # below has always probed itself.
+    healthcheck:
+      test: ["CMD", "php", "artisan", "bot:health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
+
+  # ── Redis queue workers ──────────────────────────────────────────────
+  # One Horizon master runs all three supervisors defined in config/horizon.php:
+  #   high (paid-order provisioning) · default · bulk (broadcasts, campaigns).
+  # Tune the pool sizes per host with HORIZON_*_PROCESSES rather than editing config.
+  horizon:
+    <<: *app
+    command: ["php", "artisan", "horizon"]
+    environment:
+      HORIZON_HIGH_PROCESSES: "${HORIZON_HIGH_PROCESSES:-10}"
+      HORIZON_DEFAULT_PROCESSES: "${HORIZON_DEFAULT_PROCESSES:-5}"
+      HORIZON_BULK_PROCESSES: "${HORIZON_BULK_PROCESSES:-8}"
+    # Horizon treats SIGTERM as "finish the job in hand, then exit". Docker's default 10s grace
+    # then SIGKILLs it — which, on a `docker compose restart horizon`, killed whatever campaign
+    # or broadcast chunk happened to be mid-flight. Give it room to drain instead.
+    stop_grace_period: 300s
+    healthcheck:
+      test: ["CMD", "php", "artisan", "horizon:status"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+  # ── Cron runner (expiry reminders, auto-renew, node health, etc.) ───
+  scheduler:
+    <<: *app
+    command: ["php", "artisan", "schedule:work"]
+    # An init process, because `schedule:work` is PID 1 here and PID 1 has a job it does not do.
+    #
+    # Every task scheduled with `runInBackground()` is spawned as a detached shell; when it exits it
+    # is reparented to PID 1 and waits there to be reaped. `schedule:work` never calls wait(), so
+    # each one stays as a <defunct> entry — about 180 an hour — until the container hits its process
+    # limit and can fork NOTHING at all. What that looks like is the worst version of this failure:
+    # the container is «Up», `schedule:run` still logs «Running … DONE» every minute because that
+    # line only records the attempt to spawn, and not one scheduled command has actually run since
+    # the table filled. Found at 4 596 zombies and ~9 hours of no sync-accounts, no auto-expire and
+    # no expiry reminders, with every health check green.
+    #
+    # `init: true` puts tini at PID 1, which reaps orphans, and `schedule:work` becomes an ordinary
+    # child. Zombies then cannot accumulate whatever the schedule does.
+    init: true
+    healthcheck:
+      disable: true    # cron worker serves no HTTP; skip the image's default probe
+
+  # ── MySQL 9 (latest Innovation) ─────────────────────────────────────
+  mysql:
+    image: mysql:9
+    restart: unless-stopped
+    # No binary log at all.
+    #
+    # A binlog earns its keep in exactly two ways: feeding a replica, and replaying transactions
+    # onto a restored dump for point-in-time recovery. This installation does neither — `SHOW
+    # REPLICAS` is empty and recovery is the nightly `bot:backup` dump — so every byte of it was
+    # pure growth: ~1 GB a day, retained for MySQL's default thirty days, on a 25 GB disk. It
+    # reached 7.3 GB and then took the whole install down, by leaving Redis no room to append to
+    # its AOF: Redis refused every write, and with cache, session and queue all living there, every
+    # bot went silent for thirty-one minutes while every container still reported healthy.
+    #
+    # The cost is stated plainly: recovery granularity is now the last dump. Losing the database at
+    # 20:00 loses the day's orders back to 03:00, where a binlog could have replayed them. That is
+    # the trade the operator chose against a failure mode that had already happened once — and the
+    # honest fix for it is more frequent dumps, not a log nothing reads.
+    #
+    # If a replica is ever added, re-enable it WITH a retention bound (this defaulted to thirty
+    # days, which is what made it unbounded in practice):
+    #   command: ["--binlog-expire-logs-seconds=259200"]
+    #
+    # ── Sizing, for the box this actually runs on ───────────────────────────────────────────
+    #
+    # The buffer pool is where InnoDB keeps pages in RAM, and MySQL's 128MB default was smaller
+    # than this database (153MB on a live server, and `accounts` alone was 96.9MB of it). A
+    # working set that does not fit is re-read from disk for ever, which on a 2-core VPS is the
+    # slowest thing the bot does.
+    #
+    # 256MB, not the 384MB this once was. The database was small (hit rate 99.9997%)
+    # while the box ran into swap, most of it mysqld's — so the extra 128MB bought nothing
+    # but swapping. 256MB still holds the whole database with ~90MB to grow into.
+    #
+    # performance_schema off for the same reason: its instrument buffers are ~150–250MB of RSS on
+    # MySQL 9, for tables nothing here reads (`SHOW GLOBAL STATUS` does not need them).
+    # MYSQL_PERFORMANCE_SCHEMA=ON brings it back for an investigation.
+    #
+    # Raise it on a bigger box rather than editing this file — the usual guidance is up to ~60% of
+    # RAM on a dedicated database server, but nothing here is dedicated: the app, Horizon and
+    # Redis are its neighbours.
+    #
+    # `long-query-time` only sets the THRESHOLD; the slow log itself stays off, because it writes
+    # an unrotated file into the data volume and this project's whole problem has been unbounded
+    # files on a 25GB disk. Turn it on for a day when hunting a slow query — MYSQL_SLOW_LOG=ON —
+    # and off again afterwards. At the default 10s it would have caught almost nothing anyway,
+    # which is why `Slow_queries` read 0 while the bot was visibly slow.
+    command:
+      - --skip-log-bin
+      - --innodb-buffer-pool-size=${MYSQL_BUFFER_POOL:-256M}
+      - --performance-schema=${MYSQL_PERFORMANCE_SCHEMA:-OFF}
+      - --long-query-time=${MYSQL_LONG_QUERY_TIME:-1}
+      - --slow-query-log=${MYSQL_SLOW_LOG:-OFF}
+    environment:
+      MYSQL_DATABASE: "${DB_DATABASE:-jirjirak}"
+      MYSQL_USER: "${DB_USERNAME:-jirjirak}"
+      MYSQL_PASSWORD: "${DB_PASSWORD:?DB_PASSWORD must be set in .env}"
+      MYSQL_ROOT_PASSWORD: "${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD must be set in .env}"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    # Host port is published only in dev (see docker-compose.dev.yml);
+    # in production MySQL stays private on the internal network.
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD must be set in .env}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # ── Redis 8 (cache, sessions, queues, FSM state) ────────────────────
+  #
+  # `aof-load-corrupt-tail-max-size` is the difference between «the last few queued jobs were lost»
+  # and «the bot stopped». A half-written AOF tail — the ordinary result of the host being put to
+  # sleep or the container being killed mid-write — makes Redis refuse to start at all, and Horizon
+  # then crash-loops behind it, so ProvisionAccountJob never runs and a paying customer waits for a
+  # config that nothing is building. Nothing in the bot can see that: the order says «در حال
+  # آماده‌سازی» and no screen anywhere knows the queue is dead.
+  #
+  # What lives in here is cache, sessions, FSM state and the queue. None of it is a source of truth —
+  # the database is — so dropping a corrupt tail is the correct trade in both directions: a lost job
+  # is recovered by bot:recover-stuck-orders, and a lost session costs somebody a /start.
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command:
+      - "redis-server"
+      - "--appendonly"
+      - "yes"
+      - "--aof-load-truncated"
+      - "yes"
+      - "--aof-load-corrupt-tail-max-size"
+      - "104857600"
+      - "--requirepass"
+      - "${REDIS_PASSWORD:?REDIS_PASSWORD must be set in .env}"
+    environment:
+      # redis-cli (the healthcheck, `jir`) reads its password from here.
+      REDISCLI_AUTH: "${REDIS_PASSWORD}"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  mysql_data:
+  redis_data:
+  app_storage:

@@ -1,0 +1,127 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\Account;
+use App\Models\Location;
+use App\Panels\MikroTik\MikroTikAdapter;
+use App\Panels\PanelType;
+
+/**
+ * Services whose volume and LENGTH come from a plan prepared on the panel, not from the order.
+ *
+ *  · IBSng — always (PanelType::FIXED_PLAN): the group decides.
+ *  · MikroTik on one of the seller's own User Manager profiles (a location whose ref is not «usermanager»): the
+ *    router enforces that profile's validity, and a renewal re-assigns the profile — one FULL profile period.
+ *
+ * On both, a PARTIAL change of time (a grace period, «+N days», extra days, a custom length) cannot be made to
+ * match what the router enforces: it would either grant a whole extra period or nothing. Those are refused or
+ * not offered. A normal renewal stays possible on a MikroTik profile when the plan's length is that profile's
+ * validity (known from the last location sync; the adapter re-checks against the router itself).
+ */
+final class FixedTerms
+{
+    /** MikroTik, on a seller's own profile. */
+    public static function sellerProfile(Account $account): bool
+    {
+        return self::profileLocation($account->panel?->type, $account->location);
+    }
+
+    private static function profileLocation(?string $panelType, ?Location $location): bool
+    {
+        if ($panelType !== 'mikrotik') {
+            return false;
+        }
+        $ref = trim((string) ($location?->external_ref ?? ''));
+
+        return $ref !== '' && $ref !== MikroTikAdapter::OWN;
+    }
+
+    /**
+     * Is this location a plan prepared on the panel (an IBSng group, a MikroTik seller profile)? Such a location
+     * takes no custom-length / custom-volume build and no days on top of the plan.
+     */
+    public static function forLocation(?Location $location): bool
+    {
+        $type = (string) ($location?->panel?->type ?? '');
+
+        return PanelType::fixedPlan($type) || self::profileLocation($type, $location);
+    }
+
+    /**
+     * Can this order carry free days (a promotion, a referral gift, a bump)? Not when what it builds or renews
+     * takes its length from the panel's plan: the renewal stays one whole period.
+     */
+    public static function bonusDaysBlocked(\App\Models\Order $order): bool
+    {
+        $accountId = (int) ($order->meta['account_id'] ?? 0);
+        if ($accountId > 0) {
+            $account = Account::with(['panel', 'location'])->find($accountId);
+
+            return $account !== null && self::partialTimeBlocked($account);
+        }
+        $locationId = (int) ($order->meta['location_id'] ?? 0);
+
+        return $locationId > 0 && self::forLocation(Location::with('panel')->find($locationId));
+    }
+
+    public const NO_BONUS_DAYS = 'ℹ️ روزهای هدیه روی این سرویس اعمال نمی‌شود.';
+
+    /** May the length of this service be changed by anything other than a full renewal? */
+    public static function partialTimeBlocked(Account $account): bool
+    {
+        return PanelType::fixedPlan((string) ($account->panel?->type ?? '')) || self::sellerProfile($account);
+    }
+
+    public const NO_PARTIAL_TIME = 'مدت این سرویس را پلن/پروفایل خودِ پنل تعیین می‌کند؛ افزودن یا کم‌کردن چند روز ممکن نیست. فقط تمدید کامل پلن (هم‌طول پروفایل) انجام می‌شود.';
+
+    /** Why a renewal on `$plan` cannot be sold on this service, or null. Only the MikroTik profile case can say. */
+    public static function renewalRefusal(Account $account, ?\App\Models\Plan $plan = null): ?string
+    {
+        if (! self::sellerProfile($account)) {
+            return null;
+        }
+        $plan ??= $account->order?->plan;
+        $validity = self::validity($account->location);
+        if ($plan === null || $validity === null || ! $plan->hasExpiry()) {
+            return null; // not known here: the adapter checks against the router before anything is written
+        }
+        if (abs((int) $plan->duration_days * 86400 - $validity) > 86400) {
+            return 'طول این پلن با مدت پروفایل روی سرور یکی نیست؛ تمدید آن ممکن نیست. یک سرویس جدید تهیه کنید یا با پشتیبانی تماس بگیرید.';
+        }
+
+        return null;
+    }
+
+    /**
+     * One line for the admin picking this server for free tests: on a group/profile the test gets the WHOLE plan.
+     *
+     * @param  iterable<Location>|null  $locations  the locations a test could land on; null = the panel's own
+     */
+    public static function trialHint(\App\Models\Panel $panel, ?iterable $locations = null): ?string
+    {
+        $fixed = PanelType::fixedPlan((string) $panel->type);
+        if (! $fixed && $panel->type === 'mikrotik') {
+            foreach ($locations ?? $panel->locations as $l) {
+                if (trim((string) $l->external_ref) !== '' && trim((string) $l->external_ref) !== MikroTikAdapter::OWN) {
+                    $fixed = true;
+
+                    break;
+                }
+            }
+        }
+
+        return $fixed
+            ? '⚠️ تست روی '.($panel->type === 'ibsng' ? 'گروه' : 'پروفایل').' پنل '.PanelType::label((string) $panel->type)
+                .' حجم و مدت کامل همان پلن را می‌دهد، نه سهمیهٔ تست؛ برای تست یک '.($panel->type === 'ibsng' ? 'گروه' : 'پروفایل').' اختصاصی کوچک بسازید و فقط همان را لوکیشن تست کنید.'
+            : null;
+    }
+
+    /** The profile's validity in seconds, as the last sync read it; null when unknown or unlimited. */
+    public static function validity(?Location $location): ?int
+    {
+        $v = $location?->protocol_defaults['validity_seconds'] ?? null;
+
+        return is_numeric($v) && (int) $v > 0 ? (int) $v : null;
+    }
+}

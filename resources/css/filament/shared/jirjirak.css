@@ -1,0 +1,3611 @@
+/*
+ * Jirjirak Fantasy Premium — the design system of the Super Admin AND the shop panel.
+ * Each panel's theme imports this file; the panels differ in
+ * their views (brand, header, sidebar foot, dashboard), never in these rules.
+ *
+ * One file, in this order: 1 tokens · 2 base · 3 frame (sidebar, header) · 4 primitives (card,
+ * tone, pill, avatar, buttons) · 5 page header · 6 data grids · 7 forms · 8 dashboard · 9 sign-in ·
+ * 10 dark · 11 responsive · 12 motion. Every colour, radius, shadow and text size comes from §1;
+ * a rule further down never re-states a component, it only adapts it (dark, phone).
+ *
+ * RTL comes from the app locale (fa): rules use logical properties (inline-start / inline-end),
+ * so nothing needs a mirror. The reseller panel keeps its own look and does not import this file.
+ */
+
+/* ══ 1 · tokens ═════════════════════════════════════════════════════════ */
+
+:root {
+    /* brand */
+    --app-accent: #7060f7;
+    --app-accent-strong: #5a49ec;
+    --app-accent-soft: #eeeafe;
+    --app-accent-rgb: 112, 96, 247;
+    --jj-violet-50: #f3f1ff;
+    --jj-violet-ink: #6a5bd6;
+    --jj-grad: linear-gradient(135deg, #8b7cff 0%, #7060f7 45%, #5a49ec 100%);
+    --jj-grad-pill: linear-gradient(270deg, #7060f7 0%, #8f7dff 100%);
+    --jj-night: linear-gradient(160deg, #6b5cf6 0%, #4f3fd9 60%, #3a2bb0 100%);
+
+    /* signal */
+    --jj-sky: #38bdf8;
+    --jj-success: #22c55e;
+    --jj-warning: #f59e0b;
+    --jj-danger: #f43f5e;
+    --jj-pink: #ec4899;
+
+    /* surfaces and text */
+    --app-canvas: #f6f7fc;
+    --app-surface: #ffffff;
+    --app-line: #ebedf5;
+    --app-ink: #17213d;
+    --app-ink-2: #3d4766;
+    /* #78839C (the palette's muted) is 3.8:1 on white — under WCAG AA for small text. These two are
+       the nearest shades that pass on white, on the canvas and on the violet table band (≥4.5:1). */
+    --app-muted: #5f6982;
+    --app-faint: #66708a;
+
+    /* shape */
+    --jj-r-xs: .5rem;
+    --jj-r-sm: .75rem;
+    --jj-r-md: 1rem;
+    --jj-r-lg: 1.25rem;
+    --jj-r-xl: 1.5rem;
+    --app-radius: var(--jj-r-lg);
+
+    /* depth */
+    --app-shadow: 0 1px 2px rgba(23, 33, 61, .04), 0 14px 34px -26px rgba(23, 33, 61, .32);
+    --jj-shadow-lift: 0 2px 4px rgba(23, 33, 61, .04), 0 22px 44px -28px rgba(23, 33, 61, .42);
+    --jj-shadow-pop: 0 30px 70px -36px rgba(23, 33, 61, .5);
+    --jj-glow: 0 10px 20px -12px rgba(var(--app-accent-rgb), .9);
+    --jj-ring: 0 0 0 4px rgba(var(--app-accent-rgb), .12);
+
+    /* type scale */
+    --jj-fs-2xs: .68rem;
+    --jj-fs-xs: .72rem;
+    --jj-fs-sm: .78rem;
+    --jj-fs-md: .84rem;
+    --jj-fs-lg: .95rem;
+    --jj-fs-xl: 1.2rem;
+    --jj-fs-2xl: 1.5rem;
+
+    /* frame */
+    --jj-frame: .9rem;
+    --jj-gutter: clamp(1rem, 1.6vw, 1.5rem);
+}
+
+.dark .fi-body {
+    --app-accent-soft: rgba(112, 96, 247, .18);
+    --jj-violet-50: rgba(112, 96, 247, .12);
+    --jj-violet-ink: #b9b0ff;
+    /* Brand ink as TEXT on the night surface: #5A49EC is 3:1 there; the gradients keep their own hexes. */
+    --app-accent-strong: #b4aaff;
+    --app-canvas: #0b1020;
+    --app-surface: #131a2e;
+    --app-line: rgba(148, 163, 184, .13);
+    --app-ink: #eef1fb;
+    --app-ink-2: #c3cadc;
+    --app-muted: #97a1b8;
+    --app-faint: #8b95ad;
+    --app-shadow: 0 1px 2px rgba(0, 0, 0, .25), 0 18px 40px -30px rgba(0, 0, 0, .7);
+    --jj-shadow-lift: 0 2px 6px rgba(0, 0, 0, .3), 0 24px 48px -30px rgba(0, 0, 0, .8);
+}
+
+/* Tones: one name, a colour and its tint — tiles, pills, avatars and cards all read them. */
+.jj-tone-primary { --jj-tone: var(--app-accent); --jj-tone-bg: rgba(112, 96, 247, .12); --jj-tone-rgb: 112, 96, 247; }
+.jj-tone-sky { --jj-tone: #0369a1; --jj-tone-bg: rgba(56, 189, 248, .14); --jj-tone-rgb: 14, 165, 233; }
+.jj-tone-green { --jj-tone: #166534; --jj-tone-bg: rgba(34, 197, 94, .13); --jj-tone-rgb: 22, 163, 74; }
+.jj-tone-amber { --jj-tone: #92400e; --jj-tone-bg: rgba(245, 158, 11, .15); --jj-tone-rgb: 217, 119, 6; }
+.jj-tone-rose { --jj-tone: #be123c; --jj-tone-bg: rgba(244, 63, 94, .13); --jj-tone-rgb: 225, 29, 72; }
+.jj-tone-pink { --jj-tone: #be185d; --jj-tone-bg: rgba(236, 72, 153, .13); --jj-tone-rgb: 219, 39, 119; }
+.jj-tone-gray { --jj-tone: #475569; --jj-tone-bg: rgba(100, 116, 139, .12); --jj-tone-rgb: 100, 116, 139; }
+
+/* ══ 2 · base ═══════════════════════════════════════════════════════════ */
+
+.fi-body {
+    color: var(--app-ink);
+    background:
+        radial-gradient(60rem 30rem at 85% -12rem, rgba(var(--app-accent-rgb), .08), transparent 70%),
+        radial-gradient(40rem 24rem at 0% 0%, rgba(56, 189, 248, .05), transparent 70%),
+        var(--app-canvas);
+}
+
+.fi-main {
+    padding-top: .25rem;
+    padding-inline: var(--jj-gutter);
+}
+
+/* Technical values read left to right inside right-to-left pages — and keep their Latin digits:
+   the shared stylesheet turns on Vazirmatn's Persian-digit set (ss01) for prose, which would draw
+   a username «ho_ma_87» or a tracking code as «ho_ma_۸۷». */
+.jj-ltr,
+.fi-ta-text-item-label code,
+.fi-copyable,
+code,
+pre {
+    direction: ltr;
+    unicode-bidi: isolate;
+    font-feature-settings: "ss01" 0, "tnum";
+}
+
+.jj-muted {
+    color: var(--app-muted);
+}
+
+.jj-num {
+    font-variant-numeric: tabular-nums;
+}
+
+/* ══ 3 · frame ══════════════════════════════════════════════════════════ */
+
+/* 3.1 Sidebar — a floating full-height card (Filament's topbar is off, AdminPanelProvider). */
+
+.fi-sidebar {
+    background: var(--app-surface);
+    border-inline-end: 0;
+    box-shadow: none;
+}
+
+@media (min-width: 64rem) {
+    .fi-main-sidebar.fi-sidebar {
+        top: var(--jj-frame);
+        height: calc(100dvh - 2 * var(--jj-frame));
+        margin-block: var(--jj-frame);
+        margin-inline-start: var(--jj-frame);
+        border: 1px solid var(--app-line);
+        border-radius: var(--jj-r-xl);
+        box-shadow: 0 1px 2px rgba(23, 33, 61, .04), 0 24px 48px -36px rgba(23, 33, 61, .45);
+        /* Above the sticky header (z 20), so the collapse handle on its edge is never covered */
+        z-index: 30;
+    }
+}
+
+@media (max-width: 63.99rem) {
+    .fi-main-sidebar.fi-sidebar {
+        border-start-end-radius: var(--jj-r-xl);
+        border-end-end-radius: var(--jj-r-xl);
+    }
+}
+
+.fi-sidebar-header-ctn {
+    overflow: visible;
+    border: 0;
+}
+
+.fi-sidebar-header {
+    position: relative;
+    gap: 0;
+    min-height: 0;
+    padding: .85rem .85rem .4rem;
+    overflow: visible;
+    border-bottom: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.fi-sidebar-header-logo-ctn,
+.fi-sidebar-header-logo-ctn > a {
+    display: block;
+    width: 100%;
+    margin: 0;
+}
+
+/* Brand plate: the mascot's face in a lit ring, the name, a live dot */
+.jj-brand {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    width: 100%;
+    padding: .7rem .8rem;
+    color: var(--app-ink);
+    white-space: nowrap;
+    border-radius: var(--jj-r-lg);
+    background:
+        radial-gradient(8rem 5rem at 0% 0%, rgba(56, 189, 248, .14), transparent 70%),
+        linear-gradient(135deg, #f1eeff 0%, #f8f7ff 100%);
+    box-shadow: inset 0 0 0 1px rgba(var(--app-accent-rgb), .1);
+}
+
+.jj-brand__mark {
+    display: grid;
+    width: 3.1rem;
+    height: 3.1rem;
+    flex: none;
+    place-items: center;
+    padding: .2rem;
+    overflow: hidden;
+    color: #fff;
+    border-radius: 999px;
+    background: conic-gradient(from 210deg, #8f7dff, #38bdf8, #22c55e, #8f7dff);
+    box-shadow: var(--jj-glow);
+}
+
+.jj-brand__mark img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 92%;
+    border-radius: 999px;
+    background: #fff;
+    transform: scale(1.45);
+    transform-origin: 50% 80%;
+}
+
+.jj-brand__mark svg {
+    width: 1.7rem;
+    height: 1.7rem;
+}
+
+.jj-brand__copy {
+    display: grid;
+    line-height: 1.35;
+}
+
+.jj-brand__copy strong {
+    font-size: 1.25rem;
+    font-weight: 900;
+    letter-spacing: -.02em;
+}
+
+.jj-brand__copy small {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    color: var(--app-muted);
+    font-size: var(--jj-fs-xs);
+    font-weight: 600;
+}
+
+.jj-brand__copy small i {
+    width: .45rem;
+    height: .45rem;
+    border-radius: 999px;
+    background: var(--jj-success);
+    box-shadow: 0 0 0 3px rgba(34, 197, 94, .18);
+}
+
+/* Collapsed: the face alone stands for the brand and reopens the menu */
+.jj-brand__mark--solo {
+    display: none;
+    cursor: pointer;
+}
+
+/* The collapse toggle: a small round handle on the sidebar's inner edge */
+@media (min-width: 64rem) {
+    .fi-sidebar-close-collapse-sidebar-btn,
+    .fi-sidebar-open-collapse-sidebar-btn {
+        position: absolute;
+        z-index: 5;
+        inset-block-start: 1.85rem;
+        inset-inline-end: -1.05rem;
+        width: 1.9rem;
+        height: 1.9rem;
+        color: var(--app-muted);
+        border: 1px solid var(--app-line);
+        border-radius: 999px;
+        background: var(--app-surface);
+        box-shadow: 0 6px 14px -8px rgba(23, 33, 61, .45);
+        transition: color .15s ease, box-shadow .15s ease;
+    }
+
+    .fi-sidebar-close-collapse-sidebar-btn:hover,
+    .fi-sidebar-open-collapse-sidebar-btn:hover {
+        color: var(--app-accent);
+        box-shadow: 0 0 0 3px rgba(var(--app-accent-rgb), .15);
+    }
+
+    .fi-sidebar-close-collapse-sidebar-btn svg,
+    .fi-sidebar-open-collapse-sidebar-btn svg {
+        width: 1rem;
+        height: 1rem;
+    }
+}
+
+/* Navigation: six sections, each with its colour; captions small and quiet */
+.fi-sidebar-nav {
+    gap: 0;
+    padding: .25rem .85rem 1rem;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(120, 131, 156, .25) transparent;
+}
+
+.fi-sidebar-nav-groups {
+    gap: .1rem;
+    margin: 0;
+}
+
+.fi-sidebar-nav-groups > li { --tile: var(--app-accent); --tile-rgb: 112, 96, 247; }
+/* daily operations · sales network · products · money · platform */
+.fi-sidebar-nav-groups > li:nth-child(2) { --tile: #f59e0b; --tile-rgb: 245, 158, 11; }
+.fi-sidebar-nav-groups > li:nth-child(3) { --tile: #ec4899; --tile-rgb: 236, 72, 153; }
+.fi-sidebar-nav-groups > li:nth-child(4) { --tile: #0ea5e9; --tile-rgb: 14, 165, 233; }
+.fi-sidebar-nav-groups > li:nth-child(5) { --tile: #22c55e; --tile-rgb: 34, 197, 94; }
+.fi-sidebar-nav-groups > li:nth-child(6) { --tile: #6366f1; --tile-rgb: 99, 102, 241; }
+.fi-sidebar-nav-groups > li:nth-child(7) { --tile: #64748b; --tile-rgb: 100, 116, 139; }
+
+.fi-sidebar-group-btn {
+    display: none;
+}
+
+.fi-sidebar-open .fi-sidebar-group-btn {
+    display: flex;
+    height: 1rem;
+    min-height: 0;
+    padding: .5rem .75rem .1rem;
+    background: transparent;
+    cursor: default;
+}
+
+.fi-sidebar-group-label {
+    color: var(--app-faint);
+    font-size: var(--jj-fs-2xs);
+    font-weight: 800;
+    letter-spacing: 0;
+}
+
+.fi-sidebar-group-items {
+    gap: .1rem;
+}
+
+.fi-sidebar-item-grouped-border {
+    display: none;
+}
+
+.fi-sidebar-item-btn {
+    position: relative;
+    justify-content: flex-start;
+    gap: .75rem;
+    min-height: 2.35rem;
+    padding-block: .1rem;
+    padding-inline: .4rem .75rem;
+    color: var(--app-ink-2);
+    border-radius: .95rem;
+    font-weight: 600;
+    transition: background-color .15s ease, color .15s ease;
+}
+
+.fi-sidebar-item-btn:hover,
+.fi-sidebar-item-btn:focus-visible {
+    color: var(--app-ink);
+    background: rgba(var(--tile-rgb), .06);
+}
+
+.fi-sidebar-item-icon {
+    box-sizing: border-box;
+    width: 1.95rem;
+    height: 1.95rem;
+    flex: none;
+    padding: .42rem;
+    color: var(--tile);
+    border-radius: .7rem;
+    background: rgba(var(--tile-rgb), .11);
+    transition: background-color .15s ease, color .15s ease;
+}
+
+.fi-sidebar-item-btn:hover .fi-sidebar-item-icon {
+    color: #fff;
+    background: var(--tile);
+}
+
+.fi-sidebar-item-label {
+    flex: 0 1 auto;
+    color: var(--app-ink-2);
+    font-size: .9rem;
+}
+
+.fi-sidebar-item-btn:hover .fi-sidebar-item-label {
+    color: var(--app-ink);
+}
+
+/* A count sits beside its label, a solid dot of colour */
+.fi-sidebar-item-badge-ctn {
+    margin-inline-start: .15rem;
+}
+
+.fi-sidebar-item .fi-badge {
+    min-width: 1.35rem;
+    height: 1.35rem;
+    justify-content: center;
+    padding-inline: .3rem;
+    color: #fff;
+    border-radius: 999px;
+    background: #e11d48;
+    font-size: var(--jj-fs-2xs);
+    font-weight: 800;
+    box-shadow: 0 4px 10px -4px rgba(244, 63, 94, .7);
+    --tw-ring-color: transparent;
+}
+
+.fi-sidebar-item .fi-badge * {
+    color: inherit;
+}
+
+.fi-sidebar-item .fi-badge.fi-color-warning {
+    background: #b45309;
+    box-shadow: 0 4px 10px -4px rgba(245, 158, 11, .7);
+}
+
+.fi-sidebar-item .fi-badge.fi-color-info,
+.fi-sidebar-item .fi-badge.fi-color-primary {
+    background: var(--app-accent);
+    box-shadow: 0 4px 10px -4px rgba(var(--app-accent-rgb), .7);
+}
+
+/* Active: the purple pill with a white dot at its far end */
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn {
+    color: #fff;
+    background: var(--jj-grad-pill);
+    box-shadow: 0 14px 26px -16px rgba(var(--app-accent-rgb), .95);
+}
+
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn::after {
+    content: "";
+    position: absolute;
+    inset-inline-end: 1rem;
+    top: 50%;
+    width: .42rem;
+    height: .42rem;
+    margin-top: -.21rem;
+    border-radius: 999px;
+    background: #fff;
+}
+
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-sidebar-item-label {
+    color: #fff;
+}
+
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-sidebar-item-icon {
+    color: #fff;
+    background: rgba(255, 255, 255, .2);
+}
+
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-badge {
+    background: rgba(255, 255, 255, .25);
+    box-shadow: none;
+}
+
+/* Collapsed to a column of tiles */
+@media (min-width: 64rem) {
+    .fi-main-sidebar:not(.fi-sidebar-open) .jj-brand__mark--solo {
+        display: grid;
+        margin-inline: auto;
+    }
+
+    .fi-main-sidebar:not(.fi-sidebar-open) .fi-sidebar-header {
+        justify-content: center;
+        padding: .9rem 0 .5rem;
+    }
+
+    .fi-main-sidebar:not(.fi-sidebar-open) .fi-sidebar-nav {
+        align-items: stretch;
+        padding-inline: 0;
+    }
+
+    .fi-main-sidebar:not(.fi-sidebar-open) .fi-sidebar-nav-groups,
+    .fi-main-sidebar:not(.fi-sidebar-open) .fi-sidebar-nav-groups > li,
+    .fi-main-sidebar:not(.fi-sidebar-open) .fi-sidebar-group-items {
+        width: 100%;
+        margin: 0;
+        padding: 0;
+        align-items: center;
+        gap: .15rem;
+    }
+
+    .fi-main-sidebar:not(.fi-sidebar-open) .fi-sidebar-nav-groups > li + li::before {
+        content: "";
+        display: block;
+        width: 1.6rem;
+        height: 1px;
+        margin: .35rem auto;
+        background: var(--app-line);
+    }
+
+    .fi-main-sidebar:not(.fi-sidebar-open) .fi-sidebar-item {
+        display: flex;
+        justify-content: center;
+        width: 100%;
+    }
+
+    .fi-main-sidebar:not(.fi-sidebar-open) .fi-sidebar-item-btn,
+    .fi-main-sidebar:not(.fi-sidebar-open) .fi-sidebar-item.fi-active > .fi-sidebar-item-btn {
+        justify-content: center;
+        width: 2.9rem;
+        min-height: 2.9rem;
+        margin-inline: auto;
+        padding: 0;
+        border-radius: var(--jj-r-md);
+    }
+
+    .fi-main-sidebar:not(.fi-sidebar-open) .fi-sidebar-item-icon {
+        width: 2.25rem;
+        height: 2.25rem;
+        padding: .5rem;
+    }
+
+    .fi-main-sidebar:not(.fi-sidebar-open) .fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-sidebar-item-icon {
+        background: transparent;
+    }
+
+    .fi-main-sidebar:not(.fi-sidebar-open) .fi-sidebar-item-btn::after,
+    .fi-main-sidebar:not(.fi-sidebar-open) .fi-sidebar-item-badge-ctn {
+        display: none;
+    }
+}
+
+/* The foot: the mascot waving out of a purple card */
+.jj-side-card-ctn {
+    padding: 2.4rem .85rem .85rem;
+}
+
+.jj-side-card {
+    position: relative;
+    display: grid;
+    gap: .2rem;
+    padding: 1.05rem 1.1rem 1rem;
+    color: #fff;
+    border-radius: 1.35rem;
+    background:
+        radial-gradient(9rem 6rem at 0% 100%, rgba(56, 189, 248, .4), transparent 70%),
+        radial-gradient(8rem 6rem at 100% 0%, rgba(167, 139, 250, .6), transparent 70%),
+        var(--jj-night);
+    box-shadow: 0 18px 32px -20px rgba(var(--app-accent-rgb), .95);
+}
+
+.jj-side-card__art {
+    position: absolute;
+    inset-inline-end: -.2rem;
+    inset-block-start: -2.6rem;
+    width: 6.4rem;
+    height: auto;
+    pointer-events: none;
+    filter: drop-shadow(0 10px 14px rgba(20, 10, 80, .35));
+}
+
+.jj-side-card__title {
+    font-size: 1.2rem;
+    font-weight: 900;
+    line-height: 1.3;
+}
+
+.jj-side-card__lead {
+    max-width: 9rem;
+    font-size: var(--jj-fs-xs);
+    font-weight: 600;
+    line-height: 1.7;
+    opacity: .92;
+}
+
+.jj-side-card__cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .35rem;
+    margin-top: .6rem;
+    padding: .55rem .8rem;
+    color: #4f3fd9;
+    border-radius: .85rem;
+    background: #fff;
+    box-shadow: 0 8px 16px -10px rgba(10, 5, 60, .6);
+    font-size: var(--jj-fs-sm);
+    font-weight: 800;
+    transition: transform .15s ease, box-shadow .15s ease;
+}
+
+.jj-side-card__cta:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 12px 20px -10px rgba(10, 5, 60, .7);
+}
+
+.jj-side-card__cta svg {
+    width: 1rem;
+    height: 1rem;
+}
+
+/* On a short screen the foot card gives its room to the menu itself */
+@media (max-height: 61rem) and (min-width: 64rem) {
+    .jj-side-card-ctn {
+        display: none !important;
+    }
+}
+
+/* 3.2 Header — over the content column only (filament.admin.topbar), drawn to the design:
+   one 4rem row on the canvas itself (no bar), search flush with the content's reading edge,
+   then plain icons, a hairline, and the profile — name, chevron, photo — on the far edge. */
+
+.jj-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    height: 4.25rem;
+    padding: 0 var(--jj-gutter);
+    background: color-mix(in srgb, var(--app-canvas) 90%, transparent);
+    backdrop-filter: blur(14px) saturate(140%);
+}
+
+.jj-topbar__search {
+    flex: 0 1 30rem;
+    min-width: 0;
+}
+
+.jj-topbar__search .fi-global-search,
+.jj-topbar__search .fi-global-search-field {
+    width: 100%;
+}
+
+.jj-topbar__search .fi-input-wrp {
+    min-height: 2.6rem;
+    border: 1px solid #e6e9f2;
+    border-radius: .75rem;
+    background: var(--app-surface);
+    box-shadow: 0 6px 18px -16px rgba(23, 33, 61, .45);
+    --tw-ring-color: transparent;
+}
+
+.jj-topbar__search .fi-input-wrp:focus-within {
+    border-color: rgba(var(--app-accent-rgb), .45);
+    box-shadow: var(--jj-ring);
+}
+
+.jj-topbar__search .fi-input-wrp-prefix {
+    padding-inline: .95rem 0;
+}
+
+.jj-topbar__search .fi-input-wrp-prefix svg {
+    width: 1.2rem;
+    height: 1.2rem;
+    color: var(--app-ink-2);
+}
+
+.jj-topbar__search .fi-input {
+    padding-inline: .7rem 1rem;
+    color: var(--app-ink);
+    font-size: var(--jj-fs-md);
+}
+
+.jj-topbar__search .fi-input::placeholder {
+    color: #8790a8;
+}
+
+.jj-topbar__tools {
+    display: flex;
+    align-items: center;
+    gap: .35rem;
+    margin-inline-start: auto;
+}
+
+.jj-topbar__sep {
+    width: 1px;
+    height: 2rem;
+    margin-inline: .65rem;
+    background: #e3e6ef;
+}
+
+/* Plain line icons, as drawn; a soft disc only under the pointer */
+.jj-icon-btn {
+    position: relative;
+    display: grid;
+    width: 2.6rem;
+    height: 2.6rem;
+    place-items: center;
+    color: var(--app-ink-2);
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    transition: color .15s ease, background-color .15s ease;
+}
+
+.jj-icon-btn:hover,
+.jj-icon-btn:focus-visible {
+    color: var(--app-accent);
+    background: var(--app-surface);
+    outline: none;
+}
+
+.jj-icon-btn:focus-visible {
+    box-shadow: var(--jj-ring);
+}
+
+.jj-icon-btn__icon {
+    width: 1.5rem;
+    height: 1.5rem;
+}
+
+.jj-icon-btn__count {
+    position: absolute;
+    top: .2rem;
+    right: .25rem;
+    display: grid;
+    min-width: 1.1rem;
+    height: 1.1rem;
+    place-items: center;
+    padding-inline: .22rem;
+    color: #fff;
+    border: 2px solid var(--app-canvas);
+    border-radius: 999px;
+    background: #e11d48;
+    font-size: .62rem;
+    font-weight: 800;
+    line-height: 1;
+    box-sizing: content-box;
+}
+
+/* The hamburger: only where the sidebar is a drawer */
+.jj-icon-btn.jj-topbar__menu,
+.fi-layout-sidebar-toggle-btn-ctn {
+    display: none;
+}
+
+/* Profile: name and role, the chevron, then the photo on the far edge */
+.jj-admin-chip {
+    display: flex;
+    align-items: center;
+    gap: .7rem;
+    height: 3.25rem;
+    padding: 0;
+    color: var(--app-ink);
+    border-radius: 999px;
+    background: transparent;
+}
+
+.jj-admin-chip:focus-visible {
+    outline: none;
+    box-shadow: var(--jj-ring);
+}
+
+.jj-admin-chip__copy {
+    display: grid;
+    gap: .1rem;
+    text-align: start;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+
+.jj-admin-chip__copy strong {
+    font-size: .92rem;
+    font-weight: 800;
+}
+
+.jj-admin-chip__copy small {
+    color: var(--app-muted);
+    font-size: var(--jj-fs-xs);
+    font-weight: 500;
+}
+
+.jj-admin-chip__chev {
+    width: 1.05rem;
+    height: 1.05rem;
+    color: var(--app-ink-2);
+    transition: transform .15s ease;
+}
+
+.jj-admin-chip:hover .jj-admin-chip__chev {
+    transform: translateY(1px);
+}
+
+.jj-admin-chip__avatar {
+    display: grid;
+    width: 3rem;
+    height: 3rem;
+    place-items: center;
+    color: #fff;
+    border: 3px solid #fff;
+    border-radius: 999px;
+    background: var(--jj-grad);
+    box-shadow: 0 8px 18px -10px rgba(23, 33, 61, .55);
+    font-size: 1.1rem;
+    font-weight: 800;
+}
+
+.jj-bell {
+    display: grid;
+    gap: .15rem;
+    padding: .6rem;
+}
+
+.jj-bell__title {
+    padding: .25rem .5rem .4rem;
+    color: var(--app-ink);
+    font-size: .85rem;
+}
+
+.jj-bell__empty {
+    padding: .5rem;
+    color: var(--app-muted);
+    font-size: .8rem;
+}
+
+/* The page starts right under the header, as the hero does in the design */
+.fi-page-header-main-ctn {
+    row-gap: 1.25rem;
+    padding-top: .35rem;
+}
+
+/* ══ 4 · primitives ═════════════════════════════════════════════════════ */
+
+/* Card */
+.jj-card {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    container-type: inline-size;
+    border: 1px solid var(--app-line);
+    border-radius: var(--app-radius);
+    background: var(--app-surface);
+    box-shadow: var(--app-shadow);
+}
+
+.jj-card__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: 1.1rem 1.25rem .6rem;
+}
+
+.jj-card__title {
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+    color: var(--app-ink);
+    font-size: 1rem;
+    font-weight: 900;
+    white-space: nowrap;
+}
+
+.jj-card__title svg {
+    width: 1.3rem;
+    height: 1.3rem;
+    color: var(--app-accent);
+}
+
+.jj-card__sub {
+    margin-top: .15rem;
+    color: var(--app-muted);
+    font-size: .76rem;
+}
+
+.jj-card__link {
+    padding: .35rem .8rem;
+    color: var(--app-accent-strong);
+    border-radius: 999px;
+    background: var(--app-accent-soft);
+    font-size: .74rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.jj-card__body {
+    padding: .4rem 1.25rem 1.2rem;
+}
+
+/* Delta (↑ +۱۰٪) */
+.jj-delta {
+    display: inline-flex;
+    align-items: center;
+    gap: .2rem;
+    font-size: .76rem;
+    font-weight: 800;
+    direction: ltr;
+}
+
+.jj-delta.is-up { color: #15803d; }
+.jj-delta.is-down { color: #e11d48; }
+
+/* Pill (status) */
+.jj-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    padding: .22rem .65rem;
+    color: var(--jj-tone);
+    border-radius: 999px;
+    background: var(--jj-tone-bg);
+    font-size: var(--jj-fs-xs);
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.jj-pill::before {
+    content: "";
+    width: .4rem;
+    height: .4rem;
+    border-radius: 999px;
+    background: currentColor;
+}
+
+/* Avatar / icon tile */
+.jj-avatar {
+    display: grid;
+    width: 2.5rem;
+    height: 2.5rem;
+    flex: none;
+    place-items: center;
+    color: var(--jj-tone);
+    border-radius: .85rem;
+    background: var(--jj-tone-bg);
+    font-weight: 800;
+}
+
+.jj-avatar svg {
+    width: 1.2rem;
+    height: 1.2rem;
+}
+
+.jj-avatar.jj-avatar--sm {
+    width: 1.9rem;
+    height: 1.9rem;
+    border-radius: .6rem;
+    font-size: .78rem;
+}
+
+/* A person or shop: initial tile + name (+ muted line) — dashboard tables and data grids */
+.jj-who,
+.jj-cell-who {
+    display: inline-flex;
+    align-items: center;
+    gap: .6rem;
+    min-width: 0;
+}
+
+.jj-cell-who {
+    font-weight: 700;
+}
+
+a.jj-cell-who:hover {
+    color: var(--app-accent-strong);
+}
+
+.jj-who__tile {
+    display: grid;
+    width: 2rem;
+    height: 2rem;
+    flex: none;
+    place-items: center;
+    color: var(--jj-tone);
+    border-radius: .65rem;
+    background: var(--jj-tone-bg);
+    font-size: .8rem;
+    font-weight: 800;
+}
+
+.jj-who__copy {
+    display: grid;
+    min-width: 6rem;
+    max-width: 15rem;
+    line-height: 1.45;
+}
+
+/* A long name — «SuperLongLatinStoreNameWithoutAnySpaces…» — wraps within the column (two lines at
+   most) instead of stretching the whole grid sideways; the full name is in the cell's title. */
+.jj-who__copy strong {
+    display: -webkit-box;
+    overflow: hidden;
+    color: var(--app-ink);
+    font-size: .8rem;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.jj-who__copy small {
+    color: var(--app-muted);
+    font-size: var(--jj-fs-2xs);
+    white-space: nowrap;
+    /* @username · Telegram id are technical values: Latin digits, as typed */
+    font-feature-settings: "ss01" 0, "tnum";
+}
+
+/* Rows list (activity, servers, bell) */
+.jj-rows {
+    display: grid;
+}
+
+.jj-row {
+    display: flex;
+    align-items: center;
+    gap: .8rem;
+    padding: .7rem 0;
+    border-bottom: 1px solid var(--app-line);
+}
+
+.jj-row:last-child {
+    border-bottom: 0;
+}
+
+.jj-row__main {
+    display: grid;
+    min-width: 0;
+    flex: 1;
+    line-height: 1.5;
+}
+
+.jj-row__main strong {
+    display: -webkit-box;
+    overflow: hidden;
+    color: var(--app-ink);
+    font-size: .86rem;
+    font-weight: 700;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.jj-row__main small {
+    overflow: hidden;
+    color: var(--app-muted);
+    font-size: .74rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.jj-row__side {
+    color: var(--app-muted);
+    font-size: .74rem;
+    white-space: nowrap;
+}
+
+/* In a narrow card a row's name wraps to a second line rather than losing its end */
+@container (max-width: 22rem) {
+    .jj-row__main strong {
+        overflow: visible;
+        text-overflow: clip;
+        white-space: normal;
+        line-height: 1.45;
+    }
+}
+
+/* Compact table (dashboard cards) */
+.jj-table-scroll {
+    overflow-x: auto;
+}
+
+.jj-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: .82rem;
+}
+
+.jj-table th {
+    padding: .55rem .45rem;
+    color: var(--jj-violet-ink);
+    background: var(--jj-violet-50);
+    font-size: var(--jj-fs-xs);
+    font-weight: 700;
+    text-align: start;
+    white-space: nowrap;
+}
+
+.jj-table th:first-child { border-start-start-radius: .7rem; border-end-start-radius: .7rem; }
+.jj-table th:last-child { border-start-end-radius: .7rem; border-end-end-radius: .7rem; }
+
+.jj-table td {
+    padding: .7rem .45rem;
+    color: var(--app-ink);
+    border-bottom: 1px solid var(--app-line);
+    white-space: nowrap;
+}
+
+.jj-table tr:last-child td {
+    border-bottom: 0;
+}
+
+.jj-table .jj-num {
+    font-weight: 700;
+}
+
+.jj-table .jj-muted {
+    font-size: .76rem;
+}
+
+.jj-rank {
+    display: inline-grid;
+    width: 1.6rem;
+    height: 1.6rem;
+    place-items: center;
+    color: var(--app-muted);
+    border-radius: var(--jj-r-xs);
+    background: var(--app-canvas);
+    font-size: var(--jj-fs-xs);
+    font-weight: 800;
+}
+
+.jj-rank.is-1 { background: #fef3c7; color: #b45309; }
+.jj-rank.is-2 { background: #e0e7ff; color: #4338ca; }
+.jj-rank.is-3 { background: #ffe4e6; color: #be123c; }
+
+/* Legend + donut */
+.jj-legend {
+    display: grid;
+    gap: .55rem;
+}
+
+.jj-legend__item {
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+    color: var(--app-ink);
+    font-size: .82rem;
+}
+
+.jj-legend__item i {
+    width: .65rem;
+    height: .65rem;
+    flex: none;
+    border-radius: 999px;
+}
+
+.jj-legend__item span {
+    flex: 1;
+}
+
+.jj-legend__item b {
+    color: var(--app-muted);
+    font-weight: 700;
+}
+
+.jj-donut {
+    display: grid;
+    align-items: center;
+    gap: 1.1rem;
+    grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.jj-donut svg {
+    width: 9.5rem;
+    height: 9.5rem;
+}
+
+@container (max-width: 24rem) {
+    .jj-donut {
+        grid-template-columns: 1fr;
+        justify-items: center;
+    }
+
+    .jj-donut .jj-legend {
+        width: 100%;
+        order: 2;
+    }
+}
+
+/* Segmented control (chart ranges) */
+.jj-seg {
+    display: inline-flex;
+    gap: .2rem;
+    padding: .25rem;
+    border-radius: 999px;
+    background: var(--app-canvas);
+}
+
+.jj-seg__item {
+    min-height: 2rem;
+    padding: 0 .95rem;
+    color: var(--app-muted);
+    border-radius: 999px;
+    font-size: var(--jj-fs-sm);
+    font-weight: 700;
+    transition: background-color .15s ease, color .15s ease;
+}
+
+.jj-seg__item:hover {
+    color: var(--app-accent-strong);
+}
+
+.jj-seg__item.is-active {
+    color: #fff;
+    background: var(--jj-grad);
+    box-shadow: var(--jj-glow);
+}
+
+.jj-seg__item:focus-visible {
+    outline: 2px solid var(--app-accent);
+    outline-offset: 2px;
+}
+
+/* Empty state */
+.jj-empty {
+    display: grid;
+    justify-items: center;
+    gap: .5rem;
+    padding: 1.5rem .5rem;
+    color: var(--app-muted);
+    font-size: .85rem;
+    text-align: center;
+}
+
+.jj-empty img {
+    width: 7rem;
+    height: auto;
+}
+
+.jj-empty svg {
+    width: 2.25rem;
+    height: 2.25rem;
+    color: var(--app-accent);
+}
+
+/* Filament buttons, badges, dropdowns, modals — the same family */
+.fi-btn {
+    min-height: 2.5rem;
+    border-radius: var(--jj-r-sm);
+    font-size: .8rem;
+    font-weight: 700;
+}
+
+/* Real buttons only: a toggle-button label carries the same classes chosen or not */
+.fi-btn.fi-color-primary:not(label) {
+    color: #fff;
+    background: var(--jj-grad);
+    box-shadow: var(--jj-glow);
+}
+
+.fi-btn.fi-color-primary:not(label) .fi-icon,
+.fi-btn.fi-color-primary:not(label) .fi-btn-label {
+    color: #fff;
+}
+
+.fi-btn.fi-color-gray:not(label),
+.fi-btn:not([class*="fi-color-"]):not(label) {
+    color: var(--app-ink);
+    background: var(--app-canvas);
+    box-shadow: inset 0 0 0 1px var(--app-line);
+}
+
+.fi-badge {
+    border-radius: 999px;
+    font-weight: 700;
+}
+
+.fi-dropdown-panel,
+.fi-modal-window {
+    border: 1px solid var(--app-line);
+    border-radius: var(--jj-r-lg);
+    box-shadow: var(--jj-shadow-pop);
+}
+
+.fi-modal-window {
+    border-radius: 1.4rem;
+}
+
+.fi-modal-heading {
+    font-weight: 800;
+}
+
+.fi-dropdown-list-item {
+    border-radius: .65rem;
+    font-size: .8rem;
+}
+
+.fi-dropdown-list-item:hover {
+    background: var(--app-accent-soft);
+}
+
+/* ══ 5 · page header (HasJirjirakHeader) ════════════════════════════════ */
+
+.jj-page-top {
+    display: grid;
+    gap: 1rem;
+    width: 100%;
+}
+
+/* A slim night banner: the hero's picture under a deep wash, copy on the reading side */
+.jj-page-head {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem 1.5rem;
+    min-height: 9rem;
+    padding: 1.3rem 1.6rem;
+    overflow: hidden;
+    color: #fff;
+    border-radius: var(--jj-r-xl);
+    background:
+        radial-gradient(24rem 12rem at 100% 120%, rgba(56, 189, 248, .35), transparent 70%),
+        linear-gradient(135deg, #1b1650 0%, #2b1f7a 45%, #3b2aa8 100%);
+    box-shadow: 0 22px 50px -32px rgba(43, 31, 122, .8);
+}
+
+.jj-page-head__art {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 38%;
+}
+
+.jj-page-head::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(270deg, rgba(22, 16, 70, .92) 0%, rgba(22, 16, 70, .74) 45%, rgba(22, 16, 70, .4) 100%);
+}
+
+.jj-page-head__main {
+    display: grid;
+    gap: .75rem;
+    min-width: 0;
+}
+
+.jj-page-head .fi-breadcrumbs-item-label,
+.jj-page-head .fi-breadcrumbs-item-separator {
+    color: rgba(255, 255, 255, .7);
+    font-size: var(--jj-fs-xs);
+}
+
+.jj-page-head a.fi-breadcrumbs-item-label:hover {
+    color: #fff;
+}
+
+.jj-page-head__title {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+/* The page's icon in a glass tile with its tone's glow */
+.jj-page-head__icon {
+    display: grid;
+    width: 3.3rem;
+    height: 3.3rem;
+    flex: none;
+    place-items: center;
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, .25);
+    border-radius: 1.05rem;
+    background: linear-gradient(145deg, rgba(var(--jj-tone-rgb), .85), rgba(var(--jj-tone-rgb), .45));
+    box-shadow: 0 12px 24px -12px rgba(var(--jj-tone-rgb), .9), inset 0 1px 0 rgba(255, 255, 255, .35);
+}
+
+.jj-page-head__icon svg {
+    width: 1.6rem;
+    height: 1.6rem;
+}
+
+.jj-page-head .fi-header-heading {
+    margin: 0;
+    color: #fff;
+    font-size: clamp(1.3rem, 2vw, 1.65rem);
+    font-weight: 900;
+    letter-spacing: -.02em;
+    text-shadow: 0 2px 10px rgba(10, 6, 40, .45);
+}
+
+.jj-page-head .fi-header-subheading {
+    max-width: 44rem;
+    margin-top: .2rem;
+    color: rgba(255, 255, 255, .82);
+    font-size: .86rem;
+}
+
+.jj-page-head__actions .fi-ac {
+    gap: .5rem;
+}
+
+.jj-page-head__actions .fi-btn.fi-color-primary {
+    color: var(--app-accent-strong);
+    background: #fff;
+    box-shadow: 0 10px 22px -12px rgba(10, 5, 60, .7);
+}
+
+.jj-page-head__actions .fi-btn.fi-color-primary .fi-icon,
+.jj-page-head__actions .fi-btn.fi-color-primary .fi-btn-label {
+    color: var(--app-accent-strong);
+}
+
+.jj-page-head__actions .fi-btn:not(.fi-color-primary) {
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, .28);
+    background: rgba(255, 255, 255, .12);
+    backdrop-filter: blur(8px);
+    box-shadow: none;
+}
+
+.jj-page-head__actions .fi-btn:not(.fi-color-primary) .fi-icon {
+    color: #fff;
+}
+
+.jj-page-head__actions .fi-btn.fi-color-danger {
+    border-color: rgba(251, 113, 133, .5);
+    background: rgba(244, 63, 94, .3);
+}
+
+/* The page's counts, as the dashboard's cards */
+.jj-page-kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
+    gap: .85rem;
+}
+
+.jj-page-kpi {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+        "label icon"
+        "value icon"
+        "share share";
+    align-items: center;
+    gap: .1rem .8rem;
+    padding: .95rem 1.1rem;
+    border: 1px solid var(--app-line);
+    border-radius: var(--jj-r-lg);
+    background:
+        radial-gradient(9rem 5rem at 0% 0%, var(--jj-tone-bg), transparent 75%),
+        var(--app-surface);
+    box-shadow: var(--app-shadow);
+    transition: transform .2s ease, box-shadow .2s ease;
+}
+
+.jj-page-kpi:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--jj-shadow-lift);
+}
+
+.jj-page-kpi__icon {
+    grid-area: icon;
+    display: grid;
+    width: 2.75rem;
+    height: 2.75rem;
+    place-items: center;
+    color: var(--jj-tone);
+    border-radius: .9rem;
+    background: var(--jj-tone-bg);
+}
+
+.jj-page-kpi__icon svg {
+    width: 1.35rem;
+    height: 1.35rem;
+}
+
+.jj-page-kpi__label {
+    grid-area: label;
+    overflow: hidden;
+    color: var(--app-muted);
+    font-size: var(--jj-fs-sm);
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.jj-page-kpi__value {
+    grid-area: value;
+    color: var(--app-ink);
+    font-size: var(--jj-fs-2xl);
+    font-weight: 900;
+    letter-spacing: -.02em;
+    line-height: 1.3;
+}
+
+.jj-page-kpi__share {
+    grid-area: share;
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+    margin-top: .45rem;
+}
+
+.jj-page-kpi__bar {
+    flex: 1;
+    height: .35rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgba(120, 131, 156, .14);
+}
+
+.jj-page-kpi__bar i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--jj-tone);
+}
+
+.jj-page-kpi__share small {
+    color: var(--app-muted);
+    font-size: var(--jj-fs-2xs);
+    white-space: nowrap;
+}
+
+/* ══ 6 · data grids (every Filament table here) ═════════════════════════ */
+
+.fi-ta-ctn {
+    overflow: hidden;
+    border: 1px solid var(--app-line);
+    border-radius: 1.4rem;
+    background: var(--app-surface);
+    box-shadow: var(--app-shadow);
+    --tw-ring-color: transparent;
+}
+
+/* Toolbar over a faint brand wash: search a soft field, filters/columns square tiles */
+.fi-ta-header-ctn {
+    border-bottom: 0;
+    background:
+        radial-gradient(28rem 7rem at 100% 0%, rgba(var(--app-accent-rgb), .07), transparent 70%),
+        radial-gradient(22rem 6rem at 0% 0%, rgba(56, 189, 248, .06), transparent 70%);
+}
+
+.fi-ta-header {
+    /* .75rem = the grid's own inset: title, toolbar, the violet header band and the footer share one edge */
+    padding: .9rem .75rem 0;
+    background: transparent;
+}
+
+.fi-ta-header .fi-btn {
+    min-height: 2.1rem;
+    padding: .35rem .8rem;
+    color: var(--app-ink);
+    border-radius: .7rem;
+    background: var(--app-canvas);
+    font-size: .76rem;
+    box-shadow: none;
+    --tw-ring-color: transparent;
+}
+
+.fi-ta-header .fi-btn:hover {
+    color: var(--app-accent-strong);
+    background: var(--app-accent-soft);
+}
+
+.fi-ta-header-toolbar {
+    gap: .75rem;
+    padding: .7rem .75rem;
+    border-bottom: 0;
+}
+
+.fi-ta-search-field .fi-input-wrp {
+    min-width: min(20rem, 60vw);
+    min-height: 2.3rem;
+    border: 1px solid transparent;
+    border-radius: var(--jj-r-sm);
+    background: var(--app-canvas);
+    box-shadow: none;
+    --tw-ring-color: transparent;
+}
+
+.fi-ta-search-field .fi-input-wrp:focus-within {
+    border-color: rgba(var(--app-accent-rgb), .4);
+    background: var(--app-surface);
+    box-shadow: 0 0 0 4px rgba(var(--app-accent-rgb), .1);
+}
+
+.fi-ta-search-field .fi-input {
+    font-size: var(--jj-fs-sm);
+}
+
+.fi-ta-header-toolbar .fi-icon-btn {
+    width: 2.3rem;
+    height: 2.3rem;
+    color: #4b5675;
+    border-radius: var(--jj-r-sm);
+    background: var(--app-canvas);
+}
+
+.fi-ta-header-toolbar .fi-icon-btn:hover {
+    color: var(--app-accent);
+    background: var(--app-accent-soft);
+}
+
+.fi-ta-header-toolbar .fi-icon-btn svg {
+    width: 1.1rem;
+    height: 1.1rem;
+}
+
+.fi-ta-header-toolbar .fi-icon-btn .fi-badge {
+    color: #fff;
+    background: var(--app-accent);
+    --tw-ring-color: transparent;
+}
+
+/* The table's title row, drawn like a dashboard card's head: a gradient tile, then the title on
+   the reading side; any table buttons at the far side. Filament stacks this row as a column, where
+   `align-items: center` would centre the title — so the row direction is set here explicitly. */
+.fi-ta-header {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+}
+
+.fi-ta-header-heading {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    color: var(--app-ink);
+    font-size: 1rem;
+    font-weight: 900;
+}
+
+.fi-ta-header-heading::before {
+    content: "";
+    width: 2.1rem;
+    height: 2.1rem;
+    flex: none;
+    border-radius: .7rem;
+    background:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01'/%3E%3C/svg%3E") center / 1.1rem no-repeat,
+        var(--jj-grad);
+    box-shadow: var(--jj-glow);
+}
+
+.fi-ta-header-description {
+    color: var(--app-muted);
+    font-size: .76rem;
+}
+
+/* Table: a rounded violet header band, airy striped rows, an accent edge on hover */
+.fi-ta-content-ctn {
+    padding: 0 .75rem .25rem;
+    border-top: 0;
+}
+
+.fi-ta-table {
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.fi-ta-table > thead {
+    background: transparent;
+}
+
+.fi-ta-table > thead > tr > th,
+.fi-ta-header-cell {
+    padding: .5rem .55rem;
+    color: var(--jj-violet-ink);
+    border: 0;
+    background: var(--jj-violet-50);
+    font-size: .7rem;
+    font-weight: 700;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.fi-ta-header-cell-sort-btn {
+    gap: .25rem;
+    padding: 0;
+    color: var(--jj-violet-ink);
+    font-size: .7rem;
+    font-weight: 700;
+}
+
+.fi-ta-header-cell-sort-btn:hover {
+    color: var(--app-accent-strong);
+}
+
+.fi-ta-header-cell-sort-btn svg {
+    width: .85rem;
+    height: .85rem;
+}
+
+.fi-ta-table > thead > tr > th:first-child,
+.fi-ta-table > tbody > tr > td:first-child {
+    border-start-start-radius: .7rem;
+    border-end-start-radius: .7rem;
+}
+
+.fi-ta-table > thead > tr > th:last-child,
+.fi-ta-table > tbody > tr > td:last-child {
+    border-start-end-radius: .7rem;
+    border-end-end-radius: .7rem;
+}
+
+.fi-ta-table > tbody,
+.fi-ta-records {
+    border: 0;
+}
+
+.fi-ta-row {
+    background: transparent;
+    transition: background-color .12s ease;
+}
+
+.fi-ta-row > td {
+    border-bottom: 0;
+}
+
+.fi-ta-row:nth-child(even) {
+    background: color-mix(in srgb, var(--app-canvas) 55%, transparent);
+}
+
+.fi-ta-row:hover {
+    background: rgba(var(--app-accent-rgb), .055);
+}
+
+.fi-ta-row:hover > td:first-child {
+    box-shadow: inset -3px 0 0 var(--app-accent);
+}
+
+.fi-ta-row.fi-selected {
+    background: rgba(var(--app-accent-rgb), .08);
+}
+
+/* Filament pads a cell's content itself; the cell adds nothing */
+.fi-ta-cell {
+    padding: 0;
+    color: var(--app-ink);
+    font-size: .8rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.fi-ta-cell > .fi-ta-col > *,
+.fi-ta-cell .fi-ta-text,
+.fi-ta-cell .fi-ta-icon,
+.fi-ta-cell .fi-ta-image {
+    padding-block: .62rem;
+    padding-inline: .55rem;
+}
+
+.fi-ta-cell .fi-ta-text-item-label,
+.fi-ta-text {
+    font-size: .8rem;
+}
+
+.fi-ta-cell .fi-ta-text-item-label {
+    font-weight: 500;
+}
+
+.fi-ta-text-item-description,
+.fi-ta-cell .fi-ta-text-description,
+.fi-ta-cell-label {
+    color: var(--app-muted);
+    font-size: .7rem;
+}
+
+/* Pills: tinted, a leading dot, a hairline of their own colour */
+.fi-ta-cell .fi-badge,
+.fi-in-entry .fi-badge {
+    gap: .3rem;
+    min-height: 1.35rem;
+    padding-inline: .5rem;
+    border-radius: 999px;
+    font-size: .68rem;
+    font-weight: 600;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent);
+    --tw-ring-color: transparent;
+}
+
+.fi-ta-cell .fi-badge:not(:has(svg))::before {
+    content: "";
+    width: .32rem;
+    height: .32rem;
+    flex: none;
+    border-radius: 999px;
+    background: currentColor;
+    opacity: .8;
+}
+
+.fi-ta-cell .fi-ta-icon-item,
+.fi-ta-cell .fi-icon.fi-size-lg {
+    width: 1.15rem;
+    height: 1.15rem;
+}
+
+/* Row actions: compact links; the ⋯ menu a round tile */
+.fi-ta-actions-cell,
+.fi-ta-record-checkbox-cell,
+.fi-ta-selection-cell {
+    padding-block: .4rem;
+}
+
+.fi-ta-actions .fi-link {
+    font-size: .74rem;
+    font-weight: 700;
+}
+
+.fi-ta-cell .fi-icon-btn {
+    width: 1.9rem;
+    height: 1.9rem;
+    border-radius: .6rem;
+    background: var(--app-canvas);
+}
+
+.fi-ta-cell .fi-icon-btn:hover {
+    color: var(--app-accent);
+    background: var(--app-accent-soft);
+}
+
+.fi-ta-ctn .fi-checkbox-input {
+    width: 1.1rem;
+    height: 1.1rem;
+    border-radius: .35rem;
+}
+
+.fi-ta-ctn .fi-checkbox-input:checked {
+    border-color: var(--app-accent);
+    background-color: var(--app-accent);
+}
+
+/* Footer: overview, page size, page pills */
+.fi-ta-ctn .fi-pagination {
+    padding: .7rem .75rem .8rem;
+    border-top: 1px solid var(--app-line);
+}
+
+.fi-pagination-overview {
+    color: var(--app-muted);
+    font-size: .74rem;
+}
+
+.fi-pagination-records-per-page-select .fi-input-wrp {
+    border-radius: .8rem;
+    background: var(--app-canvas);
+    box-shadow: none;
+    --tw-ring-color: transparent;
+}
+
+.fi-pagination-records-per-page-select .fi-select-input {
+    font-size: .76rem;
+}
+
+.fi-pagination-items {
+    gap: .3rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    --tw-ring-color: transparent;
+}
+
+.fi-pagination-item {
+    border: 0;
+}
+
+.fi-pagination-item-btn {
+    min-width: 1.95rem;
+    height: 1.95rem;
+    justify-content: center;
+    color: var(--app-ink);
+    border-radius: .6rem;
+    background: var(--app-canvas);
+    font-size: .74rem;
+    font-weight: 700;
+}
+
+.fi-pagination-item-btn:hover {
+    color: var(--app-accent-strong);
+    background: var(--app-accent-soft);
+}
+
+.fi-pagination-item.fi-active .fi-pagination-item-btn {
+    color: #fff;
+    background: var(--jj-grad);
+    box-shadow: 0 8px 16px -10px rgba(var(--app-accent-rgb), .9);
+}
+
+.fi-pagination-item.fi-active .fi-pagination-item-label {
+    color: #fff;
+}
+
+.fi-pagination-item.fi-disabled .fi-pagination-item-btn {
+    background: transparent;
+}
+
+/* Selection bar, filter chips, empty table */
+.fi-ta-selection-indicator {
+    margin: 0 1rem .5rem;
+    border-radius: .9rem;
+    background: var(--app-accent-soft);
+}
+
+.fi-ta-filter-indicators {
+    padding-inline: 1.25rem;
+    border: 0;
+    background: transparent;
+}
+
+.fi-ta-empty-state {
+    padding-block: 2.5rem;
+}
+
+.fi-ta-empty-state-icon-bg {
+    width: 7rem;
+    height: 7rem;
+    border-radius: 999px;
+    background: var(--app-accent-soft) url('/images/admin/empty-state.webp') center 60% / 84% no-repeat;
+}
+
+.fi-ta-empty-state-icon-bg .fi-icon {
+    opacity: 0;
+}
+
+.fi-ta-empty-state-heading {
+    color: var(--app-ink);
+    font-weight: 800;
+}
+
+/* ══ 7 · forms, sections, tabs, entries ═════════════════════════════════ */
+
+.fi-section,
+.fi-wi-chart,
+.fi-in-entry-wrp {
+    border-color: var(--app-line);
+    border-radius: var(--app-radius);
+    background: var(--app-surface);
+    box-shadow: var(--app-shadow);
+}
+
+.fi-section {
+    overflow: hidden;
+    border: 1px solid var(--app-line);
+    --tw-ring-color: transparent;
+}
+
+.fi-section-header {
+    gap: .75rem;
+    padding: .9rem 1.15rem;
+    border-bottom: 1px solid var(--app-line);
+    background: linear-gradient(90deg, transparent, rgba(var(--app-accent-rgb), .045));
+}
+
+.fi-section-header > .fi-icon {
+    box-sizing: content-box;
+    width: 1.15rem;
+    height: 1.15rem;
+    padding: .5rem;
+    color: var(--app-accent);
+    border-radius: var(--jj-r-sm);
+    background: var(--app-accent-soft);
+}
+
+.fi-section-header-heading {
+    color: var(--app-ink);
+    font-size: .92rem;
+    font-weight: 800;
+}
+
+.fi-section-header-description {
+    margin-top: .1rem;
+    color: var(--app-muted);
+    font-size: .74rem;
+}
+
+.fi-section-content {
+    padding: 1.15rem;
+}
+
+/* Tabs: a pill bar on the card's top, the chosen tab in brand purple */
+.fi-sc-tabs {
+    overflow: visible;
+    border: 1px solid var(--app-line);
+    border-radius: 1.4rem;
+    background: var(--app-surface);
+    box-shadow: var(--app-shadow);
+}
+
+.fi-sc-tabs .fi-section {
+    box-shadow: none;
+}
+
+.fi-tabs {
+    gap: .2rem;
+    padding: .3rem;
+    border: 0;
+    border-radius: var(--jj-r-md);
+    background: var(--app-canvas);
+    box-shadow: none;
+}
+
+.fi-sc-tabs > .fi-tabs {
+    margin: .75rem .75rem 0;
+}
+
+.fi-tabs-item {
+    gap: .4rem;
+    padding: .5rem .9rem;
+    color: var(--app-muted);
+    border-radius: .8rem;
+    font-size: .8rem;
+    font-weight: 700;
+}
+
+.fi-tabs-item:hover {
+    color: var(--app-accent-strong);
+    background: rgba(255, 255, 255, .7);
+}
+
+.fi-tabs-item.fi-active {
+    color: #fff;
+    background: var(--jj-grad);
+    box-shadow: 0 8px 16px -10px rgba(var(--app-accent-rgb), .9);
+}
+
+.fi-tabs-item-label {
+    color: inherit;
+}
+
+.fi-tabs-item.fi-active .fi-tabs-item-label,
+.fi-tabs-item.fi-active svg {
+    color: #fff;
+}
+
+.fi-sc-tabs-tab {
+    padding: 1rem;
+}
+
+/* A list's status tabs (AdminTabs): not a card of their own — a row of chips over the grid, the
+   chosen one in brand purple, each with its count. */
+.fi-resource-list-records-page .fi-sc-tabs {
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.fi-resource-list-records-page .fi-sc-tabs > .fi-tabs {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: .45rem;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+}
+
+.fi-resource-list-records-page .fi-tabs-item {
+    gap: .45rem;
+    padding: .45rem .55rem .45rem .9rem;
+    color: var(--app-ink-2);
+    border: 1px solid var(--app-line);
+    border-radius: 999px;
+    background: var(--app-surface);
+    box-shadow: 0 6px 16px -14px rgba(23, 33, 61, .5);
+}
+
+.fi-resource-list-records-page .fi-tabs-item:hover {
+    color: var(--app-accent-strong);
+    border-color: rgba(var(--app-accent-rgb), .3);
+    background: var(--app-surface);
+}
+
+.fi-resource-list-records-page .fi-tabs-item.fi-active {
+    color: #fff;
+    border-color: transparent;
+    background: var(--jj-grad);
+}
+
+.fi-resource-list-records-page .fi-tabs-item .fi-badge {
+    min-width: 1.5rem;
+    justify-content: center;
+    padding-inline: .4rem;
+    font-size: var(--jj-fs-2xs);
+    font-weight: 800;
+    --tw-ring-color: transparent;
+}
+
+.fi-resource-list-records-page .fi-tabs-item.fi-active .fi-badge {
+    color: var(--app-accent-strong);
+    background: #fff;
+}
+
+/* Fields: small bold labels, soft inputs that light up purple */
+.fi-fo-field-label-content {
+    color: var(--app-ink-2);
+    font-size: var(--jj-fs-sm);
+    font-weight: 700;
+}
+
+.fi-fo-field-label-required-mark {
+    color: var(--jj-danger);
+}
+
+.fi-input-wrp {
+    border-radius: .8rem;
+}
+
+.fi-sc-form .fi-input-wrp,
+.fi-modal .fi-input-wrp {
+    min-height: 2.6rem;
+    background: var(--app-canvas);
+    box-shadow: none;
+    --tw-ring-color: var(--app-line);
+    transition: background-color .15s ease, box-shadow .15s ease;
+}
+
+.fi-sc-form .fi-input-wrp:hover,
+.fi-modal .fi-input-wrp:hover {
+    --tw-ring-color: color-mix(in srgb, var(--app-accent) 25%, var(--app-line));
+}
+
+.fi-sc-form .fi-input-wrp:focus-within,
+.fi-modal .fi-input-wrp:focus-within {
+    background: var(--app-surface);
+    box-shadow: 0 0 0 4px rgba(var(--app-accent-rgb), .1);
+    --tw-ring-color: var(--app-accent);
+}
+
+.fi-sc-form .fi-input,
+.fi-sc-form .fi-select-input-btn,
+.fi-sc-form textarea {
+    font-size: var(--jj-fs-md);
+}
+
+.fi-input-wrp-prefix,
+.fi-input-wrp-suffix {
+    color: var(--app-muted);
+    font-size: var(--jj-fs-sm);
+}
+
+.fi-fo-field-wrp-helper-text,
+.fi-sc-text {
+    color: var(--app-muted);
+    font-size: .74rem;
+    line-height: 1.75;
+}
+
+.fi-toggle.fi-toggle-on {
+    background: var(--app-accent);
+}
+
+/* Toggle-button groups: a segmented control */
+.fi-fo-toggle-buttons-btn-ctn {
+    gap: .4rem;
+}
+
+.fi-fo-toggle-buttons label.fi-btn {
+    min-height: 2.4rem;
+    border-radius: var(--jj-r-sm);
+    font-size: var(--jj-fs-sm);
+}
+
+input:checked + label.fi-btn.fi-color-primary {
+    color: #fff;
+    background: var(--jj-grad);
+    box-shadow: var(--jj-glow);
+}
+
+input:not(:checked) + label.fi-btn {
+    color: #4b5675;
+    background: var(--app-canvas);
+    box-shadow: inset 0 0 0 1px var(--app-line);
+}
+
+input:not(:checked) + label.fi-btn:hover {
+    color: var(--app-accent-strong);
+    background: var(--app-accent-soft);
+}
+
+/* A create/edit page's own buttons (save, cancel): the last row of the form, sticky at the foot of
+   the screen while a long form scrolls under it, resting under the form once its end is reached.
+   Sticky on that row — its parent is the tall form; anything deeper is only as tall as the bar. */
+.fi-sc-form > .fi-sc:last-child:has(> .fi-grid-col > .fi-sc-component > .fi-sc-actions) {
+    position: sticky;
+    bottom: .9rem;
+    z-index: 10;
+}
+
+.fi-sc-form > .fi-sc:last-child > .fi-grid-col > .fi-sc-component > .fi-sc-actions {
+    padding: .75rem .9rem;
+    border: 1px solid var(--app-line);
+    border-radius: 1.1rem;
+    background: color-mix(in srgb, var(--app-surface) 92%, transparent);
+    backdrop-filter: blur(12px) saturate(140%);
+    box-shadow: 0 18px 40px -24px rgba(23, 33, 61, .45);
+}
+
+.fi-sc-form > .fi-sc:last-child > .fi-grid-col > .fi-sc-component > .fi-sc-actions .fi-ac {
+    gap: .6rem;
+}
+
+.fi-fieldset {
+    border: 1px dashed color-mix(in srgb, var(--app-accent) 25%, var(--app-line));
+    border-radius: var(--jj-r-md);
+}
+
+.fi-in-entry-label {
+    color: var(--app-muted);
+    font-size: .74rem;
+    font-weight: 700;
+}
+
+.fi-in-text-item {
+    color: var(--app-ink);
+    font-size: .86rem;
+    font-weight: 600;
+}
+
+/* A ledger table scrolls inside its own wrapper on a phone, never past the card; the wrapper is
+   focusable (tabindex) so a keyboard can scroll it too. */
+.app-ledger-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.app-ledger-scroll:focus-visible {
+    outline: 2px solid var(--app-accent);
+    outline-offset: 2px;
+    border-radius: .5rem;
+}
+
+/* Shared workspace cards (the profit-and-loss page) in the admin family */
+.app-kpi {
+    border-radius: 1.2rem;
+    container-type: inline-size;
+}
+
+.app-kpi__value {
+    font-size: clamp(1rem, 9cqi, 1.45rem);
+    font-weight: 900;
+    white-space: nowrap;
+}
+
+/* ══ 8 · dashboard ══════════════════════════════════════════════════════ */
+
+/* The dashboard has no title of its own: the hero is its header */
+.fi-page-dashboard .fi-header:empty,
+.fi-page-dashboard .fi-header:not(:has(*)) {
+    display: none;
+}
+
+/* 8.1 Hero */
+.jj-hero {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    gap: 1.4rem;
+    min-height: 15.5rem;
+    padding: clamp(1.4rem, 3vw, 2.4rem);
+    overflow: hidden;
+    color: #fff;
+    border-radius: 1.6rem;
+    background:
+        radial-gradient(28rem 16rem at 12% 110%, rgba(56, 189, 248, .35), transparent 70%),
+        radial-gradient(30rem 18rem at 92% -10%, rgba(236, 72, 153, .3), transparent 70%),
+        linear-gradient(135deg, #1b1650 0%, #2b1f7a 45%, #3b2aa8 100%);
+    box-shadow: 0 26px 60px -34px rgba(43, 31, 122, .8);
+}
+
+.jj-hero {
+    container-type: inline-size;
+}
+
+.jj-hero__art {
+    position: absolute;
+    inset: 0;
+    /* Under the wash (::before at -1): the picture is the bottom layer */
+    z-index: -2;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: left center;
+}
+
+.jj-hero:has(.jj-hero__art)::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(270deg, rgba(22, 16, 70, .82) 0%, rgba(22, 16, 70, .55) 38%, transparent 68%);
+}
+
+.jj-hero__stars {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    opacity: .55;
+    background-image:
+        radial-gradient(1.5px 1.5px at 12% 22%, #fff, transparent),
+        radial-gradient(1px 1px at 30% 70%, #fff, transparent),
+        radial-gradient(1.5px 1.5px at 48% 30%, #fff, transparent),
+        radial-gradient(1px 1px at 66% 62%, #fff, transparent),
+        radial-gradient(1.5px 1.5px at 82% 18%, #fff, transparent),
+        radial-gradient(1px 1px at 90% 80%, #fff, transparent);
+}
+
+.jj-hero__mascot {
+    position: absolute;
+    inset-inline-end: clamp(.5rem, 3vw, 2.5rem);
+    inset-block-end: 0;
+    z-index: -1;
+    width: clamp(9rem, 22vw, 15rem);
+    height: auto;
+}
+
+.jj-hero__date {
+    justify-self: end;
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .45rem .9rem;
+    border: 1px solid rgba(255, 255, 255, .25);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .1);
+    backdrop-filter: blur(8px);
+    font-size: .8rem;
+    font-weight: 600;
+}
+
+.jj-hero__copy {
+    max-width: 38rem;
+}
+
+.jj-hero__title {
+    font-size: clamp(1.35rem, 2.6vw, 2rem);
+    font-weight: 900;
+    line-height: 1.45;
+}
+
+.jj-hero__lead {
+    margin-top: .35rem;
+    color: rgba(255, 255, 255, .82);
+    font-size: .95rem;
+}
+
+.jj-hero__title,
+.jj-hero__lead,
+.jj-quick__item {
+    text-shadow: 0 2px 10px rgba(10, 6, 40, .55);
+}
+
+/* A narrower banner keeps the mascot on its far side: the copy and the tiles stay in the reading
+   60%, over the wash, and the tiles tighten so five still fit on one row. */
+@container (max-width: 66rem) {
+    .jj-hero .jj-hero__art {
+        object-position: 0% center;
+    }
+
+    .jj-hero .jj-hero__copy,
+    .jj-hero .jj-quick {
+        max-width: 58%;
+    }
+
+    .jj-hero .jj-quick {
+        gap: .4rem;
+    }
+
+    .jj-hero .jj-quick__item {
+        min-width: 4.1rem;
+        font-size: .72rem;
+    }
+
+    .jj-hero .jj-quick__icon {
+        width: 3rem;
+        height: 3rem;
+    }
+}
+
+@container (max-width: 40rem) {
+    .jj-hero .jj-hero__copy,
+    .jj-hero .jj-quick {
+        max-width: none;
+    }
+}
+
+@media (max-width: 90rem) {
+    .jj-hero:has(.jj-hero__art)::before {
+        background: linear-gradient(270deg, rgba(22, 16, 70, .86) 0%, rgba(22, 16, 70, .7) 55%, rgba(22, 16, 70, .35) 100%);
+    }
+}
+
+/* What waits for a person: glass chips under the welcome, each a way to it */
+.jj-hero__alerts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-top: .9rem;
+}
+
+.jj-hero__alert {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    padding: .4rem .8rem .4rem .9rem;
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, .22);
+    border-radius: 999px;
+    background: rgba(var(--jj-tone-rgb), .38);
+    backdrop-filter: blur(8px);
+    font-size: var(--jj-fs-sm);
+    font-weight: 600;
+    text-shadow: none;
+    transition: background-color .15s ease, transform .15s ease;
+}
+
+.jj-hero__alert:hover {
+    background: rgba(var(--jj-tone-rgb), .6);
+    transform: translateY(-1px);
+}
+
+.jj-hero__alert svg {
+    width: 1rem;
+    height: 1rem;
+}
+
+.jj-hero__alert strong {
+    font-weight: 900;
+}
+
+.jj-hero__ok {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    margin-top: .9rem;
+    color: rgba(255, 255, 255, .85);
+    font-size: var(--jj-fs-sm);
+}
+
+.jj-hero__ok svg {
+    width: 1.05rem;
+    height: 1.05rem;
+    color: #4ade80;
+}
+
+/* Quick actions: coloured gradient tiles */
+.jj-quick {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem;
+}
+
+.jj-quick__item {
+    display: grid;
+    justify-items: center;
+    gap: .45rem;
+    min-width: 5.5rem;
+    color: #fff;
+    font-size: .8rem;
+    font-weight: 700;
+}
+
+.jj-quick__icon {
+    display: grid;
+    width: 3.6rem;
+    height: 3.6rem;
+    place-items: center;
+    border: 1px solid rgba(255, 255, 255, .28);
+    border-radius: 1.15rem;
+    background: var(--jj-q, var(--jj-grad));
+    box-shadow: 0 12px 24px -12px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .35);
+    transition: transform .2s ease, filter .2s ease;
+}
+
+.jj-quick__item:nth-child(1) { --jj-q: linear-gradient(145deg, #a78bfa, #7060f7); }
+.jj-quick__item:nth-child(2) { --jj-q: linear-gradient(145deg, #4ade80, #16a34a); }
+.jj-quick__item:nth-child(3) { --jj-q: linear-gradient(145deg, #60a5fa, #2563eb); }
+.jj-quick__item:nth-child(4) { --jj-q: linear-gradient(145deg, #c084fc, #9333ea); }
+.jj-quick__item:nth-child(5) { --jj-q: linear-gradient(145deg, #fbbf24, #ea580c); }
+
+.jj-quick__icon {
+    position: relative;
+}
+
+.jj-quick__icon svg {
+    width: 1.5rem;
+    height: 1.5rem;
+}
+
+/* A tile's waiting count, as on a phone's app icon */
+.jj-quick__count {
+    position: absolute;
+    top: -.4rem;
+    right: -.4rem;
+    display: grid;
+    min-width: 1.35rem;
+    height: 1.35rem;
+    place-items: center;
+    padding-inline: .3rem;
+    color: #fff;
+    border: 2px solid #2b1f7a;
+    border-radius: 999px;
+    background: #e11d48;
+    font-size: .66rem;
+    font-weight: 900;
+    line-height: 1;
+    text-shadow: none;
+    box-sizing: content-box;
+}
+
+.jj-quick__item:hover .jj-quick__icon,
+.jj-quick__item:focus-visible .jj-quick__icon {
+    transform: translateY(-3px);
+    filter: brightness(1.08);
+}
+
+.jj-quick__item:focus-visible {
+    outline: none;
+}
+
+.jj-quick__item:focus-visible .jj-quick__icon {
+    outline: 2px solid #fff;
+    outline-offset: 3px;
+}
+
+/* 8.2 KPI cards */
+.jj-kpis {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr));
+}
+
+.jj-kpi {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+        "label icon"
+        "value icon"
+        "foot foot";
+    column-gap: .9rem;
+    row-gap: .15rem;
+    padding: 1.15rem 1.2rem 1rem;
+    border: 1px solid var(--app-line);
+    border-radius: var(--app-radius);
+    background: var(--app-surface);
+    box-shadow: var(--app-shadow);
+    transition: transform .2s ease, box-shadow .2s ease;
+}
+
+.jj-kpi:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--jj-shadow-lift);
+}
+
+.jj-kpi__icon {
+    grid-area: icon;
+    align-self: start;
+    display: grid;
+    width: 3.1rem;
+    height: 3.1rem;
+    place-items: center;
+    color: var(--jj-tone);
+    border-radius: var(--jj-r-md);
+    background: var(--jj-tone-bg);
+}
+
+.jj-kpi__icon svg {
+    width: 1.5rem;
+    height: 1.5rem;
+}
+
+.jj-kpi__label {
+    grid-area: label;
+    overflow: hidden;
+    color: var(--app-muted);
+    font-size: .8rem;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.jj-kpi__value {
+    grid-area: value;
+    color: var(--app-ink);
+    font-size: clamp(1.2rem, 1.7vw, 1.5rem);
+    font-weight: 900;
+    letter-spacing: -.02em;
+    line-height: 1.35;
+    white-space: nowrap;
+}
+
+.jj-kpi__value small {
+    color: var(--app-muted);
+    font-size: var(--jj-fs-xs);
+    font-weight: 600;
+}
+
+.jj-kpi__foot {
+    grid-area: foot;
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: .6rem;
+    min-height: 2rem;
+    margin-top: .7rem;
+}
+
+.jj-kpi__note {
+    display: grid;
+    min-width: 0;
+    gap: .1rem;
+    color: var(--app-muted);
+    font-size: var(--jj-fs-xs);
+    line-height: 1.5;
+}
+
+.jj-kpi__note > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.jj-spark {
+    width: min(7.5rem, 55%);
+    height: 2.1rem;
+    flex: 0 1 auto;
+    overflow: visible;
+}
+
+/* The change never shrinks: the sparkline gives way first */
+.jj-kpi__note {
+    flex: 1 1 auto;
+}
+
+.jj-kpi__note .jj-delta {
+    white-space: nowrap;
+}
+
+.jj-kpi__foot .jj-spark {
+    flex: 0 0 min(6.5rem, 42%);
+    width: min(6.5rem, 42%);
+}
+
+/* 8.3 Charts drawn by Filament, in a card frame (RevenueChartWidget) */
+.jj-chart .fi-section-header {
+    flex-wrap: wrap;
+    gap: .75rem;
+}
+
+/* 8.4 «سلامت مالی» — four tiles */
+.jj-fin {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: .85rem;
+}
+
+.jj-fin__tile {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-areas:
+        "icon label"
+        "value value"
+        "hint hint";
+    align-items: center;
+    gap: .55rem .7rem;
+    padding: 1rem;
+    border-radius: 1.1rem;
+    background: linear-gradient(160deg, var(--jj-tone-bg), transparent 85%);
+    box-shadow: inset 0 0 0 1px var(--app-line);
+}
+
+.jj-fin__icon {
+    grid-area: icon;
+    display: grid;
+    width: 2.6rem;
+    height: 2.6rem;
+    place-items: center;
+    color: var(--jj-tone);
+    border-radius: .85rem;
+    background: var(--jj-tone-bg);
+}
+
+.jj-fin__icon svg {
+    width: 1.35rem;
+    height: 1.35rem;
+}
+
+.jj-fin__label {
+    grid-area: label;
+    color: var(--app-muted);
+    font-size: .8rem;
+    font-weight: 700;
+}
+
+.jj-fin__value {
+    grid-area: value;
+    overflow: hidden;
+    color: var(--app-ink);
+    font-size: var(--jj-fs-xl);
+    font-weight: 900;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.jj-fin__hint {
+    grid-area: hint;
+    color: var(--app-muted);
+    font-size: var(--jj-fs-xs);
+    line-height: 1.6;
+}
+
+.jj-fin__hint.is-up { color: #15803d; }
+.jj-fin__hint.is-down { color: #e11d48; }
+
+/* 8.5 «سفارش‌های روزانه» — totals, then a column per day */
+.jj-week__sum {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .75rem;
+    margin-bottom: 1.1rem;
+}
+
+.jj-week__fig {
+    padding: .8rem 1rem;
+    border-radius: var(--jj-r-md);
+    background: linear-gradient(160deg, var(--jj-tone-bg), transparent 90%);
+    box-shadow: inset 0 0 0 1px var(--app-line);
+}
+
+.jj-week__fig dt {
+    color: var(--app-muted);
+    font-size: .74rem;
+    font-weight: 700;
+}
+
+.jj-week__fig dd {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .35rem;
+    margin-top: .2rem;
+    color: var(--app-muted);
+    font-size: .76rem;
+}
+
+.jj-week__fig dd strong {
+    color: var(--app-ink);
+    font-size: 1.25rem;
+    font-weight: 900;
+}
+
+.jj-week {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: .6rem;
+    align-items: end;
+}
+
+.jj-week__day {
+    display: grid;
+    justify-items: center;
+    gap: .35rem;
+    text-align: center;
+}
+
+.jj-week__value {
+    color: var(--app-ink);
+    font-size: .8rem;
+    font-weight: 800;
+}
+
+.jj-week__day.is-zero .jj-week__value {
+    color: var(--app-muted);
+    font-weight: 600;
+}
+
+.jj-week__track {
+    display: flex;
+    align-items: flex-end;
+    width: 100%;
+    max-width: 3rem;
+    height: 9.5rem;
+    padding: .25rem;
+    border-radius: .95rem;
+    background: rgba(var(--app-accent-rgb), .06);
+}
+
+.jj-week__bar {
+    width: 100%;
+    min-height: .45rem;
+    border-radius: .7rem;
+    background: linear-gradient(180deg, #b3a9ff, #8f80ff);
+    transition: height .4s ease;
+}
+
+.jj-week__day.is-today .jj-week__bar {
+    background: linear-gradient(180deg, #8f7dff, #5a49ec);
+    box-shadow: 0 10px 18px -10px rgba(var(--app-accent-rgb), .9);
+}
+
+.jj-week__day.is-zero .jj-week__bar {
+    background: rgba(var(--app-accent-rgb), .18);
+}
+
+.jj-week__label {
+    color: var(--app-ink);
+    font-size: .74rem;
+    font-weight: 700;
+}
+
+.jj-week__day.is-today .jj-week__label {
+    color: var(--app-accent-strong);
+}
+
+.jj-week__date {
+    color: var(--app-muted);
+    font-size: .66rem;
+}
+
+/* 8.6 «فروش بر اساس پروتکل» — a stacked bar, then a ranked row per protocol */
+.jj-proto__lead {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: .5rem;
+    margin-bottom: .7rem;
+    color: var(--app-muted);
+    font-size: var(--jj-fs-sm);
+}
+
+.jj-proto__total strong {
+    color: var(--app-ink);
+    font-size: 1.6rem;
+    font-weight: 900;
+}
+
+.jj-proto__top b {
+    color: var(--app-accent-strong);
+    font-weight: 800;
+}
+
+.jj-proto__stack {
+    display: flex;
+    gap: 3px;
+    height: .8rem;
+    margin-bottom: 1rem;
+    overflow: hidden;
+    border-radius: 999px;
+}
+
+.jj-proto__stack span {
+    flex-basis: 0;
+    min-width: .4rem;
+}
+
+.jj-proto {
+    display: grid;
+    gap: .55rem;
+}
+
+.jj-proto__row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+        "chip name n pct"
+        "chip bar bar bar";
+    align-items: center;
+    gap: .3rem .7rem;
+    padding: .65rem .75rem;
+    border-radius: var(--jj-r-md);
+    background: var(--app-canvas);
+}
+
+.jj-proto__chip {
+    grid-area: chip;
+    display: grid;
+    width: 2.4rem;
+    height: 2.4rem;
+    place-items: center;
+    color: #fff;
+    border-radius: .8rem;
+    background: var(--proto);
+    box-shadow: 0 8px 16px -10px var(--proto);
+    font-size: .95rem;
+    font-weight: 900;
+}
+
+.jj-proto__name {
+    grid-area: name;
+    justify-self: start;
+    color: var(--app-ink);
+    font-size: .84rem;
+    font-weight: 800;
+}
+
+.jj-proto__n {
+    grid-area: n;
+    color: var(--app-muted);
+    font-size: var(--jj-fs-xs);
+}
+
+.jj-proto__pct {
+    grid-area: pct;
+    min-width: 2.6rem;
+    color: var(--app-ink);
+    font-size: .85rem;
+    font-weight: 900;
+    text-align: end;
+}
+
+.jj-proto__bar {
+    grid-area: bar;
+    height: .4rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgba(120, 131, 156, .14);
+}
+
+.jj-proto__bar i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--proto);
+}
+
+/* The shop dashboard's hero sits in the page header slot: full width, and a long shop name keeps
+   to two lines (the whole name is its title). */
+.jj-store-hero {
+    display: block;
+    width: 100%;
+}
+
+.jj-hero__title {
+    display: -webkit-box;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+/* The dashboard's range filter: a slim card, not a full section */
+.fi-page-dashboard .fi-sc-form .fi-section,
+.fi-page-dashboard > .fi-page-main .fi-sc .fi-section:has(select) {
+    box-shadow: none;
+}
+
+/* 8.7 Filament's own stats widgets (the shop dashboard's KPIs, receipts, services, conversion):
+   drawn as the dashboard's KPI cards — icon tile at the far edge, label, big figure, the change
+   under it, the sparkline along the foot. */
+.fi-wi-stats-overview-stats-ctn {
+    gap: .9rem;
+}
+
+.fi-wi-stats-overview-stat {
+    position: relative;
+    min-height: 0;
+    padding: 1.05rem 1.15rem .95rem;
+    overflow: hidden;
+    border: 1px solid var(--app-line);
+    border-radius: var(--app-radius);
+    background: var(--app-surface);
+    box-shadow: var(--app-shadow);
+    transition: transform .2s ease, box-shadow .2s ease;
+    --tw-ring-color: transparent;
+}
+
+.fi-wi-stats-overview-stat::before {
+    display: none;
+}
+
+.fi-wi-stats-overview-stat:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--jj-shadow-lift);
+}
+
+.fi-wi-stats-overview-stat-content {
+    gap: .2rem;
+}
+
+.fi-wi-stats-overview-stat-label-ctn {
+    justify-content: space-between;
+    gap: .6rem;
+}
+
+.fi-wi-stats-overview-stat-label-ctn > .fi-icon {
+    order: 2;
+    box-sizing: content-box;
+    width: 1.3rem;
+    height: 1.3rem;
+    padding: .6rem;
+    color: var(--app-accent);
+    border-radius: .9rem;
+    background: var(--app-accent-soft);
+}
+
+.fi-wi-stats-overview-stat-label {
+    color: var(--app-muted);
+    font-size: var(--jj-fs-sm);
+    font-weight: 700;
+}
+
+.fi-wi-stats-overview-stat-value {
+    margin-top: -.35rem;
+    color: var(--app-ink);
+    font-size: clamp(1.25rem, 1.6vw, 1.55rem);
+    font-weight: 900;
+    letter-spacing: -.02em;
+}
+
+.fi-wi-stats-overview-stat-description {
+    font-size: var(--jj-fs-xs);
+    font-weight: 600;
+}
+
+.fi-wi-stats-overview-stat-chart {
+    opacity: .9;
+}
+
+/* The sparkline: its own band at the card's foot — space reserved for it, inset from the border,
+   faint — instead of Filament's line pinned over the bottom edge and the change text. Only a card
+   that has one gets the band; the row still lines up, as grid cells stretch to the tallest. (The stats sit in the
+   widget's section grid: .fi-section-content > .fi-grid-col > .fi-sc-component > stat.) */
+.fi-wi-stats-overview-stat:has(.fi-wi-stats-overview-stat-chart) {
+    padding-bottom: 3.5rem;
+}
+
+.fi-wi-stats-overview-stat .fi-wi-stats-overview-stat-chart {
+    inset-inline: 1.15rem;
+    bottom: .9rem;
+    height: 2rem;
+    overflow: hidden;
+    border-radius: .6rem;
+    opacity: .85;
+}
+
+.fi-wi-stats-overview-stat .fi-wi-stats-overview-stat-chart > canvas {
+    height: 2rem;
+}
+
+/* Each card its own tone, in turn, as the admin dashboard's KPI cards */
+.fi-wi-stats-overview .fi-section-content > .fi-grid-col:nth-child(5n+1) .fi-wi-stats-overview-stat-label-ctn > .fi-icon { color: #5a49ec; background: rgba(112, 96, 247, .12); }
+.fi-wi-stats-overview .fi-section-content > .fi-grid-col:nth-child(5n+2) .fi-wi-stats-overview-stat-label-ctn > .fi-icon { color: #0369a1; background: rgba(56, 189, 248, .14); }
+.fi-wi-stats-overview .fi-section-content > .fi-grid-col:nth-child(5n+3) .fi-wi-stats-overview-stat-label-ctn > .fi-icon { color: #be185d; background: rgba(236, 72, 153, .13); }
+.fi-wi-stats-overview .fi-section-content > .fi-grid-col:nth-child(5n+4) .fi-wi-stats-overview-stat-label-ctn > .fi-icon { color: #92400e; background: rgba(245, 158, 11, .15); }
+.fi-wi-stats-overview .fi-section-content > .fi-grid-col:nth-child(5n+5) .fi-wi-stats-overview-stat-label-ctn > .fi-icon { color: #166534; background: rgba(34, 197, 94, .13); }
+
+.dark .fi-wi-stats-overview .fi-section-content > .fi-grid-col .fi-wi-stats-overview-stat-label-ctn > .fi-icon {
+    filter: brightness(1.6) saturate(1.1);
+}
+
+/* Two cards side by side are one height: a table or chart widget fills its grid cell, so a row
+   of breakdowns does not end in a ragged edge. */
+.fi-wi-widget:has(.fi-ta-ctn),
+.fi-wi-widget:has(.fi-wi-chart) {
+    display: flex;
+    flex-direction: column;
+}
+
+.fi-wi-widget:has(.fi-ta-ctn) > *,
+.fi-wi-widget:has(.fi-wi-chart) > * {
+    flex: 1;
+}
+
+.fi-wi-widget .fi-ta,
+.fi-wi-widget .fi-ta-ctn,
+.fi-wi-widget .fi-wi-chart {
+    height: 100%;
+}
+
+/* A table widget's head (the shop dashboard's breakdowns): one tile beside two lines — the title,
+   and under it the total and range on ONE line that never wraps — then clear room before the
+   violet band. The tile moves from the heading to the head itself so it spans both lines instead
+   of sitting beside the title with the second line hanging under it. */
+.fi-wi-table .fi-ta-header {
+    flex-wrap: nowrap;
+    padding-bottom: 1rem;
+    /* Filament rules the head off from the table; here the band itself is the divider, and a line
+       right above it made the band look jammed into the head. */
+    border-bottom: 0;
+}
+
+.fi-wi-table .fi-ta-content-ctn {
+    padding-top: .1rem;
+}
+
+/* A label column that gets the room: the share bar is a glance, not a gauge. */
+.fi-wi-table .fi-ta-cell {
+    word-break: normal;
+    overflow-wrap: normal;
+}
+
+.fi-wi-table .fi-ta-header > div:first-child {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    grid-template-columns: 2.4rem minmax(0, 1fr);
+    column-gap: .7rem;
+    row-gap: .15rem;
+    align-items: center;
+}
+
+.fi-wi-table .fi-ta-header > div:first-child::before {
+    content: "";
+    grid-row: 1 / span 2;
+    width: 2.4rem;
+    height: 2.4rem;
+    border-radius: .75rem;
+    background:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01'/%3E%3C/svg%3E") center / 1.15rem no-repeat,
+        var(--jj-grad);
+    box-shadow: var(--jj-glow);
+}
+
+.fi-wi-table .fi-ta-header-heading {
+    display: block;
+    overflow: hidden;
+    line-height: 1.5;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.fi-wi-table .fi-ta-header-heading::before {
+    content: none;
+}
+
+.fi-wi-table .fi-ta-header-description {
+    grid-column: 2;
+    margin: 0;
+    overflow: hidden;
+    color: var(--app-muted);
+    font-size: .74rem;
+    line-height: 1.5;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+@media (max-width: 640px) {
+    .fi-wi-table .fi-ta-header-description {
+        white-space: normal;
+    }
+}
+
+.fi-wi-table .fi-ta-header-description .jj-nowrap {
+    white-space: nowrap;
+}
+
+.fi-wi-table .fi-ta-header-description b {
+    color: var(--app-ink);
+    font-weight: 800;
+}
+
+/* A group title sits close to its cards */
+.fi-section.fi-section-not-contained {
+    gap: .25rem;
+}
+
+/* The widget's own heading, as a card head */
+.fi-wi-stats-overview-header-heading,
+.fi-wi-chart .fi-section-header-heading,
+.fi-wi-table .fi-ta-header-heading {
+    color: var(--app-ink);
+    font-size: 1rem;
+    font-weight: 900;
+}
+
+.fi-wi-stats-overview-header-description {
+    color: var(--app-muted);
+    font-size: .76rem;
+}
+
+/* A section Filament marks «not contained» (a stats widget's frame, a form's loose group) is not a
+   card: the cards are inside it. Without this the KPI cards sat in a card of their own. */
+.fi-section.fi-section-not-contained {
+    overflow: visible;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.fi-section.fi-section-not-contained > .fi-section-header {
+    padding: 0 .15rem .75rem;
+    border: 0;
+    background: transparent;
+}
+
+.fi-section.fi-section-not-contained > .fi-section-content-ctn > .fi-section-content {
+    padding: 0;
+}
+
+/* The dashboard's range filter: one slim row (label, then the select), not a full-width card */
+.jj-dashboard-page .fi-page-content > .fi-sc > .fi-grid-col:first-child .fi-section:has(.fi-fo-select-native) {
+    overflow: visible;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.jj-dashboard-page .fi-page-content > .fi-sc > .fi-grid-col:first-child .fi-section:has(.fi-fo-select-native) > .fi-section-content-ctn > .fi-section-content {
+    padding: 0;
+}
+
+.jj-dashboard-page .fi-page-content > .fi-sc > .fi-grid-col:first-child .fi-section:has(.fi-fo-select-native) .fi-fo-field {
+    max-width: 22rem;
+}
+
+.jj-dashboard-page .fi-page-content > .fi-sc > .fi-grid-col:first-child .fi-section:has(.fi-fo-select-native) .fi-input-wrp {
+    background: var(--app-surface);
+    box-shadow: var(--app-shadow);
+    --tw-ring-color: var(--app-line);
+}
+
+/* 8.8 A widget still loading: a soft shimmering card, not a blank white box */
+.fi-loading-section {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid var(--app-line);
+    border-radius: var(--app-radius);
+    background: var(--app-surface);
+    box-shadow: var(--app-shadow);
+}
+
+.fi-loading-section::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 20%, rgba(var(--app-accent-rgb), .07) 45%, transparent 70%);
+    background-size: 200% 100%;
+    animation: jj-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes jj-shimmer {
+    from { background-position: 150% 0; }
+    to { background-position: -50% 0; }
+}
+
+/* A long shop name on the brand plate: one line, cut with an ellipsis (the full name is the page's
+   own title). */
+.jj-brand__copy {
+    min-width: 0;
+}
+
+.jj-brand__copy strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ══ 9 · sign-in ════════════════════════════════════════════════════════ */
+
+/* The card: the picture bleeds to its top edge (the card pads 3rem, 1.5rem on a phone), fading
+   into the surface where the brand and the title begin. */
+.fi-simple-main {
+    overflow: hidden;
+    border-radius: 1.6rem;
+}
+
+.jj-login-art {
+    position: relative;
+    margin: -3rem -1.5rem 1.25rem;
+    aspect-ratio: 16 / 8;
+    overflow: hidden;
+}
+
+@media (min-width: 40rem) {
+    .jj-login-art {
+        margin-inline: -3rem;
+    }
+}
+
+.jj-login-art img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 42%;
+}
+
+.jj-login-art::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(0deg, var(--app-surface) 0%, transparent 38%);
+}
+
+/* The brand plate sits over the picture's fading edge */
+.fi-simple-page .fi-simple-header {
+    position: relative;
+    z-index: 1;
+    margin-top: -2.75rem;
+}
+
+.fi-simple-header-heading {
+    font-size: 1.35rem;
+    font-weight: 900;
+}
+
+/* ══ 10 · dark ══════════════════════════════════════════════════════════ */
+
+.dark .fi-sidebar {
+    background: #111830;
+}
+
+.dark .jj-brand {
+    background: linear-gradient(135deg, rgba(112, 96, 247, .22), rgba(112, 96, 247, .06));
+    box-shadow: inset 0 0 0 1px rgba(167, 157, 255, .16);
+}
+
+.dark .jj-brand__mark img {
+    background: #1b2340;
+}
+
+.dark .fi-sidebar-item-icon {
+    background: rgba(var(--tile-rgb), .18);
+}
+
+.dark .fi-sidebar-item-btn:hover {
+    color: #fff;
+}
+
+.dark .jj-topbar__search .fi-input-wrp {
+    border-color: var(--app-line);
+}
+
+.dark .jj-icon-btn {
+    color: #c3cadc;
+}
+
+.dark .jj-icon-btn:hover {
+    background: rgba(255, 255, 255, .06);
+}
+
+.dark .jj-topbar__sep {
+    background: var(--app-line);
+}
+
+.dark .jj-admin-chip__avatar {
+    border-color: var(--app-surface);
+}
+
+.dark .jj-card__link {
+    color: #c4bcff;
+}
+
+.dark .jj-tone-primary { --jj-tone: #a79dff; }
+.dark .jj-tone-sky { --jj-tone: #7dd3fc; }
+.dark .jj-tone-green { --jj-tone: #4ade80; }
+.dark .jj-tone-amber { --jj-tone: #fbbf24; }
+.dark .jj-tone-rose { --jj-tone: #fb7185; }
+.dark .jj-tone-pink { --jj-tone: #f472b6; }
+.dark .jj-tone-gray { --jj-tone: #a3b0c4; }
+
+.dark .jj-delta.is-up,
+.dark .jj-fin__hint.is-up { color: #4ade80; }
+.dark .jj-delta.is-down,
+.dark .jj-fin__hint.is-down { color: #fb7185; }
+
+.dark .jj-rank.is-1 { background: rgba(251, 191, 36, .16); color: #fbbf24; }
+.dark .jj-rank.is-2 { background: rgba(129, 140, 248, .16); color: #a5b4fc; }
+.dark .jj-rank.is-3 { background: rgba(251, 113, 133, .16); color: #fda4af; }
+
+.dark .fi-ta-header-ctn {
+    background:
+        radial-gradient(28rem 7rem at 100% 0%, rgba(var(--app-accent-rgb), .12), transparent 70%),
+        radial-gradient(22rem 6rem at 0% 0%, rgba(56, 189, 248, .08), transparent 70%);
+}
+
+.dark .fi-ta-row:nth-child(even) {
+    background: rgba(255, 255, 255, .02);
+}
+
+.dark .fi-ta-header-toolbar .fi-icon-btn {
+    color: #c3cadc;
+}
+
+.dark .fi-section-header {
+    background: linear-gradient(90deg, transparent, rgba(var(--app-accent-rgb), .1));
+}
+
+.dark input:not(:checked) + label.fi-btn {
+    color: #c3cadc;
+    background: rgba(255, 255, 255, .04);
+}
+
+.dark .jj-proto__row,
+.dark .jj-week__track {
+    background: rgba(255, 255, 255, .03);
+}
+
+/* ══ 11 · responsive ════════════════════════════════════════════════════ */
+
+@media (max-width: 63.99rem) {
+    .jj-icon-btn.jj-topbar__menu {
+        display: grid;
+        border-color: var(--app-line);
+        background: var(--app-surface);
+    }
+}
+
+@media (max-width: 47.99rem) {
+    .jj-topbar {
+        gap: .5rem;
+        padding: .75rem 1rem .5rem;
+    }
+
+    .jj-topbar__search {
+        flex: 1 1 auto;
+    }
+
+    .jj-topbar__sep,
+    .jj-topbar__tools a.jj-icon-btn,
+    .jj-admin-chip__copy,
+    .jj-admin-chip__chev {
+        display: none;
+    }
+
+    .jj-topbar__tools .jj-icon-btn,
+    .jj-admin-chip__avatar {
+        width: 2.4rem;
+        height: 2.4rem;
+    }
+
+    .jj-admin-chip {
+        padding-inline: 0;
+    }
+
+    .jj-page-head {
+        min-height: 0;
+        padding: 1.1rem;
+    }
+
+    .jj-page-head__icon {
+        width: 2.75rem;
+        height: 2.75rem;
+    }
+
+    .jj-page-head__actions {
+        width: 100%;
+    }
+
+    .jj-page-head__actions .fi-btn {
+        flex: 1;
+    }
+
+    .jj-page-kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: .6rem;
+    }
+
+    .jj-page-kpi {
+        padding: .8rem .9rem;
+    }
+
+    .jj-page-kpi__value {
+        font-size: var(--jj-fs-xl);
+    }
+
+    .jj-hero {
+        min-height: 0;
+    }
+
+    .jj-hero:has(.jj-hero__art)::before {
+        background: linear-gradient(180deg, rgba(22, 16, 70, .35) 0%, rgba(22, 16, 70, .8) 55%, rgba(22, 16, 70, .9) 100%);
+    }
+
+    .jj-hero__art {
+        object-position: 12% center;
+    }
+
+    .jj-hero__title {
+        font-size: 1.25rem;
+    }
+
+    .jj-hero__lead {
+        font-size: .82rem;
+    }
+
+    .jj-hero__mascot {
+        opacity: .35;
+    }
+
+    .jj-quick__item {
+        min-width: 4.4rem;
+    }
+
+    .jj-quick__icon {
+        width: 3rem;
+        height: 3rem;
+    }
+
+    .jj-kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: .75rem;
+    }
+
+    .jj-kpi {
+        column-gap: .6rem;
+        padding: .9rem;
+    }
+
+    .jj-kpi__icon {
+        width: 2.5rem;
+        height: 2.5rem;
+        border-radius: .8rem;
+    }
+
+    .jj-kpi__icon svg {
+        width: 1.2rem;
+        height: 1.2rem;
+    }
+
+    .jj-kpi__label,
+    .jj-page-kpi__label {
+        overflow: visible;
+        text-overflow: clip;
+        white-space: normal;
+        line-height: 1.45;
+    }
+
+    .jj-spark {
+        width: 4.5rem;
+    }
+
+    .fi-ta-content-ctn {
+        padding-inline: .5rem;
+    }
+
+    .fi-ta-header-toolbar {
+        padding: .75rem;
+    }
+
+    .fi-ta-search-field .fi-input-wrp {
+        min-width: 0;
+    }
+}
+
+@media (max-width: 40rem) {
+    .jj-week__sum {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .jj-week {
+        gap: .3rem;
+    }
+
+    .jj-week__track {
+        height: 7rem;
+    }
+
+    .jj-week__label {
+        font-size: .64rem;
+    }
+}
+
+@media (max-width: 30rem) {
+    .jj-fin {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* ══ 12 · motion ════════════════════════════════════════════════════════ */
+
+@media (prefers-reduced-motion: reduce) {
+    .jj-kpi,
+    .jj-page-kpi,
+    .jj-quick__icon,
+    .jj-side-card__cta,
+    .jj-week__bar,
+    .fi-ta-row,
+    .fi-wi-stats-overview-stat {
+        transition: none;
+    }
+
+    .fi-loading-section::after {
+        animation: none;
+    }
+}
+
+/* ══ accessibility pass (scripts/ui-audit · axe) ═════════════════════════ */
+
+/* Filament's own greys for placeholders and input labels, and the statement's «unset» line, read
+   too light on white: they take the muted token. */
+.fi-ta-placeholder,
+.fi-input-wrp-label,
+.app-stmt__unset {
+    color: var(--app-muted);
+    opacity: 1;
+}
+
+/* A chosen toggle button in a signal colour: white on the deep shade (Filament's dark-green-on-mint
+   was 4.4:1). */
+input:checked + label.fi-btn.fi-color-success { color: #fff; background: #15803d; }
+input:checked + label.fi-btn.fi-color-danger { color: #fff; background: #be123c; }
+input:checked + label.fi-btn.fi-color-warning { color: #fff; background: #b45309; }
+input:checked + label.fi-btn.fi-color-info { color: #fff; background: #0369a1; }
+input:checked + label.fi-btn.fi-color-gray { color: #fff; background: #475569; }
+
+input:checked + label.fi-btn[class*="fi-color-"] .fi-icon {
+    color: #fff;
+}
+
+/* A status tab's count: a neutral pill (white on Filament's amber was 3.2:1); on the chosen tab it
+   turns white with the brand's ink. */
+.fi-resource-list-records-page .fi-tabs-item .fi-badge {
+    color: var(--app-ink);
+    background: rgba(23, 33, 61, .07);
+}
+
+.dark .fi-resource-list-records-page .fi-tabs-item .fi-badge {
+    color: var(--app-ink);
+    background: rgba(255, 255, 255, .1);
+}
+
+/* Filament's solid amber badges (white on #d97706 = 3.2:1) take the deeper amber */
+.fi-badge.fi-color-warning.fi-bg-color-600,
+.fi-badge.fi-color-warning[class*="fi-bg-color-6"] {
+    background-color: #b45309;
+}

@@ -1,0 +1,58 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+.env.bak-*
+/auth.json
+install-credentials.txt
+
+# Runtime data, logs and backups
+*.log
+/storage/*.key
+/storage/pail
+/storage/app/*
+!/storage/app/.gitignore
+!/storage/app/private
+!/storage/app/public
+/storage/logs/*
+!/storage/logs/.gitignore
+/storage/framework/cache/data/*
+/storage/framework/sessions/*
+/storage/framework/views/*
+/backups
+*.sql
+*.sql.gz
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+/v2ray_bot
+
+# Dependencies and build output
+/vendor
+/node_modules
+/public/build
+/public/fonts-manifest.dev.json
+/public/hot
+/public/storage
+bootstrap/cache/*.php
+!bootstrap/cache/.gitignore
+
+# Tests and tooling caches
+.phpunit.result.cache
+/.phpunit.cache
+.phpactor.json
+_ide_helper.php
+__pycache__/
+*.pyc
+
+# Editors, OS, local tooling
+.DS_Store
+Thumbs.db
+/.idea
+/.vscode
+/.cursor/
+/.zed
+/.nova
+/.codex
+Homestead.json
+Homestead.yaml

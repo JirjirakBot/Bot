@@ -1,0 +1,288 @@
+/* Jirjirak mini app v2 — the page frames between the components.
+ *
+ * Components (miniapp-components.css) are generated from design and never edited by hand. What is
+ * here is the handful of plain frames every screen is built from; each value is the one those frames
+ * carry in the design file (measured across all the screens), named
+ * by role instead of by a generated class:
+ *
+ *   .jk-page     the screen: header + body on top, tab bar / sticky actions at the bottom
+ *   .jk-body     «Stack» 4 20 20 20, gap 12 (.jk-gap-14 on the home-like pages)
+ *   .jk-actions  «StickyActions»: divider + 12 20 20 20, gap 10 — the custom sticky CTA (not
+ *                Telegram's MainButton: a deliberate design choice)
+ *   .jk-sheet    «Sheet»: surface, 28 28 0 0, 20, gap 12
+ *   .jk-list     «ListGroup»: surface, line, radius-lg, 4 16
+ *   .jk-card     «Card»: surface, line, radius-lg, 16, gap 16 (gap modifiers below)
+ */
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; background: var(--jk-canvas); }
+body {
+  margin: 0; background: var(--jk-canvas); color: var(--jk-ink); font: var(--jk-text-text);
+  -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none;
+}
+button, input, textarea, select { font: inherit; color: inherit; }
+button { border: 0; background: none; padding: 0; margin: 0; cursor: pointer; text-align: inherit; }
+input, textarea { border: 0; outline: 0; background: none; padding: 0; margin: 0; width: 100%; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--jk-primary); outline-offset: 2px; border-radius: var(--jk-radius-sm); }
+.jk-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ── page ─────────────────────────────────────────────────────────── */
+#app { max-width: var(--jk-layout-max-width); margin: 0 auto; }
+.jk-page {
+  min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; justify-content: space-between;
+  background: var(--jk-canvas); animation: jk-enter var(--jk-dur-toast) ease-out;
+}
+.jk-top { display: flex; flex-direction: column; align-items: stretch; }
+.jk-top > .c-AppHeader { padding-top: calc(16px + env(safe-area-inset-top)); }
+.jk-body { display: flex; flex-direction: column; align-items: stretch; gap: 12px; padding: 4px 20px 20px; }
+.jk-body.jk-gap-14 { gap: 14px; }
+.jk-body.jk-gap-16 { gap: 16px; }
+.jk-body > * { min-width: 0; }
+.jk-center { text-align: center; }
+@keyframes jk-enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* The tab bar and the sticky actions stay on screen while the body scrolls. */
+.jk-page > .c-TabBar, .jk-actions { position: sticky; bottom: 0; z-index: 10; }
+.jk-page > .c-TabBar { padding-bottom: calc(16px + env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--jk-canvas) 55%, transparent); }
+.jk-actions { display: flex; flex-direction: column; align-items: stretch; background: var(--jk-surface); }
+.jk-actions-in { display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding: 12px 20px calc(20px + env(safe-area-inset-bottom)); }
+.jk-page > .c-StickyBar { position: sticky; bottom: 0; z-index: 10; padding-bottom: env(safe-area-inset-bottom); }
+
+/* ── frames ───────────────────────────────────────────────────────── */
+.jk-card { display: flex; flex-direction: column; align-items: stretch; gap: 16px; padding: 16px;
+  background: var(--jk-surface); border: 1px solid var(--jk-line); border-radius: var(--jk-radius-lg); }
+.jk-card.jk-g8 { gap: 8px; } .jk-card.jk-g10 { gap: 10px; } .jk-card.jk-g12 { gap: 12px; }
+.jk-card.jk-canvas { background: var(--jk-canvas); border-color: transparent; }
+.jk-card.jk-raised { border-radius: var(--jk-radius-xl); box-shadow: var(--jk-shadow-card); }
+.jk-list { display: flex; flex-direction: column; align-items: stretch; padding: 4px 16px;
+  background: var(--jk-surface); border: 1px solid var(--jk-line); border-radius: var(--jk-radius-lg); }
+.jk-row { display: flex; align-items: center; gap: 8px; }
+.jk-row.jk-g10 { gap: 10px; } .jk-row.jk-g12 { gap: 12px; } .jk-row.jk-top-align { align-items: flex-start; }
+.jk-row > .jk-grow { flex: 1 1 0; min-width: 0; }
+.jk-col { display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-width: 0; }
+.jk-art { display: flex; flex-direction: column; align-items: center; }
+.jk-art.jk-pad { padding: 8px 0; }
+.jk-label { font: var(--jk-text-label); color: var(--jk-ink); }
+.jk-micro { font: var(--jk-text-micro); color: var(--jk-muted); }
+.jk-title { font: var(--jk-text-title); color: var(--jk-ink); }
+.jk-muted { color: var(--jk-muted); }
+.jk-ltr { direction: ltr; unicode-bidi: isolate; }
+/* Text the flows draw themselves never runs off its box: long words (a wallet address, a link, a Latin
+   service name) break anywhere rather than spill (the «مرزی» rules, checked by edge_check.mjs). */
+.jk-label, .jk-sub, .jk-micro, .jk-title, .jk-muted, .jk-ltr, .jk-col > span, .jk-card > span { overflow-wrap: anywhere; min-width: 0; }
+/* A component placed in an equal-width split shares the width instead of keeping its design size. */
+.jk-split > [class*="c-"], .jk-grid2 > [class*="c-"], .jk-grid3 > [class*="c-"] { width: auto; min-width: 0; }
+
+/* Chip and filter rows scroll sideways rather than wrap or overflow (360px rule from the edge flow). */
+.jk-chips, .jk-filters { display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none;
+  margin: 0 -20px; padding: 0 20px; }
+.jk-filters { gap: 8px; }
+.jk-chips::-webkit-scrollbar, .jk-filters::-webkit-scrollbar { display: none; }
+.jk-chips > *, .jk-filters > * { flex: none; }
+.jk-hscroll { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+  margin: 0 -20px; padding: 0 20px; }
+.jk-hscroll::-webkit-scrollbar { display: none; }
+.jk-hscroll > * { flex: none; scroll-snap-align: center; }
+.jk-hscroll.jk-full > * { width: 100%; }
+
+/* Equal columns (two buttons, the action circles). */
+.jk-split { display: flex; gap: 8px; align-items: stretch; }
+.jk-split > * { flex: 1 1 0; min-width: 0; }
+.jk-around { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+
+/* Two equal columns with design's 12px gutter (the store grid, stat pairs); three for stat triples. */
+.jk-grid2, .jk-grid3 { display: grid; gap: 12px; }
+.jk-grid2 { grid-template-columns: 1fr 1fr; }
+.jk-grid3 { grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.jk-grid2 > *, .jk-grid3 > * { min-width: 0; }
+/* «Segmented»: equal segments in a disabled-tinted track (padding 4, gap 4, radius md). */
+.jk-segmented { display: flex; gap: 4px; padding: 4px; background: var(--jk-disabled); border-radius: var(--jk-radius-md); }
+.jk-segmented > * { flex: 1 1 0; min-width: 0; }
+.jk-card.jk-g16 { gap: 16px; }
+/* Icons outside components. */
+.jk-ic-sm { width: var(--jk-icon-sm); height: var(--jk-icon-sm); }
+.jk-ic-md { width: var(--jk-icon-md); height: var(--jk-icon-md); }
+.jk-ic-lg { width: var(--jk-icon-lg); height: var(--jk-icon-lg); }
+.jk-ic-sm *, .jk-ic-md *, .jk-ic-lg * { vector-effect: non-scaling-stroke; }
+
+/* A photo shown for review (a receipt): design's 350×260 frame, the picture contained inside it. */
+.jk-photo { height: 260px; display: flex; align-items: center; justify-content: center; overflow: hidden;
+  background: var(--jk-disabled); border-radius: var(--jk-radius-xl); }
+.jk-photo img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+/* Pushes an item to the far end of its column (the other side's chat bubble). */
+.jk-end { margin-inline-start: auto; }
+/* A box that only groups for repainting and takes no part in the layout. */
+.jk-contents { display: contents; }
+/* Secondary text at body size (14/22, muted). .jk-muted only changes the colour. */
+.jk-sub { font: var(--jk-text-text); color: var(--jk-muted); }
+
+/* ── loading ──────────────────────────────────────────────────────── */
+.jk-skel { background: var(--jk-disabled); border-radius: var(--jk-radius-lg); animation: jk-pulse 1.4s ease-in-out infinite; }
+.jk-skel.r-sm { border-radius: var(--jk-radius-sm); } .jk-skel.r-md { border-radius: var(--jk-radius-md); }
+.jk-skel.r-xl { border-radius: var(--jk-radius-xl); } .jk-skel.r-full { border-radius: var(--jk-radius-full); }
+@keyframes jk-pulse { 50% { opacity: .55; } }
+
+/* ── sheet ────────────────────────────────────────────────────────── */
+.jk-ov { position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-end; justify-content: center;
+  background: var(--jk-overlay); opacity: 0; pointer-events: none; transition: opacity var(--jk-dur-sheet); }
+.jk-ov.open { opacity: 1; pointer-events: auto; }
+.jk-sheet { width: 100%; max-width: var(--jk-layout-max-width); max-height: 92vh; max-height: 92dvh; overflow-y: auto;
+  display: flex; flex-direction: column; align-items: stretch; gap: 12px;
+  padding: 20px 20px calc(20px + env(safe-area-inset-bottom));
+  background: var(--jk-surface); border-radius: 28px 28px 0 0;
+  transform: translateY(100%); transition: transform var(--jk-dur-sheet) var(--jk-ease-sheet); }
+.jk-ov.open .jk-sheet { transform: none; }
+
+/* ── toast ────────────────────────────────────────────────────────── */
+/* design «پیام کوتاه»: just above the tab bar (92px) with 8px between, inset 20px. */
+.jk-toast { position: fixed; inset-inline: 20px; bottom: calc(100px + env(safe-area-inset-bottom)); z-index: 60;
+  max-width: 390px; margin: 0 auto; opacity: 0; transform: translateY(12px); pointer-events: none;
+  transition: opacity var(--jk-dur-toast), transform var(--jk-dur-toast); }
+.jk-toast.show { opacity: 1; transform: none; }
+
+/* ── interaction ──────────────────────────────────────────────────── */
+[data-go], [data-act] { cursor: pointer; -webkit-user-select: none; user-select: none; }
+[data-go]:active, [data-act]:active { opacity: .82; }
+.c-Button[aria-busy="true"] { pointer-events: none; }
+.jk-input { font: var(--jk-text-input); color: var(--jk-ink); border: 0; outline: 0; background: none; padding: 0; margin: 0; width: 100%; min-width: 0; }
+textarea.jk-input { resize: none; }
+.jk-store-field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.jk-store-field .jk-input { min-width: 0; min-height: 48px; padding: 12px 16px; border: 1px solid var(--jk-line); border-radius: 16px; background: var(--jk-surface); font-size: 16px; line-height: 1.5; text-align: start; }
+.jk-store-field textarea.jk-input { display: block; min-height: 100px; resize: vertical; }
+.jk-store-field .jk-input:focus { border-color: var(--jk-primary); }
+.jk-store-field .jk-input[aria-invalid="true"] { border-color: var(--jk-red); }
+.jk-store-error { color: var(--jk-red); }
+.jk-store-answer { white-space: pre-wrap; overflow-wrap: anywhere; }
+.jk-staff-reaction { border: 1px solid var(--jk-line); border-radius: 12px; min-width: 44px; min-height: 44px; font-size: 22px; }
+.jk-staff-reaction[aria-pressed="true"] { border-color: var(--jk-primary); background: var(--jk-lavender); }
+.jk-input::placeholder { color: var(--jk-icon); }
+
+/* The usage ring of ServicePass / ServiceCard: drawn from data, sized by the slot design left for it. */
+.jk-ring { width: 84px; height: 84px; display: block; }
+.jk-ring circle { fill: none; stroke-width: 10; }
+.jk-ring .bg { stroke: rgba(255, 255, 255, .22); }
+.jk-ring .fg { stroke: #9EE0BF; stroke-linecap: round; transition: stroke-dashoffset .6s var(--jk-ease-sheet); }
+
+@media (prefers-reduced-motion: reduce) {
+  .jk-page, .jk-skel { animation: none; }
+}
+
+/* ── «مرزی»: what the design frames size for one short value, made to hold a long one ──────────────── */
+/* A key/value row: the label gives way (it is cut with an ellipsis) before the value is squeezed to nothing. */
+.c-KeyValueRow > :first-child { flex: 0 1 auto; min-width: 0; }
+.c-KeyValueRow > :last-child { flex: 1 1 auto; min-width: min-content; overflow-wrap: break-word; }
+/* The step counter and the leaderboard rank are drawn in boxes one digit wide. */
+.c-Stepper > span, .c-LeaderRow > :first-child { width: auto; min-width: 5px; }
+.c-Stepper > span { min-width: 12px; }
+/* A wallet address, a link or a code has no space to break at. */
+.c-CopyCard span, .c-BankCardInfo span, .c-LinkBox span { overflow-wrap: anywhere; min-width: 0; }
+
+/* ── The digital store: «ویترین شب» + «سفارش‌ساز» (design row storehub) ─────────────────────────── */
+/* The night canvas: the store opens on the brand gradient; what to do next floats over its edge. */
+.jk-night { display: flex; flex-direction: column; gap: 16px; padding: calc(16px + env(safe-area-inset-top)) 20px 64px; background: var(--jk-gradient-brand); color: var(--jk-on-primary); }
+.jk-night.jk-night-sm { padding-bottom: 60px; }
+.jk-night-head { display: flex; align-items: center; gap: 10px; }
+.jk-night-head .jk-col { flex: 1 1 auto; min-width: 0; }
+.jk-night-head .t { font: var(--jk-text-heading); color: var(--jk-on-primary); }
+.jk-night-head .s { font: var(--jk-text-micro); color: var(--jk-on-brand-muted); }
+.jk-night-back { width: 44px; height: 44px; border-radius: var(--jk-radius-md); background: var(--jk-primary-soft); color: var(--jk-on-primary); display: flex; align-items: center; justify-content: center; flex: none; }
+.jk-night h1 { margin: 0; font: var(--jk-text-display); color: var(--jk-on-primary); }
+.jk-night-search { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 14px; border-radius: var(--jk-radius-md); background: var(--jk-primary-soft); color: var(--jk-on-brand-muted); }
+.jk-night-search:focus-within { box-shadow: inset 0 0 0 1.5px var(--jk-on-primary); color: var(--jk-on-primary); }
+.jk-night-search input, .jk-night-search .jk-input { flex: 1 1 auto; min-width: 0; border: 0; outline: 0; background: transparent; font: var(--jk-text-input); color: var(--jk-on-primary); }
+.jk-night-search input::placeholder { color: var(--jk-on-brand-muted); }
+.jk-night-search .jk-ic { width: 20px; height: 20px; flex: none; }
+.jk-float { position: relative; z-index: 1; margin-top: -44px; padding: 0 20px; display: flex; flex-direction: column; gap: 10px; }
+.jk-store-rest { display: flex; flex-direction: column; gap: 12px; padding: 4px 20px 20px; }
+
+/* «امروز چی لازم داری؟» */
+.jk-intents { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.jk-intent { min-height: 112px; padding: 14px; border-radius: var(--jk-radius-xl); display: flex; flex-direction: column; justify-content: space-between; gap: 10px; box-shadow: var(--jk-shadow-card); cursor: pointer; min-width: 0; }
+.jk-intent .ic { width: 44px; height: 44px; border-radius: 50%; background: var(--jk-surface); display: flex; align-items: center; justify-content: center; color: var(--jk-primary); }
+.jk-intent .ic .jk-ic { width: 24px; height: 24px; }
+/* A brand's logo (ProductFamily glyph) in place of the icon: an emoji, sized like the icon it replaces. */
+.jk-intent .ic .jk-glyph { font-size: 24px; line-height: 1; }
+.jk-intent .t { font: var(--jk-text-label); color: var(--jk-ink); overflow-wrap: anywhere; }
+.jk-intent .s { font: var(--jk-text-micro); color: var(--jk-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jk-tone-lavender { background: var(--jk-lavender); } .jk-tone-mint { background: var(--jk-mint); } .jk-tone-peach { background: var(--jk-peach); }
+.jk-tone-cream { background: var(--jk-cream); } .jk-tone-sky { background: var(--jk-sky); } .jk-tone-canvas { background: var(--jk-disabled); }
+.jk-tone-mint .ic, .jk-tone-mint.ic { color: var(--jk-green); } .jk-tone-cream .ic, .jk-tone-cream.ic { color: var(--jk-amber); } .jk-tone-canvas .ic { color: var(--jk-muted); }
+
+/* A product as a floating row: tinted picture, name and promise, price. */
+.jk-fcard { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: var(--jk-radius-xl); background: var(--jk-surface); cursor: pointer; min-width: 0; }
+.jk-float .jk-fcard { box-shadow: var(--jk-shadow-card); }
+.jk-store-rest .jk-fcard { border: 1px solid var(--jk-line); }
+.jk-fcard .pic { width: 52px; height: 52px; border-radius: var(--jk-radius-lg); display: flex; align-items: center; justify-content: center; flex: none; color: var(--jk-primary); }
+.jk-fcard .pic .jk-ic { width: 24px; height: 24px; }
+.jk-fcard .jk-col { flex: 1 1 auto; min-width: 0; }
+.jk-fcard .n { font: var(--jk-text-label); color: var(--jk-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jk-fcard .m { font: var(--jk-text-micro); color: var(--jk-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jk-fcard .p { font: var(--jk-text-label); color: var(--jk-primary); flex: none; }
+.jk-fcard[aria-disabled="true"] .p { color: var(--jk-muted); }
+
+/* Buy again */
+.jk-again { display: flex; align-items: center; gap: 10px; }
+.jk-pill { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; border-radius: var(--jk-radius-full); background: var(--jk-lavender); color: var(--jk-primary); font: var(--jk-text-label); flex: none; cursor: pointer; }
+.jk-pill .jk-ic { width: 16px; height: 16px; }
+
+/* The home teaser of a shop with a store */
+.jk-teaser { display: flex; align-items: center; gap: 12px; padding: 16px 18px; border-radius: var(--jk-radius-xl); background: var(--jk-gradient-brand); box-shadow: var(--jk-shadow-card); cursor: pointer; }
+.jk-teaser .jk-col { flex: 1 1 auto; min-width: 0; }
+.jk-teaser .k { font: var(--jk-text-micro); color: var(--jk-on-brand-muted); }
+.jk-teaser .t { font: var(--jk-text-heading); color: var(--jk-on-primary); }
+.jk-teaser .c { width: 40px; height: 40px; border-radius: 50%; background: var(--jk-primary-soft); color: var(--jk-on-primary); display: flex; align-items: center; justify-content: center; }
+.jk-teaser .c .jk-ic { width: 20px; height: 20px; }
+
+/* A builder: steps, choices, the quality comparison, bundles, the ticket */
+.jk-steps { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.jk-steps .st { display: inline-flex; align-items: center; gap: 6px; font: var(--jk-text-micro); color: var(--jk-muted); }
+.jk-steps .st i { width: 22px; height: 22px; border-radius: 50%; background: var(--jk-disabled); display: inline-flex; align-items: center; justify-content: center; font-style: normal; }
+.jk-steps .st.now { color: var(--jk-ink); } .jk-steps .st.now i { background: var(--jk-lavender); color: var(--jk-primary); box-shadow: inset 0 0 0 1.5px var(--jk-primary); }
+.jk-steps .st.done { color: var(--jk-ink); } .jk-steps .st.done i { background: var(--jk-primary); color: var(--jk-on-primary); }
+.jk-opt { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: var(--jk-radius-lg); background: var(--jk-surface); border: 1px solid var(--jk-line); cursor: pointer; min-width: 0; }
+.jk-opt.on { background: var(--jk-lavender); border: 1.5px solid var(--jk-primary); }
+.jk-opt[aria-disabled="true"] { opacity: .55; }
+.jk-opt .jk-col { flex: 1 1 auto; min-width: 0; }
+.jk-opt .t { font: var(--jk-text-label); color: var(--jk-ink); } .jk-opt .s { font: var(--jk-text-micro); color: var(--jk-muted); }
+.jk-opt .v { font: var(--jk-text-label); color: var(--jk-ink); flex: none; } .jk-opt.on .v { color: var(--jk-primary); }
+.jk-opt .c-Radio { flex: none; }
+.jk-quality { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: var(--jk-radius-lg); background: var(--jk-surface); border: 1px solid var(--jk-line); cursor: pointer; }
+.jk-quality.on { background: var(--jk-lavender); border: 1.5px solid var(--jk-primary); }
+.jk-quality .head { display: flex; align-items: center; gap: 10px; } .jk-quality .head .t { flex: 1 1 auto; min-width: 0; font: var(--jk-text-label); color: var(--jk-ink); }
+.jk-metrics { display: flex; align-items: stretch; }
+.jk-metrics > div { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: 0; min-width: 0; }
+.jk-metrics > div + div { border-inline-start: 1px solid var(--jk-line); }
+.jk-metrics b { font: var(--jk-text-label); color: var(--jk-ink); } .jk-metrics span { font: var(--jk-text-micro); color: var(--jk-muted); }
+.jk-bundles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.jk-bundle { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 8px; border-radius: var(--jk-radius-lg); background: var(--jk-surface); border: 1px solid var(--jk-line); cursor: pointer; min-width: 0; }
+.jk-bundle.on { background: var(--jk-lavender); border: 1.5px solid var(--jk-primary); }
+.jk-bundle b { font: var(--jk-text-title); color: var(--jk-ink); } .jk-bundle.on b { color: var(--jk-primary); }
+.jk-bundle span { font: var(--jk-text-micro); color: var(--jk-muted); text-align: center; }
+.jk-ticket { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 16px 20px; border-radius: var(--jk-radius-xl); background: var(--jk-surface); border: 1px solid var(--jk-line); box-shadow: var(--jk-shadow-card); }
+.jk-ticket .hd { display: flex; align-items: center; gap: 6px; font: var(--jk-text-label); color: var(--jk-primary); } .jk-ticket .hd .jk-ic { width: 18px; height: 18px; }
+.jk-ticket .row { display: flex; gap: 8px; align-items: baseline; } .jk-ticket .row .k { flex: 1 1 auto; font: var(--jk-text-text); color: var(--jk-muted); }
+.jk-ticket .row .v { font: var(--jk-text-label); color: var(--jk-ink); text-align: end; min-width: 0; overflow-wrap: anywhere; }
+.jk-ticket .perf { border-top: 2px dashed var(--jk-line); margin: 2px 0; }
+.jk-ticket .sum { display: flex; align-items: center; gap: 8px; } .jk-ticket .sum .k { flex: 1 1 auto; font: var(--jk-text-heading); color: var(--jk-ink); }
+.jk-ticket .sum .v { font: var(--jk-text-title); color: var(--jk-primary); }
+.jk-ticket .note { font: var(--jk-text-micro); color: var(--jk-muted); }
+.jk-mine { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border-radius: var(--jk-radius-full); background: var(--jk-lavender); color: var(--jk-primary); font: var(--jk-text-label); cursor: pointer; align-self: flex-start; }
+.jk-mine .jk-ic { width: 18px; height: 18px; }
+.jk-q-title { font: var(--jk-text-title); color: var(--jk-ink); margin: 0; }
+
+/* Delivered secrets: every value copies on its own */
+.jk-cred { display: flex; align-items: center; gap: 12px; }
+.jk-cred .jk-col { flex: 1 1 auto; min-width: 0; }
+.jk-cred .k { font: var(--jk-text-micro); color: var(--jk-muted); } .jk-cred .v { font: var(--jk-text-label); color: var(--jk-ink); overflow-wrap: anywhere; direction: ltr; text-align: end; }
+.jk-cred .cp { width: 40px; height: 40px; border-radius: var(--jk-radius-md); background: var(--jk-lavender); color: var(--jk-primary); display: flex; align-items: center; justify-content: center; flex: none; cursor: pointer; }
+.jk-cred .cp .jk-ic { width: 18px; height: 18px; }
+.jk-bar { height: 6px; border-radius: var(--jk-radius-full); background: var(--jk-disabled); overflow: hidden; }
+.jk-bar > i { display: block; height: 100%; background: var(--jk-primary); border-radius: inherit; }
+.jk-card.jk-again { flex-direction: row; align-items: center; gap: 10px; }
+.jk-again .pic { width: 40px; height: 40px; border-radius: var(--jk-radius-sm); display: flex; align-items: center; justify-content: center; color: var(--jk-primary); flex: none; }
+.jk-again .pic .jk-ic { width: 22px; height: 22px; }
+.jk-quality .c-Radio { flex: none; }
+.jk-radio { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--jk-line); background: var(--jk-surface); flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; }
+.jk-radio.on { border: 0; background: var(--jk-primary); color: var(--jk-on-primary); }
+.jk-radio .jk-ic { width: 14px; height: 14px; }

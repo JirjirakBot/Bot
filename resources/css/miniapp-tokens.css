@@ -1,0 +1,139 @@
+/* Bloom v2 design tokens — generated from the design variables. Do not edit by hand. */
+
+:root {
+  color-scheme: light;
+  /* colour */
+  --jk-canvas: #f8f9fd;
+  --jk-surface: #ffffff;
+  --jk-disabled: #edf0f6;
+  --jk-overlay: rgba(38, 50, 71, 0.30);
+  --jk-primary: #6554d8;
+  --jk-pressed: #4c3cb5;
+  --jk-primary-deep: #4335a7;
+  --jk-primary-soft: #7262e1;
+  --jk-ink: #263247;
+  --jk-muted: #526278;
+  --jk-on-primary: #ffffff;
+  --jk-on-brand-muted: #efecfe;
+  --jk-on-brand: #ffffff;
+  --jk-icon: #66758a;
+  --jk-line: #e6e9f2;
+  --jk-lavender: #f0ebfc;
+  --jk-mint: #e8f6ef;
+  --jk-cream: #fff7dd;
+  --jk-peach: #fff0e5;
+  --jk-rose: #fdedf0;
+  --jk-sky: #eaf2ff;
+  --jk-green: #167c63;
+  --jk-green-strong: #0d654f;
+  --jk-amber: #95651d;
+  --jk-red: #bd3e56;
+  --jk-shadow-card-color: rgba(38, 46, 77, 0.05);
+  --jk-shadow-float-color: rgba(38, 46, 77, 0.25);
+  --jk-gradient-brand: linear-gradient(180deg, #6453d5 0%, #4335a7 100%);
+  --jk-shadow-card: 0 5px 16px var(--jk-shadow-card-color);
+  --jk-shadow-float: 0 14px 34px var(--jk-shadow-float-color);
+
+  /* size */
+  --jk-control-xs: 44px;
+  --jk-control-sm: 44px;
+  --jk-control-md: 48px;
+  --jk-control-lg: 52px;
+  --jk-icon-sm: 18px;
+  --jk-icon-md: 22px;
+  --jk-icon-lg: 28px;
+  --jk-icon-xl: 32px;
+  --jk-layout-gutter: 20px;
+  --jk-layout-nav-height: 82px;
+  --jk-layout-header-height: 88px;
+  --jk-layout-artboard: 390px;
+  --jk-layout-max-width: 430px;
+  --jk-radius-sm: 12px;
+  --jk-radius-md: 16px;
+  --jk-radius-lg: 20px;
+  --jk-radius-xl: 24px;
+  --jk-radius-sheet: 28px;
+  --jk-radius-full: 999px;
+  --jk-space-0: 0px;
+  --jk-space-2: 2px;
+  --jk-space-4: 4px;
+  --jk-space-6: 6px;
+  --jk-space-8: 8px;
+  --jk-space-10: 10px;
+  --jk-space-12: 12px;
+  --jk-space-16: 16px;
+  --jk-space-20: 20px;
+  --jk-space-24: 24px;
+  --jk-stroke-hairline: 1px;
+  --jk-stroke-icon: 1.75;
+
+  /* type */
+  --jk-font: 'Vazirmatn', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --jk-text-display: 800 28px/40px var(--jk-font);
+  --jk-text-title: 700 22px/32px var(--jk-font);
+  --jk-text-heading: 700 17px/26px var(--jk-font);
+  --jk-text-body: 400 14px/23px var(--jk-font);
+  --jk-text-text: 400 14px/22px var(--jk-font);
+  --jk-text-label: 600 14px/22px var(--jk-font);
+  --jk-text-micro: 500 12px/18px var(--jk-font);
+  --jk-text-input: 400 16px/26px var(--jk-font);
+  --jk-text-counter: 600 10px/17px var(--jk-font);
+  --jk-text-amount: 800 40px/60px var(--jk-font);
+
+  /* motion */
+  --jk-dur-press: 120ms;
+  --jk-dur-toast: 200ms;
+  --jk-dur-sheet: 280ms;
+  --jk-ease-sheet: cubic-bezier(.16, .84, .3, 1);
+  --jk-ease-spin: cubic-bezier(.12, .62, .1, 1);
+  --jk-art-opacity: 1;
+}
+
+/* Dark theme: set data-theme="dark" on <html> from Telegram's colorScheme. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --jk-canvas: #12141c;
+  --jk-surface: #1c1f2b;
+  --jk-disabled: #272b3a;
+  --jk-overlay: rgba(5, 6, 10, 0.60);
+  --jk-primary: #988cf1;
+  --jk-pressed: #8376e6;
+  --jk-primary-deep: #231b5e;
+  --jk-primary-soft: #4b40a8;
+  --jk-ink: #d9dce3;
+  --jk-muted: #a3abbd;
+  --jk-on-primary: #17133a;
+  --jk-on-brand-muted: #c7c0f2;
+  --jk-on-brand: #f4f2ff;
+  --jk-icon: #8d96aa;
+  --jk-line: #2c3142;
+  --jk-lavender: #2b2947;
+  --jk-mint: #1e342d;
+  --jk-cream: #3a3220;
+  --jk-peach: #3a2c22;
+  --jk-rose: #3d252c;
+  --jk-sky: #283245;
+  --jk-green: #5dd6ac;
+  --jk-green-strong: #8be6c6;
+  --jk-amber: #f0c36b;
+  --jk-red: #f2889b;
+  --jk-shadow-card-color: rgba(0, 0, 0, 0.30);
+  --jk-shadow-float-color: rgba(0, 0, 0, 0.50);
+  --jk-gradient-brand: linear-gradient(180deg, #3a2e94 0%, #231b5e 100%);
+  --jk-art-opacity: .86;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --jk-dur-press: 1ms; --jk-dur-toast: 1ms; --jk-dur-sheet: 1ms; }
+}
+
+.t-display { font: var(--jk-text-display); }
+.t-title { font: var(--jk-text-title); }
+.t-heading { font: var(--jk-text-heading); }
+.t-body { font: var(--jk-text-body); }
+.t-text { font: var(--jk-text-text); }
+.t-label { font: var(--jk-text-label); }
+.t-micro { font: var(--jk-text-micro); }
+.t-input { font: var(--jk-text-input); }
+.t-counter { font: var(--jk-text-counter); }
+.t-amount { font: var(--jk-text-amount); }

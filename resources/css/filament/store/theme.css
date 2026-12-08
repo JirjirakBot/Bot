@@ -1,0 +1,12 @@
+/*
+ * The shop console's theme: the same design system as the Super Admin (shared/jirjirak.css) — one
+ * look for both consoles, the brand violet included. What differs is drawn by the store's own views
+ * (its brand, header, sidebar foot and dashboard), not by rules here.
+ */
+@import '../../../../vendor/filament/filament/resources/css/theme.css';
+@import '../shared/panel.css';
+@import '../shared/jirjirak.css';
+
+@source '../../../../app/Filament/Store/**/*';
+@source '../../../../app/Support/**/*';
+@source '../../../../resources/views/filament/**/*';

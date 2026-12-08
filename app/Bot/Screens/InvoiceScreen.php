@@ -1,0 +1,348 @@
+<?php
+
+namespace App\Bot\Screens;
+
+use App\Bot\Kernel\BotContext;
+use App\Bot\Kernel\BotScreen;
+use App\Models\Account;
+use App\Models\BotUser;
+use App\Models\Location;
+use App\Models\Order;
+use App\Models\Plan;
+use App\Models\Tenant;
+use App\Services\PricingService;
+use App\Support\BuyGate;
+use App\Support\FixedTerms;
+use App\Support\InvoiceView;
+use App\Support\NextPlanRenewal;
+use App\Support\OfferCode;
+use App\Support\OnboardingGate;
+use App\Support\PanelBacked;
+use App\Support\PaymentKeyboard;
+use App\Support\PlanLabel;
+use App\Support\ServiceView;
+use App\Support\Ui;
+use Illuminate\Support\Collection;
+use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
+use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
+
+/**
+ * The screen where a customer decides to part with money.
+ *
+ * An invoice and the rails it can be paid on, reached from a fresh purchase, a renewal, or a top-up.
+ * It gets the same care as every other screen — a title, a rule, an emoji per field so the eye finds
+ * the amount — rather than the bare `label: value` list it used to be, because this is the one screen
+ * where confusion costs a sale.
+ *
+ * ── The back button remembers where the invoice came from ───────────────────────────────────
+ *
+ * Wallet confirmation and discount entry are separate screens, so «back» from either has to return to
+ * the invoice's real parent rather than the main menu. PaymentKeyboard stores that parent on the
+ * order, which is why a customer who opens a discount box and changes their mind lands back on their
+ * invoice instead of at the top of the shop.
+ */
+class InvoiceScreen extends BotScreen
+{
+    /**
+     * The renewal a customer taps on their own service.
+     *
+     * A renewal runs the PLAN the service was sold on — that is where the days, the volume and the
+     * price come from. Most services have one. A whole class of them does not, and on a shop that
+     * has just moved in, that class is most of the shop: everything «انتقال از ربات قبلی» imported
+     * and every config a customer adopted with «افزودن سرویس قبلی» arrived with no plan behind it,
+     * because neither the other bot's export nor a panel probe says which of THIS shop's plans the
+     * thing was sold on. There was nothing to guess from and nothing was guessed.
+     *
+     * All of them answered «پلن این سرویس یافت نشد» and stopped there — a live, paid-for service the
+     * customer could see, could not renew, and had no way forward from; the seller's own migration
+     * turning every renewal in their shop into a support ticket. So a service with no plan is asked
+     * WHICH plan to renew on, out of the plans this shop sells on that service's own server, and the
+     * answer sticks to the service the first time a renewal actually completes.
+     */
+    public function renew(BotContext $context, int $accountId): void
+    {
+        $account = $this->renewable($context, $accountId);
+        if (! $account) {
+            return;
+        }
+
+        $plan = $account->order?->plan;
+        if (! $plan) {
+            $this->askRenewPlan($context, $account);
+
+            return;
+        }
+
+        // The location the service was SOLD on, which is what its price was built from — so a
+        // renewal quotes off the same one, location surcharge included.
+        $this->renewInvoice($context, $account, $plan, Location::find($account->order?->meta['location_id'] ?? 0));
+    }
+
+    /** Step 2 for a service that has no plan: renew it on the one the customer just picked. */
+    public function renewOn(BotContext $context, int $accountId, int $planId): void
+    {
+        $account = $this->renewable($context, $accountId);
+        if (! $account) {
+            return;
+        }
+
+        // Re-resolved from the SAME query the buttons were built from, never a bare Plan::find():
+        // callback data lives in a message on the customer's phone for as long as the chat does, so
+        // a plan since switched off, hidden, or unhooked from this server must not still be sellable
+        // through the button that is sitting there.
+        $plan = $this->renewPlans($context, $account)->firstWhere('id', $planId);
+        if (! $plan) {
+            $context->bot->answerCallbackQuery(text: 'این پلن برای این سرویس در دسترس نیست.', show_alert: true);
+
+            return;
+        }
+
+        $this->renewInvoice($context, $account, $plan, $this->renewLocation($account, $plan));
+    }
+
+    /**
+     * Which plan should this plan-less service be renewed on — the shop's own plans on its server.
+     *
+     * Restricted to that one panel on purpose: a renewal extends the account that is already there,
+     * so a plan sold only on another server would take the money and describe a service this one
+     * cannot become. The price on each row is the price the renewal will actually be invoiced at,
+     * not the plan's list price, because the whole screen exists to be tapped once.
+     */
+    private function askRenewPlan(BotContext $context, Account $account): void
+    {
+        $plans = $this->renewPlans($context, $account);
+
+        if ($plans->isEmpty()) {
+            $context->bot->answerCallbackQuery(
+                text: 'برای این سرویس فعلاً پلن قابل تمدیدی روی همین سرور تعریف نشده است. لطفاً با پشتیبانی در تماس باشید.',
+                show_alert: true,
+            );
+
+            return;
+        }
+
+        $user = $context->user();
+        $reseller = $user->activeReseller();
+        $pricing = app(PricingService::class);
+
+        $kb = InlineKeyboardMarkup::make();
+        foreach ($plans as $plan) {
+            $amount = (int) $pricing->quote($plan, $this->renewLocation($account, $plan), $reseller, $user)['amount'];
+            $kb->addRow(InlineKeyboardButton::make(
+                PlanLabel::button($plan, $amount),
+                callback_data: "svcrenewp:{$account->id}:{$plan->id}",
+            ));
+        }
+        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "svc:{$account->id}"));
+
+        $context->bot->editMessageText(
+            text: '🔄 تمدید سرویس '.Ui::accountName($account)."\n"
+                .Ui::RULE."\n"
+                ."این سرویس پیش از این و بیرون از ربات ساخته شده، پس پلنی به آن وصل نیست.\n"
+                .'یک بار انتخاب کنید با کدام پلن تمدید شود — از تمدید بعدی به بعد همین پلن به‌کار می‌رود:',
+            reply_markup: $kb,
+        );
+        $context->bot->answerCallbackQuery();
+    }
+
+    /**
+     * The plans this shop currently sells on one service's server.
+     *
+     * @return Collection<int, Plan>
+     */
+    private function renewPlans(BotContext $context, Account $account): Collection
+    {
+        return $this->renewPlansFor($context->tenant, $context->user(), $account);
+    }
+
+    /**
+     * renewPlans() without a Telegram update — the mini app's «which plan» list for a plan-less
+     * service asks the very query the bot's buttons were built from.
+     *
+     * @return Collection<int, Plan>
+     */
+    public function renewPlansFor(Tenant $tenant, BotUser $user, Account $account): Collection
+    {
+        [, $visibilities] = app(BuyScreen::class)->scopeFor($tenant, $user);
+
+        return OfferCode::source($tenant)->plans()
+            ->where('is_active', true)
+            ->whereIn('visibility', $visibilities)
+            // A metered plan has no renewal to sell: its cap is the wallet, and its time is bought
+            // with «زمان اضافه». Offering one here would invoice a fixed price for neither.
+            ->where('billing', '!=', 'metered')
+            ->whereHas('locations', fn ($l) => $l->where('sale_enabled', true)->where('panel_id', $account->panel_id))
+            ->orderBy('sort_order')->orderBy('id')->get();
+    }
+
+    /**
+     * Which location prices a renewal on a plan the customer picked.
+     *
+     * The service's own inbound when the chosen plan is sold there, so the surcharge the customer
+     * has been paying carries over; otherwise the plan's own location on that server. Never a
+     * location the plan is not sold on — a migrated service names an inbound the newly-chosen plan
+     * may have nothing to do with, and quoting off that one would bill another product's surcharge.
+     */
+    public function renewLocation(Account $account, Plan $plan): ?Location
+    {
+        $known = (int) ($account->order?->meta['location_id'] ?? 0) ?: (int) ($account->location_id ?? 0);
+
+        $mine = $known > 0
+            ? $plan->locations()->where('locations.id', $known)->where('locations.panel_id', $account->panel_id)->first()
+            : null;
+
+        return $mine ?: $plan->locations()
+            ->where('sale_enabled', true)->where('panel_id', $account->panel_id)
+            ->orderBy('locations.sort_order')->orderBy('locations.id')->first();
+    }
+
+    /**
+     * Why this service may not be renewed right now, or null — the guards that need no Telegram.
+     *
+     * The second half of renewable(), carried out of it so the mini app's renewal invoice asks the
+     * same questions in the same order and answers with the same sentences: a server that cannot extend, a pool-sold or vanished service, a renewal
+     * already reserved or waiting to be applied, and the shop's «آستانه تمدید» window. The
+     * rules, the phone and the shop's switch stay with the caller — they speak to a person in a chat.
+     */
+    public function renewRefusal(Tenant $tenant, Account $account): ?string
+    {
+        // A server whose licence is counted in USERS cannot extend one: the seller's upstream has
+        // locked it, so a renewal takes the money and then fails on the panel — «قفل کرده طرف که
+        // ازش خریدم، نه یوزر پاک میتونم کنم نه تمدید». Refused here rather than at the panel,
+        // which is after the customer has paid. See Panel::allowsRenew().
+        if ($account->panel && ! $account->panel->renewable()) {
+            return 'تمدید روی این سرور در دسترس نیست. برای ادامهٔ سرویس، یک سرویس جدید تهیه کنید یا با پشتیبانی در تماس باشید.';
+        }
+        // A seller's own MikroTik profile renews as one whole profile: a plan of another length is refused.
+        if (($mismatch = FixedTerms::renewalRefusal($account)) !== null) {
+            return $mismatch;
+        }
+
+        // A pool-sold (manual) config lives on no panel, so there is nothing to extend — renewing
+        // it would take the money and then fail in the queue. Say so instead of selling it.
+        if (! PanelBacked::check($account)) {
+            return PanelBacked::NOTICE;
+        }
+
+        // A service the panel has lost is not a service that ran out, and renewing it extends
+        // nothing — the panel-side write has no account to land on and the order fails in the queue
+        // AFTER the money was taken. Only ever true on the sync's own evidence — three consecutive
+        // passes that could not find it — so a panel having one bad minute never blocks a renewal.
+        if ($account->hasVanished()) {
+            return 'این سرویس روی سرور پیدا نمی‌شود، پس تمدید مشکلی را حل نمی‌کند. با پشتیبانی در تماس باشید تا آن را بازسازی یا منتقل کنند.';
+        }
+
+        // A renewal already queued as the user's next plan: a second one would charge for a period the
+        // customer is still waiting to start. «🗓 تمدید رزروی» — see NextPlanRenewal.
+        if (NextPlanRenewal::reserved($account) !== null) {
+            return NextPlanRenewal::REFUSAL;
+        }
+
+        // A renewal already paid and not yet applied: a second one charges again for the same period.
+        if ($pending = $account->pendingRenewal()) {
+            return "تمدید قبلی این سرویس (کد {$pending->tracking_number}) هنوز اعمال نشده و تا آن موقع تمدید دوباره ممکن نیست. اگر ناموفق مانده، «🔄 تلاش مجدد» زیر پیام خطا را بزنید یا با پشتیبانی تماس بگیرید.";
+        }
+
+        // Renewal window (آستانه مجاز تمدید): if configured, block renewing too early.
+        $window = (int) (OfferCode::source($tenant)->branding['renew_threshold_days'] ?? 0);
+        if ($window > 0 && $account->expires_at && $account->expires_at->isFuture()
+            && now()->diffInDays($account->expires_at, false) > $window) {
+            return "تمدید فقط از {$window} روز مانده به انقضا امکان‌پذیر است.";
+        }
+
+        return null;
+    }
+
+    /**
+     * The service a renewal may be sold for, or null having already told the customer why not.
+     *
+     * Every guard the sale has to pass, in one place. Both renewal entry points — «تمدید» and the
+     * plan chooser behind it — are reached from callback data that outlives the screen that drew it,
+     * so the second asks the same questions itself instead of trusting that the first was just here.
+     */
+    private function renewable(BotContext $context, int $accountId): ?Account
+    {
+        if (! $context->tenant->switch('renew', true)) {
+            $context->bot->answerCallbackQuery(text: 'تمدید سرویس در حال حاضر غیرفعال است.', show_alert: true);
+
+            return null;
+        }
+
+        $account = $this->account($context, $accountId);
+        if (! $account) {
+            return null;
+        }
+
+        // A renewal is a purchase: the shop's rules are accepted before it, as they are in the mini
+        // app's renew and at every step of a new sale (OnboardingGate::rulesAccepted).
+        if (! OnboardingGate::rulesAccepted($context->bot, $context->tenant, $context->user(), ['tap' => "svcrenew:{$account->id}"])) {
+            return null;
+        }
+
+        // «📱 احراز شماره» → تمدید: asked here, on the action, so an old «تمدید» button cannot skip it.
+        if (! BuyGate::sharedPhone($context->bot, $context->tenant, $context->user(), 'renew')) {
+            return null;
+        }
+
+        if ($refusal = $this->renewRefusal($context->tenant, $account)) {
+            $context->bot->answerCallbackQuery(text: $refusal, show_alert: true);
+
+            return null;
+        }
+
+        return $account;
+    }
+
+    /** The renewal invoice itself: quote the plan, mint the pending order, show the rails. */
+    private function renewInvoice(BotContext $context, Account $account, Plan $plan, ?Location $location): void
+    {
+        $order = $this->mintRenewal($context->tenant, $context->user(), $account, $plan, $location);
+        $price = (int) $order->amount;
+
+        // What is left before renewing, so the customer sees what they keep and what they pay for.
+        $text = '🔄 تمدید سرویس '.Ui::accountName($account)."\n".ServiceView::remainingLine($account)."\nپلن: {$plan->name}\nمبلغ: ".number_format($price)." تومان\n\nروش پرداخت را انتخاب کنید:";
+        $context->bot->editMessageText(text: $text, reply_markup: PaymentKeyboard::forOrder($context->tenant, $order->id, 'menu:services'));
+        $context->bot->answerCallbackQuery();
+    }
+
+    /**
+     * The pending renewal order for one service on one plan, quoted for this buyer.
+     *
+     * The bot's own way of minting it: the quote (buyer's group, reseller rate, location surcharge)
+     * and the quote itself on the order so the invoice can show it.
+     * The mini app's renewal invoice calls this too, so the two cannot disagree about what a renewal costs.
+     */
+    public function mintRenewal(Tenant $tenant, BotUser $user, Account $account, Plan $plan, ?Location $location): Order
+    {
+        $quote = app(PricingService::class)->quote($plan, $location, $user->activeReseller(), $user);
+
+        return Order::create([
+            'tenant_id' => $tenant->id,
+            'bot_user_id' => $user->id,
+            'plan_id' => $plan->id,
+            'type' => 'renew',
+            'status' => 'pending',
+            'amount' => $quote['amount'],
+            'currency' => $tenant->currency ?? 'IRT',
+            'meta' => ['account_id' => $account->id, 'location_id' => $location?->id]
+                + ($quote['source'] ? ['quote' => $quote] : []),
+        ]);
+    }
+
+    /** Re-render a pending order's invoice + payment rails in place (after a gift/family change). */
+    public function show(BotContext $context, Order $order): void
+    {
+        $back = (string) ($order->meta['payment_back'] ?? 'menu:buy');
+        $context->bot->editMessageText(
+            text: InvoiceView::text($order),
+            reply_markup: PaymentKeyboard::forOrder($context->tenant, $order->id, $back),
+            parse_mode: 'HTML',   // the invoice emphasises the amount
+        );
+        $context->bot->answerCallbackQuery();
+    }
+
+    public function keyboard(BotContext $context, int $orderId, string $back): InlineKeyboardMarkup
+    {
+        return PaymentKeyboard::forOrder($context->tenant, $orderId, $back);
+    }
+}

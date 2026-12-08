@@ -1,0 +1,91 @@
+# FrankenPHP/Caddy site config used ONLY by the built-in-HTTPS deployment
+# (docker-compose.tls.yml passes --caddyfile=/app/docker/Caddyfile).
+#
+# WHY THIS FILE EXISTS AT ALL. `php artisan octane:frankenphp` generates its own Caddyfile from
+# vendor/laravel/octane/src/Commands/stubs/Caddyfile, and it hard-codes the site address from the
+# --host/--port options:
+#
+#     $serverName = $https ? "https://$host:$port" : "http://:$port";
+#
+# So with `--host=0.0.0.0 --port=80` the generated site block is `http://:80` — Caddy is told to
+# serve plain HTTP and NOTHING listens on 443, whatever SERVER_NAME is set to in the environment.
+# Publishing 443 in compose and setting SERVER_NAME does not change that: the port is mapped to a
+# closed socket. The install then finishes "successfully" with an admin console reachable only over
+# http:// and a Telegram webhook that cannot be registered, because the certificate never existed.
+#
+# This is Octane's stub with the ONE line that matters changed — the site address is the DOMAIN,
+# taken from the environment. Caddy's Automatic HTTPS then does what it is known for: obtains and
+# renews a Let's Encrypt certificate for that name, serves HTTP/1.1, /2 and /3, and redirects :80
+# to :443.
+#
+# Everything else is left byte-for-byte as upstream, deliberately, so this file can be diffed
+# against the stub when Octane is updated. That includes the placeholders this app does not use
+# today (Mercure's extra directives, the file watcher, the log filter that redacts Mercure's
+# authorization query parameter) — dropping them would silently opt out of whatever Octane adds
+# behind them next.
+#
+# The `:localhost` default matters — an empty site address is a Caddyfile PARSE error, so the
+# container would crash-loop rather than start — but it is NOT sufficient on its own, and it is worth
+# knowing why before trusting it. Caddy applies `{$VAR:default}` only when the variable is UNSET.
+# Compose interpolating a missing .env value sets it to the EMPTY STRING, which is a different thing
+# and slips straight past the fallback. That is why docker-compose.tls.yml also passes
+# `${SERVER_NAME:-localhost}`: Compose's `:-` covers empty as well as unset, so this file can rely on
+# receiving something. Verified with `frankenphp validate` — unset parses, set-but-empty does not:
+#
+#     Error: adapting config using caddyfile: server block without any key is global configuration
+#
+# The fallback also makes this file testable on a laptop with no domain: it boots on Caddy's
+# internal CA.
+{
+	{$CADDY_GLOBAL_OPTIONS}
+
+	admin {$CADDY_SERVER_ADMIN_HOST}:{$CADDY_SERVER_ADMIN_PORT}
+
+	frankenphp {
+		worker {
+			file "{$APP_PUBLIC_PATH}/frankenphp-worker.php"
+			{$CADDY_SERVER_WORKER_DIRECTIVE}
+			{$CADDY_SERVER_WATCH_DIRECTIVES}
+		}
+	}
+}
+
+{$CADDY_EXTRA_CONFIG}
+
+{$SERVER_NAME:localhost} {
+	log {
+		level {$CADDY_SERVER_LOG_LEVEL}
+
+		# Redact the authorization query parameter that can be set by Mercure...
+		format filter {
+			wrap {$CADDY_SERVER_LOGGER}
+			fields {
+				uri query {
+					replace authorization REDACTED
+				}
+			}
+		}
+	}
+
+	route {
+		root * "{$APP_PUBLIC_PATH}"
+		encode zstd br gzip
+
+		# Cap request bodies (the only deliberate departure from upstream besides the site address):
+		# Telegram webhooks, payment callbacks and the Mini App's receipt photo are all far below
+		# this, and an unbounded body lets one anonymous client tie up a worker and the disk.
+		request_body {
+			max_size 64MB
+		}
+
+		# Mercure configuration is injected here...
+		{$CADDY_SERVER_EXTRA_DIRECTIVES}
+
+		php_server {
+			index frankenphp-worker.php
+			try_files {path} frankenphp-worker.php
+			# Required for the public/storage/ directory...
+			resolve_root_symlink
+		}
+	}
+}

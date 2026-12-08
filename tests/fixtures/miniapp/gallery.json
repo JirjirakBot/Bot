@@ -1,0 +1,4042 @@
+[
+ {
+  "component": "ActionCircle",
+  "variant": "Kind=Buy",
+  "props": {
+   "Kind": "Buy"
+  },
+  "node": "24:15071",
+  "w": 80,
+  "h": 80,
+  "params": {
+   "Icon": "buy",
+   "t1": "خرید سرویس"
+  }
+ },
+ {
+  "component": "ActionCircle",
+  "variant": "Kind=Wallet",
+  "props": {
+   "Kind": "Wallet"
+  },
+  "node": "24:15072",
+  "w": 80,
+  "h": 80,
+  "params": {
+   "Icon": "wallet",
+   "t1": "شارژ کیف"
+  }
+ },
+ {
+  "component": "ActionCircle",
+  "variant": "Kind=Invite",
+  "props": {
+   "Kind": "Invite"
+  },
+  "node": "24:15073",
+  "w": 80,
+  "h": 80,
+  "params": {
+   "Icon": "gift",
+   "t1": "دعوت دوستان"
+  }
+ },
+ {
+  "component": "ActionCircle",
+  "variant": "Kind=Support",
+  "props": {
+   "Kind": "Support"
+  },
+  "node": "24:15074",
+  "w": 80,
+  "h": 80,
+  "params": {
+   "Icon": "support",
+   "t1": "پشتیبانی"
+  }
+ },
+ {
+  "component": "ActionCircle",
+  "variant": "Kind=Crypto",
+  "props": {
+   "Kind": "Crypto"
+  },
+  "node": "24:15075",
+  "w": 80,
+  "h": 80,
+  "params": {
+   "Icon": "coin",
+   "t1": "خرید ارز"
+  }
+ },
+ {
+  "component": "ActionCircle",
+  "variant": "Kind=Apps",
+  "props": {
+   "Kind": "Apps"
+  },
+  "node": "24:15076",
+  "w": 80,
+  "h": 80,
+  "params": {
+   "Icon": "download",
+   "t1": "برنامه‌ها"
+  }
+ },
+ {
+  "component": "ActionCircle",
+  "variant": "Kind=Store",
+  "props": {
+   "Kind": "Store"
+  },
+  "node": "79:103218",
+  "w": 80,
+  "h": 80,
+  "params": {
+   "Icon": "store",
+   "t1": "فروشگاه"
+  }
+ },
+ {
+  "component": "ActionTile",
+  "variant": "Tone=Lavender",
+  "props": {
+   "Tone": "Lavender"
+  },
+  "node": "24:15385",
+  "w": 80,
+  "h": 96,
+  "params": {
+   "Icon": "copy",
+   "Label": "کپی لینک"
+  }
+ },
+ {
+  "component": "ActionTile",
+  "variant": "Tone=Mint",
+  "props": {
+   "Tone": "Mint"
+  },
+  "node": "24:15386",
+  "w": 80,
+  "h": 96,
+  "params": {
+   "Icon": "copy",
+   "Label": "کپی لینک"
+  }
+ },
+ {
+  "component": "ActionTile",
+  "variant": "Tone=Peach",
+  "props": {
+   "Tone": "Peach"
+  },
+  "node": "24:15387",
+  "w": 80,
+  "h": 96,
+  "params": {
+   "Icon": "copy",
+   "Label": "کپی لینک"
+  }
+ },
+ {
+  "component": "ActionTile",
+  "variant": "Tone=Cream",
+  "props": {
+   "Tone": "Cream"
+  },
+  "node": "24:15388",
+  "w": 80,
+  "h": 96,
+  "params": {
+   "Icon": "copy",
+   "Label": "کپی لینک"
+  }
+ },
+ {
+  "component": "ActionTile",
+  "variant": "Tone=Rose",
+  "props": {
+   "Tone": "Rose"
+  },
+  "node": "24:15389",
+  "w": 80,
+  "h": 96,
+  "params": {
+   "Icon": "copy",
+   "Label": "کپی لینک"
+  }
+ },
+ {
+  "component": "AmountInput",
+  "variant": "AmountInput",
+  "props": {},
+  "node": "27:23562",
+  "w": 350,
+  "h": 112,
+  "params": {
+   "Label": "چند تتر می‌خری؟",
+   "Show label": true,
+   "Unit": "تومان",
+   "Value": "۲۰۰٬۰۰۰"
+  }
+ },
+ {
+  "component": "AppHeader",
+  "variant": "Type=Home",
+  "props": {
+   "Type": "Home"
+  },
+  "node": "24:14651",
+  "w": 390,
+  "h": 76,
+  "params": {
+   "Title": "خرید سرویس",
+   "Subtitle": "موقعیت و پلن را انتخاب کن",
+   "Balance": "۴۵۰٬۰۰۰ تومان",
+   "Icon": "plus"
+  }
+ },
+ {
+  "component": "AppHeader",
+  "variant": "Type=Back",
+  "props": {
+   "Type": "Back"
+  },
+  "node": "24:14652",
+  "w": 390,
+  "h": 76,
+  "params": {
+   "Icon": "back",
+   "Title": "خرید سرویس",
+   "Subtitle": "موقعیت و پلن را انتخاب کن",
+   "Balance": "۴۵۰٬۰۰۰ تومان"
+  }
+ },
+ {
+  "component": "AppHeader",
+  "variant": "Type=Plain",
+  "props": {
+   "Type": "Plain"
+  },
+  "node": "24:14653",
+  "w": 390,
+  "h": 76,
+  "params": {
+   "Icon": "back",
+   "Title": "خرید سرویس",
+   "Subtitle": "موقعیت و پلن را انتخاب کن"
+  }
+ },
+ {
+  "component": "AttachmentChosen",
+  "variant": "Trailing=Change",
+  "props": {
+   "Trailing": "Change"
+  },
+  "node": "27:23828",
+  "w": 350,
+  "h": 70,
+  "params": {
+   "Icon": "check",
+   "Title": "رسید انتخاب شد",
+   "Sub": "receipt.jpg · ۳۴۰ کیلوبایت",
+   "t1": "تغییر"
+  }
+ },
+ {
+  "component": "AttachmentChosen",
+  "variant": "Trailing=Remove",
+  "props": {
+   "Trailing": "Remove"
+  },
+  "node": "27:23829",
+  "w": 350,
+  "h": 70,
+  "params": {
+   "Icon": "check",
+   "Title": "رسید انتخاب شد",
+   "Sub": "receipt.jpg · ۳۴۰ کیلوبایت"
+  }
+ },
+ {
+  "component": "Avatar",
+  "variant": "Avatar",
+  "props": {},
+  "node": "16:4758",
+  "w": 56,
+  "h": 56,
+  "params": {
+   "Initial": "ف"
+  }
+ },
+ {
+  "component": "Badge",
+  "variant": "Tone=Success",
+  "props": {
+   "Tone": "Success"
+  },
+  "node": "15:3763",
+  "w": 64,
+  "h": 28,
+  "params": {
+   "Label": "فعال"
+  }
+ },
+ {
+  "component": "Badge",
+  "variant": "Tone=Warning",
+  "props": {
+   "Tone": "Warning"
+  },
+  "node": "15:3764",
+  "w": 64,
+  "h": 28,
+  "params": {
+   "Label": "فعال"
+  }
+ },
+ {
+  "component": "Badge",
+  "variant": "Tone=Danger",
+  "props": {
+   "Tone": "Danger"
+  },
+  "node": "15:3765",
+  "w": 64,
+  "h": 28,
+  "params": {
+   "Label": "فعال"
+  }
+ },
+ {
+  "component": "Badge",
+  "variant": "Tone=Neutral",
+  "props": {
+   "Tone": "Neutral"
+  },
+  "node": "15:3766",
+  "w": 64,
+  "h": 28,
+  "params": {
+   "Label": "فعال"
+  }
+ },
+ {
+  "component": "Badge",
+  "variant": "Tone=Primary",
+  "props": {
+   "Tone": "Primary"
+  },
+  "node": "15:3767",
+  "w": 64,
+  "h": 28,
+  "params": {
+   "Label": "فعال"
+  }
+ },
+ {
+  "component": "BalanceCard",
+  "variant": "BalanceCard",
+  "props": {},
+  "node": "24:15416",
+  "w": 350,
+  "h": 190,
+  "params": {
+   "t1": "موجودی قابل استفاده",
+   "t2": "تومان",
+   "Balance": "۴۵۰٬۰۰۰",
+   "Icon": "plus",
+   "buttonOnBrand": "شارژ",
+   "buttonOnBrandSoft": "انتقال",
+   "buttonOnBrandSoft3": "کد هدیه"
+  }
+ },
+ {
+  "component": "BankCardInfo",
+  "variant": "BankCardInfo",
+  "props": {},
+  "node": "27:23842",
+  "w": 350,
+  "h": 188,
+  "params": {
+   "t1": "حساب فروشگاه",
+   "Number": "6037  9917  1234  5678",
+   "Owner": "به نام فروشگاه بلوم · بانک ملی",
+   "Label": "کپی شماره کارت",
+   "Label2": "کپی مبلغ"
+  }
+ },
+ {
+  "component": "Button",
+  "variant": "Type=Primary, State=Default",
+  "props": {
+   "Type": "Primary",
+   "State": "Default"
+  },
+  "node": "15:3653",
+  "w": 350,
+  "h": 48,
+  "params": {
+   "Label": "تأیید و خرید"
+  }
+ },
+ {
+  "component": "Button",
+  "variant": "Type=Primary, State=Pressed",
+  "props": {
+   "Type": "Primary",
+   "State": "Pressed"
+  },
+  "node": "15:3654",
+  "w": 350,
+  "h": 48,
+  "params": {
+   "Label": "تأیید و خرید"
+  }
+ },
+ {
+  "component": "Button",
+  "variant": "Type=Primary, State=Disabled",
+  "props": {
+   "Type": "Primary",
+   "State": "Disabled"
+  },
+  "node": "15:3655",
+  "w": 350,
+  "h": 48,
+  "params": {
+   "Label": "تأیید و خرید"
+  }
+ },
+ {
+  "component": "Button",
+  "variant": "Type=Primary, State=Loading",
+  "props": {
+   "Type": "Primary",
+   "State": "Loading"
+  },
+  "node": "15:3656",
+  "w": 350,
+  "h": 48,
+  "params": {
+   "Icon": "refresh",
+   "Label": "تأیید و خرید"
+  }
+ },
+ {
+  "component": "Button",
+  "variant": "Type=Secondary, State=Default",
+  "props": {
+   "Type": "Secondary",
+   "State": "Default"
+  },
+  "node": "15:3657",
+  "w": 350,
+  "h": 48,
+  "params": {
+   "Label": "تأیید و خرید"
+  }
+ },
+ {
+  "component": "Button",
+  "variant": "Type=Secondary, State=Pressed",
+  "props": {
+   "Type": "Secondary",
+   "State": "Pressed"
+  },
+  "node": "15:3658",
+  "w": 350,
+  "h": 48,
+  "params": {
+   "Label": "تأیید و خرید"
+  }
+ },
+ {
+  "component": "Button",
+  "variant": "Type=Secondary, State=Disabled",
+  "props": {
+   "Type": "Secondary",
+   "State": "Disabled"
+  },
+  "node": "15:3659",
+  "w": 350,
+  "h": 48,
+  "params": {
+   "Label": "تأیید و خرید"
+  }
+ },
+ {
+  "component": "Button",
+  "variant": "Type=Secondary, State=Loading",
+  "props": {
+   "Type": "Secondary",
+   "State": "Loading"
+  },
+  "node": "15:3660",
+  "w": 350,
+  "h": 48,
+  "params": {
+   "Icon": "refresh",
+   "Label": "تأیید و خرید"
+  }
+ },
+ {
+  "component": "Button",
+  "variant": "Type=Danger, State=Default",
+  "props": {
+   "Type": "Danger",
+   "State": "Default"
+  },
+  "node": "15:3661",
+  "w": 350,
+  "h": 48,
+  "params": {
+   "Label": "تأیید و خرید"
+  }
+ },
+ {
+  "component": "Button",
+  "variant": "Type=Danger, State=Pressed",
+  "props": {
+   "Type": "Danger",
+   "State": "Pressed"
+  },
+  "node": "15:3662",
+  "w": 350,
+  "h": 48,
+  "params": {
+   "Label": "تأیید و خرید"
+  }
+ },
+ {
+  "component": "Button",
+  "variant": "Type=Danger, State=Disabled",
+  "props": {
+   "Type": "Danger",
+   "State": "Disabled"
+  },
+  "node": "15:3663",
+  "w": 350,
+  "h": 48,
+  "params": {
+   "Label": "تأیید و خرید"
+  }
+ },
+ {
+  "component": "Button",
+  "variant": "Type=Danger, State=Loading",
+  "props": {
+   "Type": "Danger",
+   "State": "Loading"
+  },
+  "node": "15:3664",
+  "w": 350,
+  "h": 48,
+  "params": {
+   "Icon": "refresh",
+   "Label": "تأیید و خرید"
+  }
+ },
+ {
+  "component": "Button",
+  "variant": "Type=DangerText, State=Default",
+  "props": {
+   "Type": "DangerText",
+   "State": "Default"
+  },
+  "node": "15:3665",
+  "w": 350,
+  "h": 48,
+  "params": {
+   "Label": "تأیید و خرید"
+  }
+ },
+ {
+  "component": "Button",
+  "variant": "Type=DangerText, State=Pressed",
+  "props": {
+   "Type": "DangerText",
+   "State": "Pressed"
+  },
+  "node": "15:3666",
+  "w": 350,
+  "h": 48,
+  "params": {
+   "Label": "تأیید و خرید"
+  }
+ },
+ {
+  "component": "Button",
+  "variant": "Type=DangerText, State=Disabled",
+  "props": {
+   "Type": "DangerText",
+   "State": "Disabled"
+  },
+  "node": "15:3667",
+  "w": 350,
+  "h": 48,
+  "params": {
+   "Label": "تأیید و خرید"
+  }
+ },
+ {
+  "component": "Button",
+  "variant": "Type=DangerText, State=Loading",
+  "props": {
+   "Type": "DangerText",
+   "State": "Loading"
+  },
+  "node": "15:3668",
+  "w": 350,
+  "h": 48,
+  "params": {
+   "Icon": "refresh",
+   "Label": "تأیید و خرید"
+  }
+ },
+ {
+  "component": "CategoryChip",
+  "variant": "Tone=Lavender, State=Off",
+  "props": {
+   "Tone": "Lavender",
+   "State": "Off"
+  },
+  "node": "79:106793",
+  "w": 72,
+  "h": 84,
+  "params": {
+   "Icon": "send",
+   "Label": "تلگرام"
+  }
+ },
+ {
+  "component": "CategoryChip",
+  "variant": "Tone=Lavender, State=On",
+  "props": {
+   "Tone": "Lavender",
+   "State": "On"
+  },
+  "node": "79:106794",
+  "w": 72,
+  "h": 84,
+  "params": {
+   "Icon": "send",
+   "Label": "تلگرام"
+  }
+ },
+ {
+  "component": "CategoryChip",
+  "variant": "Tone=Mint, State=Off",
+  "props": {
+   "Tone": "Mint",
+   "State": "Off"
+  },
+  "node": "79:106795",
+  "w": 72,
+  "h": 84,
+  "params": {
+   "Icon": "bolt",
+   "Label": "تلگرام"
+  }
+ },
+ {
+  "component": "CategoryChip",
+  "variant": "Tone=Mint, State=On",
+  "props": {
+   "Tone": "Mint",
+   "State": "On"
+  },
+  "node": "79:106796",
+  "w": 72,
+  "h": 84,
+  "params": {
+   "Icon": "bolt",
+   "Label": "تلگرام"
+  }
+ },
+ {
+  "component": "CategoryChip",
+  "variant": "Tone=Peach, State=Off",
+  "props": {
+   "Tone": "Peach",
+   "State": "Off"
+  },
+  "node": "79:106797",
+  "w": 72,
+  "h": 84,
+  "params": {
+   "Icon": "globe",
+   "Label": "تلگرام"
+  }
+ },
+ {
+  "component": "CategoryChip",
+  "variant": "Tone=Peach, State=On",
+  "props": {
+   "Tone": "Peach",
+   "State": "On"
+  },
+  "node": "79:106798",
+  "w": 72,
+  "h": 84,
+  "params": {
+   "Icon": "globe",
+   "Label": "تلگرام"
+  }
+ },
+ {
+  "component": "CategoryChip",
+  "variant": "Tone=Cream, State=Off",
+  "props": {
+   "Tone": "Cream",
+   "State": "Off"
+  },
+  "node": "79:106799",
+  "w": 72,
+  "h": 84,
+  "params": {
+   "Icon": "coin",
+   "Label": "تلگرام"
+  }
+ },
+ {
+  "component": "CategoryChip",
+  "variant": "Tone=Cream, State=On",
+  "props": {
+   "Tone": "Cream",
+   "State": "On"
+  },
+  "node": "79:106800",
+  "w": 72,
+  "h": 84,
+  "params": {
+   "Icon": "coin",
+   "Label": "تلگرام"
+  }
+ },
+ {
+  "component": "CategoryChip",
+  "variant": "Tone=Sky, State=Off",
+  "props": {
+   "Tone": "Sky",
+   "State": "Off"
+  },
+  "node": "79:106801",
+  "w": 72,
+  "h": 84,
+  "params": {
+   "Icon": "shield",
+   "Label": "تلگرام"
+  }
+ },
+ {
+  "component": "CategoryChip",
+  "variant": "Tone=Sky, State=On",
+  "props": {
+   "Tone": "Sky",
+   "State": "On"
+  },
+  "node": "79:106802",
+  "w": 72,
+  "h": 84,
+  "params": {
+   "Icon": "shield",
+   "Label": "تلگرام"
+  }
+ },
+ {
+  "component": "ChatAttachment",
+  "variant": "ChatAttachment",
+  "props": {},
+  "node": "16:5105",
+  "w": 290,
+  "h": 70,
+  "params": {
+   "File": "screenshot.png",
+   "Action": "عکس پیوست · مشاهده",
+   "Icon": "paperclip"
+  }
+ },
+ {
+  "component": "ChatBubble",
+  "variant": "Side=Me",
+  "props": {
+   "Side": "Me"
+  },
+  "node": "16:5093",
+  "w": 290,
+  "h": 81,
+  "params": {
+   "b": "سلام، از دیروز سرویس آلمان وصل نمی‌شود.",
+   "m": "۱۰:۲۴ · خوانده شد"
+  }
+ },
+ {
+  "component": "ChatBubble",
+  "variant": "Side=Support",
+  "props": {
+   "Side": "Support"
+  },
+  "node": "16:5094",
+  "w": 290,
+  "h": 104,
+  "params": {
+   "b": "سلام! لینک اشتراک را یک بار دوباره به برنامه اضافه کن؛ مشکل حل می‌شود.",
+   "m": "۱۰:۳۱ · پشتیبانی"
+  }
+ },
+ {
+  "component": "ChatTyping",
+  "variant": "ChatTyping",
+  "props": {},
+  "node": "16:5110",
+  "w": 240,
+  "h": 46,
+  "params": {
+   "t1": "پشتیبانی در حال نوشتن…"
+  }
+ },
+ {
+  "component": "Checkbox",
+  "variant": "State=On",
+  "props": {
+   "State": "On"
+  },
+  "node": "24:14584",
+  "w": 22,
+  "h": 22,
+  "params": {
+   "Icon": "check"
+  }
+ },
+ {
+  "component": "Checkbox",
+  "variant": "State=Off",
+  "props": {
+   "State": "Off"
+  },
+  "node": "24:14585",
+  "w": 22,
+  "h": 22,
+  "params": {}
+ },
+ {
+  "component": "Chip",
+  "variant": "State=On",
+  "props": {
+   "State": "On"
+  },
+  "node": "15:3853",
+  "w": 82,
+  "h": 44,
+  "params": {
+   "Label": "۲۰۰ هزار"
+  }
+ },
+ {
+  "component": "Chip",
+  "variant": "State=Off",
+  "props": {
+   "State": "Off"
+  },
+  "node": "15:3854",
+  "w": 82,
+  "h": 44,
+  "params": {
+   "Label": "۲۰۰ هزار"
+  }
+ },
+ {
+  "component": "ColorSwatch",
+  "variant": "Color=Default, State=On",
+  "props": {
+   "Color": "Default",
+   "State": "On"
+  },
+  "node": "27:23958",
+  "w": 80,
+  "h": 48,
+  "params": {
+   "t1": "پیش‌فرض"
+  }
+ },
+ {
+  "component": "ColorSwatch",
+  "variant": "Color=Default, State=Off",
+  "props": {
+   "Color": "Default",
+   "State": "Off"
+  },
+  "node": "27:23959",
+  "w": 80,
+  "h": 48,
+  "params": {
+   "t1": "پیش‌فرض"
+  }
+ },
+ {
+  "component": "ColorSwatch",
+  "variant": "Color=Blue, State=On",
+  "props": {
+   "Color": "Blue",
+   "State": "On"
+  },
+  "node": "27:23960",
+  "w": 80,
+  "h": 48,
+  "params": {
+   "t1": "آبی"
+  }
+ },
+ {
+  "component": "ColorSwatch",
+  "variant": "Color=Blue, State=Off",
+  "props": {
+   "Color": "Blue",
+   "State": "Off"
+  },
+  "node": "27:23961",
+  "w": 80,
+  "h": 48,
+  "params": {
+   "t1": "آبی"
+  }
+ },
+ {
+  "component": "ColorSwatch",
+  "variant": "Color=Green, State=On",
+  "props": {
+   "Color": "Green",
+   "State": "On"
+  },
+  "node": "27:23962",
+  "w": 80,
+  "h": 48,
+  "params": {
+   "t1": "سبز"
+  }
+ },
+ {
+  "component": "ColorSwatch",
+  "variant": "Color=Green, State=Off",
+  "props": {
+   "Color": "Green",
+   "State": "Off"
+  },
+  "node": "27:23963",
+  "w": 80,
+  "h": 48,
+  "params": {
+   "t1": "سبز"
+  }
+ },
+ {
+  "component": "ColorSwatch",
+  "variant": "Color=Red, State=On",
+  "props": {
+   "Color": "Red",
+   "State": "On"
+  },
+  "node": "27:23964",
+  "w": 80,
+  "h": 48,
+  "params": {
+   "t1": "قرمز"
+  }
+ },
+ {
+  "component": "ColorSwatch",
+  "variant": "Color=Red, State=Off",
+  "props": {
+   "Color": "Red",
+   "State": "Off"
+  },
+  "node": "27:23965",
+  "w": 80,
+  "h": 48,
+  "params": {
+   "t1": "قرمز"
+  }
+ },
+ {
+  "component": "Composer",
+  "variant": "Composer",
+  "props": {},
+  "node": "16:5125",
+  "w": 390,
+  "h": 126,
+  "params": {
+   "Value": "پاسخ خود را بنویسید…",
+   "Icon": "smile",
+   "Label": "ارسال"
+  }
+ },
+ {
+  "component": "ConfigRow",
+  "variant": "ConfigRow",
+  "props": {},
+  "node": "16:5174",
+  "w": 318,
+  "h": 44,
+  "params": {
+   "Label": "آلمان · VLESS",
+   "Icon": "copy"
+  }
+ },
+ {
+  "component": "CopyCard",
+  "variant": "CopyCard",
+  "props": {},
+  "node": "16:5183",
+  "w": 350,
+  "h": 78,
+  "params": {
+   "Value": "TQ5nV9xk2mLw8sYb4ZcR7pHd3uFa6eJ1Gt",
+   "Icon": "copy"
+  }
+ },
+ {
+  "component": "Divider",
+  "variant": "Divider",
+  "props": {},
+  "node": "38:47507",
+  "w": 318,
+  "h": 1,
+  "params": {}
+ },
+ {
+  "component": "EmojiPanel",
+  "variant": "EmojiPanel",
+  "props": {},
+  "node": "27:23939",
+  "w": 350,
+  "h": 158,
+  "params": {
+   "e": "😀",
+   "e1": "😃",
+   "e2": "😊",
+   "e3": "😍",
+   "e4": "🥰",
+   "e5": "😎",
+   "e6": "🤔",
+   "e7": "😅",
+   "e8": "🙏",
+   "e9": "👍",
+   "e10": "👏",
+   "e11": "💚",
+   "e12": "💜",
+   "e13": "🎉",
+   "e14": "✨",
+   "e15": "🌱",
+   "e16": "🙂",
+   "e17": "😉"
+  }
+ },
+ {
+  "component": "Estimate",
+  "variant": "Estimate",
+  "props": {},
+  "node": "27:23858",
+  "w": 350,
+  "h": 78,
+  "params": {
+   "Label": "مبلغ تقریبی با کارمزد شبکه",
+   "Value": "۲٬۹۲۲٬۰۰۰ تومان",
+   "Note": "قیمت زنده · مبلغ نهایی موقع تأیید قفل می‌شود"
+  }
+ },
+ {
+  "component": "FaqItem",
+  "variant": "State=Closed",
+  "props": {
+   "State": "Closed"
+  },
+  "node": "42:75397",
+  "w": 350,
+  "h": 56,
+  "params": {
+   "Question": "چطور لینک را به برنامه اضافه کنم؟",
+   "Icon": "down"
+  }
+ },
+ {
+  "component": "FaqItem",
+  "variant": "State=Open",
+  "props": {
+   "State": "Open"
+  },
+  "node": "42:75398",
+  "w": 350,
+  "h": 110,
+  "params": {
+   "Question": "چطور لینک را به برنامه اضافه کنم؟",
+   "Icon": "up",
+   "a": "در صفحه‌ی سرویس «اتصال» را بزن؛ برنامه باز می‌شود و لینک خودش اضافه می‌شود."
+  }
+ },
+ {
+  "component": "FeatureTile",
+  "variant": "Kind=Savings",
+  "props": {
+   "Kind": "Savings"
+  },
+  "node": "16:5248",
+  "w": 170,
+  "h": 81,
+  "params": {
+   "Icon": "wallet",
+   "t": "کیف ارزی من",
+   "s": "بی‌کارمزد بخر و نگه دار"
+  }
+ },
+ {
+  "component": "FeatureTile",
+  "variant": "Kind=Swap",
+  "props": {
+   "Kind": "Swap"
+  },
+  "node": "16:5249",
+  "w": 170,
+  "h": 76,
+  "params": {
+   "Icon": "transfer",
+   "t": "تبدیل ارز",
+   "s": "مثلاً تتر به تون"
+  }
+ },
+ {
+  "component": "FeatureTile",
+  "variant": "Kind=Gifts",
+  "props": {
+   "Kind": "Gifts"
+  },
+  "node": "16:5250",
+  "w": 170,
+  "h": 76,
+  "params": {
+   "Icon": "gift",
+   "t": "هدیه‌ی ارزی",
+   "s": "با یک لینک بفرست"
+  }
+ },
+ {
+  "component": "FeatureTile",
+  "variant": "Kind=Alerts",
+  "props": {
+   "Kind": "Alerts"
+  },
+  "node": "16:5251",
+  "w": 170,
+  "h": 81,
+  "params": {
+   "Icon": "bell",
+   "t": "هشدار قیمت",
+   "s": "وقتی قیمت رسید خبرت کنیم"
+  }
+ },
+ {
+  "component": "FeaturedCard",
+  "variant": "Tone=Lavender",
+  "props": {
+   "Tone": "Lavender"
+  },
+  "node": "79:106931",
+  "w": 350,
+  "h": 134,
+  "params": {
+   "Icon": "send",
+   "Kicker": "پیشنهاد امروز",
+   "Name": "اسپاتیفای پریمیوم",
+   "Meta": "۱ ماهه · تحویل فوری",
+   "Price": "۲۹۰٬۰۰۰",
+   "t1": "تومان"
+  }
+ },
+ {
+  "component": "FeaturedCard",
+  "variant": "Tone=Mint",
+  "props": {
+   "Tone": "Mint"
+  },
+  "node": "79:106932",
+  "w": 350,
+  "h": 134,
+  "params": {
+   "Icon": "bolt",
+   "Kicker": "پیشنهاد امروز",
+   "Name": "اسپاتیفای پریمیوم",
+   "Meta": "۱ ماهه · تحویل فوری",
+   "Price": "۲۹۰٬۰۰۰",
+   "t1": "تومان"
+  }
+ },
+ {
+  "component": "FeaturedCard",
+  "variant": "Tone=Peach",
+  "props": {
+   "Tone": "Peach"
+  },
+  "node": "79:106933",
+  "w": 350,
+  "h": 134,
+  "params": {
+   "Icon": "globe",
+   "Kicker": "پیشنهاد امروز",
+   "Name": "اسپاتیفای پریمیوم",
+   "Meta": "۱ ماهه · تحویل فوری",
+   "Price": "۲۹۰٬۰۰۰",
+   "t1": "تومان"
+  }
+ },
+ {
+  "component": "Field",
+  "variant": "State=Default",
+  "props": {
+   "State": "Default"
+  },
+  "node": "15:3796",
+  "w": 350,
+  "h": 108,
+  "params": {
+   "Label": "مبلغ شارژ (تومان)",
+   "Value": "۲۰۰٬۰۰۰",
+   "Hint": "حداقل ۱۰٬۰۰۰ تومان",
+   "Show hint": true
+  }
+ },
+ {
+  "component": "Field",
+  "variant": "State=Focused",
+  "props": {
+   "State": "Focused"
+  },
+  "node": "15:3797",
+  "w": 350,
+  "h": 108,
+  "params": {
+   "Label": "مبلغ شارژ (تومان)",
+   "Value": "۲۰۰٬۰۰۰",
+   "Hint": "حداقل ۱۰٬۰۰۰ تومان",
+   "Show hint": true
+  }
+ },
+ {
+  "component": "Field",
+  "variant": "State=Filled",
+  "props": {
+   "State": "Filled"
+  },
+  "node": "15:3798",
+  "w": 350,
+  "h": 108,
+  "params": {
+   "Label": "مبلغ شارژ (تومان)",
+   "Value": "۲۰۰٬۰۰۰",
+   "Hint": "حداقل ۱۰٬۰۰۰ تومان",
+   "Show hint": true
+  }
+ },
+ {
+  "component": "Field",
+  "variant": "State=Error",
+  "props": {
+   "State": "Error"
+  },
+  "node": "15:3799",
+  "w": 350,
+  "h": 108,
+  "params": {
+   "Label": "مبلغ شارژ (تومان)",
+   "Value": "۲۰۰٬۰۰۰",
+   "Hint": "حداقل ۱۰٬۰۰۰ تومان",
+   "Show hint": true
+  }
+ },
+ {
+  "component": "Field",
+  "variant": "State=Disabled",
+  "props": {
+   "State": "Disabled"
+  },
+  "node": "15:3800",
+  "w": 350,
+  "h": 108,
+  "params": {
+   "Label": "مبلغ شارژ (تومان)",
+   "Value": "۲۰۰٬۰۰۰",
+   "Hint": "حداقل ۱۰٬۰۰۰ تومان",
+   "Show hint": true
+  }
+ },
+ {
+  "component": "FilterChip",
+  "variant": "State=On",
+  "props": {
+   "State": "On"
+  },
+  "node": "24:15397",
+  "w": 54,
+  "h": 44,
+  "params": {
+   "Label": "همه"
+  }
+ },
+ {
+  "component": "FilterChip",
+  "variant": "State=Off",
+  "props": {
+   "State": "Off"
+  },
+  "node": "24:15398",
+  "w": 56,
+  "h": 44,
+  "params": {
+   "Label": "همه"
+  }
+ },
+ {
+  "component": "Hero",
+  "variant": "Tone=Lavender",
+  "props": {
+   "Tone": "Lavender"
+  },
+  "node": "16:4450",
+  "w": 350,
+  "h": 128,
+  "params": {
+   "Title": "کنارت هستیم",
+   "Body": "سؤالت رو بنویس؛ همین‌جا پاسخش رو ببین.",
+   "Art": "wallet"
+  }
+ },
+ {
+  "component": "Hero",
+  "variant": "Tone=Mint",
+  "props": {
+   "Tone": "Mint"
+  },
+  "node": "16:4451",
+  "w": 350,
+  "h": 128,
+  "params": {
+   "Title": "کنارت هستیم",
+   "Body": "سؤالت رو بنویس؛ همین‌جا پاسخش رو ببین.",
+   "Art": "support"
+  }
+ },
+ {
+  "component": "Hero",
+  "variant": "Tone=Peach",
+  "props": {
+   "Tone": "Peach"
+  },
+  "node": "16:4452",
+  "w": 350,
+  "h": 128,
+  "params": {
+   "Title": "کنارت هستیم",
+   "Body": "سؤالت رو بنویس؛ همین‌جا پاسخش رو ببین.",
+   "Art": "gift"
+  }
+ },
+ {
+  "component": "IconBox",
+  "variant": "Tone=Lavender, Size=md",
+  "props": {
+   "Tone": "Lavender",
+   "Size": "md"
+  },
+  "node": "15:3717",
+  "w": 44,
+  "h": 44,
+  "params": {
+   "Icon": "home"
+  }
+ },
+ {
+  "component": "IconBox",
+  "variant": "Tone=Mint, Size=md",
+  "props": {
+   "Tone": "Mint",
+   "Size": "md"
+  },
+  "node": "15:3718",
+  "w": 44,
+  "h": 44,
+  "params": {
+   "Icon": "home"
+  }
+ },
+ {
+  "component": "IconBox",
+  "variant": "Tone=Peach, Size=md",
+  "props": {
+   "Tone": "Peach",
+   "Size": "md"
+  },
+  "node": "15:3719",
+  "w": 44,
+  "h": 44,
+  "params": {
+   "Icon": "home"
+  }
+ },
+ {
+  "component": "IconBox",
+  "variant": "Tone=Cream, Size=md",
+  "props": {
+   "Tone": "Cream",
+   "Size": "md"
+  },
+  "node": "15:3720",
+  "w": 44,
+  "h": 44,
+  "params": {
+   "Icon": "home"
+  }
+ },
+ {
+  "component": "IconBox",
+  "variant": "Tone=Rose, Size=md",
+  "props": {
+   "Tone": "Rose",
+   "Size": "md"
+  },
+  "node": "15:3721",
+  "w": 44,
+  "h": 44,
+  "params": {
+   "Icon": "home"
+  }
+ },
+ {
+  "component": "IconBox",
+  "variant": "Tone=Lavender, Size=lg",
+  "props": {
+   "Tone": "Lavender",
+   "Size": "lg"
+  },
+  "node": "15:3722",
+  "w": 64,
+  "h": 64,
+  "params": {
+   "Icon": "home"
+  }
+ },
+ {
+  "component": "IconBox",
+  "variant": "Tone=Mint, Size=lg",
+  "props": {
+   "Tone": "Mint",
+   "Size": "lg"
+  },
+  "node": "15:3723",
+  "w": 64,
+  "h": 64,
+  "params": {
+   "Icon": "home"
+  }
+ },
+ {
+  "component": "IconBox",
+  "variant": "Tone=Peach, Size=lg",
+  "props": {
+   "Tone": "Peach",
+   "Size": "lg"
+  },
+  "node": "15:3724",
+  "w": 64,
+  "h": 64,
+  "params": {
+   "Icon": "home"
+  }
+ },
+ {
+  "component": "IconBox",
+  "variant": "Tone=Cream, Size=lg",
+  "props": {
+   "Tone": "Cream",
+   "Size": "lg"
+  },
+  "node": "15:3725",
+  "w": 64,
+  "h": 64,
+  "params": {
+   "Icon": "home"
+  }
+ },
+ {
+  "component": "IconBox",
+  "variant": "Tone=Rose, Size=lg",
+  "props": {
+   "Tone": "Rose",
+   "Size": "lg"
+  },
+  "node": "15:3726",
+  "w": 64,
+  "h": 64,
+  "params": {
+   "Icon": "home"
+  }
+ },
+ {
+  "component": "IconBox",
+  "variant": "Tone=Lavender, Size=sm",
+  "props": {
+   "Tone": "Lavender",
+   "Size": "sm"
+  },
+  "node": "15:3727",
+  "w": 40,
+  "h": 36,
+  "params": {
+   "Icon": "home"
+  }
+ },
+ {
+  "component": "IconBox",
+  "variant": "Tone=Mint, Size=sm",
+  "props": {
+   "Tone": "Mint",
+   "Size": "sm"
+  },
+  "node": "15:3728",
+  "w": 40,
+  "h": 36,
+  "params": {
+   "Icon": "home"
+  }
+ },
+ {
+  "component": "IconBox",
+  "variant": "Tone=Peach, Size=sm",
+  "props": {
+   "Tone": "Peach",
+   "Size": "sm"
+  },
+  "node": "15:3729",
+  "w": 40,
+  "h": 36,
+  "params": {
+   "Icon": "home"
+  }
+ },
+ {
+  "component": "IconBox",
+  "variant": "Tone=Cream, Size=sm",
+  "props": {
+   "Tone": "Cream",
+   "Size": "sm"
+  },
+  "node": "15:3730",
+  "w": 40,
+  "h": 36,
+  "params": {
+   "Icon": "home"
+  }
+ },
+ {
+  "component": "IconBox",
+  "variant": "Tone=Rose, Size=sm",
+  "props": {
+   "Tone": "Rose",
+   "Size": "sm"
+  },
+  "node": "15:3731",
+  "w": 40,
+  "h": 36,
+  "params": {
+   "Icon": "home"
+  }
+ },
+ {
+  "component": "InviteBanner",
+  "variant": "InviteBanner",
+  "props": {},
+  "node": "27:23658",
+  "w": 350,
+  "h": 88,
+  "params": {
+   "Title": "دوستت رو دعوت کن",
+   "Body": "هر دعوت موفق، ۲۵٬۰۰۰ تومان پاداش",
+   "Art": "gift"
+  }
+ },
+ {
+  "component": "InviteCard",
+  "variant": "InviteCard",
+  "props": {},
+  "node": "27:23729",
+  "w": 350,
+  "h": 176,
+  "params": {
+   "Title": "دوستت رو دعوت کن",
+   "Body": "هر دعوت موفق ۲۵٬۰۰۰ تومان پاداش · تا حالا ۱۰۰٬۰۰۰ تومان",
+   "Art": "gift",
+   "Label": "ارسال لینک دعوت",
+   "Label2": "کپی لینک"
+  }
+ },
+ {
+  "component": "KeyValueRow",
+  "variant": "Tone=Default",
+  "props": {
+   "Tone": "Default"
+  },
+  "node": "38:47499",
+  "w": 318,
+  "h": 22,
+  "params": {
+   "Label": "مبلغ پرداخت",
+   "Value": "۲۰۰٬۰۰۰ تومان"
+  }
+ },
+ {
+  "component": "KeyValueRow",
+  "variant": "Tone=Success",
+  "props": {
+   "Tone": "Success"
+  },
+  "node": "38:47500",
+  "w": 318,
+  "h": 22,
+  "params": {
+   "Label": "مبلغ پرداخت",
+   "Value": "۲۰۰٬۰۰۰ تومان"
+  }
+ },
+ {
+  "component": "KeyValueRow",
+  "variant": "Tone=Warning",
+  "props": {
+   "Tone": "Warning"
+  },
+  "node": "38:47501",
+  "w": 318,
+  "h": 22,
+  "params": {
+   "Label": "مبلغ پرداخت",
+   "Value": "۲۰۰٬۰۰۰ تومان"
+  }
+ },
+ {
+  "component": "KeyValueRow",
+  "variant": "Tone=Primary",
+  "props": {
+   "Tone": "Primary"
+  },
+  "node": "38:47502",
+  "w": 318,
+  "h": 22,
+  "params": {
+   "Label": "مبلغ پرداخت",
+   "Value": "۲۰۰٬۰۰۰ تومان"
+  }
+ },
+ {
+  "component": "LayoutOption",
+  "variant": "Kind=Single, State=Selected",
+  "props": {
+   "Kind": "Single",
+   "State": "Selected"
+  },
+  "node": "39:71753",
+  "w": 104,
+  "h": 97,
+  "params": {
+   "Title": "تکی",
+   "Subtitle": "یک ردیف کامل"
+  }
+ },
+ {
+  "component": "LayoutOption",
+  "variant": "Kind=Single, State=Default",
+  "props": {
+   "Kind": "Single",
+   "State": "Default"
+  },
+  "node": "39:71754",
+  "w": 104,
+  "h": 96,
+  "params": {
+   "Title": "تکی",
+   "Subtitle": "یک ردیف کامل"
+  }
+ },
+ {
+  "component": "LayoutOption",
+  "variant": "Kind=Pair, State=Selected",
+  "props": {
+   "Kind": "Pair",
+   "State": "Selected"
+  },
+  "node": "39:71755",
+  "w": 104,
+  "h": 97,
+  "params": {
+   "Title": "تکی",
+   "Subtitle": "یک ردیف کامل"
+  }
+ },
+ {
+  "component": "LayoutOption",
+  "variant": "Kind=Pair, State=Default",
+  "props": {
+   "Kind": "Pair",
+   "State": "Default"
+  },
+  "node": "39:71756",
+  "w": 104,
+  "h": 96,
+  "params": {
+   "Title": "تکی",
+   "Subtitle": "یک ردیف کامل"
+  }
+ },
+ {
+  "component": "LeaderRow",
+  "variant": "State=Default",
+  "props": {
+   "State": "Default"
+  },
+  "node": "42:75381",
+  "w": 318,
+  "h": 52,
+  "params": {
+   "Rank": "۱",
+   "Initial": "ع",
+   "Name": "علی",
+   "Count": "۴۲ دعوت"
+  }
+ },
+ {
+  "component": "LeaderRow",
+  "variant": "State=Me",
+  "props": {
+   "State": "Me"
+  },
+  "node": "42:75382",
+  "w": 318,
+  "h": 52,
+  "params": {
+   "Rank": "۱",
+   "Initial": "ع",
+   "Name": "علی",
+   "Count": "۴۲ دعوت"
+  }
+ },
+ {
+  "component": "LinkBox",
+  "variant": "LinkBox",
+  "props": {},
+  "node": "16:5166",
+  "w": 350,
+  "h": 46,
+  "params": {
+   "URL": "https://sub.example.com/s/8f3a2c1d9b7e"
+  }
+ },
+ {
+  "component": "ListItem",
+  "variant": "Tone=Lavender, Trailing=Chevron",
+  "props": {
+   "Tone": "Lavender",
+   "Trailing": "Chevron"
+  },
+  "node": "24:15349",
+  "w": 318,
+  "h": 65,
+  "params": {
+   "Icon": "settings",
+   "Title": "تغییر نام سرویس",
+   "Subtitle": "با یک نام آشنا راحت‌تر پیدا می‌شود",
+   "Show subtitle": true
+  }
+ },
+ {
+  "component": "ListItem",
+  "variant": "Tone=Mint, Trailing=Chevron",
+  "props": {
+   "Tone": "Mint",
+   "Trailing": "Chevron"
+  },
+  "node": "24:15350",
+  "w": 318,
+  "h": 65,
+  "params": {
+   "Icon": "settings",
+   "Title": "تغییر نام سرویس",
+   "Subtitle": "با یک نام آشنا راحت‌تر پیدا می‌شود",
+   "Show subtitle": true
+  }
+ },
+ {
+  "component": "ListItem",
+  "variant": "Tone=Peach, Trailing=Chevron",
+  "props": {
+   "Tone": "Peach",
+   "Trailing": "Chevron"
+  },
+  "node": "24:15351",
+  "w": 318,
+  "h": 65,
+  "params": {
+   "Icon": "settings",
+   "Title": "تغییر نام سرویس",
+   "Subtitle": "با یک نام آشنا راحت‌تر پیدا می‌شود",
+   "Show subtitle": true
+  }
+ },
+ {
+  "component": "ListItem",
+  "variant": "Tone=Cream, Trailing=Chevron",
+  "props": {
+   "Tone": "Cream",
+   "Trailing": "Chevron"
+  },
+  "node": "24:15352",
+  "w": 318,
+  "h": 65,
+  "params": {
+   "Icon": "settings",
+   "Title": "تغییر نام سرویس",
+   "Subtitle": "با یک نام آشنا راحت‌تر پیدا می‌شود",
+   "Show subtitle": true
+  }
+ },
+ {
+  "component": "ListItem",
+  "variant": "Tone=Rose, Trailing=Chevron",
+  "props": {
+   "Tone": "Rose",
+   "Trailing": "Chevron"
+  },
+  "node": "24:15353",
+  "w": 318,
+  "h": 65,
+  "params": {
+   "Icon": "settings",
+   "Title": "تغییر نام سرویس",
+   "Subtitle": "با یک نام آشنا راحت‌تر پیدا می‌شود",
+   "Show subtitle": true
+  }
+ },
+ {
+  "component": "ListItem",
+  "variant": "Tone=Lavender, Trailing=Value",
+  "props": {
+   "Tone": "Lavender",
+   "Trailing": "Value"
+  },
+  "node": "24:15354",
+  "w": 318,
+  "h": 65,
+  "params": {
+   "Icon": "settings",
+   "Title": "تغییر نام سرویس",
+   "Subtitle": "با یک نام آشنا راحت‌تر پیدا می‌شود",
+   "Show subtitle": true,
+   "Value": "فارسی"
+  }
+ },
+ {
+  "component": "ListItem",
+  "variant": "Tone=Lavender, Trailing=SwitchOn",
+  "props": {
+   "Tone": "Lavender",
+   "Trailing": "SwitchOn"
+  },
+  "node": "24:15355",
+  "w": 318,
+  "h": 65,
+  "params": {
+   "Icon": "settings",
+   "Title": "تغییر نام سرویس",
+   "Subtitle": "با یک نام آشنا راحت‌تر پیدا می‌شود",
+   "Show subtitle": true
+  }
+ },
+ {
+  "component": "ListItem",
+  "variant": "Tone=Lavender, Trailing=SwitchOff",
+  "props": {
+   "Tone": "Lavender",
+   "Trailing": "SwitchOff"
+  },
+  "node": "24:15356",
+  "w": 318,
+  "h": 65,
+  "params": {
+   "Icon": "settings",
+   "Title": "تغییر نام سرویس",
+   "Subtitle": "با یک نام آشنا راحت‌تر پیدا می‌شود",
+   "Show subtitle": true
+  }
+ },
+ {
+  "component": "ListItem",
+  "variant": "Tone=Mint, Trailing=Value",
+  "props": {
+   "Tone": "Mint",
+   "Trailing": "Value"
+  },
+  "node": "44:75468",
+  "w": 318,
+  "h": 65,
+  "params": {
+   "Icon": "settings",
+   "Title": "تغییر نام سرویس",
+   "Subtitle": "با یک نام آشنا راحت‌تر پیدا می‌شود",
+   "Show subtitle": true,
+   "Value": "فارسی"
+  }
+ },
+ {
+  "component": "ListItem",
+  "variant": "Tone=Peach, Trailing=Value",
+  "props": {
+   "Tone": "Peach",
+   "Trailing": "Value"
+  },
+  "node": "44:75469",
+  "w": 318,
+  "h": 65,
+  "params": {
+   "Icon": "settings",
+   "Title": "تغییر نام سرویس",
+   "Subtitle": "با یک نام آشنا راحت‌تر پیدا می‌شود",
+   "Show subtitle": true,
+   "Value": "فارسی"
+  }
+ },
+ {
+  "component": "ListItem",
+  "variant": "Tone=Cream, Trailing=Value",
+  "props": {
+   "Tone": "Cream",
+   "Trailing": "Value"
+  },
+  "node": "44:75470",
+  "w": 318,
+  "h": 65,
+  "params": {
+   "Icon": "settings",
+   "Title": "تغییر نام سرویس",
+   "Subtitle": "با یک نام آشنا راحت‌تر پیدا می‌شود",
+   "Show subtitle": true,
+   "Value": "فارسی"
+  }
+ },
+ {
+  "component": "ListItem",
+  "variant": "Tone=Rose, Trailing=Value",
+  "props": {
+   "Tone": "Rose",
+   "Trailing": "Value"
+  },
+  "node": "44:75471",
+  "w": 318,
+  "h": 65,
+  "params": {
+   "Icon": "settings",
+   "Title": "تغییر نام سرویس",
+   "Subtitle": "با یک نام آشنا راحت‌تر پیدا می‌شود",
+   "Show subtitle": true,
+   "Value": "فارسی"
+  }
+ },
+ {
+  "component": "LiveBar",
+  "variant": "State=Live",
+  "props": {
+   "State": "Live"
+  },
+  "node": "30:35737",
+  "w": 350,
+  "h": 38,
+  "params": {
+   "t1": "زنده · همین الان",
+   "t2": "هر ۱۰ ثانیه به‌روز می‌شود"
+  }
+ },
+ {
+  "component": "LiveBar",
+  "variant": "State=Aging",
+  "props": {
+   "State": "Aging"
+  },
+  "node": "30:35738",
+  "w": 350,
+  "h": 38,
+  "params": {
+   "t1": "زنده · ۲۵ ثانیه پیش",
+   "t2": "هر ۱۰ ثانیه به‌روز می‌شود"
+  }
+ },
+ {
+  "component": "LiveBar",
+  "variant": "State=Stale",
+  "props": {
+   "State": "Stale"
+  },
+  "node": "30:35739",
+  "w": 350,
+  "h": 38,
+  "params": {
+   "t1": "قیمت قدیمی · ۲ دقیقه پیش",
+   "t2": "در حال تلاش دوباره"
+  }
+ },
+ {
+  "component": "LivePriceRow",
+  "variant": "Trend=Up",
+  "props": {
+   "Trend": "Up"
+  },
+  "node": "30:35716",
+  "w": 350,
+  "h": 84,
+  "params": {
+   "Coin": "تتر",
+   "Sides": "خرید و فروش",
+   "Buy": "خرید ۱۱۲٬۴۰۰",
+   "priceTick": "▲",
+   "Sell": "فروش ۱۱۰٬۹۰۰",
+   "Icon": "chevron"
+  }
+ },
+ {
+  "component": "LivePriceRow",
+  "variant": "Trend=Down",
+  "props": {
+   "Trend": "Down"
+  },
+  "node": "30:35717",
+  "w": 350,
+  "h": 84,
+  "params": {
+   "Coin": "تتر",
+   "Sides": "خرید و فروش",
+   "Buy": "خرید ۱۱۲٬۴۰۰",
+   "priceTick": "▼",
+   "Sell": "فروش ۱۱۰٬۹۰۰",
+   "Icon": "chevron"
+  }
+ },
+ {
+  "component": "LivePriceRow",
+  "variant": "Trend=Flat",
+  "props": {
+   "Trend": "Flat"
+  },
+  "node": "30:35718",
+  "w": 350,
+  "h": 84,
+  "params": {
+   "Coin": "تتر",
+   "Sides": "خرید و فروش",
+   "Buy": "خرید ۱۱۲٬۴۰۰",
+   "Sell": "فروش ۱۱۰٬۹۰۰",
+   "Icon": "chevron"
+  }
+ },
+ {
+  "component": "LiveTag",
+  "variant": "State=Live",
+  "props": {
+   "State": "Live"
+  },
+  "node": "16:5192",
+  "w": 72,
+  "h": 22,
+  "params": {
+   "l": "قیمت زنده"
+  }
+ },
+ {
+  "component": "LiveTag",
+  "variant": "State=Stale",
+  "props": {
+   "State": "Stale"
+  },
+  "node": "16:5193",
+  "w": 88,
+  "h": 22,
+  "params": {
+   "l": "۲ دقیقه پیش"
+  }
+ },
+ {
+  "component": "LocationCard",
+  "variant": "Country=Germany, State=Selected",
+  "props": {
+   "Country": "Germany",
+   "State": "Selected"
+  },
+  "node": "24:15158",
+  "w": 110,
+  "h": 123,
+  "params": {
+   "Server": "Germany",
+   "n": "آلمان",
+   "p": "از ۱۲۰ هزار"
+  }
+ },
+ {
+  "component": "LocationCard",
+  "variant": "Country=Germany, State=Default",
+  "props": {
+   "Country": "Germany",
+   "State": "Default"
+  },
+  "node": "24:15159",
+  "w": 110,
+  "h": 122,
+  "params": {
+   "Server": "Germany",
+   "n": "آلمان",
+   "p": "از ۱۲۰ هزار"
+  }
+ },
+ {
+  "component": "LocationCard",
+  "variant": "Country=Netherlands, State=Selected",
+  "props": {
+   "Country": "Netherlands",
+   "State": "Selected"
+  },
+  "node": "24:15160",
+  "w": 110,
+  "h": 123,
+  "params": {
+   "Server": "Netherlands",
+   "n": "هلند",
+   "p": "از ۱۳۰ هزار"
+  }
+ },
+ {
+  "component": "LocationCard",
+  "variant": "Country=Netherlands, State=Default",
+  "props": {
+   "Country": "Netherlands",
+   "State": "Default"
+  },
+  "node": "24:15161",
+  "w": 110,
+  "h": 122,
+  "params": {
+   "Server": "Netherlands",
+   "n": "هلند",
+   "p": "از ۱۳۰ هزار"
+  }
+ },
+ {
+  "component": "LocationCard",
+  "variant": "Country=Global, State=Selected",
+  "props": {
+   "Country": "Global",
+   "State": "Selected"
+  },
+  "node": "24:15162",
+  "w": 110,
+  "h": 123,
+  "params": {
+   "Server": "Global",
+   "n": "چندکشوره",
+   "p": "از ۱۹۰ هزار"
+  }
+ },
+ {
+  "component": "LocationCard",
+  "variant": "Country=Global, State=Default",
+  "props": {
+   "Country": "Global",
+   "State": "Default"
+  },
+  "node": "24:15163",
+  "w": 110,
+  "h": 122,
+  "params": {
+   "Server": "Global",
+   "n": "چندکشوره",
+   "p": "از ۱۹۰ هزار"
+  }
+ },
+ {
+  "component": "MenuChip",
+  "variant": "Style=Default",
+  "props": {
+   "Style": "Default"
+  },
+  "node": "16:5263",
+  "w": 106,
+  "h": 54,
+  "params": {
+   "Label": "خرید سرویس"
+  }
+ },
+ {
+  "component": "MenuChip",
+  "variant": "Style=Primary",
+  "props": {
+   "Style": "Primary"
+  },
+  "node": "16:5264",
+  "w": 106,
+  "h": 54,
+  "params": {
+   "Label": "خرید سرویس"
+  }
+ },
+ {
+  "component": "MenuChip",
+  "variant": "Style=Success",
+  "props": {
+   "Style": "Success"
+  },
+  "node": "16:5265",
+  "w": 106,
+  "h": 54,
+  "params": {
+   "Label": "خرید سرویس"
+  }
+ },
+ {
+  "component": "MenuChip",
+  "variant": "Style=Danger",
+  "props": {
+   "Style": "Danger"
+  },
+  "node": "16:5266",
+  "w": 106,
+  "h": 54,
+  "params": {
+   "Label": "خرید سرویس"
+  }
+ },
+ {
+  "component": "MoveButton",
+  "variant": "MoveButton",
+  "props": {},
+  "node": "16:5274",
+  "w": 80,
+  "h": 68,
+  "params": {
+   "Icon": "up",
+   "Label": "بالاتر"
+  }
+ },
+ {
+  "component": "Note",
+  "variant": "Tone=Canvas",
+  "props": {
+   "Tone": "Canvas"
+  },
+  "node": "15:3895",
+  "w": 350,
+  "h": 85,
+  "params": {
+   "Title": "قیمت نهایی قبل از خرید مشخص است",
+   "Body": "بعد از انتخاب پلن، مبلغ و موجودی کیف پول را بررسی کن."
+  }
+ },
+ {
+  "component": "Note",
+  "variant": "Tone=Lavender",
+  "props": {
+   "Tone": "Lavender"
+  },
+  "node": "15:3896",
+  "w": 350,
+  "h": 85,
+  "params": {
+   "Title": "قیمت نهایی قبل از خرید مشخص است",
+   "Body": "بعد از انتخاب پلن، مبلغ و موجودی کیف پول را بررسی کن."
+  }
+ },
+ {
+  "component": "Note",
+  "variant": "Tone=Mint",
+  "props": {
+   "Tone": "Mint"
+  },
+  "node": "15:3897",
+  "w": 350,
+  "h": 85,
+  "params": {
+   "Title": "قیمت نهایی قبل از خرید مشخص است",
+   "Body": "بعد از انتخاب پلن، مبلغ و موجودی کیف پول را بررسی کن."
+  }
+ },
+ {
+  "component": "Note",
+  "variant": "Tone=Cream",
+  "props": {
+   "Tone": "Cream"
+  },
+  "node": "15:3898",
+  "w": 350,
+  "h": 85,
+  "params": {
+   "Title": "قیمت نهایی قبل از خرید مشخص است",
+   "Body": "بعد از انتخاب پلن، مبلغ و موجودی کیف پول را بررسی کن."
+  }
+ },
+ {
+  "component": "Note",
+  "variant": "Tone=Peach",
+  "props": {
+   "Tone": "Peach"
+  },
+  "node": "15:3899",
+  "w": 350,
+  "h": 85,
+  "params": {
+   "Title": "قیمت نهایی قبل از خرید مشخص است",
+   "Body": "بعد از انتخاب پلن، مبلغ و موجودی کیف پول را بررسی کن."
+  }
+ },
+ {
+  "component": "Note",
+  "variant": "Tone=Rose",
+  "props": {
+   "Tone": "Rose"
+  },
+  "node": "15:3900",
+  "w": 350,
+  "h": 85,
+  "params": {
+   "Title": "قیمت نهایی قبل از خرید مشخص است",
+   "Body": "بعد از انتخاب پلن، مبلغ و موجودی کیف پول را بررسی کن."
+  }
+ },
+ {
+  "component": "Note",
+  "variant": "Tone=Sky",
+  "props": {
+   "Tone": "Sky"
+  },
+  "node": "15:3901",
+  "w": 350,
+  "h": 85,
+  "params": {
+   "Title": "قیمت نهایی قبل از خرید مشخص است",
+   "Body": "بعد از انتخاب پلن، مبلغ و موجودی کیف پول را بررسی کن."
+  }
+ },
+ {
+  "component": "Note",
+  "variant": "Tone=Disabled",
+  "props": {
+   "Tone": "Disabled"
+  },
+  "node": "15:3902",
+  "w": 350,
+  "h": 85,
+  "params": {
+   "Title": "قیمت نهایی قبل از خرید مشخص است",
+   "Body": "بعد از انتخاب پلن، مبلغ و موجودی کیف پول را بررسی کن."
+  }
+ },
+ {
+  "component": "OnboardingHero",
+  "variant": "OnboardingHero",
+  "props": {},
+  "node": "27:23799",
+  "w": 350,
+  "h": 320,
+  "params": {
+   "Art": "welcome",
+   "Title": "اولین سرویست را بگیر",
+   "Body": "در کمتر از یک دقیقه: پلن را انتخاب کن، از کیف پول بپرداز و وصل شو."
+  }
+ },
+ {
+  "component": "OrderPill",
+  "variant": "OrderPill",
+  "props": {},
+  "node": "79:106945",
+  "w": 350,
+  "h": 62,
+  "params": {
+   "Title": "سفارشت در راه است",
+   "Sub": "تلگرام پریمیوم · تحویل تا ۱۲:۳۰",
+   "Icon": "chevron"
+  }
+ },
+ {
+  "component": "OrderSummary",
+  "variant": "Action=Change",
+  "props": {
+   "Action": "Change"
+  },
+  "node": "27:23536",
+  "w": 350,
+  "h": 82,
+  "params": {
+   "Server": "Germany",
+   "Title": "۵۰ گیگ · یک‌ماهه",
+   "Meta": "آلمان · دو کاربر · ۳۰ روز",
+   "t1": "تغییر"
+  }
+ },
+ {
+  "component": "OrderSummary",
+  "variant": "Action=None",
+  "props": {
+   "Action": "None"
+  },
+  "node": "27:23537",
+  "w": 350,
+  "h": 82,
+  "params": {
+   "Server": "Germany",
+   "Title": "۵۰ گیگ · یک‌ماهه",
+   "Meta": "آلمان · دو کاربر · ۳۰ روز"
+  }
+ },
+ {
+  "component": "Pager",
+  "variant": "Pager",
+  "props": {},
+  "node": "27:23593",
+  "w": 350,
+  "h": 6,
+  "params": {}
+ },
+ {
+  "component": "PaymentMethod",
+  "variant": "State=Selected",
+  "props": {
+   "State": "Selected"
+  },
+  "node": "24:15237",
+  "w": 350,
+  "h": 73,
+  "params": {
+   "Icon": "wallet",
+   "t1": "کیف پول",
+   "s": "موجودی ۴۵۰٬۰۰۰ تومان"
+  }
+ },
+ {
+  "component": "PaymentMethod",
+  "variant": "State=Default",
+  "props": {
+   "State": "Default"
+  },
+  "node": "24:15238",
+  "w": 350,
+  "h": 72,
+  "params": {
+   "Icon": "wallet",
+   "t1": "کیف پول",
+   "s": "موجودی ۴۵۰٬۰۰۰ تومان"
+  }
+ },
+ {
+  "component": "PaymentMethod",
+  "variant": "State=Short",
+  "props": {
+   "State": "Short"
+  },
+  "node": "24:15239",
+  "w": 350,
+  "h": 73,
+  "params": {
+   "Icon": "wallet",
+   "t1": "کیف پول",
+   "s": "موجودی ۴۵۰٬۰۰۰ · کسری ۴۰٬۰۰۰ تومان"
+  }
+ },
+ {
+  "component": "PlanOption",
+  "variant": "State=Default",
+  "props": {
+   "State": "Default"
+  },
+  "node": "24:15204",
+  "w": 350,
+  "h": 84,
+  "params": {
+   "Volume": "۵۰ گیگ",
+   "Meta": "دو کاربر · ۳۰ روز",
+   "Price": "۱۸۰٬۰۰۰",
+   "t1": "تومان"
+  }
+ },
+ {
+  "component": "PlanOption",
+  "variant": "State=Selected",
+  "props": {
+   "State": "Selected"
+  },
+  "node": "24:15205",
+  "w": 350,
+  "h": 202,
+  "params": {
+   "Icon": "check",
+   "Volume": "۵۰ گیگ",
+   "Label": "به‌صرفه",
+   "Tag": true,
+   "Meta": "دو کاربر · ۳۰ روز",
+   "Price": "۱۸۰٬۰۰۰",
+   "t1": "تومان",
+   "d1": "اتصال هم‌زمان دو دستگاه",
+   "d2": "تعویض رایگان لینک اتصال",
+   "d3": "حجم مصرف‌نشده منتقل نمی‌شود"
+  }
+ },
+ {
+  "component": "PriceTimer",
+  "variant": "PriceTimer",
+  "props": {},
+  "node": "27:23882",
+  "w": 350,
+  "h": 38,
+  "params": {
+   "Icon": "clock",
+   "Text": "این قیمت ۳ دقیقه معتبر است."
+  }
+ },
+ {
+  "component": "ProductCard",
+  "variant": "Tone=Lavender",
+  "props": {
+   "Tone": "Lavender"
+  },
+  "node": "42:75361",
+  "w": 169,
+  "h": 190,
+  "params": {
+   "Icon": "gift",
+   "Name": "تلگرام پریمیوم",
+   "Meta": "۳ ماهه · تحویل تا ۲ ساعت",
+   "Price": "۱٬۲۵۰٬۰۰۰ تومان"
+  }
+ },
+ {
+  "component": "ProductCard",
+  "variant": "Tone=Mint",
+  "props": {
+   "Tone": "Mint"
+  },
+  "node": "42:75362",
+  "w": 169,
+  "h": 190,
+  "params": {
+   "Icon": "bolt",
+   "Name": "تلگرام پریمیوم",
+   "Meta": "۳ ماهه · تحویل تا ۲ ساعت",
+   "Price": "۱٬۲۵۰٬۰۰۰ تومان"
+  }
+ },
+ {
+  "component": "ProductCard",
+  "variant": "Tone=Peach",
+  "props": {
+   "Tone": "Peach"
+  },
+  "node": "42:75363",
+  "w": 169,
+  "h": 190,
+  "params": {
+   "Icon": "gift",
+   "Name": "تلگرام پریمیوم",
+   "Meta": "۳ ماهه · تحویل تا ۲ ساعت",
+   "Price": "۱٬۲۵۰٬۰۰۰ تومان"
+  }
+ },
+ {
+  "component": "ProductCard",
+  "variant": "Tone=Cream",
+  "props": {
+   "Tone": "Cream"
+  },
+  "node": "42:75364",
+  "w": 169,
+  "h": 190,
+  "params": {
+   "Icon": "coin",
+   "Name": "تلگرام پریمیوم",
+   "Meta": "۳ ماهه · تحویل تا ۲ ساعت",
+   "Price": "۱٬۲۵۰٬۰۰۰ تومان"
+  }
+ },
+ {
+  "component": "ProductCard",
+  "variant": "Tone=Sky",
+  "props": {
+   "Tone": "Sky"
+  },
+  "node": "42:75365",
+  "w": 169,
+  "h": 190,
+  "params": {
+   "Icon": "globe",
+   "Name": "تلگرام پریمیوم",
+   "Meta": "۳ ماهه · تحویل تا ۲ ساعت",
+   "Price": "۱٬۲۵۰٬۰۰۰ تومان"
+  }
+ },
+ {
+  "component": "ProductHero",
+  "variant": "Tone=Lavender",
+  "props": {
+   "Tone": "Lavender"
+  },
+  "node": "79:106993",
+  "w": 350,
+  "h": 176,
+  "params": {
+   "Icon": "send",
+   "Promise": "تحویل فوری"
+  }
+ },
+ {
+  "component": "ProductHero",
+  "variant": "Tone=Mint",
+  "props": {
+   "Tone": "Mint"
+  },
+  "node": "79:106994",
+  "w": 350,
+  "h": 176,
+  "params": {
+   "Icon": "bolt",
+   "Promise": "تحویل فوری"
+  }
+ },
+ {
+  "component": "ProductHero",
+  "variant": "Tone=Peach",
+  "props": {
+   "Tone": "Peach"
+  },
+  "node": "79:106995",
+  "w": 350,
+  "h": 176,
+  "params": {
+   "Icon": "globe",
+   "Promise": "تحویل فوری"
+  }
+ },
+ {
+  "component": "ProductHero",
+  "variant": "Tone=Cream",
+  "props": {
+   "Tone": "Cream"
+  },
+  "node": "79:106996",
+  "w": 350,
+  "h": 176,
+  "params": {
+   "Icon": "coin",
+   "Promise": "تحویل فوری"
+  }
+ },
+ {
+  "component": "ProductHero",
+  "variant": "Tone=Sky",
+  "props": {
+   "Tone": "Sky"
+  },
+  "node": "79:106997",
+  "w": 350,
+  "h": 176,
+  "params": {
+   "Icon": "shield",
+   "Promise": "تحویل فوری"
+  }
+ },
+ {
+  "component": "ProductTile",
+  "variant": "Tone=Lavender",
+  "props": {
+   "Tone": "Lavender"
+  },
+  "node": "79:106881",
+  "w": 164,
+  "h": 214,
+  "params": {
+   "Icon": "send",
+   "Promise": "تحویل فوری",
+   "Show promise": true,
+   "Name": "تلگرام پریمیوم",
+   "Meta": "۳ ماهه",
+   "Price": "۱٬۲۵۰٬۰۰۰",
+   "t1": "تومان"
+  }
+ },
+ {
+  "component": "ProductTile",
+  "variant": "Tone=Mint",
+  "props": {
+   "Tone": "Mint"
+  },
+  "node": "79:106882",
+  "w": 164,
+  "h": 214,
+  "params": {
+   "Icon": "bolt",
+   "Promise": "تحویل فوری",
+   "Show promise": true,
+   "Name": "تلگرام پریمیوم",
+   "Meta": "۳ ماهه",
+   "Price": "۱٬۲۵۰٬۰۰۰",
+   "t1": "تومان"
+  }
+ },
+ {
+  "component": "ProductTile",
+  "variant": "Tone=Peach",
+  "props": {
+   "Tone": "Peach"
+  },
+  "node": "79:106883",
+  "w": 164,
+  "h": 214,
+  "params": {
+   "Icon": "globe",
+   "Promise": "تحویل فوری",
+   "Show promise": true,
+   "Name": "تلگرام پریمیوم",
+   "Meta": "۳ ماهه",
+   "Price": "۱٬۲۵۰٬۰۰۰",
+   "t1": "تومان"
+  }
+ },
+ {
+  "component": "ProductTile",
+  "variant": "Tone=Cream",
+  "props": {
+   "Tone": "Cream"
+  },
+  "node": "79:106884",
+  "w": 164,
+  "h": 214,
+  "params": {
+   "Icon": "coin",
+   "Promise": "تحویل فوری",
+   "Show promise": true,
+   "Name": "تلگرام پریمیوم",
+   "Meta": "۳ ماهه",
+   "Price": "۱٬۲۵۰٬۰۰۰",
+   "t1": "تومان"
+  }
+ },
+ {
+  "component": "ProductTile",
+  "variant": "Tone=Sky",
+  "props": {
+   "Tone": "Sky"
+  },
+  "node": "79:106885",
+  "w": 164,
+  "h": 214,
+  "params": {
+   "Icon": "shield",
+   "Promise": "تحویل فوری",
+   "Show promise": true,
+   "Name": "تلگرام پریمیوم",
+   "Meta": "۳ ماهه",
+   "Price": "۱٬۲۵۰٬۰۰۰",
+   "t1": "تومان"
+  }
+ },
+ {
+  "component": "ProgressBar",
+  "variant": "Tone=Primary",
+  "props": {
+   "Tone": "Primary"
+  },
+  "node": "16:4767",
+  "w": 318,
+  "h": 7,
+  "params": {}
+ },
+ {
+  "component": "ProgressBar",
+  "variant": "Tone=Warning",
+  "props": {
+   "Tone": "Warning"
+  },
+  "node": "16:4768",
+  "w": 318,
+  "h": 7,
+  "params": {}
+ },
+ {
+  "component": "ProgressBar",
+  "variant": "Tone=Danger",
+  "props": {
+   "Tone": "Danger"
+  },
+  "node": "16:4769",
+  "w": 318,
+  "h": 7,
+  "params": {}
+ },
+ {
+  "component": "Radio",
+  "variant": "State=On",
+  "props": {
+   "State": "On"
+  },
+  "node": "24:14575",
+  "w": 24,
+  "h": 24,
+  "params": {
+   "Icon": "check"
+  }
+ },
+ {
+  "component": "Radio",
+  "variant": "State=Off",
+  "props": {
+   "State": "Off"
+  },
+  "node": "24:14576",
+  "w": 24,
+  "h": 24,
+  "params": {}
+ },
+ {
+  "component": "ReactionPicker",
+  "variant": "ReactionPicker",
+  "props": {},
+  "node": "27:23896",
+  "w": 350,
+  "h": 66,
+  "params": {
+   "r": "👍",
+   "r1": "🙏",
+   "r2": "💚",
+   "r3": "🎉",
+   "r4": "😕"
+  }
+ },
+ {
+  "component": "RulesConsent",
+  "variant": "State=Checked",
+  "props": {
+   "State": "Checked"
+  },
+  "node": "27:23551",
+  "w": 350,
+  "h": 44,
+  "params": {
+   "Icon": "check",
+   "t1": "قوانین فروشگاه را می‌پذیرم",
+   "t2": "مشاهده"
+  }
+ },
+ {
+  "component": "RulesConsent",
+  "variant": "State=Unchecked",
+  "props": {
+   "State": "Unchecked"
+  },
+  "node": "27:23552",
+  "w": 350,
+  "h": 44,
+  "params": {
+   "t1": "قوانین فروشگاه را می‌پذیرم",
+   "t2": "مشاهده"
+  }
+ },
+ {
+  "component": "SectionHeader",
+  "variant": "SectionHeader",
+  "props": {},
+  "node": "16:3915",
+  "w": 350,
+  "h": 26,
+  "params": {
+   "Title": "سرویس‌های من",
+   "Side": "۳ سرویس"
+  }
+ },
+ {
+  "component": "Segment",
+  "variant": "State=On",
+  "props": {
+   "State": "On"
+  },
+  "node": "15:3817",
+  "w": 110,
+  "h": 44,
+  "params": {
+   "Label": "شارژ"
+  }
+ },
+ {
+  "component": "Segment",
+  "variant": "State=Off",
+  "props": {
+   "State": "Off"
+  },
+  "node": "15:3818",
+  "w": 110,
+  "h": 44,
+  "params": {
+   "Label": "شارژ"
+  }
+ },
+ {
+  "component": "Segmented",
+  "variant": "Count=2",
+  "props": {
+   "Count": "2"
+  },
+  "node": "15:3843",
+  "w": 350,
+  "h": 52,
+  "params": {
+   "Label": "خرید",
+   "Label2": "فروش"
+  }
+ },
+ {
+  "component": "Segmented",
+  "variant": "Count=3",
+  "props": {
+   "Count": "3"
+  },
+  "node": "15:3844",
+  "w": 350,
+  "h": 52,
+  "params": {
+   "Label": "شارژ",
+   "Label2": "هدیه",
+   "Label3": "انتقال"
+  }
+ },
+ {
+  "component": "Segmented",
+  "variant": "Count=4",
+  "props": {
+   "Count": "4"
+  },
+  "node": "15:3845",
+  "w": 350,
+  "h": 52,
+  "params": {
+   "Label": "۱۰",
+   "Label2": "۲۵",
+   "Label3": "۵۰",
+   "Label4": "۱۰۰"
+  }
+ },
+ {
+  "component": "ServiceCard",
+  "variant": "State=Active",
+  "props": {
+   "State": "Active"
+  },
+  "node": "16:4907",
+  "w": 350,
+  "h": 129,
+  "params": {
+   "Icon": "shield",
+   "Name": "هلند · سه‌ماهه",
+   "use": "۱۲ از ۵۰ گیگ",
+   "Label": "فعال",
+   "rem": "۳۸ گیگ باقی‌مانده",
+   "exp": "۱۸ روز باقی‌مانده"
+  }
+ },
+ {
+  "component": "ServiceCard",
+  "variant": "State=Expiring",
+  "props": {
+   "State": "Expiring"
+  },
+  "node": "16:4908",
+  "w": 350,
+  "h": 129,
+  "params": {
+   "Icon": "shield",
+   "Name": "هلند · سه‌ماهه",
+   "use": "۳۸ از ۵۰ گیگ",
+   "Label": "رو به پایان",
+   "rem": "۱۲ گیگ باقی‌مانده",
+   "exp": "۲ روز باقی‌مانده"
+  }
+ },
+ {
+  "component": "ServiceCard",
+  "variant": "State=Limited",
+  "props": {
+   "State": "Limited"
+  },
+  "node": "16:4909",
+  "w": 350,
+  "h": 112,
+  "params": {
+   "Icon": "shield",
+   "Name": "هلند · سه‌ماهه",
+   "use": "۵۰ از ۵۰ گیگ",
+   "Label": "اتمام حجم",
+   "rem": "حجم تمام شده",
+   "exp": "۹ روز باقی‌مانده"
+  }
+ },
+ {
+  "component": "ServiceCard",
+  "variant": "State=Expired",
+  "props": {
+   "State": "Expired"
+  },
+  "node": "16:4910",
+  "w": 350,
+  "h": 112,
+  "params": {
+   "Icon": "shield",
+   "Name": "هلند · سه‌ماهه",
+   "use": "۲۱ از ۵۰ گیگ",
+   "Label": "منقضی",
+   "rem": "برای تمدید انتخاب کن",
+   "exp": "اعتبار به پایان رسید"
+  }
+ },
+ {
+  "component": "ServiceCard",
+  "variant": "State=Held",
+  "props": {
+   "State": "Held"
+  },
+  "node": "16:4911",
+  "w": 350,
+  "h": 112,
+  "params": {
+   "Icon": "shield",
+   "Name": "هلند · سه‌ماهه",
+   "use": "مصرف هنوز شروع نشده",
+   "Label": "آماده",
+   "rem": "در انتظار اولین اتصال",
+   "exp": "زمان اعتبار شروع نشده"
+  }
+ },
+ {
+  "component": "ServicePass",
+  "variant": "State=Active",
+  "props": {
+   "State": "Active"
+  },
+  "node": "24:15001",
+  "w": 350,
+  "h": 258,
+  "params": {
+   "Name": "آلمان · یک‌ماهه",
+   "meta": "دو کاربر · آخرین اتصال امروز",
+   "statusPill": "فعال",
+   "vol": "۳۸ گیگ",
+   "vl": "از ۵۰ گیگ باقی‌مانده",
+   "days": "۱۸",
+   "daysLeft": "روز مانده",
+   "Icon": "shield",
+   "buttonOnBrand": "اتصال",
+   "buttonOnBrandSoft": "تمدید"
+  }
+ },
+ {
+  "component": "ServicePass",
+  "variant": "State=Expiring",
+  "props": {
+   "State": "Expiring"
+  },
+  "node": "24:15002",
+  "w": 350,
+  "h": 258,
+  "params": {
+   "Name": "آلمان · یک‌ماهه",
+   "meta": "دو کاربر · آخرین اتصال امروز",
+   "statusPill": "رو به پایان",
+   "vol": "۱۲ گیگ",
+   "vl": "از ۵۰ گیگ باقی‌مانده",
+   "days": "۲",
+   "daysLeft": "روز مانده",
+   "Icon": "refresh",
+   "buttonOnBrand": "تمدید اشتراک",
+   "buttonOnBrandSoft": "اتصال"
+  }
+ },
+ {
+  "component": "ServicePass",
+  "variant": "State=Expired",
+  "props": {
+   "State": "Expired"
+  },
+  "node": "24:15003",
+  "w": 350,
+  "h": 258,
+  "params": {
+   "Name": "آلمان · یک‌ماهه",
+   "meta": "دو کاربر · آخرین اتصال امروز",
+   "statusPill": "منقضی",
+   "vol": "۰ گیگ",
+   "vl": "اعتبار این سرویس تمام شده",
+   "days": "۰",
+   "daysLeft": "روز مانده",
+   "Icon": "refresh",
+   "buttonOnBrand": "تمدید اشتراک"
+  }
+ },
+ {
+  "component": "ServicePass",
+  "variant": "State=Held",
+  "props": {
+   "State": "Held"
+  },
+  "node": "24:15004",
+  "w": 350,
+  "h": 258,
+  "params": {
+   "Name": "آلمان · یک‌ماهه",
+   "meta": "دو کاربر · آخرین اتصال امروز",
+   "statusPill": "آماده",
+   "vol": "۵۰ گیگ",
+   "vl": "با اولین اتصال شروع می‌شود",
+   "days": "۳۰",
+   "daysLeft": "روز مانده",
+   "Icon": "shield",
+   "buttonOnBrand": "اتصال"
+  }
+ },
+ {
+  "component": "ServiceRow",
+  "variant": "State=Active",
+  "props": {
+   "State": "Active"
+  },
+  "node": "24:15035",
+  "w": 318,
+  "h": 48,
+  "params": {
+   "Icon": "shield",
+   "Name": "هلند · سه‌ماهه",
+   "s": "۳۸ گیگ · ۱۸ روز مانده"
+  }
+ },
+ {
+  "component": "ServiceRow",
+  "variant": "State=Expiring",
+  "props": {
+   "State": "Expiring"
+  },
+  "node": "24:15036",
+  "w": 318,
+  "h": 48,
+  "params": {
+   "Icon": "shield",
+   "Name": "هلند · سه‌ماهه",
+   "s": "۱۲ گیگ · ۲ روز مانده",
+   "Label": "تمدید"
+  }
+ },
+ {
+  "component": "ServiceRow",
+  "variant": "State=Expired",
+  "props": {
+   "State": "Expired"
+  },
+  "node": "24:15037",
+  "w": 318,
+  "h": 48,
+  "params": {
+   "Icon": "shield",
+   "Name": "هلند · سه‌ماهه",
+   "s": "اعتبار تمام شده",
+   "Label": "تمدید"
+  }
+ },
+ {
+  "component": "SheetHeader",
+  "variant": "Align=Center",
+  "props": {
+   "Align": "Center"
+  },
+  "node": "16:5140",
+  "w": 350,
+  "h": 78,
+  "params": {
+   "Title": "تأیید خرید",
+   "Subtitle": "پلن انتخاب‌شده را بررسی کن.",
+   "Icon": "close"
+  }
+ },
+ {
+  "component": "SheetHeader",
+  "variant": "Align=Start",
+  "props": {
+   "Align": "Start"
+  },
+  "node": "16:5141",
+  "w": 350,
+  "h": 78,
+  "params": {
+   "Title": "تأیید خرید",
+   "Subtitle": "پلن انتخاب‌شده را بررسی کن.",
+   "Icon": "close"
+  }
+ },
+ {
+  "component": "Skeleton",
+  "variant": "Skeleton",
+  "props": {},
+  "node": "16:5161",
+  "w": 350,
+  "h": 88,
+  "params": {}
+ },
+ {
+  "component": "Stat",
+  "variant": "Stat",
+  "props": {},
+  "node": "16:4753",
+  "w": 110,
+  "h": 66,
+  "params": {
+   "Value": "۳",
+   "Label": "سرویس فعال"
+  }
+ },
+ {
+  "component": "StateCard",
+  "variant": "Tone=Surface",
+  "props": {
+   "Tone": "Surface"
+  },
+  "node": "16:4724",
+  "w": 350,
+  "h": 312,
+  "params": {
+   "Art": "welcome",
+   "Title": "هنوز سرویسی نداری",
+   "Body": "اولین سرویس را بخری، اطلاعات مصرف و اعتبارش همین‌جا نمایش داده می‌شود."
+  }
+ },
+ {
+  "component": "StateCard",
+  "variant": "Tone=Lavender",
+  "props": {
+   "Tone": "Lavender"
+  },
+  "node": "16:4725",
+  "w": 350,
+  "h": 310,
+  "params": {
+   "Art": "welcome",
+   "Title": "هنوز سرویسی نداری",
+   "Body": "اولین سرویس را بخری، اطلاعات مصرف و اعتبارش همین‌جا نمایش داده می‌شود."
+  }
+ },
+ {
+  "component": "StateCard",
+  "variant": "Tone=Mint",
+  "props": {
+   "Tone": "Mint"
+  },
+  "node": "16:4726",
+  "w": 350,
+  "h": 310,
+  "params": {
+   "Art": "welcome",
+   "Title": "هنوز سرویسی نداری",
+   "Body": "اولین سرویس را بخری، اطلاعات مصرف و اعتبارش همین‌جا نمایش داده می‌شود."
+  }
+ },
+ {
+  "component": "StateCard",
+  "variant": "Tone=Peach",
+  "props": {
+   "Tone": "Peach"
+  },
+  "node": "16:4727",
+  "w": 350,
+  "h": 310,
+  "params": {
+   "Art": "welcome",
+   "Title": "هنوز سرویسی نداری",
+   "Body": "اولین سرویس را بخری، اطلاعات مصرف و اعتبارش همین‌جا نمایش داده می‌شود."
+  }
+ },
+ {
+  "component": "Step",
+  "variant": "State=Done",
+  "props": {
+   "State": "Done"
+  },
+  "node": "24:15268",
+  "w": 318,
+  "h": 41,
+  "params": {
+   "Icon": "check",
+   "Title": "تأیید خرید",
+   "Subtitle": "منتظر تأیید تو"
+  }
+ },
+ {
+  "component": "Step",
+  "variant": "State=Current",
+  "props": {
+   "State": "Current"
+  },
+  "node": "24:15269",
+  "w": 318,
+  "h": 41,
+  "params": {
+   "Title": "تأیید خرید",
+   "Subtitle": "منتظر تأیید تو"
+  }
+ },
+ {
+  "component": "Step",
+  "variant": "State=Todo",
+  "props": {
+   "State": "Todo"
+  },
+  "node": "24:15270",
+  "w": 318,
+  "h": 41,
+  "params": {
+   "Title": "تأیید خرید",
+   "Subtitle": "منتظر تأیید تو"
+  }
+ },
+ {
+  "component": "Step",
+  "variant": "State=Failed",
+  "props": {
+   "State": "Failed"
+  },
+  "node": "24:15271",
+  "w": 318,
+  "h": 41,
+  "params": {
+   "Icon": "close",
+   "Title": "تأیید خرید",
+   "Subtitle": "منتظر تأیید تو"
+  }
+ },
+ {
+  "component": "Stepper",
+  "variant": "Stepper",
+  "props": {},
+  "node": "42:75323",
+  "w": 116,
+  "h": 44,
+  "params": {
+   "Icon": "plus",
+   "Value": "۲"
+  }
+ },
+ {
+  "component": "StickyBar",
+  "variant": "StickyBar",
+  "props": {},
+  "node": "27:23573",
+  "w": 390,
+  "h": 81,
+  "params": {
+   "Label": "۵۰ گیگ · یک‌ماهه · آلمان",
+   "Sub": "موجودی کیف پولت کافی است",
+   "Action": "ادامه · ۱۸۰٬۰۰۰"
+  }
+ },
+ {
+  "component": "StoreHero",
+  "variant": "StoreHero",
+  "props": {},
+  "node": "79:106740",
+  "w": 350,
+  "h": 216,
+  "params": {
+   "Title": "هر چیز دیجیتال، همین‌جا",
+   "Body": "اشتراک، استارز و خدمات شبکه‌ها؛ تحویل و پیگیری در همین مینی‌اپ",
+   "Art": "gift",
+   "Icon": "search",
+   "Query": "جست‌وجو در فروشگاه"
+  }
+ },
+ {
+  "component": "SwapSide",
+  "variant": "State=Input",
+  "props": {
+   "State": "Input"
+  },
+  "node": "27:23873",
+  "w": 350,
+  "h": 120,
+  "params": {
+   "Label": "می‌فرستی",
+   "Unit": "تتر",
+   "Value": "۲۰"
+  }
+ },
+ {
+  "component": "SwapSide",
+  "variant": "State=Result",
+  "props": {
+   "State": "Result"
+  },
+  "node": "27:23874",
+  "w": 350,
+  "h": 120,
+  "params": {
+   "Label": "می‌فرستی",
+   "Unit": "تتر",
+   "Value": "۲۰"
+  }
+ },
+ {
+  "component": "TabBar",
+  "variant": "Shop=Standard, Active=Home",
+  "props": {
+   "Shop": "Standard",
+   "Active": "Home"
+  },
+  "node": "24:14877",
+  "w": 390,
+  "h": 92,
+  "params": {
+   "Icon": "home",
+   "tabHome": "خانه",
+   "tabServices": "سرویس‌ها",
+   "tabWallet": "کیف پول",
+   "tabSupport": "پشتیبانی",
+   "Count": "۲",
+   "Unread": false,
+   "tabAccount": "حساب"
+  }
+ },
+ {
+  "component": "TabBar",
+  "variant": "Shop=Standard, Active=Services",
+  "props": {
+   "Shop": "Standard",
+   "Active": "Services"
+  },
+  "node": "24:14878",
+  "w": 390,
+  "h": 92,
+  "params": {
+   "Icon": "home",
+   "tabHome": "خانه",
+   "tabServices": "سرویس‌ها",
+   "tabWallet": "کیف پول",
+   "tabSupport": "پشتیبانی",
+   "Count": "۲",
+   "Unread": false,
+   "tabAccount": "حساب"
+  }
+ },
+ {
+  "component": "TabBar",
+  "variant": "Shop=Standard, Active=Wallet",
+  "props": {
+   "Shop": "Standard",
+   "Active": "Wallet"
+  },
+  "node": "24:14879",
+  "w": 390,
+  "h": 92,
+  "params": {
+   "Icon": "home",
+   "tabHome": "خانه",
+   "tabServices": "سرویس‌ها",
+   "tabWallet": "کیف پول",
+   "tabSupport": "پشتیبانی",
+   "Count": "۲",
+   "Unread": false,
+   "tabAccount": "حساب"
+  }
+ },
+ {
+  "component": "TabBar",
+  "variant": "Shop=Standard, Active=Support",
+  "props": {
+   "Shop": "Standard",
+   "Active": "Support"
+  },
+  "node": "24:14880",
+  "w": 390,
+  "h": 92,
+  "params": {
+   "Icon": "home",
+   "tabHome": "خانه",
+   "tabServices": "سرویس‌ها",
+   "tabWallet": "کیف پول",
+   "tabSupport": "پشتیبانی",
+   "Count": "۲",
+   "Unread": false,
+   "tabAccount": "حساب"
+  }
+ },
+ {
+  "component": "TabBar",
+  "variant": "Shop=Standard, Active=Account",
+  "props": {
+   "Shop": "Standard",
+   "Active": "Account"
+  },
+  "node": "24:14881",
+  "w": 390,
+  "h": 92,
+  "params": {
+   "Icon": "home",
+   "tabHome": "خانه",
+   "tabServices": "سرویس‌ها",
+   "tabWallet": "کیف پول",
+   "tabSupport": "پشتیبانی",
+   "Count": "۲",
+   "Unread": false,
+   "tabAccount": "حساب"
+  }
+ },
+ {
+  "component": "TabBar",
+  "variant": "Shop=Crypto, Active=Home",
+  "props": {
+   "Shop": "Crypto",
+   "Active": "Home"
+  },
+  "node": "24:14882",
+  "w": 390,
+  "h": 92,
+  "params": {
+   "Icon": "home",
+   "tabHome": "خانه",
+   "tabServices": "سرویس‌ها",
+   "tabCrypto": "ارز",
+   "tabWallet": "کیف پول",
+   "tabAccount": "حساب",
+   "Count": "۲",
+   "Unread": false
+  }
+ },
+ {
+  "component": "TabBar",
+  "variant": "Shop=Crypto, Active=Services",
+  "props": {
+   "Shop": "Crypto",
+   "Active": "Services"
+  },
+  "node": "24:14883",
+  "w": 390,
+  "h": 92,
+  "params": {
+   "Icon": "home",
+   "tabHome": "خانه",
+   "tabServices": "سرویس‌ها",
+   "tabCrypto": "ارز",
+   "tabWallet": "کیف پول",
+   "tabAccount": "حساب",
+   "Count": "۲",
+   "Unread": false
+  }
+ },
+ {
+  "component": "TabBar",
+  "variant": "Shop=Crypto, Active=Crypto",
+  "props": {
+   "Shop": "Crypto",
+   "Active": "Crypto"
+  },
+  "node": "24:14884",
+  "w": 390,
+  "h": 92,
+  "params": {
+   "Icon": "home",
+   "tabHome": "خانه",
+   "tabServices": "سرویس‌ها",
+   "tabCrypto": "ارز",
+   "tabWallet": "کیف پول",
+   "tabAccount": "حساب",
+   "Count": "۲",
+   "Unread": false
+  }
+ },
+ {
+  "component": "TabBar",
+  "variant": "Shop=Crypto, Active=Wallet",
+  "props": {
+   "Shop": "Crypto",
+   "Active": "Wallet"
+  },
+  "node": "24:14885",
+  "w": 390,
+  "h": 92,
+  "params": {
+   "Icon": "home",
+   "tabHome": "خانه",
+   "tabServices": "سرویس‌ها",
+   "tabCrypto": "ارز",
+   "tabWallet": "کیف پول",
+   "tabAccount": "حساب",
+   "Count": "۲",
+   "Unread": false
+  }
+ },
+ {
+  "component": "TabBar",
+  "variant": "Shop=Crypto, Active=Account",
+  "props": {
+   "Shop": "Crypto",
+   "Active": "Account"
+  },
+  "node": "24:14886",
+  "w": 390,
+  "h": 92,
+  "params": {
+   "Icon": "home",
+   "tabHome": "خانه",
+   "tabServices": "سرویس‌ها",
+   "tabCrypto": "ارز",
+   "tabWallet": "کیف پول",
+   "tabAccount": "حساب",
+   "Count": "۲",
+   "Unread": false
+  }
+ },
+ {
+  "component": "TabBar",
+  "variant": "Shop=Store, Active=Home",
+  "props": {
+   "Shop": "Store",
+   "Active": "Home"
+  },
+  "node": "79:102985",
+  "w": 390,
+  "h": 92,
+  "params": {
+   "Icon": "home",
+   "tabHome": "خانه",
+   "tabServices": "سرویس‌ها",
+   "tabStore": "فروشگاه",
+   "tabWallet": "کیف پول",
+   "tabAccount": "حساب",
+   "Count": "۲",
+   "Unread": false
+  }
+ },
+ {
+  "component": "TabBar",
+  "variant": "Shop=Store, Active=Services",
+  "props": {
+   "Shop": "Store",
+   "Active": "Services"
+  },
+  "node": "79:103010",
+  "w": 390,
+  "h": 92,
+  "params": {
+   "Icon": "home",
+   "tabHome": "خانه",
+   "tabServices": "سرویس‌ها",
+   "tabStore": "فروشگاه",
+   "tabWallet": "کیف پول",
+   "tabAccount": "حساب",
+   "Count": "۲",
+   "Unread": false
+  }
+ },
+ {
+  "component": "TabBar",
+  "variant": "Shop=Store, Active=Store",
+  "props": {
+   "Shop": "Store",
+   "Active": "Store"
+  },
+  "node": "79:103035",
+  "w": 390,
+  "h": 92,
+  "params": {
+   "Icon": "home",
+   "tabHome": "خانه",
+   "tabServices": "سرویس‌ها",
+   "tabStore": "فروشگاه",
+   "tabWallet": "کیف پول",
+   "tabAccount": "حساب",
+   "Count": "۲",
+   "Unread": false
+  }
+ },
+ {
+  "component": "TabBar",
+  "variant": "Shop=Store, Active=Wallet",
+  "props": {
+   "Shop": "Store",
+   "Active": "Wallet"
+  },
+  "node": "79:103060",
+  "w": 390,
+  "h": 92,
+  "params": {
+   "Icon": "home",
+   "tabHome": "خانه",
+   "tabServices": "سرویس‌ها",
+   "tabStore": "فروشگاه",
+   "tabWallet": "کیف پول",
+   "tabAccount": "حساب",
+   "Count": "۲",
+   "Unread": false
+  }
+ },
+ {
+  "component": "TabBar",
+  "variant": "Shop=Store, Active=Account",
+  "props": {
+   "Shop": "Store",
+   "Active": "Account"
+  },
+  "node": "79:103085",
+  "w": 390,
+  "h": 92,
+  "params": {
+   "Icon": "home",
+   "tabHome": "خانه",
+   "tabServices": "سرویس‌ها",
+   "tabStore": "فروشگاه",
+   "tabWallet": "کیف پول",
+   "tabAccount": "حساب",
+   "Count": "۲",
+   "Unread": false
+  }
+ },
+ {
+  "component": "TabBar",
+  "variant": "Shop=Digital, Active=Home",
+  "props": {
+   "Shop": "Digital",
+   "Active": "Home"
+  },
+  "node": "79:103110",
+  "w": 390,
+  "h": 92,
+  "params": {
+   "Icon": "home",
+   "tabHome": "خانه",
+   "tabOrders": "سفارش‌ها",
+   "tabWallet": "کیف پول",
+   "tabSupport": "پشتیبانی",
+   "Count": "۲",
+   "Unread": false,
+   "tabAccount": "حساب"
+  }
+ },
+ {
+  "component": "TabBar",
+  "variant": "Shop=Digital, Active=Orders",
+  "props": {
+   "Shop": "Digital",
+   "Active": "Orders"
+  },
+  "node": "79:103135",
+  "w": 390,
+  "h": 92,
+  "params": {
+   "Icon": "home",
+   "tabHome": "خانه",
+   "tabOrders": "سفارش‌ها",
+   "tabWallet": "کیف پول",
+   "tabSupport": "پشتیبانی",
+   "Count": "۲",
+   "Unread": false,
+   "tabAccount": "حساب"
+  }
+ },
+ {
+  "component": "TabBar",
+  "variant": "Shop=Digital, Active=Wallet",
+  "props": {
+   "Shop": "Digital",
+   "Active": "Wallet"
+  },
+  "node": "79:103160",
+  "w": 390,
+  "h": 92,
+  "params": {
+   "Icon": "home",
+   "tabHome": "خانه",
+   "tabOrders": "سفارش‌ها",
+   "tabWallet": "کیف پول",
+   "tabSupport": "پشتیبانی",
+   "Count": "۲",
+   "Unread": false,
+   "tabAccount": "حساب"
+  }
+ },
+ {
+  "component": "TabBar",
+  "variant": "Shop=Digital, Active=Support",
+  "props": {
+   "Shop": "Digital",
+   "Active": "Support"
+  },
+  "node": "79:103185",
+  "w": 390,
+  "h": 92,
+  "params": {
+   "Icon": "home",
+   "tabHome": "خانه",
+   "tabOrders": "سفارش‌ها",
+   "tabWallet": "کیف پول",
+   "tabSupport": "پشتیبانی",
+   "Count": "۲",
+   "Unread": false,
+   "tabAccount": "حساب"
+  }
+ },
+ {
+  "component": "TabBar",
+  "variant": "Shop=Digital, Active=Account",
+  "props": {
+   "Shop": "Digital",
+   "Active": "Account"
+  },
+  "node": "79:103210",
+  "w": 390,
+  "h": 92,
+  "params": {
+   "Icon": "home",
+   "tabHome": "خانه",
+   "tabOrders": "سفارش‌ها",
+   "tabWallet": "کیف پول",
+   "tabSupport": "پشتیبانی",
+   "Count": "۲",
+   "Unread": false,
+   "tabAccount": "حساب"
+  }
+ },
+ {
+  "component": "TextArea",
+  "variant": "State=Default",
+  "props": {
+   "State": "Default"
+  },
+  "node": "15:3808",
+  "w": 350,
+  "h": 160,
+  "params": {
+   "Value": "پیام خود را بنویسید…"
+  }
+ },
+ {
+  "component": "TextArea",
+  "variant": "State=Focused",
+  "props": {
+   "State": "Focused"
+  },
+  "node": "15:3809",
+  "w": 350,
+  "h": 160,
+  "params": {
+   "Value": "پیام خود را بنویسید…"
+  }
+ },
+ {
+  "component": "Ticker",
+  "variant": "Trend=Up",
+  "props": {
+   "Trend": "Up"
+  },
+  "node": "27:23584",
+  "w": 110,
+  "h": 88,
+  "params": {
+   "Coin": "تتر",
+   "Price": "۱۱۲٬۴۰۰",
+   "t1": "▲ ۰٫۸٪"
+  }
+ },
+ {
+  "component": "Ticker",
+  "variant": "Trend=Down",
+  "props": {
+   "Trend": "Down"
+  },
+  "node": "27:23585",
+  "w": 110,
+  "h": 88,
+  "params": {
+   "Coin": "تتر",
+   "Price": "۱۱۲٬۴۰۰",
+   "t1": "▼ ۰٫۳٪"
+  }
+ },
+ {
+  "component": "TicketCard",
+  "variant": "Status=Open",
+  "props": {
+   "Status": "Open"
+  },
+  "node": "16:5072",
+  "w": 350,
+  "h": 108,
+  "params": {
+   "Subject": "مشکل اتصال در اندروید",
+   "Meta": "تیکت ۱۲۴۸ · ۲۷ آبان",
+   "l": "آخرین پیام را ببینید",
+   "Label": "باز"
+  }
+ },
+ {
+  "component": "TicketCard",
+  "variant": "Status=Answered",
+  "props": {
+   "Status": "Answered"
+  },
+  "node": "16:5073",
+  "w": 350,
+  "h": 108,
+  "params": {
+   "Subject": "مشکل اتصال در اندروید",
+   "Meta": "تیکت ۱۲۴۸ · ۲۷ آبان",
+   "l": "۲ پیام تازه را ببینید",
+   "Label": "پاسخ داده شد"
+  }
+ },
+ {
+  "component": "TicketCard",
+  "variant": "Status=Closed",
+  "props": {
+   "Status": "Closed"
+  },
+  "node": "16:5074",
+  "w": 350,
+  "h": 108,
+  "params": {
+   "Subject": "مشکل اتصال در اندروید",
+   "Meta": "تیکت ۱۲۴۸ · ۲۷ آبان",
+   "l": "آخرین پیام را ببینید",
+   "Label": "بسته"
+  }
+ },
+ {
+  "component": "Toast",
+  "variant": "Tone=Success",
+  "props": {
+   "Tone": "Success"
+  },
+  "node": "16:5153",
+  "w": 350,
+  "h": 47,
+  "params": {
+   "Message": "لینک کپی شد؛ در برنامه اتصال واردش کن."
+  }
+ },
+ {
+  "component": "Toast",
+  "variant": "Tone=Warning",
+  "props": {
+   "Tone": "Warning"
+  },
+  "node": "16:5154",
+  "w": 350,
+  "h": 47,
+  "params": {
+   "Message": "لینک کپی شد؛ در برنامه اتصال واردش کن."
+  }
+ },
+ {
+  "component": "Toast",
+  "variant": "Tone=Danger",
+  "props": {
+   "Tone": "Danger"
+  },
+  "node": "16:5155",
+  "w": 350,
+  "h": 47,
+  "params": {
+   "Message": "لینک کپی شد؛ در برنامه اتصال واردش کن."
+  }
+ },
+ {
+  "component": "Toast",
+  "variant": "Tone=Neutral",
+  "props": {
+   "Tone": "Neutral"
+  },
+  "node": "16:5156",
+  "w": 350,
+  "h": 47,
+  "params": {
+   "Message": "لینک کپی شد؛ در برنامه اتصال واردش کن."
+  }
+ },
+ {
+  "component": "TransactionRow",
+  "variant": "Kind=Credit",
+  "props": {
+   "Kind": "Credit"
+  },
+  "node": "16:5043",
+  "w": 318,
+  "h": 46,
+  "params": {
+   "Icon": "wallet",
+   "t": "شارژ کیف پول",
+   "Date": "۲۸ آبان ۱۴۰۵",
+   "a": "+۲۰۰٬۰۰۰",
+   "t1": "تومان"
+  }
+ },
+ {
+  "component": "TransactionRow",
+  "variant": "Kind=Debit",
+  "props": {
+   "Kind": "Debit"
+  },
+  "node": "16:5044",
+  "w": 318,
+  "h": 46,
+  "params": {
+   "Icon": "wallet",
+   "t": "خرید اشتراک",
+   "Date": "۲۸ آبان ۱۴۰۵",
+   "a": "−۱۸۰٬۰۰۰",
+   "t1": "تومان"
+  }
+ },
+ {
+  "component": "UploadZone",
+  "variant": "UploadZone",
+  "props": {},
+  "node": "27:23808",
+  "w": 350,
+  "h": 162,
+  "params": {
+   "Icon": "upload",
+   "Title": "عکس رسید را انتخاب کن",
+   "Hint": "JPG یا PNG · حداکثر ۱۰ مگابایت"
+  }
+ },
+ {
+  "component": "ValueCard",
+  "variant": "ValueCard",
+  "props": {},
+  "node": "27:23850",
+  "w": 350,
+  "h": 132,
+  "params": {
+   "Label": "ارزش کل به قیمت خرید فروشگاه",
+   "t1": "تومان",
+   "Value": "۵٬۶۲۰٬۰۰۰"
+  }
+ },
+ {
+  "component": "WalletChip",
+  "variant": "WalletChip",
+  "props": {},
+  "node": "24:14594",
+  "w": 139,
+  "h": 46,
+  "params": {
+   "Balance": "۴۵۰٬۰۰۰ تومان",
+   "Icon": "plus"
+  }
+ }
+]

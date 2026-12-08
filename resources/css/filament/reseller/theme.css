@@ -1,0 +1,12 @@
+@import '../../../../vendor/filament/filament/resources/css/theme.css';
+@import '../shared/panel.css';
+
+@source '../../../../app/Filament/Reseller/**/*';
+@source '../../../../resources/views/filament/**/*';
+
+:root {
+    --app-accent: #0284c7;
+    --app-accent-strong: #0369a1;
+    --app-accent-soft: rgba(14, 165, 233, .12);
+    --app-accent-rgb: 14, 165, 233;
+}

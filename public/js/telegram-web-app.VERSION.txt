@@ -1,0 +1,20 @@
+telegram-web-app.js — pinned copy of Telegram's Mini App bridge
+================================================================
+
+Source:         https://telegram.org/js/telegram-web-app.js
+Fetched:        2026-10-10 (curl, once, by hand — never at build time or runtime)
+Last-Modified:  Tue, 06 Oct 2026 09:27:17 GMT   (ETag "6ac4bef5-1d3b3")
+Size:           119731 bytes
+SHA-256:        124bdff7ba3fe86c8ba5143467afec21e020405e74abdb92cfdda6c0ee3b5908
+Bridge version: the file reads the client's version from tgWebAppVersion (falls back to '6.0')
+
+Why it is served from our own host: customers who reach Telegram through an MTProto proxy have
+only Telegram's own traffic proxied. The mini app's webview loads its scripts directly, and
+telegram.org is filtered for them, so the remote script never loaded and the page reported that
+it was "not opened inside Telegram". resources/views/miniapp.blade.php loads this copy first and
+falls back to telegram.org only if it is missing.
+
+To update: download the current file over a connection that can reach telegram.org, replace
+this copy, and update the date, Last-Modified, size and SHA-256 above. Re-test the mini app
+(open, buy, QR, ticket composer) — Telegram ships new bridge methods without notice, and the
+page's cache-busting `?v=` follows this file's mtime, so the new copy reaches webviews at once.

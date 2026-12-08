@@ -1,0 +1,9 @@
+@import '../../../../vendor/filament/filament/resources/css/theme.css';
+@import '../shared/panel.css';
+@import '../shared/jirjirak.css';
+
+@source '../../../../app/Filament/**/*';
+@source '../../../../app/Support/**/*';
+@source '../../../../resources/views/filament/**/*';
+
+/* The Super Admin panel: everything is the shared design system (shared/jirjirak.css). */

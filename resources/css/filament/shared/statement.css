@@ -1,0 +1,392 @@
+/*
+ * The financial-statement components — KPI tiles, the P&L ledger, and the tables beside it.
+ *
+ * ── Why this is CSS and not Tailwind utilities in the view ───────────────────────────────────
+ *
+ * The statement is rendered by three panels (admin, store, reseller) from one shared partial. A view
+ * built out of utility classes only works where Tailwind scanned that view — and the store panel had
+ * no theme at all, so every `flex`, `border-t` and `text-success-600` in it simply did not exist and
+ * the whole statement collapsed into a column of unstyled text: each label on one line, its amount on
+ * the next. A financial report is the last screen in the product that should depend on whether a
+ * build step happened to look at the right folder.
+ *
+ * So the statement gets named components, in the same idiom as the rest of `panel.css`, and inherits
+ * the same tokens. It renders identically in all three panels and cannot be broken by a `@source`
+ * glob somebody forgets.
+ *
+ * ── The typographic decisions that make a statement readable ─────────────────────────────────
+ *
+ *  • Amounts sit in their own column, right-aligned in a `tnum` font, so figures line up digit over
+ *    digit and a reader can compare magnitudes down the page instead of measuring string lengths.
+ *  • Deductions are indented and muted; subtotals get a hairline above them; the bottom line is the
+ *    only row allowed colour. A statement where everything is emphasised has no shape.
+ *  • «ثبت‌نشده» is styled as absent, not as a number, because it is the one value on the page that
+ *    means «nobody measured this» and must never read as a measurement.
+ */
+
+.app-kpis {
+    display: grid;
+    gap: .85rem;
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+}
+
+.app-kpi {
+    position: relative;
+    overflow: hidden;
+    padding: 1.05rem 1.15rem;
+    border: 1px solid var(--app-line);
+    border-radius: var(--app-radius);
+    background: var(--app-surface);
+    box-shadow: var(--app-shadow);
+}
+
+/* The same accent hairline Filament's own stat tiles carry, so these read as part of the set. */
+.app-kpi::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--app-accent), rgba(var(--app-accent-rgb), .18));
+}
+
+.app-kpi--good::before {
+    background: linear-gradient(90deg, #10b981, rgba(16, 185, 129, .18));
+}
+
+.app-kpi--bad::before {
+    background: linear-gradient(90deg, #ef4444, rgba(239, 68, 68, .18));
+}
+
+.app-kpi--held::before {
+    background: linear-gradient(90deg, #f59e0b, rgba(245, 158, 11, .2));
+}
+
+.app-kpi__label {
+    color: var(--app-muted);
+    font-size: .74rem;
+    font-weight: 800;
+}
+
+.app-kpi__value {
+    margin-top: .35rem;
+    color: var(--app-ink);
+    font-size: clamp(1.15rem, 1.8vw, 1.5rem);
+    font-weight: 900;
+    letter-spacing: -.03em;
+    font-variant-numeric: tabular-nums;
+}
+
+.app-kpi__value small {
+    font-size: .68em;
+    font-weight: 800;
+    opacity: .75;
+}
+
+.app-kpi__note {
+    margin-top: .3rem;
+    color: var(--app-muted);
+    font-size: .72rem;
+    font-weight: 600;
+}
+
+.app-kpi--good .app-kpi__value {
+    color: #047857;
+}
+
+.app-kpi--bad .app-kpi__value {
+    color: #b91c1c;
+}
+
+.dark .app-kpi--good .app-kpi__value {
+    color: #34d399;
+}
+
+.dark .app-kpi--bad .app-kpi__value {
+    color: #f87171;
+}
+
+/* ── the ledger itself ─────────────────────────────────────────────────────────────────────── */
+
+.app-stmt {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+
+.app-stmt th,
+.app-stmt td {
+    padding: .46rem .1rem;
+    font-size: .875rem;
+    vertical-align: baseline;
+}
+
+.app-stmt__label {
+    color: var(--app-ink);
+    font-weight: 650;
+    text-align: start;
+}
+
+.app-stmt__value {
+    width: 1%;
+    color: var(--app-ink);
+    font-weight: 750;
+    text-align: end;
+    white-space: nowrap;
+    padding-inline-start: 1.5rem;
+}
+
+/* A deduction: stepped in, quieter, and prefixed by the minus its own column implies. */
+.app-stmt__row--deduct .app-stmt__label {
+    padding-inline-start: 1.1rem;
+    color: var(--app-muted);
+    font-weight: 600;
+}
+
+.app-stmt__row--deduct .app-stmt__value {
+    color: var(--app-muted);
+    font-weight: 650;
+}
+
+/* A note under the row above it — «از آن، تبلیغات». */
+.app-stmt__row--sub .app-stmt__label {
+    padding-inline-start: 2.1rem;
+    color: var(--app-muted);
+    font-size: .8rem;
+    font-weight: 550;
+}
+
+.app-stmt__row--sub .app-stmt__value {
+    color: var(--app-muted);
+    font-size: .8rem;
+    font-weight: 600;
+}
+
+.app-stmt__row--subtotal > * {
+    border-top: 1px solid var(--app-line);
+    padding-top: .6rem;
+}
+
+.app-stmt__row--subtotal .app-stmt__label,
+.app-stmt__row--subtotal .app-stmt__value {
+    font-weight: 850;
+}
+
+.app-stmt__row--total > * {
+    border-top: 2px solid rgba(var(--app-accent-rgb), .55);
+    padding-top: .7rem;
+    font-size: 1.02rem;
+    font-weight: 900;
+}
+
+.app-stmt__row--total.is-good .app-stmt__label,
+.app-stmt__row--total.is-good .app-stmt__value {
+    color: #047857;
+}
+
+.app-stmt__row--total.is-bad .app-stmt__label,
+.app-stmt__row--total.is-bad .app-stmt__value {
+    color: #b91c1c;
+}
+
+.dark .app-stmt__row--total.is-good .app-stmt__label,
+.dark .app-stmt__row--total.is-good .app-stmt__value {
+    color: #34d399;
+}
+
+.dark .app-stmt__row--total.is-bad .app-stmt__label,
+.dark .app-stmt__row--total.is-bad .app-stmt__value {
+    color: #f87171;
+}
+
+/* «ثبت‌نشده» — absent, deliberately not formatted like a figure. */
+.app-stmt__unset {
+    color: var(--app-muted);
+    font-size: .8rem;
+    font-weight: 600;
+    font-style: normal;
+    opacity: .85;
+}
+
+.app-stmt__hint {
+    display: block;
+    margin-top: .2rem;
+    color: var(--app-muted);
+    font-size: .72rem;
+    font-weight: 550;
+}
+
+/* ── the breakdown tables (per rail, per panel, per category) ──────────────────────────────── */
+
+.app-ledger {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+
+.app-ledger thead th {
+    padding: 0 .1rem .5rem;
+    color: var(--app-muted);
+    font-size: .72rem;
+    font-weight: 850;
+    text-align: start;
+    border-bottom: 1px solid var(--app-line);
+}
+
+.app-ledger thead th:not(:first-child) {
+    text-align: end;
+}
+
+.app-ledger td {
+    padding: .52rem .1rem;
+    font-size: .85rem;
+    font-weight: 650;
+    color: var(--app-ink);
+    border-bottom: 1px solid color-mix(in oklab, var(--app-line) 55%, transparent);
+}
+
+.app-ledger tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.app-ledger td:not(:first-child) {
+    width: 1%;
+    text-align: end;
+    white-space: nowrap;
+    padding-inline-start: 1.1rem;
+}
+
+.app-ledger__name {
+    display: block;
+    font-weight: 750;
+}
+
+.app-ledger__meta {
+    display: block;
+    margin-top: .12rem;
+    color: var(--app-muted);
+    font-size: .74rem;
+    font-weight: 550;
+}
+
+.app-ledger__pos {
+    color: #047857;
+}
+
+.app-ledger__neg {
+    color: #b91c1c;
+}
+
+.dark .app-ledger__pos {
+    color: #34d399;
+}
+
+.dark .app-ledger__neg {
+    color: #f87171;
+}
+
+/* A share bar, so «which rail carries the money» is a glance and not a comparison of numbers. */
+.app-bar {
+    position: relative;
+    height: .3rem;
+    margin-top: .34rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--app-line) 70%, transparent);
+}
+
+.app-bar__fill {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--app-accent), rgba(var(--app-accent-rgb), .45));
+}
+
+.app-empty {
+    padding: .4rem 0;
+    color: var(--app-muted);
+    font-size: .84rem;
+    font-weight: 600;
+}
+
+/* ── bands that carry a caveat ─────────────────────────────────────────────────────────────── */
+
+.app-band {
+    display: flex;
+    gap: .7rem;
+    align-items: flex-start;
+    padding: .8rem .95rem;
+    border-radius: .85rem;
+    font-size: .82rem;
+    font-weight: 600;
+    line-height: 1.75;
+}
+
+.app-band--warn {
+    color: #92400e;
+    background: rgba(245, 158, 11, .1);
+    border: 1px solid rgba(245, 158, 11, .28);
+}
+
+.dark .app-band--warn {
+    color: #fcd34d;
+    background: rgba(245, 158, 11, .12);
+}
+
+.app-band--info {
+    color: var(--app-muted);
+    background: rgba(var(--app-accent-rgb), .055);
+    border: 1px solid rgba(var(--app-accent-rgb), .18);
+}
+
+.app-band__list {
+    margin: .3rem 0 0;
+    padding-inline-start: 1.1rem;
+    font-weight: 550;
+    list-style: disc;
+}
+
+/* ── the period toolbar ────────────────────────────────────────────────────────────────────── */
+
+.app-periodbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .6rem;
+}
+
+.app-periodbar__now {
+    padding: .3rem .8rem;
+    border-radius: 999px;
+    color: var(--app-accent-strong);
+    background: var(--app-accent-soft);
+    font-size: .82rem;
+    font-weight: 850;
+}
+
+.dark .app-periodbar__now {
+    color: #fff;
+}
+
+.app-stack {
+    display: grid;
+    gap: 1.15rem;
+}
+
+.app-cols {
+    display: grid;
+    gap: 1.15rem;
+}
+
+@media (min-width: 1024px) {
+    .app-cols--2 {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+/* A ledger scrolls inside its own (focusable) wrapper on a narrow screen, never past its card. */
+.app-ledger-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+}

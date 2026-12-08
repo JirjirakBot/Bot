@@ -1,0 +1,281 @@
+<?php
+
+namespace App\Bot\Screens;
+
+use App\Bot\Kernel\BotContext;
+use App\Bot\Kernel\BotScreen;
+use App\Models\Order;
+use App\Models\Payment;
+use App\Support\AdminNav;
+use App\Support\ClientApps;
+use App\Support\CopyButton;
+use App\Support\CsvExporter;
+use App\Support\Jalali;
+use App\Support\MiniApp;
+use App\Support\MiniAppPalette;
+use App\Support\PublicUrl;
+use App\Support\Ui;
+use SergiX44\Nutgram\Telegram\Types\Internal\InputFile;
+use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
+use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
+use Throwable;
+
+/**
+ * The shop describing itself: its data as a spreadsheet, the mini-app's colour, the apps a customer
+ * is offered a one-tap install for.
+ *
+ * It used to draw two hubs as well — «تنظیمات» and «مالی و آمار» — assembled by hand here while five
+ * more were assembled by hand elsewhere. Both are Kernel\AdminMap rows now, drawn by
+ * AdminHubScreen::hub(), and what is left in this file is the three screens that do something.
+ *
+ * ── The export is bounded, deliberately ─────────────────────────────────────────────────────
+ *
+ * EXPORT_LIMIT caps what one export returns. A shop with 40 000 customers asking for «all users» as a
+ * Telegram document is a request that ends in a timeout, a half-written file, or a message the API
+ * refuses — and none of those tell the operator what went wrong. A stated ceiling does.
+ */
+class ShopConfigScreen extends BotScreen
+{
+    /** How many rows a bot-delivered CSV carries. Bounded so the document stays sendable. */
+    protected const EXPORT_LIMIT = 5000;
+
+    /**
+     * Send the tenant's orders/payments as a CSV document (📥 خروجی).
+     *
+     * CsvExporter already existed but was wired only into the Filament admin, so a seller who runs
+     * their shop from Telegram — most of them — had no way to get their own data out for
+     * accounting. Same builder, same UTF-8 BOM (so Excel renders Persian), delivered as a file.
+     */
+    public function export(BotContext $context, string $kind): void
+    {
+        if (! $this->requireOwner($context, 'finance')) {
+            return;
+        }
+
+        $stamp = now()->format('Ymd-Hi');
+
+        if ($kind === 'payments') {
+            $headers = ['id', 'tracking', 'rail', 'amount', 'status', 'telegram_id', 'confirmed_at', 'created_at'];
+            $rows = Payment::where('tenant_id', $context->tenant->id)->with('order.botUser')->latest('id')
+                ->limit(self::EXPORT_LIMIT)->get()
+                ->map(fn (Payment $p) => [
+                    $p->id,
+                    $p->order?->tracking_number,
+                    $p->rail,
+                    (int) $p->amount,
+                    $p->status,
+                    $p->order?->botUser?->telegram_id,
+                    $p->confirmed_at,
+                    $p->created_at,
+                ]);
+            $file = "payments-{$context->tenant->slug}-{$stamp}.csv";
+        } else {
+            $headers = ['id', 'tracking', 'type', 'status', 'amount', 'discount', 'plan', 'telegram_id', 'created_at'];
+            $rows = Order::where('tenant_id', $context->tenant->id)->with(['plan', 'botUser'])->latest('id')
+                ->limit(self::EXPORT_LIMIT)->get()
+                ->map(fn (Order $o) => [
+                    $o->id,
+                    $o->tracking_number,
+                    $o->type,
+                    $o->status,
+                    (int) $o->amount,
+                    $o->discount_code,
+                    $o->plan?->name,
+                    $o->botUser?->telegram_id,
+                    $o->created_at,
+                ]);
+            $file = "orders-{$context->tenant->slug}-{$stamp}.csv";
+        }
+
+        if ($rows->isEmpty()) {
+            $context->bot->answerCallbackQuery(text: 'داده‌ای برای خروجی گرفتن وجود ندارد.', show_alert: true);
+
+            return;
+        }
+
+        // BOM first, exactly as the web download does, or Excel mangles every Persian column.
+        $csv = "\xEF\xBB\xBF".CsvExporter::build($headers, $rows);
+
+        try {
+            $stream = fopen('php://temp', 'r+');
+            fwrite($stream, $csv);
+            rewind($stream);
+            $context->bot->sendDocument(
+                document: InputFile::make($stream, $file),
+                caption: '📤 خروجی '.($kind === 'payments' ? 'پرداخت‌ها' : 'سفارش‌ها')
+                    .' · '.Jalali::digits((string) $rows->count()).' ردیف'
+                    .($rows->count() >= self::EXPORT_LIMIT
+                        ? "\n⚠️ فقط ".Jalali::digits((string) self::EXPORT_LIMIT).' ردیف اخیر'
+                        : ''),
+                chat_id: $context->bot->userId(),
+            );
+            $context->bot->answerCallbackQuery(text: 'خروجی ارسال شد ✅');
+        } catch (Throwable $e) {
+            report($e);
+            $context->bot->answerCallbackQuery(text: 'ارسال خروجی ناموفق بود.', show_alert: true);
+        }
+    }
+
+    /** Pick a ready-made colour palette (MiniAppPalette). */
+    public function palette(BotContext $context): void
+    {
+        if (! $this->requireOwner($context, 'settings')) {
+            return;
+        }
+        $current = MiniAppPalette::currentKey($context->tenant->branding ?? []);
+        $kb = InlineKeyboardMarkup::make();
+        $row = [];
+        foreach (MiniAppPalette::PALETTES as $key => $p) {
+            $mark = $key === $current ? '✅ ' : '';
+            $row[] = InlineKeyboardButton::make($mark.'🎨 '.$p['name'], callback_data: "mpal:{$key}");
+            if (count($row) === 2) {
+                $kb->addRow(...$row);
+                $row = [];
+            }
+        }
+        if ($row) {
+            $kb->addRow(...$row);
+        }
+        $kb->addRow(InlineKeyboardButton::make('🖼 عکس پس‌زمینه مینی‌اپ', callback_data: 'mbg'));
+        $kb->addRow(InlineKeyboardButton::make('🔗 لینک مینی‌اپ برای منو و BotFather', callback_data: 'admin:miniapplink'));
+        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:config'));
+
+        $now = $current ? MiniAppPalette::PALETTES[$current]['name'] : 'پیش‌فرض';
+        $context->bot->editMessageText(
+            text: "🎨 ظاهر مینی‌اپ\n━━━━━━━━━━━━━━\nرنگ اصلی مینی‌اپ شما از پالت انتخابی گرفته می‌شود.\nپالت فعلی: {$now}\n\nیکی را انتخاب کنید:",
+            reply_markup: $kb,
+        );
+        $context->bot->answerCallbackQuery();
+    }
+
+    /**
+     * «🔗 لینک مینی‌اپ» — the exact Web App address, for a seller who wants it in BotFather.
+     *
+     * Sellers asked for «the link to give BotFather so the mini app shows in the main menu». The bot
+     * already sets its own menu button to this address (BotMenuButton) whenever «🚀 مینی‌اپ» is on, so
+     * nothing has to be pasted anywhere — and a hand-set one is written over the next time the bot sets
+     * it. Said here with the address itself, so the question has an answer the seller can see.
+     */
+    public function miniAppLink(BotContext $context): void
+    {
+        if (! $this->requireOwner($context, 'settings')) {
+            return;
+        }
+        $tenant = $context->tenant;
+        $url = MiniApp::url($tenant);
+        $kb = InlineKeyboardMarkup::make();
+
+        if ($url === null) {
+            $lines = MiniApp::adminUrl($tenant) === null
+                // No public HTTPS address: Telegram will not load a Web App from anything else.
+                ? ['این سرور هنوز آدرس عمومی HTTPS ندارد و تلگرام مینی‌اپ را بدون آن باز نمی‌کند. با پشتیبانی جیرجیرک هماهنگ کنید.']
+                : ['مینی‌اپ الان برای مشتری‌ها خاموش است، پس لینکی برای دادن ندارد.', '', 'در «📐 چیدمان منوی کاربر» روی «🚀 مینی‌اپ» بزنید و «مینی‌اپ برای مشتری‌ها» را روشن کنید تا لینک همین‌جا بیاید.'];
+            $kb->addRow(InlineKeyboardButton::make('📐 چیدمان منوی کاربر', callback_data: 'admin:menulayout'));
+        } else {
+            $lines = [
+                'آدرس مینی‌اپ فروشگاه شما:',
+                '<code>'.e($url).'</code>',
+                '',
+                '✅ تا وقتی دکمهٔ «🚀 مینی‌اپ» در چیدمان منو روشن است، ربات خودش دکمهٔ منوی کنار کادر پیام را روی همین آدرس می‌گذارد؛ لازم نیست کاری بکنید.',
+                '',
+                'اگر می‌خواهید در BotFather هم ثبتش کنید:',
+                '۱. در @BotFather دستور /mybots را بزنید و ربات فروشگاه را انتخاب کنید.',
+                '۲. برای دکمهٔ منو: Bot Settings ← Menu Button ← Configure menu button، بعد همین آدرس و یک نام کوتاه.',
+                '۳. برای دکمهٔ «Open App» در پروفایل ربات: Bot Settings ← Configure Mini App ← Enable Mini App، بعد همین آدرس.',
+                '',
+                'ℹ️ دکمهٔ منو را ربات هر بار که دوباره راه‌اندازی می‌شود روی همین آدرس می‌گذارد؛ تنظیم دستی آن جایگزین می‌شود.',
+            ];
+            CopyButton::addTo($kb, CopyButton::for('📋 کپی لینک مینی‌اپ', $url));
+        }
+        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:palette'));
+
+        $context->bot->editMessageText(text: Ui::screen('🔗 لینک مینی‌اپ', ...$lines), reply_markup: $kb, parse_mode: 'HTML');
+        $context->bot->answerCallbackQuery();
+    }
+
+    public function setPalette(BotContext $context, string $key): void
+    {
+        if (! $this->requireOwner($context, 'settings')) {
+            return;
+        }
+        if (! isset(MiniAppPalette::PALETTES[$key])) {
+            $context->bot->answerCallbackQuery(text: 'پالت نامعتبر.', show_alert: true);
+
+            return;
+        }
+        $context->tenant->update(['branding' => array_merge($context->tenant->branding ?? [], ['miniapp_palette' => $key])]);
+        $context->tenant->refresh();
+        $context->bot->answerCallbackQuery(text: 'پالت «'.MiniAppPalette::PALETTES[$key]['name'].'» انتخاب شد ✅');
+        $this->palette($context);
+    }
+
+    /**
+     * Which client apps get a one-tap install button under a delivered subscription.
+     *
+     * A toggle list rather than an add/delete collection because the registry is fixed in code
+     * (each entry needs a URL scheme we have implemented) — there is nothing for a seller to add.
+     */
+    public function apps(BotContext $context): void
+    {
+        if (! $this->requireOwner($context, 'settings')) {
+            return;
+        }
+
+        $enabled = ClientApps::enabled($context->tenant);
+        $kb = InlineKeyboardMarkup::make();
+        foreach (ClientApps::APPS as $key => [$label, $platforms]) {
+            $mark = in_array($key, $enabled, true) ? '🟢' : '🔴';
+            $kb->addRow(InlineKeyboardButton::make("{$mark} {$label} — {$platforms}", callback_data: "iapp:{$key}"));
+        }
+        // Under «🖥 سرورها و پلن‌ها» now: the apps are where a VPN config goes.
+        $kb->addRow(AdminNav::sectionBack($context->tenant, 'admin:vpn'));
+
+        $lines = [
+            '📲 نصب با یک لمس',
+            '━━━━━━━━━━━━━━',
+            'زیر لینک اشتراک، برای هر برنامهٔ روشن یک دکمه نمایش داده می‌شود؛',
+            'کاربر می‌زند و سرویس مستقیم داخل برنامه اضافه می‌شود.',
+            '',
+            'پیشنهاد: فقط ۳ تا ۴ برنامه را روشن بگذارید تا کاربر گیج نشود.',
+            '',
+            'روی هر برنامه بزنید تا روشن/خاموش شود:',
+        ];
+
+        // The buttons are built from the public host; without one there is nothing to point them at,
+        // so say so here rather than letting the seller toggle apps that never appear.
+        if (PublicUrl::base() === '') {
+            $lines[] = '';
+            $lines[] = '⚠️ آدرس عمومی ربات تنظیم نشده، بنابراین این دکمه‌ها فعلاً نمایش داده نمی‌شوند.';
+        }
+
+        $context->bot->editMessageText(text: implode("\n", $lines), reply_markup: $kb);
+        $context->bot->answerCallbackQuery();
+    }
+
+    public function toggleApp(BotContext $context, string $key): void
+    {
+        if (! $this->requireOwner($context, 'settings')) {
+            return;
+        }
+        if (! isset(ClientApps::APPS[$key])) {
+            $context->bot->answerCallbackQuery(text: 'برنامه نامعتبر.', show_alert: true);
+
+            return;
+        }
+
+        $enabled = ClientApps::enabled($context->tenant);
+        $on = ! in_array($key, $enabled, true);
+
+        // Written back explicitly (including as an empty array) so that «all off» persists as a
+        // choice instead of reading back as «never configured» and reviving the defaults.
+        $next = $on
+            ? array_values(array_unique([...$enabled, $key]))
+            : array_values(array_diff($enabled, [$key]));
+
+        $context->tenant->update(['branding' => array_merge($context->tenant->branding ?? [], ['install_apps' => $next])]);
+        $context->tenant->refresh();
+
+        $context->bot->answerCallbackQuery(text: ClientApps::APPS[$key][0].($on ? ' روشن شد ✅' : ' خاموش شد'));
+        $this->apps($context);
+    }
+}
