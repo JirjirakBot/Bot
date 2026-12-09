@@ -342,6 +342,29 @@ class Account extends Model
     }
 
     /**
+     * The plan this service is on NOW: the latest completed renewal's or move's, else the one it was
+     * bought on — the rule PanelServiceSync::currentPlans() reads for a whole panel.
+     *
+     * `order` stays the SALE and is never rewritten: reports and reviews count it by plan. But a move
+     * lands the service under the plan its new node is sold on, and a renewal priced from the sale's
+     * plan kept charging the old price on the new server — «اگر نامحدود رو کرده ۱۰ گیگ، برای تمدید
+     * باید قیمت فعلی ۱۰ گیگ رو بگیره». Everything that sells this service again reads here.
+     */
+    public function currentPlan(): ?Plan
+    {
+        $latest = Order::acrossTenants()
+            ->whereIn('type', ['renew', 'migrate'])
+            ->where('status', 'active')
+            ->whereNotNull('plan_id')
+            ->where('meta->account_id', (int) $this->id)
+            ->with('plan')
+            ->latest('id')
+            ->first();
+
+        return $latest?->plan ?? $this->order?->plan;
+    }
+
+    /**
      * The node this service actually landed on.
      *
      * `location_id` has been written at provisioning since the beginning and read by nothing, which

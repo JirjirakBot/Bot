@@ -225,11 +225,15 @@ final class TransferRules
      *
      * @return list<string>
      */
-    public static function previewLines(?float $remainingGb, ?float $volumeRatio, ?CarbonInterface $expiresAt, ?float $timeRatio, ?int $holdDays = null): array
+    public static function previewLines(?float $remainingGb, ?float $volumeRatio, ?CarbonInterface $expiresAt, ?float $timeRatio, ?int $holdDays = null, ?float $capGb = null): array
     {
         $lines = [];
 
-        if ($remainingGb === null) {
+        if ($capGb !== null) {
+            // An unlimited service landing under a capped plan (MigrationTargets `cap_gb`): it arrives
+            // with that plan's volume, the route's or the price ratio applied.
+            $lines[] = '📊 حجم: نامحدود ← '.Num::persian(Ui::gb((float) self::scaleVolume($capGb, $volumeRatio))).' گیگ';
+        } elseif ($remainingGb === null) {
             $lines[] = '📊 حجم باقی‌مانده: نامحدود';
         } else {
             $after = self::scaleVolume($remainingGb, $volumeRatio);

@@ -75,7 +75,7 @@ class AutoRenewCommand extends Command
             if ($renewed >= $limit) {
                 break;   // this run's share; the rest are still due next hour
             }
-            $plan = $account->order?->plan;
+            $plan = $account->currentPlan();
             $user = $account->botUser;
             $tenant = $account->tenant;
 

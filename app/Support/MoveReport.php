@@ -50,7 +50,12 @@ final class MoveReport
         $used = (float) ($moved['used_gb'] ?? 0);
         $now = $moved['now_gb'] === null ? null : (float) $moved['now_gb'];
 
-        if ($account->isFairUse()) {
+        if (isset($order->meta['cap_gb']) && $now !== null && $now > 0) {
+            // An unlimited service moved onto a server only capped plans sell: it now has that
+            // plan's volume, and renews on that plan (Account::currentPlan).
+            $lines[] = '📊 حجم: نامحدود ← '.Ui::gb($now).' گیگ';
+            $lines[] = '   • این سرور فقط پلن حجمی «'.Ui::label((string) ($order->plan?->name ?? ''), 32).'» دارد؛ تمدید بعدی هم با همین پلن است';
+        } elseif ($account->isFairUse()) {
             // Sold as unlimited: the cap the move shrank is not the customer's to read.
         } elseif ($now === null || $now <= 0) {
             $lines[] = '📊 حجم: نامحدود (بدون تغییر)';

@@ -249,7 +249,7 @@ class MiniAppServiceExtrasController extends MiniAppController
         }
 
         $remaining = ProvisioningService::remainingGb($account);
-        $held = TransferRules::heldDays($account, $account->order?->plan);
+        $held = TransferRules::heldDays($account, $account->currentPlan());
         $perPanel = $targets->groupBy(fn (array $t) => (int) ($t['location']->panel_id ?? 0))->map->count();
 
         $rows = $targets->map(function (array $target) use ($screen, $account, $policy, $remaining, $held, $perPanel): array {
@@ -452,6 +452,8 @@ class MiniAppServiceExtrasController extends MiniAppController
             'total' => $total,
             'free' => $total <= 0,
             'ruled' => (bool) $terms['target']['ruled'],
+            // An unlimited service landing under a capped plan: the volume it starts from there.
+            'capGb' => $terms['capGb'],
             // Before → after on the axes a move can change. `after` is what arrives once the route's
             // coefficients (or the SHRINK ratio) are applied.
             'before' => [
@@ -487,6 +489,7 @@ class MiniAppServiceExtrasController extends MiniAppController
             round((float) $terms['timeRatio'], 3),
             (int) $terms['fee'],
             (int) $terms['gap'],
+            $terms['capGb'] !== null ? round((float) $terms['capGb'], 3) : null,
         ], JSON_THROW_ON_ERROR), (string) config('app.key')), 0, 32);
     }
 

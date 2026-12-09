@@ -203,7 +203,7 @@ class CheckPanelHealthJob implements ShouldQueue
             $order = Order::create([
                 'tenant_id' => $account->tenant_id,
                 'bot_user_id' => $account->bot_user_id,
-                'plan_id' => $account->order?->plan_id,
+                'plan_id' => $account->currentPlan()?->id,
                 'type' => 'migrate',
                 'status' => 'paid',
                 'amount' => 0,

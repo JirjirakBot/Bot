@@ -4,6 +4,9 @@ namespace App\Support;
 
 use App\Models\Account;
 use App\Models\Location;
+use App\Models\Order;
+use App\Models\Panel;
+use App\Models\Plan;
 use App\Panels\MikroTik\MikroTikAdapter;
 use App\Panels\PanelType;
 
@@ -52,7 +55,7 @@ final class FixedTerms
      * Can this order carry free days (a promotion, a referral gift, a bump)? Not when what it builds or renews
      * takes its length from the panel's plan: the renewal stays one whole period.
      */
-    public static function bonusDaysBlocked(\App\Models\Order $order): bool
+    public static function bonusDaysBlocked(Order $order): bool
     {
         $accountId = (int) ($order->meta['account_id'] ?? 0);
         if ($accountId > 0) {
@@ -76,12 +79,12 @@ final class FixedTerms
     public const NO_PARTIAL_TIME = 'مدت این سرویس را پلن/پروفایل خودِ پنل تعیین می‌کند؛ افزودن یا کم‌کردن چند روز ممکن نیست. فقط تمدید کامل پلن (هم‌طول پروفایل) انجام می‌شود.';
 
     /** Why a renewal on `$plan` cannot be sold on this service, or null. Only the MikroTik profile case can say. */
-    public static function renewalRefusal(Account $account, ?\App\Models\Plan $plan = null): ?string
+    public static function renewalRefusal(Account $account, ?Plan $plan = null): ?string
     {
         if (! self::sellerProfile($account)) {
             return null;
         }
-        $plan ??= $account->order?->plan;
+        $plan ??= $account->currentPlan();
         $validity = self::validity($account->location);
         if ($plan === null || $validity === null || ! $plan->hasExpiry()) {
             return null; // not known here: the adapter checks against the router before anything is written
@@ -98,7 +101,7 @@ final class FixedTerms
      *
      * @param  iterable<Location>|null  $locations  the locations a test could land on; null = the panel's own
      */
-    public static function trialHint(\App\Models\Panel $panel, ?iterable $locations = null): ?string
+    public static function trialHint(Panel $panel, ?iterable $locations = null): ?string
     {
         $fixed = PanelType::fixedPlan((string) $panel->type);
         if (! $fixed && $panel->type === 'mikrotik') {

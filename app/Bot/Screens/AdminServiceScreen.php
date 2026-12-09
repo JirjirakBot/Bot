@@ -91,7 +91,7 @@ class AdminServiceScreen extends BotScreen
     /** «ماهانه ۵۰ گیگ» — what the customer actually bought, or an honest answer when there is none. */
     public static function planLabel(Account $account): string
     {
-        if ($name = trim((string) ($account->order?->plan?->name ?? ''))) {
+        if ($name = trim((string) ($account->currentPlan()?->name ?? ''))) {
             return $name;
         }
 
@@ -168,7 +168,7 @@ class AdminServiceScreen extends BotScreen
         }
         // Only where a renewal means something: it runs the plan the service was sold on, so a
         // pool-sold config or a custom build has nothing to renew FROM.
-        if ($account->panel && $account->order?->plan) {
+        if ($account->panel && $account->currentPlan()) {
             $kb->addRow(InlineKeyboardButton::make('🔁 تمدید سرویس', callback_data: "asvcrenew:{$account->id}"));
         }
         // A renewal queued as the user's next plan (PasarGuard): visible and cancellable here.
@@ -1031,7 +1031,7 @@ class AdminServiceScreen extends BotScreen
             return;
         }
 
-        $plan = $account->order?->plan;
+        $plan = $account->currentPlan();
         if (! $account->panel || ! $plan) {
             $context->bot->answerCallbackQuery(
                 text: 'این سرویس پلنی ندارد که بتوان از روی آن تمدید کرد (مخزن آماده یا '.CustomServiceName::of($context->tenant).').',
@@ -1073,7 +1073,7 @@ class AdminServiceScreen extends BotScreen
             return;
         }
 
-        $plan = $account->order?->plan;
+        $plan = $account->currentPlan();
         if (! $account->panel || ! $plan) {
             $context->bot->answerCallbackQuery(text: 'این سرویس قابل تمدید نیست.', show_alert: true);
 

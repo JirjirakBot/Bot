@@ -19,8 +19,6 @@ use App\Support\MiniAppInvoice;
 use App\Support\Num;
 use App\Support\OrderPricing;
 use App\Support\PremiumEmoji;
-use App\Support\PromoCode;
-use App\Support\TelegramSender;
 use App\Support\Ui;
 use App\Support\UserCount;
 use Illuminate\Http\JsonResponse;
@@ -79,9 +77,9 @@ class MiniAppPurchaseController extends MiniAppController
             return response()->json(['error' => $refusal, 'code' => 'refused'], 422);
         }
 
-        $plan = $account->order?->plan;
+        $plan = $account->currentPlan();
         if ($plan) {
-            $location = ($id = (int) ($account->order->meta['location_id'] ?? 0)) > 0 ? Location::find($id) : null;
+            $location = ($id = (int) ($account->order?->meta['location_id'] ?? 0)) > 0 ? Location::find($id) : null;
         } else {
             // A service the shop never sold on one of its plans: asked WHICH plan, out of the shop's
             // own on that service's server (InvoiceScreen::askRenewPlan).

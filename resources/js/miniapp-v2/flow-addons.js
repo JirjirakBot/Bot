@@ -171,7 +171,8 @@
   const afterCard = () => {
     const pv = M.pv; if (!pv) return ui.skel(146);
     const rows = [];
-    if (pv.before.gb != null) rows.push(kv('حجم مانده', fmt.gb(pv.before.gb) + ' ← ' + fmt.gb(pv.after.gb)));
+    if (pv.capGb != null) rows.push(kv('حجم', 'نامحدود ← ' + fmt.gb(pv.after.gb)));
+    else if (pv.before.gb != null) rows.push(kv('حجم مانده', fmt.gb(pv.before.gb) + ' ← ' + fmt.gb(pv.after.gb)));
     if (pv.before.left) rows.push(kv('روز مانده', fmt.id(pv.before.left) + ' ← ' + fmt.id(pv.after.left || pv.before.left)));
     else if (pv.before.holdDays != null) rows.push(kv('روز مانده', fmt.n(pv.before.holdDays) + ' روز ← ' + fmt.n(pv.after.holdDays) + ' روز'));
     rows.push(pv.free ? kv('هزینه', 'رایگان', 'Success') : kv('هزینه', toman(pv.total)));

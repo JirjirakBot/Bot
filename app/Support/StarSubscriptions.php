@@ -164,7 +164,7 @@ final class StarSubscriptions
 
     public static function plan(Account $account): ?Plan
     {
-        $plan = $account->order?->plan;
+        $plan = $account->currentPlan();
 
         return $plan instanceof Plan ? $plan : null;
     }

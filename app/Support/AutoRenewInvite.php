@@ -151,7 +151,7 @@ final class AutoRenewInvite
         return $panel !== null
             && $panel->renewable()
             && FixedTerms::renewalRefusal($account) === null
-            && $account->order?->plan !== null
+            && $account->currentPlan() !== null
             && ! ($account->order->meta['trial'] ?? false)
             && ! $account->hasVanished();
     }
@@ -159,7 +159,7 @@ final class AutoRenewInvite
     /** What the next renewal costs this customer — priced exactly as the cron and the card price it. */
     public static function price(Account $account, BotUser $user): ?int
     {
-        $plan = $account->order?->plan;
+        $plan = $account->currentPlan();
         if (! $plan) {
             return null;
         }

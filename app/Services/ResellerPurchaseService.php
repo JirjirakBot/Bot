@@ -144,7 +144,7 @@ class ResellerPurchaseService
             throw new RuntimeException('reseller_inactive');
         }
 
-        $plan = $account->order?->plan;
+        $plan = $account->currentPlan();
         if (! $plan) {
             // A manual-pool or custom-built service has no plan to price a renewal from.
             throw new RuntimeException('not_renewable');

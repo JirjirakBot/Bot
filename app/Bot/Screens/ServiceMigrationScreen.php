@@ -64,7 +64,9 @@ class ServiceMigrationScreen extends BotScreen
             && (int) ($shown['account'] ?? 0) === $terms['account']
             && (int) ($shown['location'] ?? 0) === $terms['location']
             && abs((float) ($shown['v'] ?? 0) - $terms['v']) < 0.0005
-            && abs((float) ($shown['t'] ?? 0) - $terms['t']) < 0.0005;
+            && abs((float) ($shown['t'] ?? 0) - $terms['t']) < 0.0005
+            && (($shown['c'] ?? null) === null) === ($terms['c'] === null)
+            && abs((float) ($shown['c'] ?? 0) - (float) ($terms['c'] ?? 0)) < 0.0005;
     }
 
     /** What a customer is told when the terms they confirmed are not the ones now in force. */
@@ -153,6 +155,9 @@ class ServiceMigrationScreen extends BotScreen
      */
     public function offerFor(array $target, Account $account, array $policy, ?float $remaining, ?int $held): array
     {
+        // An unlimited service landing under a capped plan starts from THAT plan's volume.
+        $remaining = $target['cap_gb'] ?? $remaining;
+
         return [
             'keptGb' => TransferRules::scaleVolume($remaining, $target['volume_ratio']),
             'keptExpiry' => $account->expires_at ? TransferRules::scaleExpiry($account->expires_at, $target['time_ratio']) : null,
@@ -189,9 +194,13 @@ class ServiceMigrationScreen extends BotScreen
         $ratio = (float) $target['volume_ratio'];
         $timeRatio = (float) $target['time_ratio'];
         $remaining = ProvisioningService::remainingGb($account);
-        $held = TransferRules::heldDays($account, $account->order?->plan);
-        $changes = $target['ruled'] && TransferRules::changes($remaining, $ratio, $account->expires_at, $held, $timeRatio);
-        $lines = $changes ? TransferRules::previewLines($remaining, $ratio, $account->expires_at, $timeRatio, $held) : [];
+        $held = TransferRules::heldDays($account, $account->currentPlan());
+        // «نامحدود ← ۱۰ گیگ» is always shown and confirmed before the move, like a route's coefficient:
+        // the customer is trading their unlimited volume for this server.
+        $capGb = isset($target['cap_gb']) ? (float) $target['cap_gb'] : null;
+        $changes = ($target['ruled'] && TransferRules::changes($remaining, $ratio, $account->expires_at, $held, $timeRatio))
+            || $capGb !== null;
+        $lines = $changes ? TransferRules::previewLines($remaining, $ratio, $account->expires_at, $timeRatio, $held, $capGb) : [];
 
         return [
             'target' => $target,
@@ -203,6 +212,7 @@ class ServiceMigrationScreen extends BotScreen
             'ratio' => $ratio,
             'timeRatio' => $timeRatio,
             'remaining' => $remaining,
+            'capGb' => $capGb,
             'held' => $held,
             'changes' => $changes,
             'lines' => $lines,
@@ -245,6 +255,8 @@ class ServiceMigrationScreen extends BotScreen
                 'location_gap' => $gap > 0 ? $gap : null,
                 'volume_ratio' => abs($ratio - 1.0) > 0.0001 ? $ratio : null,
                 'time_ratio' => abs($timeRatio - 1.0) > 0.0001 ? $timeRatio : null,
+                // An unlimited service landing under a capped plan: the volume it starts from there.
+                'cap_gb' => $terms['capGb'] ?? null,
                 // Which of the two reasons scaled the service, for the report the customer gets.
                 'transfer_rule' => $target['ruled'] ? true : null,
             ], fn ($v) => $v !== null),
@@ -277,12 +289,13 @@ class ServiceMigrationScreen extends BotScreen
 
         $fee = $policy['fee'];
         $remaining = ProvisioningService::remainingGb($account);
-        $held = TransferRules::heldDays($account, $account->order?->plan);
+        $held = TransferRules::heldDays($account, $account->currentPlan());
         // How many nodes each server contributes, so the inbound is named only where it has to be.
         $perPanel = $targets->groupBy(fn (array $t) => (int) ($t['location']->panel_id ?? 0))->map->count();
         $kb = InlineKeyboardMarkup::make();
         $dearer = false;
         $ruled = false;
+        $capped = false;
         foreach ($targets as $target) {
             $l = $target['location'];
             // The SERVER is what the customer is choosing between, and the server's name is the one
@@ -311,6 +324,13 @@ class ServiceMigrationScreen extends BotScreen
                         : '')
                     .($held !== null && $holdAfter !== $held ? ' · '.Num::persian((string) $holdAfter).' روز' : '');
                 $ruled = $ruled || $priceNote !== '';
+            } elseif (($target['cap_gb'] ?? null) !== null) {
+                // An unlimited service onto a server only capped plans sell: the button says the
+                // volume it arrives with, before anybody taps it.
+                $priceNote = ' · '.Ui::gb((float) $offer['keptGb']).' گیگ'
+                    .($target['gap'] > 0 && $policy['mode'] !== LocationChange::SHRINK ? ' · +'.number_format($target['gap']).' ت' : '');
+                $capped = true;
+                $dearer = $dearer || $target['gap'] > 0;
             } elseif ($target['gap'] > 0) {
                 $shrunk = $offer['shrunkGb'];
                 $priceNote = $policy['mode'] === LocationChange::SHRINK
@@ -338,6 +358,9 @@ class ServiceMigrationScreen extends BotScreen
             $upgradeNote = $policy['mode'] === LocationChange::SHRINK
                 ? "\n♻️ لوکیشن گران‌تر رایگان است ولی حجم باقی‌مانده به‌نسبت قیمت کم می‌شود.\n"
                 : "\n➕ برای لوکیشن گران‌تر، اختلاف قیمت به هزینهٔ تغییر اضافه می‌شود.\n";
+        }
+        if ($capped) {
+            $upgradeNote .= "\n📦 سرورهای حجمی: حجم سرویس نامحدود همان حجمی می‌شود که روی دکمه نوشته شده و تمدید بعدی هم با همان پلن است.\n";
         }
         if ($ruled) {
             $upgradeNote .= "\n🔀 برای بعضی سرورها ضریب انتقال تعیین شده؛ حجم یا زمانی که به آن‌جا می‌رسد روی دکمه نوشته شده و قبل از تأیید هم نمایش داده می‌شود.\n";
@@ -412,7 +435,8 @@ class ServiceMigrationScreen extends BotScreen
         // compared on the tap. A seller who edits (or deletes) the route while that message sits
         // in the chat must not have the old «۱۰ گیگ ← ۹ گیگ» button move the service at ×0.3, or at
         // the shop's SHRINK ratio the customer never saw.
-        $shownTerms = ['account' => (int) $account->id, 'location' => (int) $location->id, 'v' => round($ratio, 3), 't' => round($timeRatio, 3)];
+        $shownTerms = ['account' => (int) $account->id, 'location' => (int) $location->id, 'v' => round($ratio, 3), 't' => round($timeRatio, 3),
+            'c' => $terms['capGb'] !== null ? round((float) $terms['capGb'], 3) : null];
         $changed = false;
         if ($confirmed) {
             if (! $changes || ! self::sameTerms($user->meta[self::TERMS] ?? null, $shownTerms)) {
@@ -439,8 +463,10 @@ class ServiceMigrationScreen extends BotScreen
             $user->update(['meta' => array_merge($user->meta ?? [], [self::TERMS => $shownTerms])]);
             $context->bot->editMessageText(
                 text: "🧩 تغییر لوکیشن به «{$destination}»\n━━━━━━━━━━━━━━\n"
-                    .($changed ? "⚠️ ضریب این مسیر همین حالا تغییر کرده؛ شرایط تازه را ببینید.\n" : '')
-                    ."🔀 انتقال به این سرور ضریب دارد. بعد از انتقال:\n"
+                    .($changed ? "⚠️ شرایط این انتقال همین حالا تغییر کرده؛ شرایط تازه را ببینید.\n" : '')
+                    .($terms['capGb'] !== null && ! $target['ruled']
+                        ? "📦 روی این سرور فقط پلن حجمی «{$target['plan']->name}» فروخته می‌شود؛ سرویس با حجم همان پلن منتقل می‌شود و تمدید بعدی هم با همین پلن است. بعد از انتقال:\n"
+                        : "🔀 انتقال به این سرور ضریب دارد. بعد از انتقال:\n")
                     .$preview
                     .($fee > 0 ? '💵 هزینه تغییر: '.number_format($fee)." تومان\n" : "💵 انتقال رایگان است\n")
                     ."\nادامه می‌دهید؟",

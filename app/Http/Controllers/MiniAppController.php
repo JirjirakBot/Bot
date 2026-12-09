@@ -981,7 +981,7 @@ class MiniAppController
         if ($pending = $account->pendingRenewal()) {
             return response()->json(['error' => "تمدید قبلی این سرویس (کد {$pending->tracking_number}) هنوز اعمال نشده و تا آن موقع تمدید دوباره ممکن نیست. اگر ناموفق مانده، از داخل ربات «🔄 تلاش مجدد» را بزنید یا با پشتیبانی تماس بگیرید."], 422);
         }
-        $plan = $account->order?->plan;
+        $plan = $account->currentPlan();
         if (! $plan) {
             return response()->json(['error' => 'این سرویس از داخل ربات قابل تمدید است.'], 422);
         }

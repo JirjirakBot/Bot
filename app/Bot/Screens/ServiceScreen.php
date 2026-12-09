@@ -7,6 +7,7 @@ use App\Bot\Kernel\BotScreen;
 use App\Models\Account;
 use App\Models\BotUser;
 use App\Models\Location;
+use App\Models\Tenant;
 use App\Panels\PanelAdapterFactory;
 use App\Panels\PanelType;
 use App\Services\MeteredBilling;
@@ -1039,7 +1040,7 @@ class ServiceScreen extends BotScreen
      * @return array{ok:bool, enabled:bool, message:string, code:?string} `enabled` is what the
      *                                                                    service is NOW; `code` names the refusal (no_panel, forbidden, hold, panel_error)
      */
-    public function flipStatus(\App\Models\Tenant $tenant, Account $account): array
+    public function flipStatus(Tenant $tenant, Account $account): array
     {
         $enabled = $account->status !== 'disabled';
         if (! $account->panel) {
@@ -1254,7 +1255,7 @@ class ServiceScreen extends BotScreen
     /** The next renewal's price, or null for a service with no plan behind it to quote from. */
     private function autoRenewPrice(BotContext $context, Account $account): ?int
     {
-        $plan = $account->order?->plan;
+        $plan = $account->currentPlan();
         if (! $plan) {
             return null;
         }

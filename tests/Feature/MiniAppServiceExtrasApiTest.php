@@ -518,6 +518,65 @@ class MiniAppServiceExtrasApiTest extends TestCase
         $this->assertSame(1, Order::where('type', 'migrate')->count());
     }
 
+    /** The service unlimited, and the other server sold only as a cheaper 10 GB plan. */
+    private function unlimitedHereCappedThere(): Plan
+    {
+        $this->plan->update(['data_limit_gb' => null, 'price_retail' => 144000]);
+        $this->plan->locations()->detach($this->there->id);
+        $this->account->update(['data_limit_gb' => null, 'used_traffic_bytes' => 0]);
+
+        $capped = Plan::create([
+            'tenant_id' => $this->tenant->id, 'category_id' => $this->plan->category_id, 'name' => 'NL 10GB',
+            'duration_days' => 30, 'data_limit_gb' => 10, 'protocols' => ['vless'],
+            'price_retail' => 60000, 'visibility' => 'public', 'is_active' => true,
+        ]);
+        $capped->locations()->sync([$this->there->id => ['price_delta' => 0]]);
+
+        return $capped;
+    }
+
+    public function test_an_unlimited_service_moves_onto_a_capped_server_with_that_plans_volume(): void
+    {
+        $capped = $this->unlimitedHereCappedThere();
+
+        $p = $this->api('movePreview', ['service' => $this->account->id, 'location' => $this->there->id])->assertOk()->json();
+        $this->assertEqualsWithDelta(10.0, $p['capGb'], 0.001);
+        $this->assertNull($p['before']['gb'], 'unlimited before');
+        $this->assertEqualsWithDelta(10.0, $p['after']['gb'], 0.001);
+        $this->assertStringContainsString('نامحدود ← ۱۰ گیگ', implode("\n", $p['lines']));
+
+        $this->api('moveConfirm', ['service' => $this->account->id, 'location' => $this->there->id, 'token' => $p['token']])->assertOk();
+
+        $moved = $this->account->fresh();
+        $this->assertSame($this->there->id, (int) $moved->location_id);
+        $this->assertSame(10.0, (float) $moved->data_limit_gb);
+        $this->assertSame($capped->id, $moved->currentPlan()?->id);
+    }
+
+    public function test_a_confirm_drawn_before_the_capped_plans_volume_changed_is_refused(): void
+    {
+        $capped = $this->unlimitedHereCappedThere();
+        $token = $this->api('movePreview', ['service' => $this->account->id, 'location' => $this->there->id])->json('token');
+        $capped->update(['data_limit_gb' => 5]);
+
+        $this->api('moveConfirm', ['service' => $this->account->id, 'location' => $this->there->id, 'token' => $token])
+            ->assertStatus(409);
+        $this->assertNull(ProvisioningService::remainingGb($this->account->fresh()));
+    }
+
+    public function test_the_mini_apps_renewal_after_the_move_is_the_capped_plan_at_its_price(): void
+    {
+        $capped = $this->unlimitedHereCappedThere();
+        $token = $this->api('movePreview', ['service' => $this->account->id, 'location' => $this->there->id])->json('token');
+        $this->api('moveConfirm', ['service' => $this->account->id, 'location' => $this->there->id, 'token' => $token])->assertOk();
+
+        $this->api('renewOpen', ['id' => $this->account->id])->assertOk();
+
+        $renewal = Order::where('type', 'renew')->latest('id')->firstOrFail();
+        $this->assertSame($capped->id, (int) $renewal->plan_id);
+        $this->assertSame(60000, (int) $renewal->amount);
+    }
+
     public function test_a_priced_move_answers_the_invoice_and_charges_nothing(): void
     {
         $this->shopSets(['location_change_price' => 25000]);

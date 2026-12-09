@@ -66,7 +66,9 @@ class InvoiceScreen extends BotScreen
             return;
         }
 
-        $plan = $account->order?->plan;
+        // The plan the service is on NOW — a move onto another server's plan is renewed at that
+        // plan's price and volume, not the one it was first sold on (Account::currentPlan).
+        $plan = $account->currentPlan();
         if (! $plan) {
             $this->askRenewPlan($context, $account);
 

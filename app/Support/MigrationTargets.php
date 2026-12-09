@@ -116,12 +116,16 @@ final class MigrationTargets
      * a gap is not returned at all — which is what makes the mode real rather than cosmetic, because
      * `resolve()` reads this same list and so a stale button cannot reach past it.
      *
+     * `cap_gb` is set when an unlimited service lands under a CAPPED plan (planFor's fallback): the
+     * service then arrives with that plan's volume, not as «unlimited» — see sameVolumeKind().
+     *
      * @param  bool  $collapse  false for the RAW per-node list, which only resolve() wants
-     * @return Collection<int, array{location:Location,plan:Plan,price:int,current:int,gap:int,volume_ratio:float,time_ratio:float,ruled:bool}>
+     * @return Collection<int, array{location:Location,plan:Plan,price:int,current:int,gap:int,volume_ratio:float,time_ratio:float,ruled:bool,cap_gb:?float}>
      */
     public static function forAccount(Account $account, Tenant $tenant, ?BotUser $buyer, bool $collapse = true): Collection
     {
-        $plan = $account->order?->plan;
+        // The plan the service is on NOW: after a move, the one its node was offered under.
+        $plan = $account->currentPlan();
         if (! $plan) {
             return collect();
         }
@@ -134,7 +138,8 @@ final class MigrationTargets
         // side (which plans exist) is the source's, so only that resolves through OfferCode.
         $source = OfferCode::source($tenant);
         $unlimited = self::carriesUnlimited($account);
-        $catalogue = self::sameVolumeKind($account, self::catalogue($source, $buyer));
+        $catalogue = self::catalogue($source, $buyer);
+        $sameKind = self::sameVolumeKind($account, $catalogue);
         $mode = LocationChange::policyFor($tenant)['mode'];
 
         $currentLocationId = (int) ($account->location_id ?: ($account->order?->meta['location_id'] ?? 0));
@@ -162,10 +167,13 @@ final class MigrationTargets
                 continue;
             }
 
-            $candidate = self::planFor($catalogue, $id);
+            // A plan of the service's own kind first; an unlimited service may still go where only
+            // a capped plan sells, and then arrives with that plan's volume (`cap_gb`).
+            $candidate = self::planFor($sameKind, $id) ?? self::planFor($catalogue, $id);
             if (! $candidate) {
                 continue;
             }
+            $capGb = $unlimited && ! self::soldAsUnlimited($candidate) ? (float) $candidate->data_limit_gb : null;
 
             $price = LocationChange::price($candidate, $location, $buyer);
             $gap = max(0, $price - $current);
@@ -184,6 +192,7 @@ final class MigrationTargets
                     'volume_ratio' => TransferRules::clamp($rule->volume_ratio) ?? 1.0,
                     'time_ratio' => TransferRules::clamp($rule->time_ratio) ?? 1.0,
                     'ruled' => true,
+                    'cap_gb' => $capGb,
                 ]);
 
                 continue;
@@ -193,9 +202,10 @@ final class MigrationTargets
                 continue;
             }
 
-            // SHRINK pays for a dearer node with volume, and an unlimited service has none to give:
-            // the move would be a free upgrade. Such a node is not offered, as under HIDE.
-            if ($gap > 0 && $mode === LocationChange::SHRINK && $unlimited) {
+            // SHRINK pays for a dearer node with volume, and a service that stays unlimited has none
+            // to give: the move would be a free upgrade. Such a node is not offered, as under HIDE.
+            // One that arrives capped (`cap_gb`) has its cap shrunk like any other volume.
+            if ($gap > 0 && $mode === LocationChange::SHRINK && $unlimited && $capGb === null) {
                 continue;
             }
 
@@ -209,6 +219,7 @@ final class MigrationTargets
                 'volume_ratio' => $mode === LocationChange::SHRINK && $gap > 0 ? LocationChange::ratio($current, $price) : 1.0,
                 'time_ratio' => 1.0,
                 'ruled' => false,
+                'cap_gb' => $capGb,
             ]);
         }
 
@@ -232,8 +243,8 @@ final class MigrationTargets
      * And a fan-out panel the customer is ALREADY on is dropped: rebuilding the same configs on the
      * same box is not a location change.
      *
-     * @param  Collection<int, array{location:Location,plan:Plan,price:int,current:int,gap:int,volume_ratio:float,time_ratio:float,ruled:bool}>  $targets
-     * @return Collection<int, array{location:Location,plan:Plan,price:int,current:int,gap:int,volume_ratio:float,time_ratio:float,ruled:bool}>
+     * @param  Collection<int, array{location:Location,plan:Plan,price:int,current:int,gap:int,volume_ratio:float,time_ratio:float,ruled:bool,cap_gb:?float}>  $targets
+     * @return Collection<int, array{location:Location,plan:Plan,price:int,current:int,gap:int,volume_ratio:float,time_ratio:float,ruled:bool,cap_gb:?float}>
      */
     private static function collapse(Collection $targets, Account $account): Collection
     {
@@ -263,22 +274,24 @@ final class MigrationTargets
     }
 
     /**
-     * The plans an UNLIMITED service may be offered under: only plans sold as unlimited.
+     * The plans of the service's own kind: for an unlimited service, the ones sold as unlimited.
      *
      * A move keeps the account's own volume — the remaining gigabytes, or «unlimited» for a service
-     * that has no cap (ProvisioningService::remainingGb). The plan a node is offered under decides
-     * only the price and the inbounds, so the cheapest plan selling a tunnel node, «تانل ۱۰ گیگ»,
-     * let an unlimited single-user service land on the tunnel server still unlimited:
+     * with no cap (ProvisioningService::remainingGb). The plan a node is offered under decided only
+     * the price and the inbounds, so an unlimited service moved onto «تانل ۱۰ گیگ» arrived there
+     * still unlimited:
      *
      *   «یک کاربر سرویس نامحدود خودش رو تغییر لوکیشن داد به تانل ۱۰ گیگ؛ حجمش هنوز نامحدوده.»
      *
-     * The price check could not catch it, because the 10 GB tunnel plan is CHEAPER than the
-     * unlimited one: the gap came out zero, so CHARGE billed nothing, HIDE did not hide it, and
-     * SHRINK has no volume to shrink. So an unlimited service is never offered a node that only a
-     * capped plan sells, and a node sold both ways is priced by its unlimited plan.
+     * The price check could not catch it: the 10 GB tunnel plan is CHEAPER than the unlimited one, so
+     * the gap came out zero. Hiding such nodes (2.37.2) closed the hole and took a move the shop wants
+     * away — «سرور نامحدود باید بتونه به حجمی تانل هم منتقل بشه». So a node an unlimited plan sells is
+     * offered under that plan and the service stays unlimited (paying any gap); a node only capped
+     * plans sell is offered under the cheapest of them, and the service arrives with THAT plan's
+     * volume (`cap_gb`), becomes that plan (Account::currentPlan) and renews at its price.
      *
      * «♾ نامحدود منصفانه» counts as unlimited on both sides: the customer bought «نامحدود» and the
-     * panel holds a cap of thousands of gigabytes, which arrives on a 10 GB node just as whole.
+     * panel holds a cap of thousands of gigabytes, which would arrive on a 10 GB node just as whole.
      *
      * A capped service is not narrowed: its cap moves with it, so no plan can give it more volume
      * than it has, and the price check already covers a dearer node.
@@ -298,8 +311,7 @@ final class MigrationTargets
     /** Does this service arrive anywhere as «نامحدود» — no cap, or a fair-use plan's hidden one? */
     public static function carriesUnlimited(Account $account): bool
     {
-        return ProvisioningService::remainingGb($account) === null
-            || self::soldAsUnlimited($account->order?->plan);
+        return ProvisioningService::remainingGb($account) === null || $account->isFairUse();
     }
 
     private static function soldAsUnlimited(?Plan $plan): bool
@@ -349,7 +361,7 @@ final class MigrationTargets
      * would be a dead button for a reason the customer cannot see. Eligibility is still decided by
      * the raw list, so a crafted id gets nothing.
      *
-     * @return array{location:Location,plan:Plan,price:int,current:int,gap:int,volume_ratio:float,time_ratio:float,ruled:bool}|null
+     * @return array{location:Location,plan:Plan,price:int,current:int,gap:int,volume_ratio:float,time_ratio:float,ruled:bool,cap_gb:?float}|null
      */
     public static function resolve(Account $account, int $locationId, Tenant $tenant, ?BotUser $buyer): ?array
     {

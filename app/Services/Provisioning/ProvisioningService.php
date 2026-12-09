@@ -1415,8 +1415,12 @@ class ProvisioningService
         //
         // A route with its own coefficient («🔀 قوانین انتقال») stamps its ratio the same way, and it
         // may GROW the volume as well as shrink it — so this scales both ways. See TransferRules.
+        //
+        // An unlimited service moved under a CAPPED plan (MigrationTargets `cap_gb`) has no volume to
+        // carry: it starts from that plan's volume, which the customer saw and confirmed.
         $carriedGb = self::remainingGb($account);
-        $newLimitGb = TransferRules::scaleVolume($carriedGb, (float) ($order->meta['volume_ratio'] ?? 1));
+        $capGb = isset($order->meta['cap_gb']) && (float) $order->meta['cap_gb'] > 0 ? (float) $order->meta['cap_gb'] : null;
+        $newLimitGb = TransferRules::scaleVolume($capGb ?? $carriedGb, (float) ($order->meta['volume_ratio'] ?? 1));
 
         // And the remaining TIME, by the route's time coefficient: 20 days left at ×0.75 arrive as
         // 15. Stamped on the order at tap time for the same reason as the volume ratio.
@@ -1487,7 +1491,7 @@ class ProvisioningService
         // applied), not to the leftover — see Support\CycleCap. Only on a target that runs the cycle.
         $cycle = ResetStrategy::ofAccount($account);
         $movedMeta = CycleCap::stamp(
-            array_merge(LocationChange::recordMove($account->meta ?? []), [
+            array_merge(LocationChange::recordMove($account->meta ?? []), $capGb !== null ? ['fair_use' => false] : [], [
                 'traffic_alerts' => [],
                 // The target account is built enabled and the row is written `active` below, so a
                 // customer's pause does not survive the move. Left behind, the stamp made ReEnable
@@ -1496,7 +1500,8 @@ class ProvisioningService
                 'paused_reminded_at' => null,
             ]),
             in_array($cycle, $newAdapter->supportedResetStrategies(), true) ? $cycle : null,
-            $wasGb > 0 ? TransferRules::scaleVolume($wasGb, (float) ($order->meta['volume_ratio'] ?? 1)) : 0.0,
+            $capGb !== null ? (float) $newLimitGb
+                : ($wasGb > 0 ? TransferRules::scaleVolume($wasGb, (float) ($order->meta['volume_ratio'] ?? 1)) : 0.0),
             (float) ($result->dataLimitGb ?? $newLimitGb),
             now(),
         );
