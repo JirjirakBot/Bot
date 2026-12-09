@@ -32,8 +32,8 @@ use Illuminate\Support\Carbon;
  *   · HIDE — a dearer node is not offered at all, so «change location» stays what its name says:
  *     a sideways move between nodes of equal worth.
  *   · SHRINK — the move stays free and the VOLUME pays for it: ۱۰ گیگ on a 30 000 node becomes
- *     ۵ گیگ on a 60 000 one. Unlimited services have no volume to shrink, so on those this mode is
- *     the same as leaving the gap unpaid — a shop that sells unlimited should be on CHARGE or HIDE.
+ *     ۵ گیگ on a 60 000 one. Unlimited services have no volume to shrink, so for those a dearer node
+ *     is not offered at all, as under HIDE (MigrationTargets::forAccount).
  *
  * And the whole feature has a master switch, because a seller asked for one: «یا اینکه بشه کار
  * گزینه تغییر لوکیشن رو برداشت، مواقع خاص روشن کرد.» It defaults ON — it has always been on, and the

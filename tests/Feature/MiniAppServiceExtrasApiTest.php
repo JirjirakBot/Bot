@@ -500,6 +500,24 @@ class MiniAppServiceExtrasApiTest extends TestCase
         $this->assertSame(500000, $this->wallet());
     }
 
+    public function test_a_move_with_money_in_flight_is_refused_in_words_about_the_move(): void
+    {
+        Order::create([
+            'tenant_id' => $this->tenant->id, 'bot_user_id' => $this->account->bot_user_id, 'plan_id' => $this->account->order->plan_id,
+            'type' => 'migrate', 'status' => 'provisioning', 'amount' => 0, 'currency' => 'IRT',
+            'meta' => ['account_id' => $this->account->id, 'location_id' => $this->there->id, 'migrate' => true],
+        ]);
+        $token = $this->api('movePreview', ['service' => $this->account->id, 'location' => $this->there->id])->assertOk()->json('token');
+
+        $r = $this->api('moveConfirm', ['service' => $this->account->id, 'location' => $this->there->id, 'token' => $token])
+            ->assertStatus(422)->json();
+
+        $this->assertSame('in_flight', $r['code']);
+        $this->assertStringContainsString('لوکیشن سرویس عوض نمی‌شود', $r['error']);
+        $this->assertStringNotContainsString('حذف', $r['error'], 'it is a move being refused, not a delete');
+        $this->assertSame(1, Order::where('type', 'migrate')->count());
+    }
+
     public function test_a_priced_move_answers_the_invoice_and_charges_nothing(): void
     {
         $this->shopSets(['location_change_price' => 25000]);
@@ -622,7 +640,8 @@ class MiniAppServiceExtrasApiTest extends TestCase
     public function test_a_double_tap_on_the_confirm_is_told_to_wait(): void
     {
         $token = $this->api('movePreview', ['service' => $this->account->id, 'location' => $this->there->id])->json('token');
-        $lock = Cache::lock('miniapp:move:'.$this->user->id.':'.$this->account->id, 10);
+        // The bot's tap takes the same per-service lock, so a tap there also makes this one wait.
+        $lock = Cache::lock('move:'.$this->account->id, 10);
         $this->assertTrue($lock->get());
 
         $this->api('moveConfirm', ['service' => $this->account->id, 'location' => $this->there->id, 'token' => $token])->assertStatus(429);

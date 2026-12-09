@@ -13,12 +13,14 @@ use App\Services\OrderService;
 use App\Services\Provisioning\ProvisioningService;
 use App\Support\LocationChange;
 use App\Support\MigrationTargets;
+use App\Support\MoneyInFlight;
 use App\Support\Num;
 use App\Support\PaymentKeyboard;
 use App\Support\ServiceView;
 use App\Support\TransferRules;
 use App\Support\Ui;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\Cache;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
 
@@ -451,13 +453,37 @@ class ServiceMigrationScreen extends BotScreen
             return;
         }
 
-        $this->forgetTerms($user);
+        // One move at a time per service, as the mini app does: a double tap on a free move minted two
+        // orders before the first had landed, so the cap (counted only once a move lands) let both
+        // through, and two moves of one service built two panel accounts and kept one. A move with
+        // money already on its way — another move being built, a renewal not yet applied — waits for
+        // it, because a move swaps the panel account that order is about to write to.
+        $lock = Cache::lock('move:'.$account->id, 15);
+        if (! $lock->get()) {
+            $context->bot->answerCallbackQuery(text: 'درخواست قبلی شما در حال انجام است.', show_alert: true);
 
-        $order = $this->mintMoveOrder($context->tenant, $user, $account, $terms);
+            return;
+        }
 
-        // Free migration: skip payment, provision immediately.
+        try {
+            if (($held = MoneyInFlight::orderFor($account)) !== null) {
+                $context->bot->answerCallbackQuery(text: MoneyInFlight::moveRefusal($held), show_alert: true);
+
+                return;
+            }
+
+            $this->forgetTerms($user);
+            $order = $this->mintMoveOrder($context->tenant, $user, $account, $terms);
+
+            // Free migration: skip payment, provision immediately.
+            if ($fee + $gap <= 0) {
+                app(OrderService::class)->markPaid($order);
+            }
+        } finally {
+            $lock->release();
+        }
+
         if ($fee + $gap <= 0) {
-            app(OrderService::class)->markPaid($order);
             $context->bot->editMessageText(
                 text: "🧩 در حال انتقال سرویس به «{$destination}»...\nلینک و کانفیگ جدید به‌زودی ارسال می‌شود.",
                 reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'menu:services')),

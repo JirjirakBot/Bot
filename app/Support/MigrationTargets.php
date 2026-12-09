@@ -7,6 +7,7 @@ use App\Models\BotUser;
 use App\Models\Location;
 use App\Models\Plan;
 use App\Models\Tenant;
+use App\Services\Provisioning\ProvisioningService;
 use Illuminate\Support\Collection;
 
 /**
@@ -132,7 +133,8 @@ final class MigrationTargets
         // a reseller's customer a move onto a panel the owner hid from that reseller. The catalogue
         // side (which plans exist) is the source's, so only that resolves through OfferCode.
         $source = OfferCode::source($tenant);
-        $catalogue = self::catalogue($source, $buyer);
+        $unlimited = self::carriesUnlimited($account);
+        $catalogue = self::sameVolumeKind($account, self::catalogue($source, $buyer));
         $mode = LocationChange::policyFor($tenant)['mode'];
 
         $currentLocationId = (int) ($account->location_id ?: ($account->order?->meta['location_id'] ?? 0));
@@ -188,6 +190,12 @@ final class MigrationTargets
             }
 
             if ($gap > 0 && $mode === LocationChange::HIDE) {
+                continue;
+            }
+
+            // SHRINK pays for a dearer node with volume, and an unlimited service has none to give:
+            // the move would be a free upgrade. Such a node is not offered, as under HIDE.
+            if ($gap > 0 && $mode === LocationChange::SHRINK && $unlimited) {
                 continue;
             }
 
@@ -252,6 +260,51 @@ final class MigrationTargets
         }
 
         return $out;
+    }
+
+    /**
+     * The plans an UNLIMITED service may be offered under: only plans sold as unlimited.
+     *
+     * A move keeps the account's own volume — the remaining gigabytes, or «unlimited» for a service
+     * that has no cap (ProvisioningService::remainingGb). The plan a node is offered under decides
+     * only the price and the inbounds, so the cheapest plan selling a tunnel node, «تانل ۱۰ گیگ»,
+     * let an unlimited single-user service land on the tunnel server still unlimited:
+     *
+     *   «یک کاربر سرویس نامحدود خودش رو تغییر لوکیشن داد به تانل ۱۰ گیگ؛ حجمش هنوز نامحدوده.»
+     *
+     * The price check could not catch it, because the 10 GB tunnel plan is CHEAPER than the
+     * unlimited one: the gap came out zero, so CHARGE billed nothing, HIDE did not hide it, and
+     * SHRINK has no volume to shrink. So an unlimited service is never offered a node that only a
+     * capped plan sells, and a node sold both ways is priced by its unlimited plan.
+     *
+     * «♾ نامحدود منصفانه» counts as unlimited on both sides: the customer bought «نامحدود» and the
+     * panel holds a cap of thousands of gigabytes, which arrives on a 10 GB node just as whole.
+     *
+     * A capped service is not narrowed: its cap moves with it, so no plan can give it more volume
+     * than it has, and the price check already covers a dearer node.
+     *
+     * @param  Collection<int, Plan>  $catalogue
+     * @return Collection<int, Plan>
+     */
+    private static function sameVolumeKind(Account $account, Collection $catalogue): Collection
+    {
+        if (! self::carriesUnlimited($account)) {
+            return $catalogue;
+        }
+
+        return $catalogue->filter(fn (Plan $plan) => self::soldAsUnlimited($plan))->values();
+    }
+
+    /** Does this service arrive anywhere as «نامحدود» — no cap, or a fair-use plan's hidden one? */
+    public static function carriesUnlimited(Account $account): bool
+    {
+        return ProvisioningService::remainingGb($account) === null
+            || self::soldAsUnlimited($account->order?->plan);
+    }
+
+    private static function soldAsUnlimited(?Plan $plan): bool
+    {
+        return $plan !== null && ($plan->isUnlimited() || $plan->isFairUse());
     }
 
     /**

@@ -217,6 +217,17 @@ final class MoneyInFlight
     }
 
     /**
+     * What a customer is told when a location change is refused because money is still on its way
+     * for the service — a move already being built, a renewal paid and not yet applied. A move swaps
+     * the panel account underneath that order, so the two must not run on top of each other.
+     */
+    public static function moveRefusal(Order $order): string
+    {
+        return '⏳ برای این سرویس یک '.self::describe($order).'؛ تا تکلیف آن روشن نشود لوکیشن سرویس عوض نمی‌شود. '
+            .'چند دقیقهٔ دیگر دوباره امتحان کنید یا از پشتیبانی بپرسید.';
+    }
+
+    /**
      * Record an account delete in the audit log — every path, so «who deleted it?» has an answer.
      *
      * `$by` names the kind of actor ('customer', 'customer:miniapp', 'admin', 'admin:panel', 'platform:panel',

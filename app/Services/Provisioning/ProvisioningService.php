@@ -1358,6 +1358,17 @@ class ProvisioningService
      */
     public function migrate(Order $order): Account
     {
+        // The same per-service lock as renew(). A move swaps the panel account a renewal writes to:
+        // run side by side, the renewal extended the account the move was deleting, and two moves of
+        // one service each built a panel account and only the last was kept — the other stayed live
+        // on its panel with nobody's name on the row. A wait that runs out fails this try; the queue
+        // retries (ProvisionAccountJob releases a LockTimeoutException back to `paid`).
+        return Cache::lock('renew:'.(int) ($order->meta['account_id'] ?? 0), 120)
+            ->block(30, fn (): Account => $this->migrateLocked($order));
+    }
+
+    private function migrateLocked(Order $order): Account
+    {
         $account = ($order->meta['account_id'] ?? null) ? Account::find($order->meta['account_id']) : null;
         if (! $account) {
             throw new RuntimeException("Migrate: account not found for order #{$order->id}.");

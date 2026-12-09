@@ -15,8 +15,10 @@ use App\Panels\PanelAdapterFactory;
 use App\Services\Provisioning\ProvisioningService;
 use App\Support\InboundMode;
 use App\Support\LocationChange;
+use App\Support\MigrationTargets;
 use App\Support\MoveReport;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use ReflectionProperty;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Common\Update;
@@ -801,5 +803,231 @@ class LocationChangeUpgradeTest extends TestCase
             'the service must not have moved onto the hidden-priced node');
         $this->assertSame(0, Order::where('type', 'migrate')->where('status', 'paid')->count(),
             'no free migrate order should have been created');
+    }
+
+    // ── an unlimited service keeps to unlimited plans ───────────────────
+
+    /**
+     * The shop's shape behind «یک کاربر سرویس نامحدود خودش رو تغییر لوکیشن داد به تانل ۱۰ گیگ؛
+     * حجمش هنوز نامحدوده»: an unlimited plan on one server, and a tunnel server sold only as a
+     * CHEAPER 10 GB plan. The price gap is zero, so the price rule alone let the move through and
+     * the service arrived on the tunnel still unlimited.
+     *
+     * @return array{0:Tenant, 1:Account, 2:Location}
+     */
+    private function unlimitedServiceAndACappedTunnel(array $branding = []): array
+    {
+        $tenant = $this->shop($branding);
+        $mainNode = $this->node($this->panel($tenant, 'MAIN'), 'unlimited-node');
+        $tunnelNode = $this->node($this->panel($tenant, 'TUNNEL'), 'tunnel-node');
+
+        $unlimited = $this->plan($tenant, 'نامحدود', [$mainNode->id => 0], price: 144000);
+        $unlimited->update(['data_limit_gb' => null]);
+        $this->plan($tenant, 'تانل ۱۰ گیگ', [$tunnelNode->id => 0], price: 90000);
+
+        $account = $this->buy($tenant, $unlimited->fresh(), $mainNode);
+        $this->assertNull(ProvisioningService::remainingGb($account), 'fixture: the service is unlimited');
+
+        return [$tenant, $account, $tunnelNode];
+    }
+
+    public function test_an_unlimited_service_is_not_offered_a_node_only_a_capped_plan_sells(): void
+    {
+        [$tenant, $account, $tunnel] = $this->unlimitedServiceAndACappedTunnel();
+
+        $body = $this->tap($tenant, "svcmigrate:{$account->id}");
+
+        $this->assertStringNotContainsString("svcmigrateto:{$account->id}:{$tunnel->id}", $body);
+        $this->assertTrue(MigrationTargets::forAccount($account->fresh(), $tenant, $account->botUser)->isEmpty(),
+            'the mini app reads the same list, so it must not offer the tunnel either');
+    }
+
+    public function test_a_free_move_cannot_carry_an_unlimited_service_onto_a_capped_tunnel(): void
+    {
+        [$tenant, $account, $tunnel] = $this->unlimitedServiceAndACappedTunnel(['location_change_price' => 0]);
+
+        $body = $this->tap($tenant, "svcmigrateto:{$account->id}:{$tunnel->id}");
+
+        $this->assertStringContainsString('لوکیشن نامعتبر', $body);
+        $this->assertNull($this->migrateOrder());
+        $moved = $account->fresh();
+        $this->assertNotSame($tunnel->id, (int) $moved->location_id);
+        $this->assertNull(ProvisioningService::remainingGb($moved));
+    }
+
+    public function test_a_paid_move_cannot_carry_an_unlimited_service_onto_a_capped_tunnel(): void
+    {
+        [$tenant, $account, $tunnel] = $this->unlimitedServiceAndACappedTunnel(['location_change_price' => 5000]);
+
+        $this->tap($tenant, "svcmigrateto:{$account->id}:{$tunnel->id}");
+
+        $this->assertNull($this->migrateOrder(), 'not even a pending invoice for it');
+        $this->assertNotSame($tunnel->id, (int) $account->fresh()->location_id);
+    }
+
+    public function test_shrink_mode_cannot_carry_an_unlimited_service_onto_a_capped_tunnel(): void
+    {
+        // SHRINK has no volume to shrink on an unlimited service, so it was the widest-open mode.
+        [$tenant, $account, $tunnel] = $this->unlimitedServiceAndACappedTunnel(['location_change_mode' => LocationChange::SHRINK]);
+
+        $this->tap($tenant, "svcmigrateto:{$account->id}:{$tunnel->id}");
+
+        $this->assertNull($this->migrateOrder());
+        $this->assertNotSame($tunnel->id, (int) $account->fresh()->location_id);
+    }
+
+    public function test_a_node_sold_both_ways_is_priced_for_an_unlimited_service_by_its_unlimited_plan(): void
+    {
+        // The tunnel server also sells an unlimited tunnel plan, dearer than the customer's. The
+        // node is still offered, but under that plan, so the move is billed what it is worth.
+        [$tenant, $account, $tunnel] = $this->unlimitedServiceAndACappedTunnel(['location_change_price' => 0]);
+        $tunnelUnlimited = $this->plan($tenant, 'تانل نامحدود', [$tunnel->id => 0], price: 200000);
+        $tunnelUnlimited->update(['data_limit_gb' => null]);
+
+        $this->tap($tenant, "svcmigrateto:{$account->id}:{$tunnel->id}");
+
+        $order = $this->migrateOrder();
+        $this->assertNotNull($order);
+        $this->assertSame($tunnelUnlimited->id, (int) $order->plan_id, 'offered under the unlimited tunnel plan, not the 10 GB one');
+        $this->assertSame(56000, (int) $order->amount, '200 000 − 144 000');
+        $this->assertSame('pending', $order->status);
+    }
+
+    public function test_a_capped_service_still_moves_onto_the_tunnel(): void
+    {
+        // The narrowing is for unlimited services only: a capped one carries its cap with it.
+        $tenant = $this->shop();
+        $mainNode = $this->node($this->panel($tenant, 'MAIN'), 'main-node');
+        $tunnelNode = $this->node($this->panel($tenant, 'TUNNEL'), 'tunnel-node');
+        $capped = $this->plan($tenant, '۱۰ گیگ', [$mainNode->id => 0], price: 90000);
+        $this->plan($tenant, 'تانل ۱۰ گیگ', [$tunnelNode->id => 0], price: 90000);
+        $account = $this->buy($tenant, $capped, $mainNode);
+
+        $this->tap($tenant, "svcmigrateto:{$account->id}:{$tunnelNode->id}");
+
+        $moved = $account->fresh();
+        $this->assertSame($tunnelNode->id, (int) $moved->location_id);
+        $this->assertSame(10.0, (float) $moved->data_limit_gb);
+    }
+
+    public function test_a_fair_use_unlimited_service_is_not_offered_a_capped_tunnel_either(): void
+    {
+        // «♾ نامحدود منصفانه»: the customer bought «نامحدود», the panel holds 10 000 GB — which
+        // would arrive on the 10 GB tunnel just as whole as a real «unlimited».
+        $tenant = $this->shop(['location_change_price' => 0]);
+        $mainNode = $this->node($this->panel($tenant, 'MAIN'), 'fair-node');
+        $tunnelNode = $this->node($this->panel($tenant, 'TUNNEL'), 'tunnel-node');
+        $fair = $this->plan($tenant, 'نامحدود', [$mainNode->id => 0], price: 144000);
+        $fair->update(['data_limit_gb' => 10000, 'fair_use' => true]);
+        $this->plan($tenant, 'تانل ۱۰ گیگ', [$tunnelNode->id => 0], price: 90000);
+        $account = $this->buy($tenant, $fair->fresh(), $mainNode);
+        $this->assertTrue($fair->fresh()->isFairUse(), 'fixture: a fair-use plan');
+
+        $this->tap($tenant, "svcmigrateto:{$account->id}:{$tunnelNode->id}");
+
+        $this->assertNull($this->migrateOrder());
+        $this->assertSame(10000.0, (float) $account->fresh()->data_limit_gb);
+        $this->assertNotSame($tunnelNode->id, (int) $account->fresh()->location_id);
+    }
+
+    public function test_a_fair_use_service_may_still_move_between_unlimited_nodes(): void
+    {
+        $tenant = $this->shop(['location_change_price' => 0]);
+        $a = $this->node($this->panel($tenant, 'MAIN'), 'fair-a');
+        $b = $this->node($this->panel($tenant, 'BACKUP'), 'fair-b');
+        $fair = $this->plan($tenant, 'نامحدود', [$a->id => 0], price: 144000);
+        $fair->update(['data_limit_gb' => 10000, 'fair_use' => true]);
+        $twin = $this->plan($tenant, 'نامحدود (بکاپ)', [$b->id => 0], price: 144000);
+        $twin->update(['data_limit_gb' => null]);
+        $account = $this->buy($tenant, $fair->fresh(), $a);
+
+        $this->tap($tenant, "svcmigrateto:{$account->id}:{$b->id}");
+
+        $this->assertSame($b->id, (int) $account->fresh()->location_id);
+    }
+
+    public function test_shrink_mode_does_not_offer_an_unlimited_service_a_dearer_node(): void
+    {
+        // SHRINK pays for a dearer node with volume. An unlimited service has none to give, so the
+        // «free move» onto the dearer unlimited tunnel was a free upgrade.
+        [$tenant, $account, $tunnel] = $this->unlimitedServiceAndACappedTunnel(['location_change_mode' => LocationChange::SHRINK]);
+        $dear = $this->plan($tenant, 'تانل نامحدود', [$tunnel->id => 0], price: 200000);
+        $dear->update(['data_limit_gb' => null]);
+
+        $this->assertStringNotContainsString("svcmigrateto:{$account->id}:{$tunnel->id}", $this->tap($tenant, "svcmigrate:{$account->id}"));
+        $this->tap($tenant, "svcmigrateto:{$account->id}:{$tunnel->id}");
+
+        $this->assertNull($this->migrateOrder());
+        $this->assertNotSame($tunnel->id, (int) $account->fresh()->location_id);
+    }
+
+    public function test_shrink_mode_still_moves_an_unlimited_service_onto_an_equal_unlimited_node(): void
+    {
+        [$tenant, $account, $tunnel] = $this->unlimitedServiceAndACappedTunnel(['location_change_mode' => LocationChange::SHRINK]);
+        $same = $this->plan($tenant, 'تانل نامحدود', [$tunnel->id => 0], price: 144000);
+        $same->update(['data_limit_gb' => null]);
+
+        $this->tap($tenant, "svcmigrateto:{$account->id}:{$tunnel->id}");
+
+        $moved = $account->fresh();
+        $this->assertSame($tunnel->id, (int) $moved->location_id);
+        $this->assertNull(ProvisioningService::remainingGb($moved), 'still unlimited, on a node sold as unlimited');
+    }
+
+    // ── one move at a time ──────────────────────────────────────────────
+
+    public function test_a_second_tap_while_a_move_is_being_built_mints_nothing(): void
+    {
+        // A double tap on a free move: the first order is paid and being built, the cap only counts
+        // a move once it lands, so the second tap used to mint a second free move.
+        [$tenant, $account, $vip] = $this->shopWithADearNode(['location_change_mode' => LocationChange::SHRINK, 'max_location_changes' => 1]);
+        $inFlight = Order::create([
+            'tenant_id' => $tenant->id, 'bot_user_id' => $account->bot_user_id, 'plan_id' => $account->order->plan_id,
+            'type' => 'migrate', 'status' => 'provisioning', 'amount' => 0, 'currency' => 'IRT',
+            'meta' => ['account_id' => $account->id, 'location_id' => $vip->id, 'migrate' => true],
+        ]);
+
+        $body = $this->tap($tenant, "svcmigrateto:{$account->id}:{$vip->id}");
+
+        $this->assertStringContainsString('لوکیشن سرویس عوض نمی‌شود', $body);
+        $this->assertSame($inFlight->id, (int) $this->migrateOrder()->id, 'no second order');
+    }
+
+    public function test_a_move_waits_for_a_renewal_that_is_paid_and_not_yet_applied(): void
+    {
+        [$tenant, $account, $vip] = $this->shopWithADearNode();
+        Order::create([
+            'tenant_id' => $tenant->id, 'bot_user_id' => $account->bot_user_id, 'plan_id' => $account->order->plan_id,
+            'type' => 'renew', 'status' => 'paid', 'amount' => 30000, 'currency' => 'IRT',
+            'meta' => ['account_id' => $account->id],
+        ]);
+
+        $this->tap($tenant, "svcmigrateto:{$account->id}:{$vip->id}");
+
+        $this->assertNull($this->migrateOrder());
+    }
+
+    public function test_a_tap_while_another_tap_holds_the_service_mints_nothing(): void
+    {
+        $tenant = $this->shop();
+        $panel = $this->panel($tenant, 'MAIN');
+        $a = $this->node($panel, 'DE-a');
+        $b = $this->node($panel, 'DE-b');
+        $plan = $this->plan($tenant, '۱۰ گیگ', [$a->id => 0, $b->id => 0], price: 30000);
+        $account = $this->buy($tenant, $plan, $a);
+
+        $held = Cache::lock('move:'.$account->id, 15);
+        $this->assertTrue($held->get());
+        try {
+            $body = $this->tap($tenant, "svcmigrateto:{$account->id}:{$b->id}");
+        } finally {
+            $held->release();
+        }
+
+        $this->assertStringContainsString('درخواست قبلی شما در حال انجام است', $body);
+        $this->assertNull($this->migrateOrder());
+
+        $this->tap($tenant, "svcmigrateto:{$account->id}:{$b->id}");
+        $this->assertSame($b->id, (int) $account->fresh()->location_id, 'and once it is free the move goes through');
     }
 }

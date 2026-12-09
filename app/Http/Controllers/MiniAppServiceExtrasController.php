@@ -324,7 +324,7 @@ class MiniAppServiceExtrasController extends MiniAppController
             return response()->json(['error' => 'سرویس یافت نشد.'], 404);
         }
 
-        $lock = Cache::lock('miniapp:move:'.$user->id.':'.$account->id, 15);
+        $lock = Cache::lock('move:'.$account->id, 15);
         if (! $lock->get()) {
             return response()->json(['error' => 'درخواست قبلی شما در حال انجام است.'], 429);
         }
@@ -339,7 +339,7 @@ class MiniAppServiceExtrasController extends MiniAppController
             }
 
             if (($held = MoneyInFlight::orderFor($account)) !== null) {
-                return response()->json(['error' => MoneyInFlight::customerRefusal($held), 'code' => 'in_flight'], 422);
+                return response()->json(['error' => MoneyInFlight::moveRefusal($held), 'code' => 'in_flight'], 422);
             }
 
             $preview = $this->previewPayload($account, $terms, $policy);
