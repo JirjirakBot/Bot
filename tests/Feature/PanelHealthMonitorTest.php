@@ -7,9 +7,11 @@ use App\Bot\BotHandlers;
 use App\Jobs\CheckPanelHealthJob;
 use App\Models\Account;
 use App\Models\BotUser;
+use App\Models\Category;
 use App\Models\Location;
 use App\Models\Order;
 use App\Models\Panel;
+use App\Models\Plan;
 use App\Models\Tenant;
 use App\Panels\Contracts\PanelAdapter;
 use App\Panels\Data\PanelHealth;
@@ -222,5 +224,168 @@ class PanelHealthMonitorTest extends TestCase
         } finally {
             BotFactory::fakeUsing(null);
         }
+    }
+
+    // ── auto-relocation picks a server worth the same ───────────────────
+
+    /**
+     * A shop shaped like the one that reported the move leak: unlimited on the server that goes
+     * down, a CHEAPER 10 GB tunnel created first (so «the first healthy location» was the tunnel),
+     * an equal unlimited twin, and a dearer unlimited VIP.
+     *
+     * @return array{tenant: Tenant, down: Panel, plans: array<string, Plan>, nodes: array<string, Location>}
+     */
+    private function relocationShop(bool $withTwin = true): array
+    {
+        $tenant = $this->shop(['cron_autorelocate' => true]);
+        $category = Category::create(['tenant_id' => $tenant->id, 'name' => 'c', 'is_visible' => true]);
+        $panels = [];
+        $nodes = [];
+        foreach (['DOWN', 'TUNNEL', 'TWIN', 'VIP'] as $i => $name) {
+            if ($name === 'TWIN' && ! $withTwin) {
+                continue;
+            }
+            $panels[$name] = $this->panel($tenant, ['name' => $name, 'type' => '3x-ui', 'base_url' => 'https://'.strtolower($name).'.test:8000']);
+            $nodes[$name] = Location::create([
+                'tenant_id' => $tenant->id, 'panel_id' => $panels[$name]->id, 'name' => $name.'-1',
+                'external_ref' => (string) ($i + 1), 'protocol' => 'vless', 'sale_enabled' => true, 'sync_status' => 'synced',
+            ]);
+        }
+        $plan = function (string $name, ?float $gb, int $price, Location $at) use ($tenant, $category): Plan {
+            $plan = Plan::create([
+                'tenant_id' => $tenant->id, 'category_id' => $category->id, 'name' => $name,
+                'duration_days' => 30, 'data_limit_gb' => $gb, 'protocols' => ['vless'],
+                'price_retail' => $price, 'visibility' => 'public', 'is_active' => true,
+            ]);
+            $plan->locations()->sync([$at->id => ['price_delta' => 0]]);
+
+            return $plan;
+        };
+        $plans = ['unlimited' => $plan('نامحدود', null, 144000, $nodes['DOWN']), 'tunnel' => $plan('تانل ۱۰ گیگ', 10, 90000, $nodes['TUNNEL'])];
+        if ($withTwin) {
+            $plans['twin'] = $plan('نامحدود (بکاپ)', null, 144000, $nodes['TWIN']);
+        }
+        $plans['vip'] = $plan('نامحدود VIP', null, 250000, $nodes['VIP']);
+
+        return ['tenant' => $tenant, 'down' => $panels['DOWN'], 'plans' => $plans, 'nodes' => $nodes];
+    }
+
+    private function serviceOn(Tenant $tenant, Panel $panel, Plan $plan, Location $at, ?float $gb = null): Account
+    {
+        $user = BotUser::firstOrCreate(['tenant_id' => $tenant->id, 'telegram_id' => 5150], ['first_name' => 'C']);
+        $order = Order::create([
+            'tenant_id' => $tenant->id, 'bot_user_id' => $user->id, 'plan_id' => $plan->id,
+            'type' => 'new', 'status' => 'active', 'amount' => (int) $plan->price_retail, 'currency' => 'IRT',
+            'meta' => ['location_id' => $at->id],
+        ]);
+
+        return Account::create([
+            'tenant_id' => $tenant->id, 'bot_user_id' => $user->id, 'panel_id' => $panel->id, 'location_id' => $at->id,
+            'order_id' => $order->id, 'external_id' => 'svc'.uniqid(), 'data_limit_gb' => $gb,
+            'expires_at' => now()->addDays(20), 'status' => 'active',
+        ]);
+    }
+
+    /** @return list<string> the admin messages sent while `$run` ran */
+    private function adminMessages(callable $run): array
+    {
+        $bots = [];
+        BotFactory::fakeUsing(function () use (&$bots) {
+            $bot = Nutgram::fake();
+            $bots[] = $bot;
+
+            return $bot;
+        });
+        try {
+            $run();
+        } finally {
+            BotFactory::fakeUsing(null);
+        }
+        $out = [];
+        foreach ($bots as $bot) {
+            foreach ($bot->getRequestHistory() as $r) {
+                if (isset($r['request'])) {
+                    $out[] = (string) $r['request']->getBody();
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    private function goDown(Panel $panel): void
+    {
+        $this->probe($panel, reachable: false);
+        $this->probe($panel, reachable: false);
+    }
+
+    public function test_an_unlimited_service_is_relocated_to_an_equal_unlimited_server_not_the_first_one(): void
+    {
+        Queue::fake();
+        ['tenant' => $tenant, 'down' => $down, 'plans' => $plans, 'nodes' => $nodes] = $this->relocationShop();
+        $account = $this->serviceOn($tenant, $down, $plans['unlimited'], $nodes['DOWN']);
+
+        $this->adminMessages(fn () => $this->goDown($down));
+
+        $order = Order::where('type', 'migrate')->sole();
+        $this->assertSame($nodes['TWIN']->id, (int) $order->meta['location_id'], 'not the cheaper 10 GB tunnel, not the dearer VIP');
+        $this->assertSame($plans['twin']->id, (int) $order->plan_id, 'under the plan that node is sold on');
+        $this->assertTrue($order->meta['auto_relocate']);
+        $this->assertSame(0, (int) $order->amount);
+        $this->assertArrayNotHasKey('cap_gb', $order->meta);
+    }
+
+    public function test_a_service_with_no_equal_server_stays_and_the_admins_are_told(): void
+    {
+        Queue::fake();
+        ['tenant' => $tenant, 'down' => $down, 'plans' => $plans, 'nodes' => $nodes] = $this->relocationShop(withTwin: false);
+        $account = $this->serviceOn($tenant, $down, $plans['unlimited'], $nodes['DOWN']);
+
+        $messages = implode("\n", $this->adminMessages(fn () => $this->goDown($down)));
+
+        $this->assertSame(0, Order::where('type', 'migrate')->count(), 'neither the 10 GB tunnel nor the dearer VIP');
+        $this->assertSame($down->id, (int) $account->fresh()->panel_id);
+        $this->assertStringContainsString('1 سرویس سرور سالم', json_decode('"'.addcslashes($messages, '"').'"') ?? $messages);
+
+        $this->adminMessages(fn () => $this->probe($down, reachable: false));
+        $this->assertSame(0, Order::where('type', 'migrate')->count(), 'not looked at again during the same outage');
+    }
+
+    public function test_a_new_outage_looks_at_a_skipped_service_again(): void
+    {
+        Queue::fake();
+        ['tenant' => $tenant, 'down' => $down, 'plans' => $plans, 'nodes' => $nodes] = $this->relocationShop(withTwin: false);
+        $account = $this->serviceOn($tenant, $down, $plans['unlimited'], $nodes['DOWN']);
+        $this->adminMessages(fn () => $this->goDown($down));
+        $this->assertNotNull($account->fresh()->meta['auto_relocate_skipped_at'] ?? null);
+
+        // The seller adds an unlimited backup server; the panel recovers and goes down again.
+        $plans['vip']->update(['price_retail' => 144000]);
+        $this->adminMessages(function () use ($down) {
+            $this->probe($down, reachable: true);
+            $this->goDown($down);
+        });
+
+        $this->assertSame(1, Order::where('type', 'migrate')->count());
+    }
+
+    public function test_a_capped_service_is_never_relocated_onto_a_dearer_server(): void
+    {
+        Queue::fake();
+        ['tenant' => $tenant, 'down' => $down, 'plans' => $plans, 'nodes' => $nodes] = $this->relocationShop(withTwin: false);
+        // A 10 GB service on the down server, priced like the tunnel: the tunnel is its equal, the
+        // VIP (and the unlimited plans) are not.
+        $capped = Plan::create([
+            'tenant_id' => $tenant->id, 'category_id' => $plans['tunnel']->category_id, 'name' => '۱۰ گیگ',
+            'duration_days' => 30, 'data_limit_gb' => 10, 'protocols' => ['vless'],
+            'price_retail' => 90000, 'visibility' => 'public', 'is_active' => true,
+        ]);
+        $capped->locations()->sync([$nodes['DOWN']->id => ['price_delta' => 0]]);
+        $this->serviceOn($tenant, $down, $capped, $nodes['DOWN'], gb: 10);
+
+        $this->adminMessages(fn () => $this->goDown($down));
+
+        $order = Order::where('type', 'migrate')->sole();
+        $this->assertSame($nodes['TUNNEL']->id, (int) $order->meta['location_id']);
     }
 }

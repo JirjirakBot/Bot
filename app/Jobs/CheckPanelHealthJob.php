@@ -6,10 +6,13 @@ use App\Models\Account;
 use App\Models\Location;
 use App\Models\Order;
 use App\Models\Panel;
+use App\Models\Plan;
 use App\Panels\Data\PanelHealth;
 use App\Panels\PanelAdapterFactory;
 use App\Support\AdminNotifier;
+use App\Support\MigrationTargets;
 use App\Support\NoticeAction;
+use App\Support\ServiceTargets;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -164,51 +167,86 @@ class CheckPanelHealthJob implements ShouldQueue
     }
 
     /**
-     * Relocate the active accounts on a down panel to a healthy alternative location in the same
-     * tenant. Each relocation is a synthesized (free) migrate order run through ProvisionAccountJob,
-     * so it uses the exact same provisioning/teardown path as a manual location change. Capped per
-     * run to avoid a stampede; skips accounts already relocated off this panel, so the next check
-     * takes the next batch. The admins are told when it starts and when it is done, not per batch.
+     * Relocate the active accounts on a down panel, each to a healthy server WORTH THE SAME — or tell
+     * the admins it has none. Each relocation is a synthesized (free) migrate order run through
+     * ProvisionAccountJob, so it uses the exact same provisioning/teardown path as a manual location
+     * change. Capped per run to avoid a stampede; an account handled once (moved or skipped) is not
+     * looked at again during this outage, so the next check takes the next batch. The admins are told
+     * when it starts and when it is done, not per batch.
+     *
+     * It used to send every service to the first sale-enabled location of the first healthy panel,
+     * under the plan it was SOLD on: an unlimited service landed on a 10 GB tunnel still unlimited, a
+     * cheap one on the premium server for nothing, past the audience, the panel's quota and the
+     * seller's own route rules — and each such move counted against the customer's own change limit.
+     * Now the destination is chosen from the very list the customer would be offered
+     * (MigrationTargets), narrowed to what a move nobody paid for or agreed to may do: no price gap,
+     * no change of volume kind (`cap_gb`), no route coefficient that takes volume or time away.
      */
     private function relocate(Panel $panel, bool $starting): void
     {
-        $target = Location::with('panel')
-            ->where('tenant_id', $panel->tenant_id)
+        $anyHealthy = Location::where('tenant_id', $panel->tenant_id)
             ->where('sale_enabled', true)
             ->where('panel_id', '!=', $panel->id)
             ->whereHas('panel', fn ($q) => $q->where('status', 'active'))
-            ->first();
+            ->exists();
 
-        if (! $target) {
+        if (! $anyHealthy) {
             $this->notifyAdmins($panel, "⚠️ پنل «{$panel->name}» قطع است اما هیچ پنل سالمی برای انتقال خودکار موجود نیست.");
 
             return;
         }
 
+        // A new outage looks at every service again: one that had no equivalent server last time
+        // may have one now.
+        if ($starting) {
+            Account::where('panel_id', $panel->id)->whereNotNull('meta->auto_relocate_skipped_at')->get()
+                ->each(fn (Account $account) => $account->stampMeta(['auto_relocate_skipped_at' => null]));
+        }
+
         $pending = fn () => Account::where('panel_id', $panel->id)
             ->where('status', 'active')
-            ->whereNull('meta->auto_relocated_at');
+            ->whereNull('meta->auto_relocated_at')
+            ->whereNull('meta->auto_relocate_skipped_at');
         $remaining = $pending()->count();
         if ($remaining === 0) {
             return;
         }
 
-        $accounts = $pending()->orderBy('id')->limit(self::RELOCATE_BATCH)->get();
+        $accounts = $pending()->with(['order.plan', 'botUser', 'tenant'])->orderBy('id')->limit(self::RELOCATE_BATCH)->get();
 
         $moved = 0;
         foreach ($accounts as $account) {
+            $target = $this->equivalentTarget($account, $panel);
+            if ($target === null) {
+                $account->stampMeta(['auto_relocate_skipped_at' => now()->toIso8601String()]);
+
+                continue;
+            }
+
             // Mark first so a re-run (or an overlapping check) doesn't relocate the same account twice.
             $account->stampMeta(['auto_relocated_at' => now()->toIso8601String()]);
 
+            $volumeRatio = (float) $target['volume_ratio'];
+            $timeRatio = (float) $target['time_ratio'];
             $order = Order::create([
                 'tenant_id' => $account->tenant_id,
                 'bot_user_id' => $account->bot_user_id,
-                'plan_id' => $account->currentPlan()?->id,
+                // The plan the node is offered under, as for a customer's own move: migrate() reads
+                // the inbounds off it, and the service renews on it afterwards (Account::currentPlan).
+                'plan_id' => $target['plan']?->id ?? $account->currentPlan()?->id,
                 'type' => 'migrate',
                 'status' => 'paid',
                 'amount' => 0,
                 'currency' => $panel->tenant?->currency ?? 'IRT',
-                'meta' => ['account_id' => $account->id, 'location_id' => $target->id, 'migrate' => true, 'auto_relocate' => true],
+                'meta' => array_filter([
+                    'account_id' => $account->id,
+                    'location_id' => $target['location']->id,
+                    'migrate' => true,
+                    'auto_relocate' => true,
+                    'volume_ratio' => abs($volumeRatio - 1.0) > 0.0001 ? $volumeRatio : null,
+                    'time_ratio' => abs($timeRatio - 1.0) > 0.0001 ? $timeRatio : null,
+                    'transfer_rule' => ($target['ruled'] ?? false) ? true : null,
+                ], fn ($v) => $v !== null),
             ]);
             // A mass relocation is a fan-out: it must not queue in front of a paying customer.
             ProvisionAccountJob::dispatch($order->id)->onQueue('bulk');
@@ -216,11 +254,59 @@ class CheckPanelHealthJob implements ShouldQueue
         }
 
         if ($starting) {
-            $this->notifyAdmins($panel, "🔄 انتقال خودکار شروع شد: {$remaining} سرویس فعال از پنل قطع‌شده «{$panel->name}» به «{$target->name}» منتقل می‌شود."
-                .($remaining > $moved ? "\nهر ۵ دقیقه ".self::RELOCATE_BATCH.' سرویس، تا وقتی پنل قطع است.' : ''));
-        } elseif ($remaining - $moved === 0) {
-            $this->notifyAdmins($panel, "✅ انتقال خودکار سرویس‌های پنل «{$panel->name}» به «{$target->name}» تمام شد.");
+            $this->notifyAdmins($panel, "🔄 انتقال خودکار شروع شد: {$remaining} سرویس فعال از پنل قطع‌شده «{$panel->name}» به سرورهای سالمِ هم‌ارز منتقل می‌شود (هم‌قیمت یا ارزان‌تر، با همان نوع حجم)."
+                .($remaining > $accounts->count() ? '
+هر ۵ دقیقه '.self::RELOCATE_BATCH.' سرویس، تا وقتی پنل قطع است.' : ''));
         }
+        if ($remaining - $accounts->count() === 0) {
+            $skipped = Account::where('panel_id', $panel->id)->where('status', 'active')
+                ->whereNotNull('meta->auto_relocate_skipped_at')->count();
+            $this->notifyAdmins($panel, "✅ انتقال خودکار سرویس‌های پنل «{$panel->name}» تمام شد."
+                .($skipped > 0 ? "
+⚠️ {$skipped} سرویس سرور سالمِ هم‌ارزی نداشت و روی همین پنل ماند؛ دستی منتقلشان کنید یا مشتری خودش از «تغییر لوکیشن» جابه‌جا شود." : ''));
+        }
+    }
+
+    /**
+     * Where `$account` may be moved without anybody paying or agreeing to anything, or null.
+     *
+     * The customer's own list (MigrationTargets), off this panel, narrowed to moves worth the same:
+     * no price gap — a free upgrade is not an outage's to give; no `cap_gb` — an unlimited service is
+     * not turned into a 10 GB one behind the customer's back; no route coefficient below one. The
+     * dearest of what is left is the closest to what they have, and a node with no route rule is
+     * preferred to one with.
+     *
+     * A service with no plan (imported, adopted) has nothing to price or compare: it goes, as
+     * before, to the first healthy node it may move to.
+     *
+     * @return array{location: Location, plan: ?Plan, volume_ratio: float, time_ratio: float, ruled?: bool}|null
+     */
+    private function equivalentTarget(Account $account, Panel $down): ?array
+    {
+        $tenant = $account->tenant;
+        if (! $tenant) {
+            return null;
+        }
+
+        if (! $account->currentPlan()) {
+            $location = ServiceTargets::query($tenant, $account->botUser, ServiceTargets::MOVE, (int) $down->id)
+                ->where('locations.panel_id', '!=', $down->id)
+                ->first();
+
+            return $location ? ['location' => $location, 'plan' => null, 'volume_ratio' => 1.0, 'time_ratio' => 1.0] : null;
+        }
+
+        return MigrationTargets::forAccount($account, $tenant, $account->botUser)
+            ->filter(fn (array $t) => (int) $t['gap'] === 0
+                && $t['cap_gb'] === null
+                && (int) $t['location']->panel_id !== (int) $down->id
+                && (float) $t['volume_ratio'] >= 1.0
+                && (float) $t['time_ratio'] >= 1.0)
+            ->sortBy([
+                fn (array $a, array $b) => (int) $a['ruled'] <=> (int) $b['ruled'],
+                fn (array $a, array $b) => $b['price'] <=> $a['price'],
+            ])
+            ->first();
     }
 
     /** Accounts moved per health check while a panel stays down — every five minutes. */

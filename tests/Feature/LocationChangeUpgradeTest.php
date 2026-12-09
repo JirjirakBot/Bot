@@ -457,6 +457,48 @@ class LocationChangeUpgradeTest extends TestCase
 
     // ── one button per server, where the inbounds are not a choice ──────
 
+    public function test_a_relocation_off_a_dead_server_does_not_spend_the_customers_moves(): void
+    {
+        $tenant = $this->shop(['max_location_changes' => 1]);
+        $a = $this->node($this->panel($tenant, 'A'), 'a');
+        $b = $this->node($this->panel($tenant, 'B'), 'b');
+        $c = $this->node($this->panel($tenant, 'C'), 'c');
+        $plan = $this->plan($tenant, '۱۰ گیگ', [$a->id => 0, $b->id => 0, $c->id => 0], price: 30000);
+        $account = $this->buy($tenant, $plan, $a);
+
+        $relocation = Order::create([
+            'tenant_id' => $tenant->id, 'bot_user_id' => $account->bot_user_id, 'plan_id' => $plan->id,
+            'type' => 'migrate', 'status' => 'pending', 'amount' => 0, 'currency' => 'IRT',
+            'meta' => ['account_id' => $account->id, 'location_id' => $b->id, 'migrate' => true, 'auto_relocate' => true],
+        ]);
+        app(OrderService::class)->markPaid($relocation);
+        $this->assertSame($b->id, (int) $account->fresh()->location_id);
+        $this->assertSame(0, (int) ($account->fresh()->meta['migrations'] ?? 0));
+
+        $this->tap($tenant, "svcmigrateto:{$account->id}:{$c->id}");
+        $this->assertSame($c->id, (int) $account->fresh()->location_id, 'the customer still has their one move');
+    }
+
+    public function test_every_one_inbound_per_location_server_is_offered_not_only_the_last(): void
+    {
+        // collapse() kept each server's nodes under the group's own keys, which start at zero for
+        // every server: two such servers overwrote each other and only the last one was offered.
+        $tenant = $this->shop();
+        $home = $this->node($this->panel($tenant, 'HOME'), 'home');
+        $de = $this->node($this->panel($tenant, 'DE'), 'de');
+        $nl = $this->node($this->panel($tenant, 'NL'), 'nl');
+        $plan = $this->plan($tenant, '۱۰ گیگ', [$home->id => 0, $de->id => 0, $nl->id => 0], price: 30000);
+        $account = $this->buy($tenant, $plan, $home);
+
+        $body = $this->tap($tenant, "svcmigrate:{$account->id}");
+
+        $this->assertStringContainsString("svcmigrateto:{$account->id}:{$de->id}", $body);
+        $this->assertStringContainsString("svcmigrateto:{$account->id}:{$nl->id}", $body);
+
+        $this->tap($tenant, "svcmigrateto:{$account->id}:{$de->id}");
+        $this->assertSame($de->id, (int) $account->fresh()->location_id, 'and the first one can be moved to');
+    }
+
     public function test_a_fan_out_panel_is_offered_once_not_once_per_inbound(): void
     {
         // «if the panel has 3 inbound no need to show all inbounds — just one, and service select

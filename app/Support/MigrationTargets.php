@@ -255,8 +255,11 @@ final class MigrationTargets
             $panel = $group->first()['location']->panel ?? null;
 
             if (! InboundMode::fansOut(InboundMode::of($panel))) {
-                foreach ($group as $id => $target) {
-                    $out->put((int) $id, $target);
+                // Keyed by the LOCATION, not the group's own key: groupBy() numbers every group from
+                // zero, so the nodes of two such servers overwrote each other and the picker showed
+                // only the last server's.
+                foreach ($group as $target) {
+                    $out->put((int) $target['location']->id, $target);
                 }
 
                 continue;

@@ -1491,14 +1491,17 @@ class ProvisioningService
         // applied), not to the leftover — see Support\CycleCap. Only on a target that runs the cycle.
         $cycle = ResetStrategy::ofAccount($account);
         $movedMeta = CycleCap::stamp(
-            array_merge(LocationChange::recordMove($account->meta ?? []), $capGb !== null ? ['fair_use' => false] : [], [
-                'traffic_alerts' => [],
-                // The target account is built enabled and the row is written `active` below, so a
-                // customer's pause does not survive the move. Left behind, the stamp made ReEnable
-                // treat the live service as held off — a later renewal left it disabled on the panel.
-                'paused_at' => null,
-                'paused_reminded_at' => null,
-            ]),
+            // A relocation off a dead server is the shop's, not the customer's: it does not spend
+            // one of their «تغییر لوکیشن» moves.
+            array_merge(($order->meta['auto_relocate'] ?? false) ? ($account->meta ?? []) : LocationChange::recordMove($account->meta ?? []),
+                $capGb !== null ? ['fair_use' => false] : [], [
+                    'traffic_alerts' => [],
+                    // The target account is built enabled and the row is written `active` below, so a
+                    // customer's pause does not survive the move. Left behind, the stamp made ReEnable
+                    // treat the live service as held off — a later renewal left it disabled on the panel.
+                    'paused_at' => null,
+                    'paused_reminded_at' => null,
+                ]),
             in_array($cycle, $newAdapter->supportedResetStrategies(), true) ? $cycle : null,
             $capGb !== null ? (float) $newLimitGb
                 : ($wasGb > 0 ? TransferRules::scaleVolume($wasGb, (float) ($order->meta['volume_ratio'] ?? 1)) : 0.0),
