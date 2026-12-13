@@ -440,6 +440,39 @@ class RenewOnAnotherPlanTest extends TestCase
         $this->assertNull(app(InvoiceScreen::class)->planMovedRefusal($this->account->fresh(), $fresh));
     }
 
+    public function test_an_invoice_is_not_refused_when_the_seller_deletes_the_plan_the_service_is_on(): void
+    {
+        // Deleted, the plan left the latest renewal without a plan and the service read its sale plan
+        // again: a valid invoice was refused as «پلن عوض شده» though nothing had been applied since.
+        $this->switchOn();
+        $thirty = $this->plan('30GB', 30, 30, 90000);
+        $this->tap("svcrenewp:{$this->account->id}:{$this->plans['20']->id}");
+        app(OrderService::class)->markPaid(Order::where('type', 'renew')->where('plan_id', $this->plans['20']->id)->firstOrFail());
+        $this->tap("svcrenewp:{$this->account->id}:{$thirty->id}");
+        $next = Order::where('type', 'renew')->where('plan_id', $thirty->id)->firstOrFail();
+        $this->plans['20']->delete();
+
+        app(OrderService::class)->markPaid($next->fresh());
+
+        $this->assertSame('active', $next->fresh()->status, (string) ($next->fresh()->meta['error'] ?? ''));
+        $this->assertEqualsWithDelta(30.0, (float) $this->account->fresh()->data_limit_gb, 0.001);
+    }
+
+    public function test_an_older_invoice_is_still_refused_after_the_plan_renewed_onto_is_deleted(): void
+    {
+        $this->switchOn();
+        $this->tap("svcrenew:{$this->account->id}");
+        $old = Order::where('type', 'renew')->where('plan_id', $this->plans['10']->id)->firstOrFail();
+        $this->tap("svcrenewp:{$this->account->id}:{$this->plans['20']->id}");
+        app(OrderService::class)->markPaid(Order::where('type', 'renew')->where('plan_id', $this->plans['20']->id)->firstOrFail());
+        $this->plans['20']->delete();
+
+        app(OrderService::class)->markPaid($old->fresh());
+
+        $this->assertSame('failed', $old->fresh()->status);
+        $this->assertEqualsWithDelta(20.0, (float) $this->account->fresh()->data_limit_gb, 0.001);
+    }
+
     private function switchOn(): void
     {
         $this->tenant->forceFill(['switches' => [InvoiceScreen::OTHER_PLAN_SWITCH => true]])->save();

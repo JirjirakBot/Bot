@@ -194,20 +194,34 @@ class InvoiceScreen extends BotScreen
     /** On a renewal order minted here: the plan the service was on when the invoice was made. */
     public const FROM_PLAN_MARK = 'renew_from_plan';
 
+    /** …and the completed renewal or move it was on (0: none yet, the sale's plan). */
+    public const FROM_ORDER_MARK = 'renew_from_order';
+
     /**
      * Why a renewal invoice can no longer be paid: the service changed plan after it was made.
      *
      * Two invoices can be open at once — the service's own plan, then «🔁 تمدید با پلن دیگر». Paid in
      * that order, the older one wrote its cap back while the service still read the newer plan: both
-     * paid, the smaller cap kept. Only an invoice that recorded its starting plan is asked — a Stars
+     * paid, the smaller cap kept. Only an invoice that recorded its starting point is asked — a Stars
      * subscription or an admin renewal is drawn on its own plan by design.
+     *
+     * Asked of the renewal or move APPLIED since, not of currentPlan(): a plan the seller deletes leaves
+     * its renewal without a plan, and currentPlan() then reads the sale's plan again — refusing a valid
+     * invoice, and letting an older one through.
      */
     public function planMovedRefusal(Account $account, Order $order): ?string
     {
-        $from = $order->meta[self::FROM_PLAN_MARK] ?? null;
-        $current = $from === null ? null : $account->currentPlan();
-        if (! $current || $current->id === (int) $from) {
+        $meta = (array) $order->meta;
+        if (! isset($meta[self::FROM_PLAN_MARK]) || ! array_key_exists(self::FROM_ORDER_MARK, $meta)) {
             return null;
+        }
+        $latest = $account->currentPlanOrder();
+        if ((int) $latest?->id === (int) $meta[self::FROM_ORDER_MARK]) {
+            return null; // nothing applied since
+        }
+        $now = $latest ? $latest->plan_id : $account->order?->plan_id;
+        if ($now !== null && (int) $now === (int) $meta[self::FROM_PLAN_MARK]) {
+            return null; // a move or a renewal that kept the plan
         }
 
         return 'پلن این سرویس بعد از صادر شدن این فاکتور عوض شده است؛ برای تمدید، فاکتور تازه بگیرید.';
@@ -492,7 +506,7 @@ class InvoiceScreen extends BotScreen
             'currency' => $tenant->currency ?? 'IRT',
             'meta' => ['account_id' => $account->id, 'location_id' => $location?->id]
                 + ($current && $current->id !== $plan->id ? [self::OTHER_PLAN_MARK => true] : [])
-                + ($current ? [self::FROM_PLAN_MARK => $current->id] : [])
+                + ($current ? [self::FROM_PLAN_MARK => $current->id, self::FROM_ORDER_MARK => (int) $account->currentPlanOrder()?->id] : [])
                 + ($quote['source'] ? ['quote' => $quote] : []),
         ]);
     }

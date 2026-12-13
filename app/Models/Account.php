@@ -364,6 +364,17 @@ class Account extends Model
         return $latest?->plan ?? $this->order?->plan;
     }
 
+    /** The completed renewal or move currentPlan() starts from — kept even when its plan was deleted since. */
+    public function currentPlanOrder(): ?Order
+    {
+        return Order::acrossTenants()
+            ->whereIn('type', ['renew', 'migrate'])
+            ->where('status', 'active')
+            ->where('meta->account_id', (int) $this->id)
+            ->latest('id')
+            ->first();
+    }
+
     /**
      * The node this service actually landed on.
      *
