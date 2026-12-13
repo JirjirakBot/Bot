@@ -1655,6 +1655,9 @@ class MiniAppController
                     if ($on && StarSubscriptions::active($account)) {
                         return response()->json(['error' => 'این سرویس با اشتراک ماهانه استارز تمدید می‌شود؛ برای تمدید از کیف پول، اول آن اشتراک را لغو کنید.'], 422);
                     }
+                    if ($on && FixedTerms::neverAutoRenews($account)) {
+                        return response()->json(['error' => FixedTerms::NO_AUTO_RENEW_TIMELESS], 422);
+                    }
                     if ($on && ($account->panel === null || ! $account->panel->renewable() || FixedTerms::renewalRefusal($account) !== null)) {
                         return response()->json(['error' => 'تمدید این سرویس فعلاً ممکن نیست، برای همین تمدید خودکار هم برایش روشن نمی‌شود.'], 422);
                     }

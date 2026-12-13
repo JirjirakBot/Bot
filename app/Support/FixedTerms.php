@@ -78,13 +78,40 @@ final class FixedTerms
 
     public const NO_PARTIAL_TIME = 'مدت این سرویس را پلن/پروفایل خودِ پنل تعیین می‌کند؛ افزودن یا کم‌کردن چند روز ممکن نیست. فقط تمدید کامل پلن (هم‌طول پروفایل) انجام می‌شود.';
 
-    /** Why a renewal on `$plan` cannot be sold on this service, or null. Only the MikroTik profile case can say. */
+    public const TIMELESS_ON_DATED = 'این پلن «بدون انقضا» است ولی این سرویس تاریخ انقضا دارد؛ تمدید با این پلن تاریخ را جلو نمی‌برد. با پشتیبانی تماس بگیرید یا پلن دیگری انتخاب کنید.';
+
+    public const NO_AUTO_RENEW_TIMELESS = 'این سرویس «بدون انقضا» است و تاریخی ندارد که تمدید خودکار سرِ آن انجام شود؛ هر وقت حجمش تمام شد، از «تمدید» دستی استفاده کنید.';
+
+    /**
+     * Whether this service runs on a plan with no expiry, so the auto-renew cron — which takes only
+     * services with a date that is near or a lapse while limited — never picks it up. Switching auto-renew
+     * on there would be a promise nobody keeps. A dated plan whose clock starts at first use is not
+     * timeless: its date arrives with the first connection.
+     */
+    public static function neverAutoRenews(Account $account): bool
+    {
+        $plan = $account->currentPlan();
+
+        return $plan !== null && ! $plan->hasExpiry();
+    }
+
+    /**
+     * Why a renewal on `$plan` cannot be sold on this service, or null.
+     *
+     * Two cases say: a seller's MikroTik profile whose length the plan does not match, and a plan
+     * with no expiry on a service that has a date — a timeless renewal moves no date (see
+     * ProvisioningService::renewLocked), so a lapsed service would be charged and stay expired. That
+     * happens when the seller edits a dated plan to «♾ بدون انقضا» under services already sold on it.
+     */
     public static function renewalRefusal(Account $account, ?Plan $plan = null): ?string
     {
+        $plan ??= $account->currentPlan();
+        if ($plan !== null && ! $plan->hasExpiry() && $account->expires_at !== null) {
+            return self::TIMELESS_ON_DATED;
+        }
         if (! self::sellerProfile($account)) {
             return null;
         }
-        $plan ??= $account->currentPlan();
         $validity = self::validity($account->location);
         if ($plan === null || $validity === null || ! $plan->hasExpiry()) {
             return null; // not known here: the adapter checks against the router before anything is written

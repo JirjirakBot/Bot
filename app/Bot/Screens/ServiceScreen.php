@@ -1165,6 +1165,11 @@ class ServiceScreen extends BotScreen
 
             return false;
         }
+        if (FixedTerms::neverAutoRenews($account)) {
+            $context->bot->answerCallbackQuery(text: FixedTerms::NO_AUTO_RENEW_TIMELESS, show_alert: true);
+
+            return false;
+        }
         // No panel to extend (a pool-sold config), or a server that is not taking renewals right now:
         // «روشن شد» would be a promise the cron cannot keep.
         if ($account->panel === null || ! $account->panel->renewable() || FixedTerms::renewalRefusal($account) !== null) {

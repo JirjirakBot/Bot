@@ -151,6 +151,7 @@ final class AutoRenewInvite
         return $panel !== null
             && $panel->renewable()
             && FixedTerms::renewalRefusal($account) === null
+            && ! FixedTerms::neverAutoRenews($account)
             && $account->currentPlan() !== null
             && ! ($account->order->meta['trial'] ?? false)
             && ! $account->hasVanished();
