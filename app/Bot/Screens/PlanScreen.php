@@ -2003,7 +2003,11 @@ class PlanScreen extends BotScreen
     {
         if ($unit === 'n') {
             $context->bot->answerCallbackQuery();
-            $this->saveField($context, $context->user(), "dur:{$id}", '0');
+            // The prompt this button sits under armed `pfield:dur:{id}`; the button answers it, so
+            // it is disarmed here as a typed answer would be — left armed, the seller's next message
+            // anywhere in the bot became this plan's new length.
+            $this->wizard->disarm($context->user());
+            $this->saveField($context, $context->user()->fresh() ?? $context->user(), "dur:{$id}", '0');
 
             return;
         }

@@ -349,6 +349,32 @@ class HourlyPlanDurationTest extends TestCase
         $this->assertSame('بدون انقضا', $plan->durationLabel());
     }
 
+    public function test_no_expiry_by_button_leaves_no_duration_question_listening(): void
+    {
+        $plan = $this->plan(30, null);
+
+        $this->tap("pset:dur:{$plan->id}");
+        $this->assertSame("pfield:dur:{$plan->id}", $this->admin()->meta['awaiting']);
+
+        $this->tap("pdurunit:n:{$plan->id}");
+        $this->assertNull($this->admin()->meta['awaiting'] ?? null, 'the typed-days question is answered by the button');
+
+        // The seller's next message is not a new length for the plan they just set to «never».
+        $this->type('45');
+        $this->assertSame(0, $plan->fresh()->duration_days);
+    }
+
+    public function test_a_batch_wizard_takes_no_expiry_and_moves_to_its_volume_keyboard(): void
+    {
+        $category = Category::create(['tenant_id' => $this->tenant->id, 'name' => 'c', 'is_visible' => true]);
+        $this->arm('plandurunit', ['plan_wizard' => ['category_id' => $category->id, 'batch' => true, 'default_dur' => 30]]);
+
+        $this->tap('planunit:n');
+
+        $this->assertSame(0, (int) $this->admin()->meta['plan_wizard']['duration']);
+        $this->assertSame('pbvol', $this->admin()->meta['awaiting']);
+    }
+
     // ── what the customer and the admin read ───────────────────────────
 
     public function test_lists_and_the_invoice_say_hours(): void
