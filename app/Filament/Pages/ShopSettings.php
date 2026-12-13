@@ -405,18 +405,23 @@ class ShopSettings extends Page
             }
         }
 
-        // An admin taken off the list here loses the panels they were limited to (AdminPanelScope), as
-        // they do in the bot's «ادمین‌ها» screen and the console command: re-added later, they would
-        // otherwise come back under a limit nobody set for them this time.
-        if (is_array($data['branding']['admin_ids'] ?? null) && is_array($data['branding'][AdminPanelScope::KEY] ?? null)) {
+        // An admin taken off the list here loses their scope, exemptions and the panels they were
+        // limited to (AdminPanelScope), as they do in the bot's «ادمین‌ها» screen: re-added later, they
+        // would otherwise come back under limits nobody set for them this time.
+        if (is_array($data['branding']['admin_ids'] ?? null)) {
             $kept = array_map('strval', $data['branding']['admin_ids']);
-            $data['branding'][AdminPanelScope::KEY] = array_filter(
-                $data['branding'][AdminPanelScope::KEY],
-                fn ($panels, $id): bool => in_array((string) $id, $kept, true),
-                ARRAY_FILTER_USE_BOTH,
-            );
-            if ($data['branding'][AdminPanelScope::KEY] === []) {
-                unset($data['branding'][AdminPanelScope::KEY]);
+            foreach (['admin_scopes', 'admin_exemptions', AdminPanelScope::KEY] as $perAdmin) {
+                if (! is_array($data['branding'][$perAdmin] ?? null)) {
+                    continue;
+                }
+                $data['branding'][$perAdmin] = array_filter(
+                    $data['branding'][$perAdmin],
+                    fn ($entry, $id): bool => in_array((string) $id, $kept, true),
+                    ARRAY_FILTER_USE_BOTH,
+                );
+                if ($data['branding'][$perAdmin] === []) {
+                    unset($data['branding'][$perAdmin]);
+                }
             }
         }
 

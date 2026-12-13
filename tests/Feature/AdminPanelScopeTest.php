@@ -456,6 +456,25 @@ class AdminPanelScopeTest extends TestCase
         $this->assertNull(AdminPanelScope::panelsFor($this->tenant->fresh(), self::AGENT), 're-added, the old limit came back');
     }
 
+    public function test_removing_an_admin_in_the_shop_settings_drops_their_scope_and_exemptions_too(): void
+    {
+        $this->limitAgentTo($this->germany);
+        $branding = $this->tenant->fresh()->branding;
+        $branding['admin_scopes'][(string) self::AGENT] = ['finance'];
+        $branding['admin_exemptions'][(string) self::AGENT] = ['receipts'];
+        $this->tenant->forceFill(['branding' => $branding])->save();
+        $this->actingAs(User::create(['name' => 'Admin', 'email' => 'root@b.com', 'password' => 'password']));
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+        Livewire::test(ShopSettings::class)
+            ->set('data.branding.admin_ids', [(string) self::OWNER])->call('save')->assertHasNoFormErrors();
+
+        // As the bot's «ادمین‌ها» screen does: re-added later, they start from full access.
+        $after = $this->tenant->fresh()->branding;
+        $this->assertArrayNotHasKey((string) self::AGENT, $after['admin_scopes'] ?? [], 'the removed admin\'s scope stayed behind');
+        $this->assertArrayNotHasKey((string) self::AGENT, $after['admin_exemptions'] ?? [], 'the removed admin\'s exemptions stayed behind');
+    }
+
     public function test_removing_an_admin_from_the_console_drops_their_panel_limit(): void
     {
         $this->limitAgentTo($this->germany);
