@@ -2237,6 +2237,8 @@ class BotHandlers
         $bot->onCallbackQueryData('arespanels:{id}', fn (Nutgram $bot, string $id) => app(ResellerAdminScreen::class)->panels(self::context($bot, $tenant), (int) $id));
         $bot->onCallbackQueryData('arespaneltog:{id}:{pid}', fn (Nutgram $bot, string $id, string $pid) => app(ResellerAdminScreen::class)->togglePanel(self::context($bot, $tenant), (int) $id, (int) $pid));
         $bot->onCallbackQueryData('admin:groups', fn (Nutgram $bot) => app(UserGroupScreen::class)->index(self::context($bot, $tenant)));
+        // «🆕 فقط مشتری‌های جدید» on one server (Support\PanelNewCustomers).
+        $bot->onCallbackQueryData('pnewc:{id}', fn (Nutgram $bot, string $id) => app(PanelScreen::class)->toggleNewCustomers(self::context($bot, $tenant), (int) $id));
         // «🛠 رنگ دکمهٔ سرویس دلخواه» on one server (Support\CustomServiceName::panelStyle).
         $bot->onCallbackQueryData('pcsc:{id}', fn (Nutgram $bot, string $id) => app(PanelScreen::class)->customServiceColor(self::context($bot, $tenant), (int) $id));
         $bot->onCallbackQueryData('pcscs:{color}:{id}', fn (Nutgram $bot, string $color, string $id) => app(PanelScreen::class)->setCustomServiceColor(self::context($bot, $tenant), $color, (int) $id));

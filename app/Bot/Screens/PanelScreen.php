@@ -30,11 +30,13 @@ use App\Support\ConnectAddress;
 use App\Support\CustomServiceName;
 use App\Support\DeviceMode;
 use App\Support\InboundMode;
+use App\Support\Jalali;
 use App\Support\NextPlanRenewal;
 use App\Support\Num;
 use App\Support\PanelAdminLimits;
 use App\Support\PanelDisplay;
 use App\Support\PanelLeftovers;
+use App\Support\PanelNewCustomers;
 use App\Support\PanelOrder;
 use App\Support\PanelQuota;
 use App\Support\PanelUrlValidator;
@@ -1805,6 +1807,12 @@ class PanelScreen extends BotScreen
                 style: CustomServiceName::style($context->tenant, $p),
             ),
         );
+        // Only people who joined the bot after this was switched on are offered the server (PanelNewCustomers).
+        $newSince = PanelNewCustomers::since($p);
+        $kb->addRow(InlineKeyboardButton::make(
+            '🆕 فقط مشتری‌های جدید: '.($newSince !== null ? 'روشن، از '.Jalali::date($newSince) : 'خاموش'),
+            callback_data: "pnewc:{$p->id}",
+        ));
         // What a «تغییر لوکیشن» onto this server costs, as a factor on the shop's fee (1 = unchanged).
         $kb->addRow(InlineKeyboardButton::make(
             '🧩 ضریب هزینهٔ تغییر لوکیشن: '.Num::persian((string) $p->locationChangeMultiplier()),
@@ -2936,6 +2944,38 @@ class PanelScreen extends BotScreen
         } else {
             $context->bot->answerCallbackQuery(text: 'این پنل پیدا نشد؛ ممکن است حذف شده باشد.', show_alert: true);
         }
+    }
+
+    /**
+     * «🆕 فقط مشتری‌های جدید» on and off. On: from this moment only people who join the bot are offered
+     * the server; everyone already there — customers and users who never bought — no longer sees it.
+     * Services already on the server keep renewing there.
+     */
+    public function toggleNewCustomers(BotContext $context, int $id): void
+    {
+        if (! $this->requireAdmin($context, 'panels')) {
+            return;
+        }
+        $p = $context->tenant->panels()->find($id);
+        if (! $p) {
+            $context->bot->answerCallbackQuery(text: 'این پنل پیدا نشد؛ ممکن است حذف شده باشد.', show_alert: true);
+
+            return;
+        }
+
+        $on = PanelNewCustomers::set($p, ! PanelNewCustomers::restricted($p));
+        AuditLog::record($context->tenant->id, 'panel.new_customers_only', (int) $context->bot->userId(), $p, [
+            'on' => $on,
+            'since' => PanelNewCustomers::since($p)?->toIso8601String(),
+        ]);
+
+        $context->bot->answerCallbackQuery(
+            text: $on
+                ? 'از همین حالا فقط کاربرانی که تازه وارد ربات می‌شوند این پنل را می‌بینند. سرویس‌های فعلی روی این پنل مثل قبل تمدید می‌شوند.'
+                : 'این پنل دوباره به همه نمایش داده می‌شود ✅',
+            show_alert: $on,
+        );
+        $this->sale($context, $id);
     }
 
     /**

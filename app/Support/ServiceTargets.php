@@ -145,14 +145,18 @@ final class ServiceTargets
     }
 
     /**
-     * Every panel hidden from this buyer: the owner's list for this reseller (hiddenByReseller) plus
-     * the price level's.
+     * Every panel hidden from this buyer: the owner's list for this reseller (hiddenByReseller), the
+     * price level's, and the «فقط مشتری‌های جدید» servers this buyer joined too early for.
      *
      * @return list<int>
      */
     public static function hiddenPanels(Tenant $tenant, ?BotUser $buyer = null): array
     {
-        return array_values(array_unique([...self::hiddenByReseller($tenant), ...self::hiddenByLevel($tenant)]));
+        return array_values(array_unique([
+            ...self::hiddenByReseller($tenant),
+            ...self::hiddenByLevel($tenant),
+            ...PanelNewCustomers::hiddenFor($tenant, $buyer),
+        ]));
     }
 
     /**
@@ -338,6 +342,10 @@ final class ServiceTargets
             return "$where: پنل «{$panel->name}» {$audience} است، ولی گیرندهٔ این سرویس {$buyer} است.";
         }
         if (in_array((int) $panel->id, $hidden, true)) {
+            if ($panel instanceof Panel && PanelNewCustomers::restricted($panel)) {
+                return "$where: پنل «{$panel->name}» فقط برای مشتری‌های جدید است و این مشتری پیش از روشن شدن آن عضو ربات بوده (یا پنل برای این نمایندگی مخفی است).";
+            }
+
             return "$where: پنل «{$panel->name}» برای این نمایندگی مخفی شده است.";
         }
 
