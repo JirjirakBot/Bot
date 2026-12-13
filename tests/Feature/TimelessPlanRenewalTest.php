@@ -283,6 +283,30 @@ class TimelessPlanRenewalTest extends TestCase
         $this->assertStringContainsString('تلاش مجدد', (string) ProvisionErrorText::explain((string) $order->fresh()->meta['error']), 'the seller is told what makes a retry work');
     }
 
+    public function test_a_refused_renewal_that_cost_nothing_does_not_tell_the_customer_their_payment_is_safe(): void
+    {
+        // A zero-toman renewal (a full-discount code) refused the same way had no payment to keep safe
+        // and nothing for the shop to follow up; the generic failure text already says so for free orders.
+        $this->tap("svcrenew:{$this->account->id}");
+        $order = Order::where('type', 'renew')->where('status', 'pending')->firstOrFail();
+        $order->forceFill(['amount' => 0])->save();
+        $this->madeTimelessAndLapsed();
+        $fake = $this->fakeShopBot();
+
+        app(OrderService::class)->markPaid($order->fresh());
+
+        $said = implode("\n", array_map(
+            fn (array $request): string => (string) ($request['text'] ?? ''),
+            array_filter(
+                array_map(fn (array $entry): array => TelegramRequests::decodeOf($entry), $fake->getRequestHistory()),
+                fn (array $request): bool => (string) ($request['chat_id'] ?? '') === (string) self::CUSTOMER,
+            ),
+        ));
+        $this->assertStringContainsString('بدون انقضا', $said, 'the customer is still told why');
+        $this->assertStringNotContainsString('محفوظ', $said, 'no payment to keep safe');
+        $this->assertStringContainsString('مبلغی از شما کم نشده', $said, 'told nothing was charged');
+    }
+
     public function test_a_retry_of_a_renewal_the_panel_already_took_part_of_is_not_refused(): void
     {
         // Attempt one passed the guard and reached the panel (its target is stamped), then a later write

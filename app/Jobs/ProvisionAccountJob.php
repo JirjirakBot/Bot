@@ -520,7 +520,9 @@ class ProvisionAccountJob implements ShouldBeUnique, ShouldQueue
         if (str_starts_with($error, ProvisioningService::RENEW_REFUSED) && ($chatId = $order->botUser?->telegram_id)) {
             $why = trim(substr($error, strlen(ProvisioningService::RENEW_REFUSED)));
             TelegramSender::toTenantChat($tenant, $chatId, fn ($bot) => $bot->sendMessage(
-                text: "⚠️ تمدید سرویس شما انجام نشد.\n{$why}\n\n💰 مبلغ پرداختی شما محفوظ است و فروشگاه آن را پیگیری می‌کند.",
+                text: "⚠️ تمدید سرویس شما انجام نشد.\n{$why}\n\n".($isFree
+                    ? 'برای این تمدید مبلغی از شما کم نشده است.'
+                    : '💰 مبلغ پرداختی شما محفوظ است و فروشگاه آن را پیگیری می‌کند.'),
                 chat_id: (int) $chatId,
             ));
         } elseif ($chatId = $order->botUser?->telegram_id) {
