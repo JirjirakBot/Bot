@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Panels\Ovira\OviraErrors;
 use App\Panels\WgPanel\WgPanelErrors;
+use App\Services\Provisioning\ProvisioningService;
 
 /**
  * A provisioning failure, in the seller's language and with the thing they can change.
@@ -143,6 +144,12 @@ final class ProvisionErrorText
         $raw = trim((string) $raw);
         if ($raw === '' || $raw === '—') {
             return null;
+        }
+
+        // A renewal ProvisioningService refused before touching the panel: its reason is already Persian.
+        if (str_starts_with($raw, ProvisioningService::RENEW_REFUSED)) {
+            return trim(substr($raw, strlen(ProvisioningService::RENEW_REFUSED)))
+                .' اگر مدت پلن را برگردانید، «🔄 تلاش مجدد» تمدید را انجام می‌دهد؛ وگرنه مبلغ را برگردانید.';
         }
 
         // WGPanel names its refusals with a stable code, carried in the message as «[code]».

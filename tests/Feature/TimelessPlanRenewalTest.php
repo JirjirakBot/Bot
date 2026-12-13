@@ -19,6 +19,7 @@ use App\Services\OrderService;
 use App\Services\WalletService;
 use App\Support\AutoRenewInvite;
 use App\Support\FixedTerms;
+use App\Support\ProvisionErrorText;
 use App\Support\RenewMode;
 use App\Support\TelegramSender;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -256,6 +257,46 @@ class TimelessPlanRenewalTest extends TestCase
         $this->assertSame('failed', $order->fresh()->status, 'a renewal that applied nothing is not «active»');
         $this->assertStringContainsString('بدون انقضا', (string) ($order->fresh()->meta['error'] ?? ''));
         $this->assertSame('expired', $this->account->fresh()->status);
+    }
+
+    public function test_a_refused_paid_renewal_tells_the_customer_why_without_a_retry_that_cannot_work(): void
+    {
+        // The refusal is not a server hiccup: told «مشکل موقت سرور» with «🔄 تلاش مجدد», the customer
+        // retried, each retry failed the same way and kept every other renewal of the service blocked.
+        $this->tap("svcrenew:{$this->account->id}");
+        $order = Order::where('type', 'renew')->where('status', 'pending')->firstOrFail();
+        $this->madeTimelessAndLapsed();
+        $fake = $this->fakeShopBot();
+
+        app(OrderService::class)->markPaid($order->fresh());
+
+        $toCustomer = array_values(array_filter(
+            array_map(fn (array $entry): array => TelegramRequests::decodeOf($entry), $fake->getRequestHistory()),
+            fn (array $request): bool => (string) ($request['chat_id'] ?? '') === (string) self::CUSTOMER,
+        ));
+        $this->assertNotEmpty($toCustomer, 'the customer is told');
+        $said = implode("\n", array_map(fn (array $request): string => (string) ($request['text'] ?? ''), $toCustomer));
+        $this->assertStringContainsString('بدون انقضا', $said, 'the real reason');
+        $this->assertStringContainsString('محفوظ', $said, 'the money is safe');
+        $this->assertStringNotContainsString('مشکل موقت', $said);
+        $this->assertStringNotContainsString('provretry', json_encode($toCustomer, JSON_UNESCAPED_UNICODE), 'no retry the customer cannot make work');
+        $this->assertStringContainsString('تلاش مجدد', (string) ProvisionErrorText::explain((string) $order->fresh()->meta['error']), 'the seller is told what makes a retry work');
+    }
+
+    public function test_a_retry_of_a_renewal_the_panel_already_took_part_of_is_not_refused(): void
+    {
+        // Attempt one passed the guard and reached the panel (its target is stamped), then a later write
+        // failed. If the plan is made «بدون انقضا» before the queue retries, refusing the retry left an
+        // order «failed» over a renewal the panel half holds — neither finished nor refundable.
+        $this->tap("svcrenew:{$this->account->id}");
+        $order = Order::where('type', 'renew')->where('status', 'pending')->firstOrFail();
+        $order->stampMeta(['renew_target' => ['expires_at' => now()->addDays(30)->toIso8601String(), 'cap' => 20.0, 'at' => now()->toIso8601String()]]);
+        $this->madeTimelessAndLapsed();
+
+        app(OrderService::class)->markPaid($order->fresh());
+
+        $this->assertStringNotContainsString('بدون انقضا', (string) ($order->fresh()->meta['error'] ?? ''), 'the retry finishes what the panel started');
+        $this->assertSame('active', $order->fresh()->status);
     }
 
     public function test_the_timeless_auto_renew_notice_does_not_mute_a_later_refusal_notice(): void

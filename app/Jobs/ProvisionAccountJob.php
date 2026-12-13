@@ -513,7 +513,17 @@ class ProvisionAccountJob implements ShouldBeUnique, ShouldQueue
         $isFree = ! $isTrial && (int) $order->amount === 0;
 
         // ── customer ──
-        if ($chatId = $order->botUser?->telegram_id) {
+        // A renewal refused because it would change nothing is not a server hiccup: «🔄 تلاش مجدد»
+        // fails the same way each time, and every failure kept the service's other renewals blocked.
+        // The customer hears the reason; the seller, who can fix the plan or refund, keeps the buttons.
+        $error = (string) ($order->meta['error'] ?? '');
+        if (str_starts_with($error, ProvisioningService::RENEW_REFUSED) && ($chatId = $order->botUser?->telegram_id)) {
+            $why = trim(substr($error, strlen(ProvisioningService::RENEW_REFUSED)));
+            TelegramSender::toTenantChat($tenant, $chatId, fn ($bot) => $bot->sendMessage(
+                text: "⚠️ تمدید سرویس شما انجام نشد.\n{$why}\n\n💰 مبلغ پرداختی شما محفوظ است و فروشگاه آن را پیگیری می‌کند.",
+                chat_id: (int) $chatId,
+            ));
+        } elseif ($chatId = $order->botUser?->telegram_id) {
             // «مبلغ پرداختی شما محفوظ است» only when there IS a payment: a prize (wheel config, raffle
             // plan) or a gift is a zero-toman order its customer paid nothing for.
             $custText = match (true) {

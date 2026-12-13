@@ -1830,6 +1830,9 @@ class ProvisioningService
         }
     }
 
+    /** The start of a renewal refused because it would change nothing — FixedTerms' reason follows it. */
+    public const RENEW_REFUSED = 'Renew refused: ';
+
     /** Extend an existing account for a renewal order. */
     public function renew(Order $order): Account
     {
@@ -1850,9 +1853,12 @@ class ProvisioningService
         // A «بدون انقضا» plan the service cannot take (a lapsed date, a time-only panel), reached after
         // every checkout's own refusal: a card receipt approved, or a gateway settled, after the seller
         // edited the plan. Applied, it moves nothing and the order would read «active»; failing it
-        // here puts the paid order in front of the seller for a refund instead.
-        if ($order->plan && ! $order->plan->hasExpiry() && ($why = FixedTerms::renewalRefusal($account, $order->plan)) !== null) {
-            throw new UnsupportedPanelOperation('Renew refused: '.$why);
+        // here puts the paid order in front of the seller for a refund instead. Not on a retry of a
+        // renewal the panel already took part of (its target or its reserved next plan is stamped):
+        // that one is finished, or the panel half holds a period nobody could refund.
+        $started = isset($order->meta['renew_applied']) || isset($order->meta['renew_target']) || isset($order->meta['next_plan_reserved']);
+        if (! $started && $order->plan && ! $order->plan->hasExpiry() && ($why = FixedTerms::renewalRefusal($account, $order->plan)) !== null) {
+            throw new UnsupportedPanelOperation(self::RENEW_REFUSED.$why);
         }
 
         // «🗓 تمدید رزروی»: a renewal of a service that is still running may be queued as the user's
