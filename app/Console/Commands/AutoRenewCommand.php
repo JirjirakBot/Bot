@@ -210,6 +210,22 @@ class AutoRenewCommand extends Command
             // location premium the customer originally paid.
             $price = app(PricingService::class)->planPrice($plan, $location, $user->activeReseller(), $user);
 
+            // A plan the seller made «بدون انقضا» after auto-renew was switched on: the toggle refuses one
+            // (FixedTerms::neverAutoRenews), and a renewal on it moves no date — charged now, the service
+            // would still lapse when this date comes. Told once, like the refusal below, and not charged.
+            if (! $plan->hasExpiry()) {
+                if (! ($account->meta['auto_renew_blocked'] ?? false)) {
+                    $this->notify($tenant, $user, "⚠️ تمدید خودکار انجام نشد\n━━━━━━━━━━━━━━\n"
+                        .'📦 سرویس: '.$account->displayName()."\n"
+                        ."پلن این سرویس «بدون انقضا» شده و تمدید خودکار برایش انجام نمی‌شود. مبلغی از کیف پول شما کسر نشده است.\n\n"
+                        .'برای ادامه، از «📦 سرویس‌های من» دستی تمدید کنید یا با پشتیبانی تماس بگیرید.');
+                    $account->stampMeta(['auto_renew_blocked' => true]);
+                }
+                $failed++;
+
+                continue;
+            }
+
             // A server the seller closed to renewals («🔄 امکان تمدید» off — a per-user licence the
             // upstream locked, Panel::allowsRenew()) or a shop/buyer whose wallet rail is off is the
             // same refusal: never charge the wallet while manual wallet checkout refuses it.

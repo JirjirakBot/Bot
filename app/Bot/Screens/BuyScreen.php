@@ -5,6 +5,7 @@ namespace App\Bot\Screens;
 use App\Accounting\RailSurcharge;
 use App\Bot\Kernel\BotContext;
 use App\Bot\Kernel\BotScreen;
+use App\Models\Account;
 use App\Models\BotUser;
 use App\Models\Category;
 use App\Models\Location;
@@ -34,6 +35,7 @@ use App\Support\CopyButton;
 use App\Support\CustomGateways;
 use App\Support\CustomServiceName;
 use App\Support\DurationTabs;
+use App\Support\FixedTerms;
 use App\Support\GatewayHealth;
 use App\Support\InvoiceView;
 use App\Support\Journey;
@@ -1644,7 +1646,6 @@ class BuyScreen extends BotScreen
             return;
         }
 
-
         // The rules and the forced-join channels, once more at the moment money moves. The gate is
         // asked on the way INTO the shop (index/panels), but an invoice is reachable without passing
         // there: an old plan button after the rules were bumped,
@@ -1698,6 +1699,23 @@ class BuyScreen extends BotScreen
                 reply_markup: InlineKeyboardMarkup::make()
                     ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'menu:services'))
                     ->addRow(InlineKeyboardButton::make('🆘 پشتیبانی', callback_data: 'menu:support')),
+            );
+            $context->bot->answerCallbackQuery();
+
+            return;
+        }
+
+        // A renewal drawn on a plan that no longer fits the service — made «بدون انقضا» while the service
+        // lapsed, or on a server that only adds time — is charged for a renewal that applies nothing.
+        // Asked of the invoice's OWN plan, as the mini app's checkout asks it (InvoiceScreen::renewRefusal).
+        if ($order->type === 'renew' && $order->plan
+            && ($renewed = Account::where('tenant_id', $context->tenant->id)->find((int) ($order->meta['account_id'] ?? 0)))
+            && ($why = FixedTerms::renewalRefusal($renewed, $order->plan)) !== null) {
+            $context->bot->editMessageText(
+                text: Ui::screen('⚠️ این تمدید الان ممکن نیست', $why, '', 'چیزی از حساب شما کم نشده.'),
+                reply_markup: InlineKeyboardMarkup::make()
+                    ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'menu:services'))
+                    ->addRow(InlineKeyboardButton::make('🎫 پشتیبانی', callback_data: 'menu:support')),
             );
             $context->bot->answerCallbackQuery();
 

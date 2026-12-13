@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Bot\BotFactory;
 use App\Bot\BotHandlers;
+use App\Console\Commands\AutoRenewCommand;
 use App\Models\Account;
 use App\Models\BotUser;
 use App\Models\Category;
@@ -13,6 +14,7 @@ use App\Models\Panel;
 use App\Models\Plan;
 use App\Models\Tenant;
 use App\Panels\PanelAdapterFactory;
+use App\Services\WalletService;
 use App\Support\AutoRenewInvite;
 use App\Support\FixedTerms;
 use App\Support\RenewMode;
@@ -173,6 +175,40 @@ class TimelessPlanRenewalTest extends TestCase
 
         $this->assertStringNotContainsString('بدون انقضا', $this->tap("svcauto:{$this->account->id}"));
         $this->assertTrue((bool) ($this->account->fresh()->meta['auto_renew'] ?? false));
+    }
+
+    public function test_a_renewal_invoice_whose_plan_was_made_timeless_before_paying_is_refused_at_pay_time(): void
+    {
+        // Drawn while the plan had a length; the seller then edits it to «♾ بدون انقضا» and the service
+        // lapses before the customer pays. The bot's pay step asked nothing of it, so the wallet was
+        // charged for a renewal that moves no date and the service stayed expired.
+        $this->tap("svcrenew:{$this->account->id}");
+        $order = Order::where('type', 'renew')->where('status', 'pending')->firstOrFail();
+        $this->plan->update(['duration_days' => 0, 'duration_hours' => 0]);
+        $this->account->update(['expires_at' => now()->subDay(), 'status' => 'expired']);
+        $payer = $this->account->botUser;
+        app(WalletService::class)->credit($payer, 100000, 'topup', 'seed');
+
+        $this->assertStringContainsString('بدون انقضا', $this->tap("pay:{$order->id}:wallet"));
+        $this->assertSame(100000, (int) $payer->fresh()->wallet_balance, 'nothing is taken');
+        $this->assertSame('pending', $order->fresh()->status);
+    }
+
+    public function test_the_auto_renew_cron_does_not_charge_a_service_whose_plan_was_made_timeless(): void
+    {
+        // Auto-renew was switched on while the plan had a length; the seller then made it «بدون انقضا».
+        // The cron charged the wallet and the renewal moved no date: paid, and still lapsing tomorrow.
+        $this->plan->update(['duration_days' => 0, 'duration_hours' => 0]);
+        $this->account->update(['expires_at' => now()->addHours(5), 'meta' => ['auto_renew' => true]]);
+        $payer = $this->account->botUser;
+        app(WalletService::class)->credit($payer, 100000, 'topup', 'seed');
+
+        $this->artisan(AutoRenewCommand::class)->assertSuccessful();
+        $this->artisan(AutoRenewCommand::class)->assertSuccessful();
+
+        $this->assertSame(0, Order::where('type', 'renew')->count(), 'nothing is renewed');
+        $this->assertSame(100000, (int) $payer->fresh()->wallet_balance, 'nothing is taken');
+        $this->assertTrue((bool) ($this->account->fresh()->meta['auto_renew_blocked'] ?? false), 'the customer is told, once');
     }
 
     private function initData(): string

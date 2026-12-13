@@ -430,7 +430,7 @@ class MiniAppCheckoutController extends MiniAppController
         }
 
         $why = $order->type === 'renew'
-            ? app(InvoiceScreen::class)->renewRefusal($tenant, $account)
+            ? app(InvoiceScreen::class)->renewRefusal($tenant, $account, $order->plan)
             : app(ServiceMigrationScreen::class)->capRefusal(LocationChange::policyFor($tenant), $account);
 
         return $why === null ? null : $why.' چیزی از حساب شما کم نشده.';

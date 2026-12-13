@@ -205,8 +205,10 @@ class InvoiceScreen extends BotScreen
      * same questions in the same order and answers with the same sentences: a server that cannot extend, a pool-sold or vanished service, a renewal
      * already reserved or waiting to be applied, and the shop's «آستانه تمدید» window. The
      * rules, the phone and the shop's switch stay with the caller — they speak to a person in a chat.
+     *
+     * `$plan` is the plan an invoice was drawn on, when it is not the service's own.
      */
-    public function renewRefusal(Tenant $tenant, Account $account): ?string
+    public function renewRefusal(Tenant $tenant, Account $account, ?Plan $plan = null): ?string
     {
         // A server whose licence is counted in USERS cannot extend one: the seller's upstream has
         // locked it, so a renewal takes the money and then fails on the panel — «قفل کرده طرف که
@@ -216,7 +218,8 @@ class InvoiceScreen extends BotScreen
             return 'تمدید روی این سرور در دسترس نیست. برای ادامهٔ سرویس، یک سرویس جدید تهیه کنید یا با پشتیبانی در تماس باشید.';
         }
         // A seller's own MikroTik profile renews as one whole profile: a plan of another length is refused.
-        if (($mismatch = FixedTerms::renewalRefusal($account)) !== null) {
+        // Asked of the plan the renewal will apply — an invoice passes its own.
+        if (($mismatch = FixedTerms::renewalRefusal($account, $plan)) !== null) {
             return $mismatch;
         }
 
