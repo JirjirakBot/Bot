@@ -358,6 +358,88 @@ class RenewOnAnotherPlanTest extends TestCase
         $this->assertEqualsWithDelta(10.0, (float) $this->account->fresh()->data_limit_gb, 0.001);
     }
 
+    public function test_an_invoice_on_the_old_plan_settled_after_a_renewal_on_another_plan_fails_instead_of_shrinking_the_service(): void
+    {
+        // Two open invoices: the service's own 10 GB plan, then «🔁 تمدید با پلن دیگر» on 20 GB. The 20 GB
+        // one is paid and applied; the old one, settled after (a card receipt approved), wrote 10 GB back
+        // while the service still read «20GB» — both paid, the smaller cap kept.
+        $this->switchOn();
+        $this->tap("svcrenew:{$this->account->id}");
+        $this->tap("svcrenewp:{$this->account->id}:{$this->plans['20']->id}");
+        $old = Order::where('type', 'renew')->where('plan_id', $this->plans['10']->id)->firstOrFail();
+        $other = Order::where('type', 'renew')->where('plan_id', $this->plans['20']->id)->firstOrFail();
+        app(OrderService::class)->markPaid($other->fresh());
+        $this->assertSame('active', $other->fresh()->status);
+
+        app(OrderService::class)->markPaid($old->fresh());
+
+        $this->assertSame('failed', $old->fresh()->status);
+        $this->assertStringContainsString('بعد از صادر شدن این فاکتور عوض شده', (string) ($old->fresh()->meta['error'] ?? ''));
+        $this->assertEqualsWithDelta(20.0, (float) $this->account->fresh()->data_limit_gb, 0.001);
+        $this->assertSame($this->plans['20']->id, $this->account->fresh()->currentPlan()?->id);
+    }
+
+    public function test_an_invoice_on_the_old_plan_is_refused_at_pay_time_after_a_renewal_on_another_plan(): void
+    {
+        $this->switchOn();
+        $this->tap("svcrenew:{$this->account->id}");
+        $this->tap("svcrenewp:{$this->account->id}:{$this->plans['20']->id}");
+        $old = Order::where('type', 'renew')->where('plan_id', $this->plans['10']->id)->firstOrFail();
+        app(OrderService::class)->markPaid(Order::where('type', 'renew')->where('plan_id', $this->plans['20']->id)->firstOrFail());
+        $payer = $this->account->botUser;
+        app(WalletService::class)->credit($payer, 100000, 'topup', 'seed');
+
+        $this->assertStringContainsString('بعد از صادر شدن این فاکتور عوض شده', $this->tap("pay:{$old->id}:wallet"));
+        $this->assertSame(100000, (int) $payer->fresh()->wallet_balance, 'nothing is taken');
+        $this->assertSame('pending', $old->fresh()->status);
+        $this->assertEqualsWithDelta(20.0, (float) $this->account->fresh()->data_limit_gb, 0.001);
+    }
+
+    public function test_a_mini_app_invoice_on_the_old_plan_is_refused_at_pay_time_after_a_renewal_on_another_plan(): void
+    {
+        $this->switchOn();
+        $this->miniRenew($this->plans['10']->id)->assertOk();
+        $old = Order::where('type', 'renew')->where('plan_id', $this->plans['10']->id)->firstOrFail();
+        $this->tap("svcrenewp:{$this->account->id}:{$this->plans['20']->id}");
+        app(OrderService::class)->markPaid(Order::where('type', 'renew')->where('plan_id', $this->plans['20']->id)->firstOrFail());
+        $payer = $this->account->botUser;
+        app(WalletService::class)->credit($payer, 100000, 'topup', 'seed');
+
+        $this->postJson("/app/{$this->tenant->slug}/api/checkoutPay", ['initData' => $this->initData(), 'order' => $old->id, 'expect' => (int) $old->amount])
+            ->assertStatus(422)
+            ->assertJsonPath('error', fn (string $error): bool => str_contains($error, 'بعد از صادر شدن این فاکتور عوض شده'));
+        $this->assertSame(100000, (int) $payer->fresh()->wallet_balance, 'nothing is taken');
+        $this->assertSame('pending', $old->fresh()->status);
+    }
+
+    public function test_an_own_plan_invoice_with_no_plan_change_in_between_still_renews_when_settled(): void
+    {
+        $this->switchOn();
+        $this->tap("svcrenew:{$this->account->id}");
+        $own = Order::where('type', 'renew')->where('plan_id', $this->plans['10']->id)->firstOrFail();
+
+        app(OrderService::class)->markPaid($own->fresh());
+
+        $this->assertSame('active', $own->fresh()->status);
+        $this->assertSame($this->plans['10']->id, $this->account->fresh()->currentPlan()?->id);
+    }
+
+    public function test_the_mini_app_does_not_reuse_an_open_invoice_made_before_the_service_changed_plan(): void
+    {
+        // Reused, it would be refused at pay with no way out: a fresh invoice for the same plan is made.
+        $this->switchOn();
+        $this->miniRenew($this->plans['10']->id)->assertOk();
+        $old = Order::where('type', 'renew')->where('plan_id', $this->plans['10']->id)->firstOrFail();
+        $this->tap("svcrenewp:{$this->account->id}:{$this->plans['20']->id}");
+        app(OrderService::class)->markPaid(Order::where('type', 'renew')->where('plan_id', $this->plans['20']->id)->firstOrFail());
+
+        $this->miniRenew($this->plans['10']->id)->assertOk();
+
+        $fresh = Order::where('type', 'renew')->where('plan_id', $this->plans['10']->id)->latest('id')->firstOrFail();
+        $this->assertNotSame($old->id, $fresh->id);
+        $this->assertNull(app(InvoiceScreen::class)->planMovedRefusal($this->account->fresh(), $fresh));
+    }
+
     private function switchOn(): void
     {
         $this->tenant->forceFill(['switches' => [InvoiceScreen::OTHER_PLAN_SWITCH => true]])->save();

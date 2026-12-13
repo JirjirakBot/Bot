@@ -159,6 +159,10 @@ class MiniAppPurchaseController extends MiniAppController
                 ->where('created_at', '>=', now()->subMinutes(self::REUSE_MINUTES))
                 ->whereDoesntHave('payments')
                 ->latest('id')->first();
+            // Made before the service changed plan, it is refused at pay: a fresh invoice is made instead.
+            if ($order && $invoice->planMovedRefusal($account, $order) !== null) {
+                $order = null;
+            }
 
             if ($order) {
                 // Today's price, and the code (if one was typed) re-scoped — the customer is about to see it.

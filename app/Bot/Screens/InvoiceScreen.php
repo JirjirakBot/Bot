@@ -191,6 +191,28 @@ class InvoiceScreen extends BotScreen
         return 'پلنی که این تمدید با آن صادر شده، دیگر برای تمدید این سرویس در دسترس نیست.';
     }
 
+    /** On a renewal order minted here: the plan the service was on when the invoice was made. */
+    public const FROM_PLAN_MARK = 'renew_from_plan';
+
+    /**
+     * Why a renewal invoice can no longer be paid: the service changed plan after it was made.
+     *
+     * Two invoices can be open at once — the service's own plan, then «🔁 تمدید با پلن دیگر». Paid in
+     * that order, the older one wrote its cap back while the service still read the newer plan: both
+     * paid, the smaller cap kept. Only an invoice that recorded its starting plan is asked — a Stars
+     * subscription or an admin renewal is drawn on its own plan by design.
+     */
+    public function planMovedRefusal(Account $account, Order $order): ?string
+    {
+        $from = $order->meta[self::FROM_PLAN_MARK] ?? null;
+        $current = $from === null ? null : $account->currentPlan();
+        if (! $current || $current->id === (int) $from) {
+            return null;
+        }
+
+        return 'پلن این سرویس بعد از صادر شدن این فاکتور عوض شده است؛ برای تمدید، فاکتور تازه بگیرید.';
+    }
+
     /**
      * The plans a service that HAS a plan may be renewed on: its own, plus — with «🔁 تمدید با پلن
      * دیگر» on — the other plans of the same category that can become this very service.
@@ -470,6 +492,7 @@ class InvoiceScreen extends BotScreen
             'currency' => $tenant->currency ?? 'IRT',
             'meta' => ['account_id' => $account->id, 'location_id' => $location?->id]
                 + ($current && $current->id !== $plan->id ? [self::OTHER_PLAN_MARK => true] : [])
+                + ($current ? [self::FROM_PLAN_MARK => $current->id] : [])
                 + ($quote['source'] ? ['quote' => $quote] : []),
         ]);
     }

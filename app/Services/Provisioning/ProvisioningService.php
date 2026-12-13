@@ -1861,6 +1861,11 @@ class ProvisioningService
         if (! $started && $order->plan && ! $order->plan->hasExpiry() && ($why = FixedTerms::renewalRefusal($account, $order->plan)) !== null) {
             throw new UnsupportedPanelOperation(self::RENEW_REFUSED.$why);
         }
+        // An invoice made before the service changed plan (another renewal applied first) wrote its own
+        // cap back under the newer plan. Failed, it reaches the refund. See InvoiceScreen::planMovedRefusal.
+        if (! $started && ($why = app(InvoiceScreen::class)->planMovedRefusal($account, $order)) !== null) {
+            throw new UnsupportedPanelOperation(self::RENEW_REFUSED.$why);
+        }
         // «🔁 تمدید با پلن دیگر» settled after its plan stopped fitting the service (made «نامحدود»,
         // moved to another category) or after the shop switched the option off: the card receipt,
         // gateway or crypto payment landed after every pay-time check. Failed, it reaches the refund.
