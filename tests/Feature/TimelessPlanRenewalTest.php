@@ -15,6 +15,7 @@ use App\Models\Tenant;
 use App\Panels\PanelAdapterFactory;
 use App\Support\AutoRenewInvite;
 use App\Support\FixedTerms;
+use App\Support\RenewMode;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use ReflectionProperty;
 use SergiX44\Nutgram\Nutgram;
@@ -116,6 +117,39 @@ class TimelessPlanRenewalTest extends TestCase
         $this->account->update(['expires_at' => null]);
 
         $this->assertNull(FixedTerms::renewalRefusal($this->account->fresh()));
+    }
+
+    public function test_a_dated_service_with_time_left_still_renews_its_volume_on_a_plan_made_timeless(): void
+    {
+        // A timeless renewal resets the volume and keeps the date: with the date still ahead, that
+        // is a real renewal of an out-of-volume service, not a charge for nothing.
+        $this->plan->update(['duration_days' => 0, 'duration_hours' => 0]);
+        $this->account->update(['status' => 'limited', 'expires_at' => now()->addDays(3)]);
+
+        $this->assertNull(FixedTerms::renewalRefusal($this->account->fresh()));
+    }
+
+    public function test_on_a_volume_only_panel_a_plan_made_timeless_still_renews_a_dated_service(): void
+    {
+        // «فقط حجم» never moves a date, for a dated plan either; a timeless one renews it the same way.
+        $this->account->panel->update(['meta' => ['renew_mode' => RenewMode::VOLUME]]);
+        $this->plan->update(['duration_days' => 0, 'duration_hours' => 0]);
+        $this->account->update(['expires_at' => now()->subDay(), 'status' => 'expired']);
+
+        $this->assertNull(FixedTerms::renewalRefusal($this->account->fresh()));
+    }
+
+    public function test_on_a_time_only_panel_a_timeless_plan_is_not_renewed_because_it_would_apply_nothing(): void
+    {
+        // «فقط زمان» touches only the date, and a timeless plan moves no date: the customer would pay
+        // and the service would not change at all — dated or not.
+        $this->account->panel->update(['meta' => ['renew_mode' => RenewMode::TIME]]);
+        $this->plan->update(['duration_days' => 0, 'duration_hours' => 0]);
+        $this->account->update(['expires_at' => null]);
+
+        $this->assertNotNull(FixedTerms::renewalRefusal($this->account->fresh()));
+        $this->assertStringContainsString('بدون انقضا', $this->tap("svcrenew:{$this->account->id}"));
+        $this->assertSame(0, Order::where('type', 'renew')->count(), 'nothing is invoiced');
     }
 
     public function test_auto_renew_is_not_switched_on_for_a_timeless_service_the_cron_never_renews(): void

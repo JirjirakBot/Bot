@@ -78,7 +78,9 @@ final class FixedTerms
 
     public const NO_PARTIAL_TIME = 'مدت این سرویس را پلن/پروفایل خودِ پنل تعیین می‌کند؛ افزودن یا کم‌کردن چند روز ممکن نیست. فقط تمدید کامل پلن (هم‌طول پروفایل) انجام می‌شود.';
 
-    public const TIMELESS_ON_DATED = 'این پلن «بدون انقضا» است ولی این سرویس تاریخ انقضا دارد؛ تمدید با این پلن تاریخ را جلو نمی‌برد. با پشتیبانی تماس بگیرید یا پلن دیگری انتخاب کنید.';
+    public const TIMELESS_ON_DATED = 'این پلن «بدون انقضا» است و تاریخ این سرویس گذشته؛ تمدید با این پلن تاریخ را جلو نمی‌برد و سرویس منقضی می‌ماند. با پشتیبانی تماس بگیرید.';
+
+    public const TIMELESS_ON_TIME_ONLY = 'این پلن «بدون انقضا» است و این سرور در تمدید فقط زمان اضافه می‌کند؛ تمدید با این پلن چیزی به سرویس اضافه نمی‌کند. با پشتیبانی تماس بگیرید.';
 
     public const NO_AUTO_RENEW_TIMELESS = 'این سرویس «بدون انقضا» است و تاریخی ندارد که تمدید خودکار سرِ آن انجام شود؛ هر وقت حجمش تمام شد، از «تمدید» دستی استفاده کنید.';
 
@@ -98,16 +100,25 @@ final class FixedTerms
     /**
      * Why a renewal on `$plan` cannot be sold on this service, or null.
      *
-     * Two cases say: a seller's MikroTik profile whose length the plan does not match, and a plan
-     * with no expiry on a service that has a date — a timeless renewal moves no date (see
-     * ProvisioningService::renewLocked), so a lapsed service would be charged and stay expired. That
-     * happens when the seller edits a dated plan to «♾ بدون انقضا» under services already sold on it.
+     * Three cases say: a seller's MikroTik profile whose length the plan does not match, and two
+     * around a plan with no expiry, which renews volume and never a date (see
+     * ProvisioningService::renewLocked). On a «فقط زمان» panel such a renewal applies nothing at all;
+     * and where the renewal is meant to move the date, a service whose date has already passed would
+     * be charged and stay expired — which happens when the seller edits a dated plan to «♾ بدون انقضا»
+     * under services already sold on it. With its date still ahead, or on a «فقط حجم» panel that never
+     * moves a date, the volume renewal is real and goes ahead.
      */
     public static function renewalRefusal(Account $account, ?Plan $plan = null): ?string
     {
         $plan ??= $account->currentPlan();
-        if ($plan !== null && ! $plan->hasExpiry() && $account->expires_at !== null) {
-            return self::TIMELESS_ON_DATED;
+        if ($plan !== null && ! $plan->hasExpiry()) {
+            $mode = RenewMode::forAccount($account);
+            if (! RenewMode::resetsVolume($mode) && ! RenewMode::addsVolume($mode)) {
+                return self::TIMELESS_ON_TIME_ONLY;
+            }
+            if (RenewMode::movesExpiry($mode) && $account->expires_at !== null && ! $account->expires_at->isFuture()) {
+                return self::TIMELESS_ON_DATED;
+            }
         }
         if (! self::sellerProfile($account)) {
             return null;
