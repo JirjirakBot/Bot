@@ -744,12 +744,13 @@ class PlanScreen extends BotScreen
             ->addRow(
                 InlineKeyboardButton::make('📅 روز', callback_data: 'planunit:d'),
                 InlineKeyboardButton::make('⏱ ساعت', callback_data: 'planunit:h'),
+                InlineKeyboardButton::make('♾ بدون انقضا', callback_data: 'planunit:n'),
             );
         $kb->addRow(...($batch
             ? [InlineKeyboardButton::make('◀️ مرحله قبل', callback_data: 'wizback'), InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel')]
             : [InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel')]));
-        $text = ($batch ? "(۴ از ۷)\n🪄 چند پلن با قیمت هر گیگ\n⏳ مدت این پلن‌ها (همه یک مدت دارند) را به «روز» می‌دهید یا به «ساعت»؟\n\n"
-                : "(۵ از ۸)\n📦 پلن جدید\n⏳ مدت این پلن را به «روز» می‌دهید یا به «ساعت»؟\n\n")
+        $text = ($batch ? "(۴ از ۷)\n🪄 چند پلن با قیمت هر گیگ\n⏳ مدت این پلن‌ها (همه یک مدت دارند) را به «روز» می‌دهید یا به «ساعت»؟ یا «بدون انقضا» است؟\n\n"
+                : "(۵ از ۸)\n📦 پلن جدید\n⏳ مدت این پلن را به «روز» می‌دهید یا به «ساعت»؟ یا «بدون انقضا» است؟\n\n")
             .'ℹ️ می‌توانید همین حالا تعداد روز را هم بفرستید (پیش‌فرض دسته: '
             .Num::persian((string) (int) ($w['default_dur'] ?? 30)).' روز).';
         if ($edit) {
@@ -776,6 +777,15 @@ class PlanScreen extends BotScreen
         $w = $u->meta['plan_wizard'] ?? [];
         if (empty($w['category_id']) || (empty($w['name']) && empty($w['batch']))) {
             $context->bot->answerCallbackQuery(text: 'این ساخت پلن منقضی شده؛ لطفاً از ابتدا بسازید.', show_alert: true);
+
+            return;
+        }
+
+        // «♾ بدون انقضا» is the zero-day answer the days prompt has always taken («۰ = بدون انقضا»),
+        // put on a button: a seller had to know that zero meant «never» to sell a plan on volume.
+        if ($unit === 'n') {
+            $context->bot->answerCallbackQuery();
+            $this->saveDuration($context, $u, '0');
 
             return;
         }
@@ -1965,9 +1975,12 @@ class PlanScreen extends BotScreen
             $context->bot->editMessageText(
                 text: $prompt."\n\nالان: ".$plan->durationLabel(),
                 reply_markup: InlineKeyboardMarkup::make()
-                    ->addRow($key === 'dur'
-                        ? InlineKeyboardButton::make('⏱ به ساعت می‌دهم', callback_data: "pdurunit:h:{$id}")
-                        : InlineKeyboardButton::make('📅 به روز می‌دهم', callback_data: "pdurunit:d:{$id}"))
+                    ->addRow(
+                        $key === 'dur'
+                            ? InlineKeyboardButton::make('⏱ به ساعت می‌دهم', callback_data: "pdurunit:h:{$id}")
+                            : InlineKeyboardButton::make('📅 به روز می‌دهم', callback_data: "pdurunit:d:{$id}"),
+                        InlineKeyboardButton::make('♾ بدون انقضا', callback_data: "pdurunit:n:{$id}"),
+                    )
                     ->addRow(InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel')),
             );
             $context->bot->answerCallbackQuery();
@@ -1982,9 +1995,18 @@ class PlanScreen extends BotScreen
         $context->bot->answerCallbackQuery();
     }
 
-    /** «⏱ به ساعت» / «📅 به روز» under the duration prompt — the same field in the other unit. */
+    /**
+     * «⏱ به ساعت» / «📅 به روز» under the duration prompt — the same field in the other unit — or
+     * «♾ بدون انقضا», which saves the zero length the days field already reads as «never expires».
+     */
     public function durationUnit(BotContext $context, string $unit, int $id): void
     {
+        if ($unit === 'n') {
+            $context->bot->answerCallbackQuery();
+            $this->saveField($context, $context->user(), "dur:{$id}", '0');
+
+            return;
+        }
         $this->askField($context, $unit === 'h' ? 'durh' : 'dur', $id);
     }
 

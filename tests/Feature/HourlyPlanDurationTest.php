@@ -316,6 +316,39 @@ class HourlyPlanDurationTest extends TestCase
         $this->assertSame(0, (int) $plan->fresh()->duration_hours);
     }
 
+    public function test_the_wizard_offers_no_expiry_as_a_unit_and_takes_it_as_zero_days(): void
+    {
+        $category = Category::create(['tenant_id' => $this->tenant->id, 'name' => 'c', 'is_visible' => true]);
+        $this->arm('planname', ['plan_wizard' => ['category_id' => $category->id, 'default_dur' => 30, 'duration_h' => 12]]);
+
+        $this->assertStringContainsString('planunit:n', $this->type('Forever pass'));
+
+        $this->tap('planunit:n');
+
+        $bag = $this->admin()->meta['plan_wizard'];
+        $this->assertSame(0, (int) $bag['duration'], 'zero days is «بدون انقضا»');
+        $this->assertArrayNotHasKey('duration_h', $bag, 'one answer per unit');
+        $this->assertSame('plangb', $this->admin()->meta['awaiting']);
+        // «◀️ مرحله قبل» from the volume step lands on the days prompt, as after typed days.
+        $this->assertContains('plandur', array_column($this->admin()->meta['step_trail'], 's'));
+    }
+
+    public function test_the_duration_edit_offers_no_expiry_in_either_unit(): void
+    {
+        $plan = $this->plan(1, 6);
+
+        $this->assertStringContainsString("pdurunit:n:{$plan->id}", $this->tap("pset:dur:{$plan->id}"));
+        $this->assertStringContainsString("pdurunit:n:{$plan->id}", $this->tap("pdurunit:h:{$plan->id}"));
+
+        $this->tap("pdurunit:n:{$plan->id}");
+
+        $plan->refresh();
+        $this->assertSame(0, $plan->duration_days);
+        $this->assertSame(0, (int) $plan->duration_hours);
+        $this->assertFalse($plan->hasExpiry());
+        $this->assertSame('بدون انقضا', $plan->durationLabel());
+    }
+
     // ── what the customer and the admin read ───────────────────────────
 
     public function test_lists_and_the_invoice_say_hours(): void
