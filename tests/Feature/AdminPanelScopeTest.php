@@ -434,6 +434,18 @@ class AdminPanelScopeTest extends TestCase
         $this->assertTrue(OrderResource::canViewAny(), '«finance» opens the orders, panel limit or not');
     }
 
+    /** Removing an admin outside the bot drops their panel limit too, so re-adding them starts from every panel. */
+    public function test_removing_an_admin_from_the_console_drops_their_panel_limit(): void
+    {
+        $this->limitAgentTo($this->germany);
+
+        $this->artisan('bot:tenant-admin', ['tenant' => (string) $this->tenant->id, 'telegram_id' => (string) self::AGENT, '--remove' => true])->assertSuccessful();
+        $this->assertArrayNotHasKey((string) self::AGENT, $this->tenant->fresh()->branding[AdminPanelScope::KEY] ?? []);
+
+        $this->artisan('bot:tenant-admin', ['tenant' => (string) $this->tenant->id, 'telegram_id' => (string) self::AGENT])->assertSuccessful();
+        $this->assertNull(AdminPanelScope::panelsFor($this->tenant->fresh(), self::AGENT), 're-added, the old limit came back');
+    }
+
     // ── Harness ─────────────────────────────────────────────────────────
 
     private function miniApp(string $path, int $as)

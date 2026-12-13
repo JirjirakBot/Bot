@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Tenant;
+use App\Support\AdminPanelScope;
 use Illuminate\Console\Command;
 
 /**
@@ -67,6 +68,8 @@ class TenantAdminCommand extends Command
             // re-added later; and one left behind is what makes the two lists disagree.
             if ($this->option('remove')) {
                 unset($branding['admin_scopes'][(string) $id]);
+                // …and the panels they were limited to (AdminPanelScope), likewise.
+                unset($branding[AdminPanelScope::KEY][(string) $id]);
             }
             $tenant->update(['branding' => $branding]);
         }
