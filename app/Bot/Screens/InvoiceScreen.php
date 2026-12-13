@@ -20,6 +20,7 @@ use App\Support\OnboardingGate;
 use App\Support\PanelBacked;
 use App\Support\PaymentKeyboard;
 use App\Support\PlanLabel;
+use App\Support\RenewMode;
 use App\Support\ServiceView;
 use App\Support\Switches;
 use App\Support\Ui;
@@ -190,8 +191,18 @@ class InvoiceScreen extends BotScreen
             return $own;
         }
 
+        // A renewal writes only what the panel's renewal mode writes: never the user limit, no cap on
+        // «فقط زمان», no date on «فقط حجم». A plan that differs in something the renewal will not
+        // apply would be charged at its own price and leave the service as it was.
+        $mode = RenewMode::forAccount($account);
+        $users = fn (Plan $plan): int => max(0, (int) $plan->ip_limit);
+
         $alternatives = $this->renewPlansFor($tenant, $user, $account)
             ->filter(fn (Plan $plan): bool => $plan->id !== $current->id
+                && $users($plan) === $users($current)
+                && (RenewMode::resetsVolume($mode) || RenewMode::addsVolume($mode)
+                    || (float) $plan->data_limit_gb === (float) $current->data_limit_gb)
+                && (RenewMode::movesExpiry($mode) || $plan->durationHours() === $current->durationHours())
                 && (int) $plan->category_id === (int) $current->category_id
                 && (string) $plan->kind === (string) $current->kind
                 && (bool) $plan->is_manual === (bool) $current->is_manual

@@ -15,6 +15,7 @@ use App\Models\Plan;
 use App\Models\Tenant;
 use App\Panels\PanelAdapterFactory;
 use App\Services\Provisioning\ProvisioningService;
+use App\Support\RenewMode;
 use App\Support\Switches;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use ReflectionProperty;
@@ -246,6 +247,49 @@ class RenewOnAnotherPlanTest extends TestCase
     public function test_the_mini_app_says_nothing_about_choices_when_switched_off(): void
     {
         $this->miniRenew()->assertOk()->assertJsonPath('alternatives', []);
+    }
+
+    public function test_a_plan_for_more_users_is_not_offered_because_a_renewal_keeps_the_user_limit(): void
+    {
+        $this->switchOn();
+        // A renewal never rewrites the account's user limit, so a three-user plan would be charged
+        // at its price and the service stay one-user.
+        $this->plans['10']->update(['ip_limit' => 1]);
+        $threeUsers = $this->plan('20GB-3users', 20, 30, 120000, ['ip_limit' => 3]);
+        $oneUser = $this->plan('20GB-1user', 20, 30, 80000, ['ip_limit' => 1]);
+
+        $out = $this->tap("svcrenewalt:{$this->account->id}");
+
+        $this->assertStringNotContainsString("svcrenewp:{$this->account->id}:{$threeUsers->id}\"", $out);
+        $this->assertStringContainsString("svcrenewp:{$this->account->id}:{$oneUser->id}\"", $out);
+        $this->assertStringContainsString('این پلن برای این سرویس در دسترس نیست', $this->tap("svcrenewp:{$this->account->id}:{$threeUsers->id}"));
+        $this->assertSame(0, Order::where('type', 'renew')->count());
+    }
+
+    public function test_in_time_only_mode_a_plan_with_other_volume_is_not_offered(): void
+    {
+        $this->switchOn();
+        // «فقط زمان» writes no cap, so the 20 GB plan would be charged and the service keep 10 GB.
+        RenewMode::save($this->account->panel, RenewMode::TIME);
+        $longer = $this->plan('10GB-60d', 10, 60, 90000);
+
+        $out = $this->tap("svcrenewalt:{$this->account->id}");
+
+        $this->assertStringNotContainsString("svcrenewp:{$this->account->id}:{$this->plans['20']->id}\"", $out);
+        $this->assertStringContainsString("svcrenewp:{$this->account->id}:{$longer->id}\"", $out, 'the same volume for longer still is a real choice');
+    }
+
+    public function test_in_volume_only_mode_a_plan_with_another_length_is_not_offered(): void
+    {
+        $this->switchOn();
+        // «فقط حجم» moves no date, so the sixty-day plan would be charged and the service keep its expiry.
+        RenewMode::save($this->account->panel, RenewMode::VOLUME);
+        $longer = $this->plan('10GB-60d', 10, 60, 90000);
+
+        $out = $this->tap("svcrenewalt:{$this->account->id}");
+
+        $this->assertStringNotContainsString("svcrenewp:{$this->account->id}:{$longer->id}\"", $out);
+        $this->assertStringContainsString("svcrenewp:{$this->account->id}:{$this->plans['20']->id}\"", $out, 'more volume for the same length still is a real choice');
     }
 
     private function switchOn(): void
