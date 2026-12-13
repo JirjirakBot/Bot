@@ -212,14 +212,15 @@ class AutoRenewCommand extends Command
 
             // A plan the seller made «بدون انقضا» after auto-renew was switched on: the toggle refuses one
             // (FixedTerms::neverAutoRenews), and a renewal on it moves no date — charged now, the service
-            // would still lapse when this date comes. Told once, like the refusal below, and not charged.
+            // would still lapse when this date comes. Told once, like the refusal below, and not charged —
+            // under its own flag, so neither message mutes the other.
             if (! $plan->hasExpiry()) {
-                if (! ($account->meta['auto_renew_blocked'] ?? false)) {
+                if (! ($account->meta['auto_renew_timeless_told'] ?? false)) {
                     $this->notify($tenant, $user, "⚠️ تمدید خودکار انجام نشد\n━━━━━━━━━━━━━━\n"
                         .'📦 سرویس: '.$account->displayName()."\n"
                         ."پلن این سرویس «بدون انقضا» شده و تمدید خودکار برایش انجام نمی‌شود. مبلغی از کیف پول شما کسر نشده است.\n\n"
                         .'برای ادامه، از «📦 سرویس‌های من» دستی تمدید کنید یا با پشتیبانی تماس بگیرید.');
-                    $account->stampMeta(['auto_renew_blocked' => true]);
+                    $account->stampMeta(['auto_renew_timeless_told' => true]);
                 }
                 $failed++;
 
@@ -395,6 +396,7 @@ class AutoRenewCommand extends Command
                         'auto_renew_for' => $locked->expires_at->toIso8601String(),
                         'auto_renew_warned' => false,
                         'auto_renew_blocked' => false,
+                        'auto_renew_timeless_told' => false,
                     ]);
 
                     return $order;

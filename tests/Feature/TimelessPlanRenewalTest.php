@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Bot\BotFactory;
 use App\Bot\BotHandlers;
+use App\Bot\Screens\AdminServiceScreen;
 use App\Console\Commands\AutoRenewCommand;
 use App\Models\Account;
 use App\Models\BotUser;
@@ -14,11 +15,14 @@ use App\Models\Panel;
 use App\Models\Plan;
 use App\Models\Tenant;
 use App\Panels\PanelAdapterFactory;
+use App\Services\OrderService;
 use App\Services\WalletService;
 use App\Support\AutoRenewInvite;
 use App\Support\FixedTerms;
 use App\Support\RenewMode;
+use App\Support\TelegramSender;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use ReflectionMethod;
 use ReflectionProperty;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Common\Update;
@@ -208,7 +212,101 @@ class TimelessPlanRenewalTest extends TestCase
 
         $this->assertSame(0, Order::where('type', 'renew')->count(), 'nothing is renewed');
         $this->assertSame(100000, (int) $payer->fresh()->wallet_balance, 'nothing is taken');
-        $this->assertTrue((bool) ($this->account->fresh()->meta['auto_renew_blocked'] ?? false), 'the customer is told, once');
+        $this->assertTrue((bool) ($this->account->fresh()->meta['auto_renew_timeless_told'] ?? false), 'the customer is told, once');
+    }
+
+    public function test_the_legacy_mini_app_renew_endpoint_does_not_charge_for_a_timeless_plan_on_a_lapsed_service(): void
+    {
+        // «تمدید» from the old mini-app screen (/api/renew) charges the wallet and queues the renewal in
+        // one call. It asked every other renewal guard but not this one: the plan was made «بدون انقضا»,
+        // the service had lapsed, and the wallet paid for a renewal that moves no date.
+        $payer = $this->madeTimelessAndLapsed();
+
+        $this->postJson("/app/{$this->tenant->slug}/api/renew", ['initData' => $this->initData(), 'id' => $this->account->id])
+            ->assertStatus(422)
+            ->assertJsonPath('error', fn (string $error): bool => str_contains($error, 'بدون انقضا'));
+        $this->assertSame(100000, (int) $payer->fresh()->wallet_balance, 'nothing is taken');
+        $this->assertSame(0, Order::where('type', 'renew')->count(), 'nothing is queued');
+    }
+
+    public function test_an_admin_free_renewal_onto_a_timeless_plan_on_a_lapsed_service_is_refused(): void
+    {
+        // The admin's «🔁 تمدید» queued a free renewal the panel cannot apply: the order ended «active»
+        // and the service stayed expired.
+        $this->madeTimelessAndLapsed();
+
+        $result = AdminServiceScreen::renewFor($this->tenant, 999, $this->account->fresh(), $this->plan->fresh());
+
+        $this->assertNull($result['order']);
+        $this->assertStringContainsString('بدون انقضا', (string) $result['error']);
+        $this->assertSame(0, Order::where('type', 'renew')->count(), 'nothing is queued');
+    }
+
+    public function test_a_renewal_paid_after_its_plan_was_made_timeless_fails_instead_of_completing_as_applied(): void
+    {
+        // Paid by card receipt, gateway or crypto, the money is confirmed after the customer chose the
+        // rail — later than any pay-time check. The plan was made «بدون انقضا» in between and the service
+        // lapsed: the renewal moved no date, yet the order was marked «active» as if it had renewed.
+        $this->tap("svcrenew:{$this->account->id}");
+        $order = Order::where('type', 'renew')->where('status', 'pending')->firstOrFail();
+        $this->madeTimelessAndLapsed();
+
+        app(OrderService::class)->markPaid($order->fresh());
+
+        $this->assertSame('failed', $order->fresh()->status, 'a renewal that applied nothing is not «active»');
+        $this->assertStringContainsString('بدون انقضا', (string) ($order->fresh()->meta['error'] ?? ''));
+        $this->assertSame('expired', $this->account->fresh()->status);
+    }
+
+    public function test_the_timeless_auto_renew_notice_does_not_mute_a_later_refusal_notice(): void
+    {
+        // Two different «تمدید خودکار انجام نشد» messages shared one «already told» flag: once the
+        // customer heard «the plan is now timeless», they never heard «the shop cannot renew now».
+        $fake = $this->fakeShopBot();
+        $this->plan->update(['duration_days' => 0, 'duration_hours' => 0]);
+        $this->account->update(['expires_at' => now()->addHours(5), 'meta' => ['auto_renew' => true]]);
+        app(WalletService::class)->credit($this->account->botUser, 100000, 'topup', 'seed');
+
+        $this->artisan(AutoRenewCommand::class)->assertSuccessful();
+        $this->assertStringContainsString('بدون انقضا', $this->sent($fake));
+
+        $this->plan->update(['duration_days' => 30]);
+        $this->tenant->forceFill(['switches' => array_merge($this->tenant->fresh()->switches ?? [], ['payment_wallet' => false])])->save();
+        $fake = $this->fakeShopBot();
+
+        $this->artisan(AutoRenewCommand::class)->assertSuccessful();
+        $this->assertStringContainsString('امکان تمدید ندارد', $this->sent($fake), 'the refusal is told too');
+        $this->assertSame(0, Order::where('type', 'renew')->count(), 'nothing is renewed');
+    }
+
+    private function madeTimelessAndLapsed(): BotUser
+    {
+        $this->plan->update(['duration_days' => 0, 'duration_hours' => 0]);
+        $this->account->update(['expires_at' => now()->subDay(), 'status' => 'expired']);
+        $payer = $this->account->botUser;
+        app(WalletService::class)->credit($payer, 100000, 'topup', 'seed');
+
+        return $payer;
+    }
+
+    private function fakeShopBot(): Nutgram
+    {
+        $fake = Nutgram::fake();
+        $stamp = (new ReflectionMethod(TelegramSender::class, 'settingsStamp'))->invoke(null, $this->tenant->fresh());
+        $bots = new ReflectionProperty(TelegramSender::class, 'bots');
+        $stamps = new ReflectionProperty(TelegramSender::class, 'stamps');
+        $bots->setValue(null, array_merge($bots->getValue() ?? [], ['t'.$this->tenant->id => $fake]));
+        $stamps->setValue(null, array_merge($stamps->getValue() ?? [], ['t'.$this->tenant->id => $stamp]));
+
+        return $fake;
+    }
+
+    private function sent(Nutgram $fake): string
+    {
+        return implode("\n", array_map(
+            fn ($r): string => isset($r['request']) ? TelegramRequests::raw($r['request']) : '',
+            $fake->getRequestHistory(),
+        ));
     }
 
     private function initData(): string

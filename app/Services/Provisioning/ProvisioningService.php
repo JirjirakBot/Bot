@@ -15,6 +15,7 @@ use App\Panels\Contracts\SetsResetStrategy;
 use App\Panels\Data\AccountResult;
 use App\Panels\Data\AccountSpec;
 use App\Panels\Exceptions\PanelRequestFailed;
+use App\Panels\Exceptions\UnsupportedPanelOperation;
 use App\Panels\PanelAdapterFactory;
 use App\Services\MeteredBilling;
 use App\Services\RefundService;
@@ -1844,6 +1845,14 @@ class ProvisioningService
 
         if (! $account) {
             throw new RuntimeException("Renew: account not found for order #{$order->id}.");
+        }
+
+        // A «بدون انقضا» plan the service cannot take (a lapsed date, a time-only panel), reached after
+        // every checkout's own refusal: a card receipt approved, or a gateway settled, after the seller
+        // edited the plan. Applied, it moves nothing and the order would read «active»; failing it
+        // here puts the paid order in front of the seller for a refund instead.
+        if ($order->plan && ! $order->plan->hasExpiry() && ($why = FixedTerms::renewalRefusal($account, $order->plan)) !== null) {
+            throw new UnsupportedPanelOperation('Renew refused: '.$why);
         }
 
         // «🗓 تمدید رزروی»: a renewal of a service that is still running may be queued as the user's

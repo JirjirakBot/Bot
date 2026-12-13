@@ -18,6 +18,7 @@ use App\Support\ConfigDelivery;
 use App\Support\CopyButton;
 use App\Support\CustomerNotice;
 use App\Support\CustomServiceName;
+use App\Support\FixedTerms;
 use App\Support\FormAnswers;
 use App\Support\Jalali;
 use App\Support\MoneyInFlight;
@@ -1111,6 +1112,12 @@ class AdminServiceScreen extends BotScreen
      */
     public static function renewFor(Tenant $tenant, int $actorId, Account $account, Plan $plan): array
     {
+        // Free or not, a renewal the panel cannot apply (FixedTerms::renewalRefusal) would only end in
+        // an «active» order on a service that did not change.
+        if (($why = FixedTerms::renewalRefusal($account, $plan)) !== null) {
+            return ['order' => null, 'error' => $why];
+        }
+
         $lock = Cache::lock("asvcrenew:{$account->id}", 15);
         if (! $lock->get()) {
             return ['order' => null, 'error' => 'تمدید این سرویس همین الان در حال ثبت است.'];

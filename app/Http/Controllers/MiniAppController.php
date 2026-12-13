@@ -985,6 +985,11 @@ class MiniAppController
         if (! $plan) {
             return response()->json(['error' => 'این سرویس از داخل ربات قابل تمدید است.'], 422);
         }
+        // A «بدون انقضا» plan on a service it cannot renew (a lapsed date, a time-only panel): the
+        // renewal would move nothing, so the wallet is not charged for it — as at every other checkout.
+        if (($why = FixedTerms::renewalRefusal($account, $plan)) !== null) {
+            return response()->json(['error' => $why], 422);
+        }
 
         // Same point-of-sale guard the bot's payment screen applies: a lapsed reseller, or one
         // whose credit can't cover the plan's cost, must not be able to sell through the web app
