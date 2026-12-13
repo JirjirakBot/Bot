@@ -1710,7 +1710,8 @@ class BuyScreen extends BotScreen
         // Asked of the invoice's OWN plan, as the mini app's checkout asks it (InvoiceScreen::renewRefusal).
         if ($order->type === 'renew' && $order->plan
             && ($renewed = Account::where('tenant_id', $context->tenant->id)->find((int) ($order->meta['account_id'] ?? 0)))
-            && ($why = FixedTerms::renewalRefusal($renewed, $order->plan)) !== null) {
+            && ($why = FixedTerms::renewalRefusal($renewed, $order->plan)
+                ?? app(InvoiceScreen::class)->otherPlanRefusal($context->tenant, $context->user(), $renewed, $order->plan)) !== null) {
             $context->bot->editMessageText(
                 text: Ui::screen('⚠️ این تمدید الان ممکن نیست', $why, '', 'چیزی از حساب شما کم نشده.'),
                 reply_markup: InlineKeyboardMarkup::make()

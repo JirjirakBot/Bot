@@ -2,6 +2,7 @@
 
 namespace App\Services\Provisioning;
 
+use App\Bot\Screens\InvoiceScreen;
 use App\Models\Account;
 use App\Models\Location;
 use App\Models\ManualConfig;
@@ -1858,6 +1859,13 @@ class ProvisioningService
         // that one is finished, or the panel half holds a period nobody could refund.
         $started = isset($order->meta['renew_applied']) || isset($order->meta['renew_target']) || isset($order->meta['next_plan_reserved']);
         if (! $started && $order->plan && ! $order->plan->hasExpiry() && ($why = FixedTerms::renewalRefusal($account, $order->plan)) !== null) {
+            throw new UnsupportedPanelOperation(self::RENEW_REFUSED.$why);
+        }
+        // «🔁 تمدید با پلن دیگر» settled after its plan stopped fitting the service (made «نامحدود»,
+        // moved to another category) or after the shop switched the option off: the card receipt,
+        // gateway or crypto payment landed after every pay-time check. Failed, it reaches the refund.
+        if (! $started && ($order->meta[InvoiceScreen::OTHER_PLAN_MARK] ?? false) && $order->tenant && $order->botUser
+            && ($why = app(InvoiceScreen::class)->otherPlanRefusal($order->tenant, $order->botUser, $account, $order->plan)) !== null) {
             throw new UnsupportedPanelOperation(self::RENEW_REFUSED.$why);
         }
 

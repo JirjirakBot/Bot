@@ -14,7 +14,9 @@ use App\Models\Panel;
 use App\Models\Plan;
 use App\Models\Tenant;
 use App\Panels\PanelAdapterFactory;
+use App\Services\OrderService;
 use App\Services\Provisioning\ProvisioningService;
+use App\Services\WalletService;
 use App\Support\RenewMode;
 use App\Support\Switches;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -290,6 +292,70 @@ class RenewOnAnotherPlanTest extends TestCase
 
         $this->assertStringNotContainsString("svcrenewp:{$this->account->id}:{$longer->id}\"", $out);
         $this->assertStringContainsString("svcrenewp:{$this->account->id}:{$this->plans['20']->id}\"", $out, 'more volume for the same length still is a real choice');
+    }
+
+    public function test_a_bot_renewal_invoice_on_another_plan_made_unlimited_before_paying_is_refused_at_pay_time(): void
+    {
+        // The other plan is offered only while it can become this service; the seller then made it
+        // «نامحدود». Paid as drawn, the wallet was charged 80000 and the 10 GB cap stayed: the
+        // renewal could not write what the invoice sold.
+        $this->switchOn();
+        $this->tap("svcrenewp:{$this->account->id}:{$this->plans['20']->id}");
+        $order = Order::where('type', 'renew')->where('status', 'pending')->firstOrFail();
+        $this->plans['20']->update(['data_limit_gb' => 0]);
+        $payer = $this->account->botUser;
+        app(WalletService::class)->credit($payer, 100000, 'topup', 'seed');
+
+        $this->assertStringContainsString('دیگر برای تمدید این سرویس در دسترس نیست', $this->tap("pay:{$order->id}:wallet"));
+        $this->assertSame(100000, (int) $payer->fresh()->wallet_balance, 'nothing is taken');
+        $this->assertSame('pending', $order->fresh()->status);
+        $this->assertEqualsWithDelta(10.0, (float) $this->account->fresh()->data_limit_gb, 0.001);
+    }
+
+    public function test_a_mini_app_renewal_invoice_on_a_plan_moved_to_another_category_is_refused_at_pay_time(): void
+    {
+        $this->switchOn();
+        $this->miniRenew($this->plans['20']->id)->assertOk();
+        $order = Order::where('type', 'renew')->where('status', 'pending')->firstOrFail();
+        $this->plans['20']->update(['category_id' => $this->plans['3m']->category_id]);
+        $payer = $this->account->botUser;
+        app(WalletService::class)->credit($payer, 100000, 'topup', 'seed');
+
+        $this->postJson("/app/{$this->tenant->slug}/api/checkoutPay", ['initData' => $this->initData(), 'order' => $order->id, 'expect' => 80000])
+            ->assertStatus(422)
+            ->assertJsonPath('error', fn (string $error): bool => str_contains($error, 'دیگر برای تمدید این سرویس در دسترس نیست'));
+        $this->assertSame(100000, (int) $payer->fresh()->wallet_balance, 'nothing is taken');
+        $this->assertSame('pending', $order->fresh()->status);
+    }
+
+    public function test_an_invoice_on_another_plan_is_refused_at_pay_time_once_the_shop_switches_the_option_off(): void
+    {
+        $this->switchOn();
+        $this->tap("svcrenewp:{$this->account->id}:{$this->plans['20']->id}");
+        $order = Order::where('type', 'renew')->where('status', 'pending')->firstOrFail();
+        $this->tenant->forceFill(['switches' => [InvoiceScreen::OTHER_PLAN_SWITCH => false]])->save();
+        $payer = $this->account->botUser;
+        app(WalletService::class)->credit($payer, 100000, 'topup', 'seed');
+
+        $this->assertStringContainsString('دیگر برای تمدید این سرویس در دسترس نیست', $this->tap("pay:{$order->id}:wallet"));
+        $this->assertSame(100000, (int) $payer->fresh()->wallet_balance, 'nothing is taken');
+        $this->assertSame('pending', $order->fresh()->status);
+    }
+
+    public function test_a_renewal_on_another_plan_settled_after_the_plan_was_made_unlimited_fails_instead_of_completing(): void
+    {
+        // A card receipt, gateway or crypto payment settles after any pay-time check. Applied, the
+        // order read «active» with the old cap kept; failing it puts the refund in front of the seller.
+        $this->switchOn();
+        $this->tap("svcrenewp:{$this->account->id}:{$this->plans['20']->id}");
+        $order = Order::where('type', 'renew')->where('status', 'pending')->firstOrFail();
+        $this->plans['20']->update(['data_limit_gb' => 0]);
+
+        app(OrderService::class)->markPaid($order->fresh());
+
+        $this->assertSame('failed', $order->fresh()->status);
+        $this->assertStringContainsString('دیگر برای تمدید این سرویس در دسترس نیست', (string) ($order->fresh()->meta['error'] ?? ''));
+        $this->assertEqualsWithDelta(10.0, (float) $this->account->fresh()->data_limit_gb, 0.001);
     }
 
     private function switchOn(): void

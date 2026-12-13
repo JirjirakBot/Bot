@@ -170,6 +170,27 @@ class InvoiceScreen extends BotScreen
         $context->bot->answerCallbackQuery();
     }
 
+    /** On a renewal order drawn on a plan other than the service's own — asked again when it is paid. */
+    public const OTHER_PLAN_MARK = 'renew_other_plan';
+
+    /**
+     * Why a renewal invoice drawn on another plan («🔁 تمدید با پلن دیگر») can no longer be paid.
+     *
+     * The choices are filtered when the invoice is made; the seller may edit the plan (its volume, its
+     * category, its sale) or switch the option off before the customer pays. Paid as drawn, it took
+     * the money for a renewal the service cannot become. Null for the service's own plan.
+     */
+    public function otherPlanRefusal(Tenant $tenant, BotUser $user, Account $account, ?Plan $plan): ?string
+    {
+        $current = $account->currentPlan();
+        if (! $plan || ! $current || $current->id === $plan->id
+            || $this->renewChoicesFor($tenant, $user, $account, $current)->contains('id', $plan->id)) {
+            return null;
+        }
+
+        return 'پلنی که این تمدید با آن صادر شده، دیگر برای تمدید این سرویس در دسترس نیست.';
+    }
+
     /**
      * The plans a service that HAS a plan may be renewed on: its own, plus — with «🔁 تمدید با پلن
      * دیگر» on — the other plans of the same category that can become this very service.
@@ -437,6 +458,7 @@ class InvoiceScreen extends BotScreen
     public function mintRenewal(Tenant $tenant, BotUser $user, Account $account, Plan $plan, ?Location $location): Order
     {
         $quote = app(PricingService::class)->quote($plan, $location, $user->activeReseller(), $user);
+        $current = $account->currentPlan();
 
         return Order::create([
             'tenant_id' => $tenant->id,
@@ -447,6 +469,7 @@ class InvoiceScreen extends BotScreen
             'amount' => $quote['amount'],
             'currency' => $tenant->currency ?? 'IRT',
             'meta' => ['account_id' => $account->id, 'location_id' => $location?->id]
+                + ($current && $current->id !== $plan->id ? [self::OTHER_PLAN_MARK => true] : [])
                 + ($quote['source'] ? ['quote' => $quote] : []),
         ]);
     }

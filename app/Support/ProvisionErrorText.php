@@ -149,7 +149,7 @@ final class ProvisionErrorText
         // A renewal ProvisioningService refused before touching the panel: its reason is already Persian.
         if (str_starts_with($raw, ProvisioningService::RENEW_REFUSED)) {
             return trim(substr($raw, strlen(ProvisioningService::RENEW_REFUSED)))
-                .' اگر مدت پلن را برگردانید، «🔄 تلاش مجدد» تمدید را انجام می‌دهد؛ وگرنه مبلغ را برگردانید.';
+                .' اگر پلن را به حالت قبل برگردانید، «🔄 تلاش مجدد» تمدید را انجام می‌دهد؛ وگرنه مبلغ را برگردانید.';
         }
 
         // WGPanel names its refusals with a stable code, carried in the message as «[code]».
