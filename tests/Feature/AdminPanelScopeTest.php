@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Bot\BotFactory;
 use App\Bot\BotHandlers;
 use App\Bot\Screens\StatsScreen;
+use App\Filament\Store\Resources\Orders\OrderResource;
 use App\Filament\Store\Widgets\AnalyticsKpis;
 use App\Filament\Store\Widgets\SalesByPanelTable;
 use App\Filament\Store\Widgets\ShopOverview;
@@ -167,6 +168,26 @@ class AdminPanelScopeTest extends TestCase
 
         AdminPanelScope::set($this->tenant, self::AGENT, null);
         $this->assertNull(AdminPanelScope::panelsFor($this->tenant, self::AGENT));
+    }
+
+    /**
+     * Two quick taps on two panels: each request loaded the shop before the other saved. The toggle
+     * reads the list it changes under the lock, so the second tap cannot write back the first one's
+     * panel from its stale copy.
+     */
+    public function test_two_overlapping_panel_toggles_both_stick(): void
+    {
+        $third = $this->panel('ترکیه');
+        $staleA = $this->tenant->fresh();
+        $staleB = $this->tenant->fresh();
+        $shop = [$this->germany->id, $this->holland->id, $third->id];
+
+        $this->assertFalse(AdminPanelScope::toggle($staleA, self::AGENT, $this->germany->id, $shop));
+        $this->assertFalse(AdminPanelScope::toggle($staleB, self::AGENT, $this->holland->id, $shop));
+
+        $this->assertSame([$third->id], AdminPanelScope::panelsFor($this->tenant->fresh(), self::AGENT));
+        $this->assertTrue(AdminPanelScope::toggle($this->tenant, self::AGENT, $this->holland->id, $shop), 'a second tap turns it back on');
+        $this->assertEqualsCanonicalizing([$third->id, $this->holland->id], AdminPanelScope::panelsFor($this->tenant, self::AGENT));
     }
 
     // ── Notices ─────────────────────────────────────────────────────────
@@ -387,6 +408,30 @@ class AdminPanelScopeTest extends TestCase
         foreach ([AnalyticsKpis::class, SalesByPanelTable::class, ShopOverview::class] as $widget) {
             $this->assertFalse($widget::canView(), "{$widget} showed the whole shop to a limited admin");
         }
+    }
+
+    /**
+     * The order list carries every panel's sales and a shop-wide «فروش ۳۰ روز» on top: beside the
+     * bot's filtered 30-day figure, the hidden panels come out by subtraction. With «stats» alone a
+     * limited admin is kept out of it; «finance» still opens it, as the picker says.
+     */
+    public function test_the_web_order_list_is_closed_to_a_limited_admin_who_only_has_stats(): void
+    {
+        [$agent] = TenantAdmin::issueFor($this->tenant, self::AGENT, 'Agent');
+        Filament::setCurrentPanel('store');
+        auth('store')->login($agent);
+
+        $this->assertTrue(OrderResource::canViewAny(), 'an unlimited stats admin reads the orders');
+
+        $this->limitAgentTo($this->germany);
+        auth('store')->user()->tenant->refresh();
+        $this->assertFalse(OrderResource::canViewAny(), 'the order list showed every panel to a limited admin');
+
+        $branding = $this->tenant->fresh()->branding;
+        $branding['admin_scopes'][(string) self::AGENT] = ['stats', 'tickets', 'finance'];
+        $this->tenant->update(['branding' => $branding]);
+        auth('store')->user()->tenant->refresh();
+        $this->assertTrue(OrderResource::canViewAny(), '«finance» opens the orders, panel limit or not');
     }
 
     // ── Harness ─────────────────────────────────────────────────────────

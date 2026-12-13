@@ -23,6 +23,7 @@ use App\Panels\PanelAdapterFactory;
 use App\Services\OrderService;
 use App\Services\ResellerPurchaseService;
 use App\Support\OutboundUrl;
+use App\Support\PanelNewCustomers;
 use App\Support\TenantContext;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -273,6 +274,14 @@ class ResellerApiTest extends TestCase
         $this->api('GET', '/api/reseller/catalog')->assertOk()->assertJsonCount(0, 'data');
     }
 
+    /** «🆕 فقط مشتری‌های جدید» is for people who join the shop's bot, not for wholesale stock. */
+    public function test_a_panel_for_new_customers_only_is_absent_from_the_catalog(): void
+    {
+        PanelNewCustomers::set(Panel::findOrFail($this->location->panel_id), true);
+
+        $this->api('GET', '/api/reseller/catalog')->assertOk()->assertJsonCount(0, 'data');
+    }
+
     // ── buying ──────────────────────────────────────────────────────────
 
     public function test_a_purchase_debits_credit_writes_the_ledger_and_provisions(): void
@@ -359,6 +368,8 @@ class ResellerApiTest extends TestCase
             'panel hidden from the shop' => [fn (self $t) => Panel::whereKey($t->location->panel_id)->update(['meta' => ['shop_hidden' => true]])],
             'panel is retail-only' => [fn (self $t) => Panel::whereKey($t->location->panel_id)->update(['audience' => 'customer'])],
             'panel hidden from this reseller' => [fn (self $t) => $t->reseller->update(['limits' => ['hidden_panels' => [$t->location->panel_id]]])],
+            // «🆕 فقط مشتری‌های جدید»: a wholesale buyer is no particular person, so the server is hidden.
+            'panel for new customers only' => [fn (self $t) => PanelNewCustomers::set(Panel::findOrFail($t->location->panel_id), true)],
         ];
     }
 

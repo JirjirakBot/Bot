@@ -270,7 +270,7 @@ class AdminTeamScreen extends BotScreen
                 ."🟢 فروشش را می‌بیند · 🔴 نمی‌بیند\n\n"
                 ."این ادمین آمار فروش و نوتیف خرید و تمدید را فقط برای پنل‌های روشن می‌بیند. پنلی که بعداً اضافه کنید تا خودتان روشنش نکنید برایش خاموش است. فروشی که به هیچ پنلی وصل نیست (مثل مخزن آماده) را هم نمی‌بیند.\n\n"
                 ."📌 تا وقتی پنلی برای یک ادمین خاموش است، نوتیف فروش آن پنل و گزارش شبانهٔ کل فروشگاه به کانال نمی‌رود و فقط به ادمین‌های مجاز خصوصی فرستاده می‌شود. آمار کل فروشگاه در پنل وب هم برایش بسته است و مینی‌اپ فقط آمار پنل‌های روشن را نشانش می‌دهد.\n"
-                .'📌 اگر بخش «مالی» یا «کاربران» را به او داده‌اید، رسیدها، پروندهٔ مشتری و لیست سرویس‌ها را هنوز برای همهٔ پنل‌ها می‌بیند.'
+                .'📌 اگر بخش «مالی» یا «کاربران» را به او داده‌اید، رسیدها، سفارش‌های پنل وب، پروندهٔ مشتری و لیست سرویس‌ها را هنوز برای همهٔ پنل‌ها می‌بیند.'
                 .($panels->isEmpty() ? "\n\nهنوز پنلی ثبت نشده است." : ''),
             reply_markup: $kb,
         );
@@ -298,14 +298,8 @@ class AdminTeamScreen extends BotScreen
             return;
         }
 
-        $allowed = AdminPanelScope::panelsFor($context->tenant, $id) ?? $shopPanels;
-        $on = ! in_array($panelId, $allowed, true);
-        $allowed = $on
-            ? array_values(array_unique([...$allowed, $panelId]))
-            : array_values(array_diff($allowed, [$panelId]));
-
-        AdminPanelScope::set($context->tenant, $id, $allowed);
-        AuditLog::record($context->tenant->id, 'admins.panels', (int) $context->bot->userId(), $context->tenant, ['admin' => $id, 'panels' => $allowed]);
+        $on = AdminPanelScope::toggle($context->tenant, $id, $panelId, $shopPanels);
+        AuditLog::record($context->tenant->id, 'admins.panels', (int) $context->bot->userId(), $context->tenant, ['admin' => $id, 'panels' => AdminPanelScope::panelsFor($context->tenant, $id) ?? 'all']);
 
         $context->bot->answerCallbackQuery(text: $on ? 'پنل برای این ادمین روشن شد ✅' : 'پنل برای این ادمین خاموش شد 🔴');
         $this->panels($context, $rawId);

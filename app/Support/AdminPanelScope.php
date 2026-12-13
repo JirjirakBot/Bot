@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Bot\Kernel\Guards;
 use App\Models\Panel;
 use App\Models\Tenant;
+use Closure;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -102,6 +103,30 @@ final class AdminPanelScope
     }
 
     /**
+     * Show or hide one panel for one admin, and say which: true when it is now on.
+     *
+     * The list is read under the same lock it is written under. Reading it from the caller's tenant
+     * instead let two quick taps on two panels each save their own stale copy, and the second tap put
+     * the first one's panel back.
+     *
+     * @param  list<int>  $shopPanels  the list «every panel» turns into on the first «off»
+     */
+    public static function toggle(Tenant $tenant, int $telegramId, int $panelId, array $shopPanels): bool
+    {
+        $on = false;
+        self::mutate($tenant, $telegramId, function (?array $stored, Tenant $fresh) use ($telegramId, $panelId, $shopPanels, &$on): array {
+            $allowed = is_array($stored) && ! app(Guards::class)->isFullAdmin($fresh, $telegramId)
+                ? array_values(array_unique(array_map('intval', $stored)))
+                : array_map('intval', $shopPanels);
+            $on = ! in_array($panelId, $allowed, true);
+
+            return $on ? [...$allowed, $panelId] : array_values(array_diff($allowed, [$panelId]));
+        });
+
+        return $on;
+    }
+
+    /**
      * Save one admin's list, or clear it (null) so they see every panel again.
      *
      * Read and written under a row lock: branding is one JSON blob that many screens write, and two
@@ -111,12 +136,24 @@ final class AdminPanelScope
      */
     public static function set(Tenant $tenant, int $telegramId, ?array $panelIds): void
     {
-        DB::transaction(function () use ($tenant, $telegramId, $panelIds): void {
+        self::mutate($tenant, $telegramId, fn (): ?array => $panelIds);
+    }
+
+    /**
+     * One admin's entry, read and written under a row lock on the shop.
+     *
+     * @param  Closure(?array, Tenant): (list<int>|null)  $change  gets the stored list (null: none)
+     */
+    private static function mutate(Tenant $tenant, int $telegramId, Closure $change): void
+    {
+        DB::transaction(function () use ($tenant, $telegramId, $change): void {
             $fresh = Tenant::whereKey($tenant->id)->lockForUpdate()->firstOrFail();
             $branding = $fresh->branding ?? [];
             // Keyed assignment, never array_merge(): a Telegram id is a numeric string that PHP turns
             // into an integer key, and array_merge renumbers those (see AdminTeamScreen::toggleScope).
             $map = (array) ($branding[self::KEY] ?? []);
+            $stored = $map[(string) $telegramId] ?? null;
+            $panelIds = $change(is_array($stored) ? $stored : null, $fresh);
 
             if ($panelIds === null) {
                 unset($map[(string) $telegramId]);

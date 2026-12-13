@@ -2,11 +2,13 @@
 
 namespace App\Filament\Store\Resources\Orders;
 
+use App\Bot\Kernel\Guards;
 use App\Filament\Store\Concerns\ScopedToShop;
 use App\Filament\Store\Resources\Orders\Pages\ListOrders;
 use App\Models\Order;
 use App\Support\AdminFormat;
 use App\Support\AdminLabels;
+use App\Support\AdminPanelScope;
 use App\Support\Jalali;
 use BackedEnum;
 use Filament\Forms\Components\DatePicker;
@@ -26,7 +28,9 @@ use UnitEnum;
  */
 class OrderResource extends Resource
 {
-    use ScopedToShop;
+    use ScopedToShop {
+        canViewAny as shopCanViewAny;
+    }
 
     public static function shopScopes(): array
     {
@@ -36,6 +40,26 @@ class OrderResource extends Resource
     public static function shopReadOnly(): bool
     {
         return true;
+    }
+
+    /**
+     * «stats» alone does not open the list for an admin the owner limited to some panels.
+     *
+     * The list carries every panel's orders and a shop-wide «فروش ۳۰ روز» on top, and the bot shows
+     * that admin their own panels' 30 days: the hidden panels would come out by subtraction
+     * (AdminPanelScope). «finance» still opens it — receipts and refunds cover every panel anyway, and
+     * the owner's panel picker says so.
+     */
+    public static function canViewAny(): bool
+    {
+        if (! static::shopCanViewAny()) {
+            return false;
+        }
+
+        $admin = self::shopAdmin();
+
+        return ! AdminPanelScope::restricted($admin->tenant, (int) $admin->telegram_id)
+            || app(Guards::class)->hasScope($admin->tenant, (int) $admin->telegram_id, 'finance');
     }
 
     protected static ?string $model = Order::class;

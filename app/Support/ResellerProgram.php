@@ -134,8 +134,10 @@ final class ResellerProgram
     }
 
     /**
-     * Every panel this reseller may NOT be sold from: the owner's hidden list plus the panels gated
-     * behind a level the reseller has not reached (ResellerTrust::gatedPanels).
+     * Every panel this reseller may NOT be sold from: the owner's hidden list, the panels gated
+     * behind a level the reseller has not reached (ResellerTrust::gatedPanels), and the panels the
+     * owner keeps for new customers only (PanelNewCustomers) — wholesale stock is bought for nobody
+     * in particular, so it gets the narrow answer, like any other buyer-less view.
      *
      * Kept apart from hiddenPanelsOf(), which is the OWNER'S stored list: activate() and the card's
      * toggles write that list back, and a level-gated panel must never be persisted into it — it
@@ -146,7 +148,9 @@ final class ResellerProgram
      */
     public static function effectiveHiddenPanels(Reseller $reseller): array
     {
-        return array_values(array_unique([...self::hiddenPanelsOf($reseller), ...ResellerTrust::gatedPanels($reseller)]));
+        $newCustomersOnly = $reseller->parentTenant ? PanelNewCustomers::hiddenFor($reseller->parentTenant, null) : [];
+
+        return array_values(array_unique([...self::hiddenPanelsOf($reseller), ...ResellerTrust::gatedPanels($reseller), ...$newCustomersOnly]));
     }
 
     public static function save(Tenant $tenant, array $changes): void
