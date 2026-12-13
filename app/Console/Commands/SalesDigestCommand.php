@@ -231,7 +231,9 @@ class SalesDigestCommand extends Command
         }
 
         try {
-            return AdminNotifier::send($tenant, $text, $keyboard, stream: 'reports') > 0;
+            // `panels: []`: the whole shop's figures, so not for an admin limited to some panels
+            // (AdminPanelScope) — while the shop has one, the digest goes by DM to the others.
+            return AdminNotifier::send($tenant, $text, $keyboard, stream: 'reports', panels: []) > 0;
         } catch (Throwable $e) {
             report($e);
 

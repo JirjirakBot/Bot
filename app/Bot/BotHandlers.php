@@ -1964,6 +1964,10 @@ class BotHandlers
         $bot->onCallbackQueryData('admscopes:{id}', fn (Nutgram $bot, string $id) => app(AdminTeamScreen::class)->scopes(self::context($bot, $tenant), $id));
         $bot->onCallbackQueryData('admscopeall:{id}', fn (Nutgram $bot, string $id) => app(AdminTeamScreen::class)->grantAll(self::context($bot, $tenant), $id));
         $bot->onCallbackQueryData('admscope:{id}:{scope}', fn (Nutgram $bot, string $id, string $scope) => app(AdminTeamScreen::class)->toggleScope(self::context($bot, $tenant), $id, $scope));
+        // «🖥 پنل‌های قابل مشاهده» of one admin (Support\AdminPanelScope).
+        $bot->onCallbackQueryData('admpnl:{id}', fn (Nutgram $bot, string $id) => app(AdminTeamScreen::class)->panels(self::context($bot, $tenant), $id));
+        $bot->onCallbackQueryData('admpnlt:{id}:{panel}', fn (Nutgram $bot, string $id, string $panel) => app(AdminTeamScreen::class)->togglePanel(self::context($bot, $tenant), $id, $panel));
+        $bot->onCallbackQueryData('admpnla:{id}', fn (Nutgram $bot, string $id) => app(AdminTeamScreen::class)->allPanels(self::context($bot, $tenant), $id));
         // «🆓 معافیت» — the per-admin draft panel (toggle → 💾 save), and the audit list of free draws.
         $bot->onCallbackQueryData('admexm:{id}', fn (Nutgram $bot, string $id) => app(ExemptionScreen::class)->adminPanel(self::context($bot, $tenant), $id));
         $bot->onCallbackQueryData('admexmt:{id}:{kind}', fn (Nutgram $bot, string $id, string $kind) => app(ExemptionScreen::class)->adminToggle(self::context($bot, $tenant), $id, $kind));

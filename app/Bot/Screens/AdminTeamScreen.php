@@ -9,6 +9,7 @@ use App\Models\AuditLog;
 use App\Models\BotUser;
 use App\Models\Tenant;
 use App\Support\AdminNav;
+use App\Support\AdminPanelScope;
 use App\Support\Exemptions;
 use App\Support\Num;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
@@ -108,6 +109,16 @@ class AdminTeamScreen extends BotScreen
         $isSelf = $id === (int) $context->bot->userId();
         if (count($held) !== count(Guards::SCOPES)) {
             $kb->addRow(InlineKeyboardButton::make('🔑 دسترسی کامل', callback_data: "admscopeall:{$id}"));
+            // Which panels' sales they may see. Only for a limited admin: a full one can edit the
+            // admins, their own entry included, so a limit on them would be decoration.
+            $allowed = AdminPanelScope::panelsFor($context->tenant, $id);
+            $shopPanels = AdminPanelScope::shopPanels($context->tenant)->pluck('id')->map(fn ($v) => (int) $v)->all();
+            $kb->addRow(InlineKeyboardButton::make(
+                '🖥 پنل‌های قابل مشاهده: '.($allowed === null
+                    ? 'همه'
+                    : Num::persian((string) count(array_intersect($allowed, $shopPanels))).' از '.Num::persian((string) count($shopPanels))),
+                callback_data: "admpnl:{$id}",
+            ));
         }
         // «معافیت» sits beside the scopes because it is the same kind of decision about the same
         // person: what they may do, and here what they may take without paying. Not in a reseller's
@@ -207,6 +218,117 @@ class AdminTeamScreen extends BotScreen
 
         $context->bot->answerCallbackQuery(text: 'دسترسی کامل داده شد ✅');
         $this->scopes($context, $rawId);
+    }
+
+    /**
+     * «🖥 پنل‌های قابل مشاهده»: which panels' sales this admin sees in the stats and the sale notices.
+     *
+     * The owner's words: «من دلم نمیخواد ادمینم بدونه از فلان پنل چقدر فروش دارم، ولی میخوام آمار هم
+     * بتونه ببینه». See AdminPanelScope for what the limit covers and what it does not; the screen says
+     * both, because an owner who hides a panel here and then sees the admin approve its receipts in
+     * the finance section would otherwise think the limit broken.
+     */
+    public function panels(BotContext $context, string $rawId): void
+    {
+        if (! $this->requireFullAdmin($context)) {
+            return;
+        }
+        $id = (int) $rawId;
+        if (! $this->guards->isAdmin($context->tenant, $id)) {
+            $context->bot->answerCallbackQuery(text: 'این شخص دیگر ادمین نیست.', show_alert: true);
+            $this->index($context);
+
+            return;
+        }
+        if ($this->guards->isFullAdmin($context->tenant, $id)) {
+            $context->bot->answerCallbackQuery(
+                text: 'ادمینی که دسترسی کامل دارد همهٔ پنل‌ها را می‌بیند. اول یکی از بخش‌هایش را خاموش کنید.',
+                show_alert: true,
+            );
+
+            return;
+        }
+
+        $allowed = AdminPanelScope::panelsFor($context->tenant, $id);
+        $panels = AdminPanelScope::shopPanels($context->tenant);
+        $kb = InlineKeyboardMarkup::make();
+        foreach ($panels as $panel) {
+            $on = $allowed === null || in_array((int) $panel->id, $allowed, true);
+            $kb->addRow(InlineKeyboardButton::make(
+                ($on ? '🟢 ' : '🔴 ').(string) $panel->name,
+                callback_data: "admpnlt:{$id}:{$panel->id}",
+            ));
+        }
+        if ($allowed !== null) {
+            $kb->addRow(InlineKeyboardButton::make('👁 همهٔ پنل‌ها', callback_data: "admpnla:{$id}"));
+        }
+        $kb->addRow(InlineKeyboardButton::make('🔙 دسترسی‌ها', callback_data: "admscopes:{$id}"));
+
+        $context->bot->editMessageText(
+            text: "🖥 پنل‌های قابل مشاهدهٔ ادمین {$id}\n━━━━━━━━━━━━━━\n"
+                ."روی هر پنل بزنید تا روشن یا خاموش شود.\n"
+                ."🟢 فروشش را می‌بیند · 🔴 نمی‌بیند\n\n"
+                ."این ادمین آمار فروش و نوتیف خرید و تمدید را فقط برای پنل‌های روشن می‌بیند. پنلی که بعداً اضافه کنید تا خودتان روشنش نکنید برایش خاموش است. فروشی که به هیچ پنلی وصل نیست (مثل مخزن آماده) را هم نمی‌بیند.\n\n"
+                ."📌 تا وقتی پنلی برای یک ادمین خاموش است، نوتیف فروش آن پنل و گزارش شبانهٔ کل فروشگاه به کانال نمی‌رود و فقط به ادمین‌های مجاز خصوصی فرستاده می‌شود. آمار کل فروشگاه در پنل وب هم برایش بسته است و مینی‌اپ فقط آمار پنل‌های روشن را نشانش می‌دهد.\n"
+                .'📌 اگر بخش «مالی» یا «کاربران» را به او داده‌اید، رسیدها، پروندهٔ مشتری و لیست سرویس‌ها را هنوز برای همهٔ پنل‌ها می‌بیند.'
+                .($panels->isEmpty() ? "\n\nهنوز پنلی ثبت نشده است." : ''),
+            reply_markup: $kb,
+        );
+        $context->bot->answerCallbackQuery();
+    }
+
+    /** Show or hide one panel for one admin. The first «off» turns «every panel» into a list. */
+    public function togglePanel(BotContext $context, string $rawId, string $rawPanel): void
+    {
+        if (! $this->requireFullAdmin($context)) {
+            return;
+        }
+        $id = (int) $rawId;
+        $panelId = (int) $rawPanel;
+        $shopPanels = AdminPanelScope::shopPanels($context->tenant)->pluck('id')->map(fn ($v) => (int) $v)->all();
+        // Replayable callback data: the admin may be gone, or promoted to full access, and the panel
+        // may be deleted or another shop's.
+        if (! $this->guards->isAdmin($context->tenant, $id) || $this->guards->isFullAdmin($context->tenant, $id)
+            || ! in_array($panelId, $shopPanels, true)) {
+            $context->bot->answerCallbackQuery(
+                text: 'این ادمین یا این پنل دیگر قابل تنظیم نیست. صفحهٔ دسترسی‌ها را دوباره باز کنید.',
+                show_alert: true,
+            );
+
+            return;
+        }
+
+        $allowed = AdminPanelScope::panelsFor($context->tenant, $id) ?? $shopPanels;
+        $on = ! in_array($panelId, $allowed, true);
+        $allowed = $on
+            ? array_values(array_unique([...$allowed, $panelId]))
+            : array_values(array_diff($allowed, [$panelId]));
+
+        AdminPanelScope::set($context->tenant, $id, $allowed);
+        AuditLog::record($context->tenant->id, 'admins.panels', (int) $context->bot->userId(), $context->tenant, ['admin' => $id, 'panels' => $allowed]);
+
+        $context->bot->answerCallbackQuery(text: $on ? 'پنل برای این ادمین روشن شد ✅' : 'پنل برای این ادمین خاموش شد 🔴');
+        $this->panels($context, $rawId);
+    }
+
+    /** Back to every panel, the panels added later included. */
+    public function allPanels(BotContext $context, string $rawId): void
+    {
+        if (! $this->requireFullAdmin($context)) {
+            return;
+        }
+        $id = (int) $rawId;
+        if (! $this->guards->isAdmin($context->tenant, $id)) {
+            $context->bot->answerCallbackQuery(text: 'این شخص دیگر ادمین نیست.', show_alert: true);
+
+            return;
+        }
+
+        AdminPanelScope::set($context->tenant, $id, null);
+        AuditLog::record($context->tenant->id, 'admins.panels', (int) $context->bot->userId(), $context->tenant, ['admin' => $id, 'panels' => 'all']);
+
+        $context->bot->answerCallbackQuery(text: 'همهٔ پنل‌ها برای این ادمین باز شد ✅');
+        $this->panels($context, $rawId);
     }
 
     /**
@@ -357,6 +479,8 @@ class AdminTeamScreen extends BotScreen
         unset($branding['admin_scopes'][(string) $id]);
         // …and their exemptions, for the same reason: someone re-added later is a new decision.
         unset($branding['admin_exemptions'][(string) $id]);
+        // …and the panels they were limited to (AdminPanelScope), likewise.
+        unset($branding[AdminPanelScope::KEY][(string) $id]);
         $context->tenant->update(['branding' => $branding]);
         $context->tenant->refresh();
         $context->bot->answerCallbackQuery(text: 'حذف شد 🗑');

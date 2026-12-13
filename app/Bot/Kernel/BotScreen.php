@@ -6,6 +6,7 @@ use App\Bot\Screens\ResellerMenuScreen;
 use App\Models\Account;
 use App\Models\BotUser;
 use App\Models\Tenant;
+use App\Support\AdminPanelScope;
 use App\Support\BuyGate;
 use App\Support\OfferCode;
 use App\Support\OnboardingGate;
@@ -80,6 +81,25 @@ abstract class BotScreen implements Screen
         if ($alert = $verdict->alert()) {
             $context->bot->answerCallbackQuery(text: $alert, show_alert: true);
         }
+
+        return false;
+    }
+
+    /**
+     * Stop when the owner limited this admin to some panels (AdminPanelScope) and the view shows the
+     * whole shop — a breakdown that cannot be narrowed to their servers would tell them exactly what
+     * the limit hides.
+     */
+    protected function requireWholeShopView(BotContext $context): bool
+    {
+        if (! AdminPanelScope::restricted($context->tenant, $context->telegramId())) {
+            return true;
+        }
+
+        $context->bot->answerCallbackQuery(
+            text: 'این گزارش کل فروشگاه را نشان می‌دهد. شما فقط آمار پنل‌هایی را می‌بینید که مدیر ربات برایتان باز کرده است.',
+            show_alert: true,
+        );
 
         return false;
     }

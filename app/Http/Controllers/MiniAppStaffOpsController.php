@@ -10,6 +10,7 @@ use App\Models\BotUser;
 use App\Models\Panel;
 use App\Models\Tenant;
 use App\Models\WalletTransaction;
+use App\Support\AdminPanelScope;
 use App\Support\CustomerSearch;
 use App\Support\Num;
 use App\Support\PremiumEmoji;
@@ -49,10 +50,15 @@ class MiniAppStaffOpsController extends MiniAppStaffController
         if ($auth instanceof JsonResponse) {
             return $auth;
         }
-        [$tenant] = $auth;
+        [$tenant, $user] = $auth;
 
         $days = (int) Num::normalize(self::text($request, 'days'));
         $days = in_array($days, [7, 30, 90], true) ? $days : 30;
+
+        $allowed = AdminPanelScope::panelsFor($tenant, (int) $user->telegram_id);
+        if ($allowed !== null) {
+            return response()->json(self::limitedStats($tenant, $allowed, $days));
+        }
 
         [$today, $w7, $w30, $all, $customers, $customersToday, $active, $expired, $pending, $blocked] = StatsScreen::headline($tenant);
         [$yesterday, $customersYesterday] = StatsScreen::yesterdayFigures($tenant->id);
@@ -81,6 +87,45 @@ class MiniAppStaffOpsController extends MiniAppStaffController
             'byPanel' => array_map(fn (array $r) => ['label' => $r['label'], 'active' => $r['active'], 'total' => $r['total']], $analytics->servicesByPanel()),
             'byRail' => array_map(fn (array $r) => ['label' => $r['label'], 'payments' => $r['payments'], 'amount' => $r['amount']], $analytics->paymentsByRail()),
         ]);
+    }
+
+    /**
+     * The stats of an admin the owner limited to some panels (AdminPanelScope): the same shape, with
+     * only those panels' sales and services, and nothing the shop cannot split by panel — new
+     * customers, pending orders, the day against the shop's average, and the plan, channel and
+     * payment-method breakdowns all stay empty. `limited` tells the app to leave those tiles out.
+     *
+     * @param  list<int>  $allowed
+     * @return array<string, mixed>
+     */
+    private static function limitedStats(Tenant $tenant, array $allowed, int $days): array
+    {
+        [$today, $w7, $w30, $all, $active, $expired] = StatsScreen::limitedHeadline($tenant, $allowed);
+        [$yesterday] = StatsScreen::limitedHeadline($tenant, $allowed, true);
+        $window = fn (array $w): array => ['count' => (int) $w['n'], 'revenue' => (int) $w['s'], 'free' => 0, 'freeExtensions' => 0, 'walletLoads' => 0];
+        $panels = array_values(array_filter(
+            ShopAnalytics::forTenant($tenant->id)->servicesByPanel(),
+            fn (array $r) => $r['panel_id'] !== null && in_array((int) $r['panel_id'], $allowed, true),
+        ));
+
+        return [
+            'ok' => true,
+            'limited' => true,
+            'today' => $window($today),
+            'yesterday' => $window($yesterday),
+            'last7' => $window($w7),
+            'last30' => $window($w30),
+            'all' => $window($all),
+            'vsAverage' => ['today' => null, 'yesterday' => null],
+            'customers' => ['total' => 0, 'today' => 0, 'yesterday' => 0, 'blockedBot' => 0],
+            'services' => ['active' => $active, 'expired' => $expired],
+            'pendingOrders' => 0,
+            'days' => $days,
+            'bySource' => [],
+            'byPlan' => [],
+            'byPanel' => array_map(fn (array $r) => ['label' => $r['label'], 'active' => $r['active'], 'total' => $r['total']], $panels),
+            'byRail' => [],
+        ];
     }
 
     /**

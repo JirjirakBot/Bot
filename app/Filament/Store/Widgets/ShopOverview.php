@@ -7,6 +7,7 @@ use App\Models\Account;
 use App\Models\BotUser;
 use App\Models\Order;
 use App\Models\TenantAdmin;
+use App\Support\AdminPanelScope;
 use App\Support\Jalali;
 use Filament\Facades\Filament;
 use Filament\Widgets\StatsOverviewWidget;
@@ -26,7 +27,8 @@ class ShopOverview extends StatsOverviewWidget
         $user = Filament::auth()->user();
 
         return $user instanceof TenantAdmin && $user->tenant !== null
-            && app(Guards::class)->hasAnyScope($user->tenant, (int) $user->telegram_id, ['stats', 'finance']);
+            && app(Guards::class)->hasAnyScope($user->tenant, (int) $user->telegram_id, ['stats', 'finance'])
+            && ! AdminPanelScope::restricted($user->tenant, (int) $user->telegram_id);
     }
 
     protected function getHeading(): ?string

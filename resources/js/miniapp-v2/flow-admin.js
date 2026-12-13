@@ -115,7 +115,8 @@
     let body = '';
     if (s) {
       body += C.ValueCard({ Label: 'فروش امروز', Value: fmt.n(s.today.revenue), _cls: '' });
-      body += '<div class="jk-split">' + stat(fmt.n(s.today.count), 'سفارش') + stat(fmt.n(s.customers.today), 'مشتری تازه') + stat(pct(s.vsAverage.today), 'از میانگین') + '</div>';
+      // A limited admin (only some panels) has no shop-wide figures: no new customers, no average.
+      body += '<div class="jk-split">' + stat(fmt.n(s.today.count), 'سفارش') + (s.limited ? '' : stat(fmt.n(s.customers.today), 'مشتری تازه') + stat(pct(s.vsAverage.today), 'از میانگین')) + '</div>';
     }
     const waiting = [];
     const line = (tone, icon, title, n, go) => waiting.push(C.ListItem({ Tone: tone, Trailing: 'Value', Value: fmt.n(n), Title: title, Subtitle: '', 'Show subtitle': false, Icon: icon, _attrs: JK.go_(go), _cls: '' }));
@@ -412,7 +413,7 @@
   const PERIODS = [['today', 'امروز', 'امروز', 'فروش امروز'], ['yesterday', 'دیروز', 'دیروز', 'فروش دیروز'], ['last7', '۷ روز', '۷ روز اخیر', 'فروش ۷ روز'], ['last30', '۳۰ روز', '۳۰ روز اخیر', 'فروش ۳۰ روز']];
   function statsView() {
     const s = ST.data, i = Math.max(0, PERIODS.findIndex(p => p[0] === ST.period)), w = s[PERIODS[i][0]];
-    const third = ST.period === 'today' || ST.period === 'yesterday' ? stat(pct(s.vsAverage[ST.period]), 'از میانگین') : stat(fmt.n(w.free), 'سفارش رایگان');
+    const third = s.limited ? '' : ST.period === 'today' || ST.period === 'yesterday' ? stat(pct(s.vsAverage[ST.period]), 'از میانگین') : stat(fmt.n(w.free), 'سفارش رایگان');
     const basket = w.count > 0 ? fmt.tile(Math.round(w.revenue / w.count)) : '—';
     const maxOrders = Math.max(1, ...s.byPlan.map(x => x.orders));
     const plans = s.byPlan.length ? '<div class="jk-card jk-g10">' + s.byPlan.map(x =>
@@ -421,7 +422,7 @@
     const rails = s.byRail.length ? '<div class="jk-card jk-g8">' + s.byRail.map(x => kv(fmt.text(x.label), fmt.toman(x.amount))).join('') + '</div>' : '';
     const sources = s.bySource.length ? '<div class="jk-card jk-g8">' + s.bySource.map(x => kv(fmt.text(x.label), fmt.n(x.orders) + ' سفارش' + fmt.sep + fmt.toman(x.revenue))).join('') + '</div>' : '';
     JK.after((app) => app.querySelectorAll('.c-ProgressBar[data-pct]').forEach(b => { const f = b.querySelector('[data-l="fill"]'); if (f) f.style.width = b.getAttribute('data-pct') + '%'; }));
-    return ui.page(ui.header('آمار فروش', ST.period === 'today' ? 'امروز در برابر میانگین ۳۰ روز' : PERIODS[i][2], 'Back'),
+    return ui.page(ui.header('آمار فروش', s.limited ? PERIODS[i][2] + fmt.sep + 'پنل‌های شما' : ST.period === 'today' ? 'امروز در برابر میانگین ۳۰ روز' : PERIODS[i][2], 'Back'),
       segmented(PERIODS.map(p => p[1]), i, 'adm-period') +
       C.ValueCard({ Label: PERIODS[i][3], Value: fmt.n(w.revenue), _cls: '' }) +
       '<div class="jk-split">' + stat(fmt.n(w.count), 'سفارش') + stat(basket, 'میانگین سبد') + third + '</div>' +

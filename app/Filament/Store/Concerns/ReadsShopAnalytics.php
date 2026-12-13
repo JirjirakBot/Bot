@@ -6,6 +6,7 @@ use App\Accounting\Period;
 use App\Bot\Kernel\Guards;
 use App\Filament\Store\Support\AnalyticsRange;
 use App\Models\TenantAdmin;
+use App\Support\AdminPanelScope;
 use App\Support\Jalali;
 use App\Support\ShopAnalytics;
 use Closure;
@@ -26,7 +27,9 @@ use Filament\Widgets\Concerns\InteractsWithPageFilters;
  * ── Who may look ────────────────────────────────────────────────────────────────────────────
  *
  * The `stats` scope, the one the bot's «📊 آمار و گزارش» asks for. A ticket-only admin who was given
- * web credentials sees the dashboard's ordinary summary and none of the shop's revenue.
+ * web credentials sees the dashboard's ordinary summary and none of the shop's revenue. An admin the
+ * owner limited to some panels (AdminPanelScope) sees none of it either: these figures are the
+ * whole shop's, and the limit is there so they do not see them.
  */
 trait ReadsShopAnalytics
 {
@@ -38,7 +41,8 @@ trait ReadsShopAnalytics
 
         return $admin !== null
             && $admin->tenant !== null
-            && app(Guards::class)->hasAnyScope($admin->tenant, (int) $admin->telegram_id, ['stats']);
+            && app(Guards::class)->hasAnyScope($admin->tenant, (int) $admin->telegram_id, ['stats'])
+            && ! AdminPanelScope::restricted($admin->tenant, (int) $admin->telegram_id);
     }
 
     /**

@@ -17,6 +17,7 @@ use App\Models\Tenant;
 use App\Models\WalletTransaction;
 use App\Services\ExchangeRate;
 use App\Support\AdminNav;
+use App\Support\AdminPanelScope;
 use App\Support\BroadcastReach;
 use App\Support\Jalali;
 use App\Support\Num;
@@ -59,6 +60,13 @@ class StatsScreen extends BotScreen
             return;
         }
         $yesterday = $day === 'yesterday';
+
+        // An admin the owner limited to some panels gets a dashboard of those panels only.
+        if (($allowed = AdminPanelScope::panelsFor($context->tenant, $context->telegramId())) !== null) {
+            $this->limitedIndex($context, $allowed, $yesterday);
+
+            return;
+        }
 
         $tid = $context->tenant->id;
         $f = fn ($n) => number_format((int) $n);
@@ -192,6 +200,113 @@ class StatsScreen extends BotScreen
     }
 
     /**
+     * The dashboard for an admin the owner limited to some panels (AdminPanelScope).
+     *
+     * Sales and services on those panels only, and none of the figures that cannot be split by panel —
+     * customers, pending orders, wallet loads, free deliveries, the day-against-average line. A
+     * shop-wide figure beside a filtered one would let the hidden panels be worked out by subtraction.
+     * The only breakdown offered is «🖥 به تفکیک پنل», filtered the same way; every other one refuses
+     * (requireWholeShopView), because they all read the whole shop.
+     *
+     * @param  list<int>  $allowed
+     */
+    private function limitedIndex(BotContext $context, array $allowed, bool $yesterday): void
+    {
+        [$day, $w7, $w30, $all, $activeSvc, $expiredSvc] = self::limitedHeadline($context->tenant, $allowed, $yesterday);
+        $f = fn ($n) => number_format((int) $n);
+        $dayName = $yesterday ? 'دیروز' : 'امروز';
+
+        $text = '📊 آمار و گزارش'.($yesterday ? ' — دیروز '.Jalali::date(now()->subDay()) : '')."\n━━━━━━━━━━━━━━\n"
+            ."🖥 فقط پنل‌هایی که مدیر ربات برای شما باز کرده است.\n\n"
+            ."💰 فروش (تعداد · درآمد):\n"
+            ."• {$dayName}: {$f($day['n'])} · {$f($day['s'])} ت\n"
+            ."• ۷ روز اخیر: {$f($w7['n'])} · {$f($w7['s'])} ت\n"
+            ."• ۳۰ روز اخیر: {$f($w30['n'])} · {$f($w30['s'])} ت\n"
+            ."• کل: {$f($all['n'])} · {$f($all['s'])} ت\n"
+            ."━━━━━━━━━━━━━━\n"
+            ."🟢 سرویس فعال: {$f($activeSvc)}  ·  ⛔️ منقضی: {$f($expiredSvc)}\n"
+            .self::servers($context->tenant, $allowed)
+            .($allowed === [] ? "\nهنوز هیچ پنلی برای شما باز نشده است.\n" : '');
+
+        $kb = InlineKeyboardMarkup::make()
+            ->addRow(
+                InlineKeyboardButton::make(($yesterday ? '' : '✅ ').'📅 امروز', callback_data: 'stats:day:today'),
+                InlineKeyboardButton::make(($yesterday ? '✅ ' : '').'📅 دیروز', callback_data: 'stats:day:yesterday'),
+            )
+            ->addRow(InlineKeyboardButton::make('🖥 به تفکیک پنل', callback_data: 'stats:panels'))
+            ->addRow(AdminNav::sectionBack($context->tenant, 'admin:money'));
+
+        $context->bot->editMessageText(text: $text, reply_markup: $kb);
+        $context->bot->answerCallbackQuery();
+    }
+
+    /**
+     * headline()'s sales windows and service counts, for the panels one limited admin may see.
+     *
+     * Read from panelSales(), so revenue is credited to a panel by the one rule the statement and the
+     * web dashboard use (Order::panelIds). A sale on no panel is in nobody's allowed list.
+     *
+     * Returns, in order: the day (today or yesterday), 7 days, 30 days, all time, active services,
+     * expired services.
+     *
+     * @param  list<int>  $allowed
+     * @return array{0: array{n:int,s:int}, 1: array{n:int,s:int}, 2: array{n:int,s:int}, 3: array{n:int,s:int}, 4: int, 5: int}
+     */
+    public static function limitedHeadline(Tenant $tenant, array $allowed, bool $yesterday = false): array
+    {
+        $sum = function (string $window) use ($tenant, $allowed): array {
+            $n = 0;
+            $s = 0;
+            foreach (self::panelSales($tenant, $window) as $row) {
+                if ($row['panel_id'] !== null && in_array((int) $row['panel_id'], $allowed, true)) {
+                    $n += (int) $row['orders'];
+                    $s += (int) $row['revenue'];
+                }
+            }
+
+            return ['n' => $n, 's' => $s];
+        };
+
+        $services = $allowed === []
+            ? collect()
+            : Account::where('tenant_id', $tenant->id)->whereIn('panel_id', $allowed)
+                ->whereIn('status', ['active', 'expired'])
+                ->selectRaw('status, count(*) as c')->groupBy('status')->pluck('c', 'status');
+
+        return [
+            $sum($yesterday ? 'yesterday' : 'today'),
+            $sum('7'),
+            $sum('30'),
+            $sum('all'),
+            (int) ($services['active'] ?? 0),
+            (int) ($services['expired'] ?? 0),
+        ];
+    }
+
+    /**
+     * Sales per panel for one of the dashboard's windows — `today`, `yesterday`, `7`, `30` or `all`.
+     *
+     * Cached for a minute per shop, like headline(): ShopAnalytics::salesByPanel() walks the window's
+     * orders in PHP, which is the price of its attribution rule, and every limited admin of the shop
+     * reads the same rows and filters them.
+     *
+     * @return list<array{key:string, panel_id:?int, label:string, orders:int, revenue:int}>
+     */
+    public static function panelSales(Tenant $tenant, string $window): array
+    {
+        $when = match ($window) {
+            'today' => now()->startOfDay(),
+            'yesterday' => Period::between(now()->subDay()->startOfDay(), now()->startOfDay()),
+            '7' => now()->subDays(7),
+            '30' => now()->subDays(30),
+            default => null,
+        };
+        $key = "stats:panelsales:{$tenant->id}:{$window}".($window === 'yesterday' ? ':'.now()->subDay()->toDateString() : '');
+
+        return Cache::remember($key, now()->addMinute(), fn (): array => ShopAnalytics::forTenant($tenant->id)->salesByPanel($when));
+    }
+
+    /**
      * Yesterday's sales window and new customers — a closed window (midnight to midnight), compared
      * as a whole day, not «تا این لحظه».
      *
@@ -285,9 +400,13 @@ class StatsScreen extends BotScreen
      * «🖥 سرورها»: each panel's state, how fast it last answered and how many services it carries —
      * the «System Status» an owner opens the dashboard to check, from what the health check stored.
      */
-    private static function servers(Tenant $tenant): string
+    /** @param  list<int>|null  $only  the panels a limited admin may see (AdminPanelScope) */
+    private static function servers(Tenant $tenant, ?array $only = null): string
     {
         $all = $tenant->panels()->get();
+        if ($only !== null) {
+            $all = $all->filter(fn (Panel $p): bool => in_array((int) $p->id, $only, true))->values();
+        }
         if ($all->isEmpty()) {
             return '';
         }
@@ -353,7 +472,7 @@ class StatsScreen extends BotScreen
      */
     public function bySource(BotContext $context, int $days = 30): void
     {
-        if (! $this->requireAdmin($context, 'stats')) {
+        if (! $this->requireAdmin($context, 'stats') || ! $this->requireWholeShopView($context)) {
             return;
         }
 
@@ -402,7 +521,7 @@ class StatsScreen extends BotScreen
     /** Sales grouped by plan (top 12 by revenue). */
     public function byPlan(BotContext $context): void
     {
-        if (! $this->requireAdmin($context, 'stats')) {
+        if (! $this->requireAdmin($context, 'stats') || ! $this->requireWholeShopView($context)) {
             return;
         }
         $rows = ShopAnalytics::forTenant($context->tenant)->salesByPlan(limit: 12);
@@ -424,9 +543,36 @@ class StatsScreen extends BotScreen
         if (! $this->requireAdmin($context, 'stats')) {
             return;
         }
-        $rows = ShopAnalytics::forTenant($context->tenant)->servicesByPanel();
+        // A limited admin sees their own panels' rows and nothing else — not even «بدون سرور».
+        $allowed = AdminPanelScope::panelsFor($context->tenant, $context->telegramId());
+        $mine = fn (array $r): bool => $allowed === null
+            || ($r['panel_id'] !== null && in_array((int) $r['panel_id'], $allowed, true));
 
-        $lines = ['🖥 سرویس‌ها به تفکیک پنل', '━━━━━━━━━━━━━━'];
+        $rows = array_values(array_filter(ShopAnalytics::forTenant($context->tenant)->servicesByPanel(), $mine));
+        $sales30 = array_values(array_filter(self::panelSales($context->tenant, '30'), $mine));
+        $today = [];
+        foreach (self::panelSales($context->tenant, 'today') as $r) {
+            $today[$r['key']] = $r;
+        }
+
+        $f = fn ($n) => number_format((int) $n);
+        $lines = ['🖥 به تفکیک پنل', '━━━━━━━━━━━━━━'];
+        if ($allowed !== null) {
+            $lines[] = 'فقط پنل‌هایی که مدیر ربات برای شما باز کرده است.';
+            $lines[] = '';
+        }
+        // Sales per panel — what the owner asked to see split — then the services each one carries.
+        $lines[] = '💰 فروش ۳۰ روز اخیر (تعداد · درآمد):';
+        foreach ($sales30 as $r) {
+            $t = $today[$r['key']] ?? null;
+            $lines[] = "• {$r['label']}: {$f($r['orders'])} · {$f($r['revenue'])} ت"
+                .($t ? " (امروز {$f($t['orders'])} · {$f($t['revenue'])} ت)" : '');
+        }
+        if ($sales30 === []) {
+            $lines[] = 'فروشی در این ۳۰ روز ثبت نشده.';
+        }
+        $lines[] = '━━━━━━━━━━━━━━';
+        $lines[] = '🟢 سرویس‌ها (فعال / کل):';
         foreach ($rows as $r) {
             $lines[] = "• {$r['label']}: {$r['active']} فعال / {$r['total']} کل";
         }
@@ -440,7 +586,7 @@ class StatsScreen extends BotScreen
     /** Confirmed payments grouped by rail (method). */
     public function byRail(BotContext $context): void
     {
-        if (! $this->requireAdmin($context, 'stats')) {
+        if (! $this->requireAdmin($context, 'stats') || ! $this->requireWholeShopView($context)) {
             return;
         }
         $rows = ShopAnalytics::forTenant($context->tenant)->paymentsByRail();
@@ -458,7 +604,7 @@ class StatsScreen extends BotScreen
     /** Menu of top-user leaderboards (برترین کاربران). */
     public function leaderboards(BotContext $context): void
     {
-        if (! $this->requireAdmin($context, 'stats')) {
+        if (! $this->requireAdmin($context, 'stats') || ! $this->requireWholeShopView($context)) {
             return;
         }
         $kb = InlineKeyboardMarkup::make()
@@ -481,7 +627,7 @@ class StatsScreen extends BotScreen
     /** Top-10 users for one metric: spend / active-services / wallet-charge / balance. */
     public function topUsers(BotContext $context, string $kind): void
     {
-        if (! $this->requireAdmin($context, 'stats')) {
+        if (! $this->requireAdmin($context, 'stats') || ! $this->requireWholeShopView($context)) {
             return;
         }
         $tid = $context->tenant->id;
@@ -546,7 +692,7 @@ class StatsScreen extends BotScreen
     /** Sales / members / active services grouped by customer user-group (آمار به تفکیک گروه‌ها). */
     public function byGroup(BotContext $context): void
     {
-        if (! $this->requireOwner($context, 'stats')) {
+        if (! $this->requireOwner($context, 'stats') || ! $this->requireWholeShopView($context)) {
             return;
         }
         // Each group, plus a synthetic «بدون گروه» bucket; groups with no members are left out.
@@ -566,7 +712,7 @@ class StatsScreen extends BotScreen
     /** Reseller statistics section (آمار نمایندگان) — list by credit, owner only. */
     public function resellers(BotContext $context): void
     {
-        if (! $this->requireOwner($context, 'stats')) {
+        if (! $this->requireOwner($context, 'stats') || ! $this->requireWholeShopView($context)) {
             return;
         }
         $resellers = Reseller::where('parent_tenant_id', $context->tenant->id)->with('botUser')
@@ -689,7 +835,7 @@ class StatsScreen extends BotScreen
     /** Trial → paid conversion. */
     public function trials(BotContext $context): void
     {
-        if (! $this->requireAdmin($context, 'stats')) {
+        if (! $this->requireAdmin($context, 'stats') || ! $this->requireWholeShopView($context)) {
             return;
         }
         ['trials' => $trials, 'converted' => $converted, 'rate' => $rate] = ShopAnalytics::forTenant($context->tenant)->trialConversion();
@@ -720,7 +866,7 @@ class StatsScreen extends BotScreen
 
     public function expiring(BotContext $context): void
     {
-        if (! $this->requireAdmin($context, 'stats')) {
+        if (! $this->requireAdmin($context, 'stats') || ! $this->requireWholeShopView($context)) {
             return;
         }
         $base = ShopAnalytics::forTenant($context->tenant)->expiringServices();
@@ -756,7 +902,7 @@ class StatsScreen extends BotScreen
      */
     public function feedback(BotContext $context): void
     {
-        if (! $this->requireAdmin($context, 'stats')) {
+        if (! $this->requireAdmin($context, 'stats') || ! $this->requireWholeShopView($context)) {
             return;
         }
 

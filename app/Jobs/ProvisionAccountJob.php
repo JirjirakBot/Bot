@@ -1114,10 +1114,13 @@ class ProvisionAccountJob implements ShouldBeUnique, ShouldQueue
         // code, which would arrive as literal tag text without the HTML parse mode.
         // A free grant (test, gift) is an abuse watch, and the people who act on it
         // manage customers («users»); a paid one is a sale, the stream's own finance/stats.
+        // `panels:` the server the stats credit this sale to (Order::panelIds), else where it landed —
+        // an admin the owner limited to other panels does not hear of it (AdminPanelScope).
+        $panelId = Order::panelIds([$order])[$order->id] ?? ((int) $account->panel_id ?: null);
         AdminNotifier::sendHtml($tenant, self::adminSaleMessage($order, $account), InlineKeyboardMarkup::make()->addRow(
             NoticeAction::button('📦 سرویس', "asvc:{$account->id}"),
             NoticeAction::button('👤 مشتری', 'auser:'.(int) $order->bot_user_id),
-        ), 'sales', scope: self::isFreeGrant($order) ? ['users', 'finance', 'stats'] : null);
+        ), 'sales', scope: self::isFreeGrant($order) ? ['users', 'finance', 'stats'] : null, panels: [$panelId]);
     }
 
     /** A service the shop GAVE — a free test, an emergency config, a gift — rather than sold. */

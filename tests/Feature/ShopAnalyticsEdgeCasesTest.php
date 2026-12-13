@@ -813,6 +813,10 @@ class ShopAnalyticsEdgeCasesTest extends TestCase
      * StatsScreen's breakdowns moved onto ShopAnalytics. The expected text below was produced by the
      * screen as it stood BEFORE that refactor (53d3ca2) on exactly this data, so any difference is a
      * change in what a seller reads in the bot, not a matter of taste.
+     *
+     * One deliberate change since: «🖥 به تفکیک پنل» now leads with each panel's 30-day sales (the
+     * per-panel breakdown the owner asked for with per-admin panel limits). The 80,000 renewal has
+     * no panel and is 60 days old, so neither line counts it.
      */
     public function test_the_bot_screens_print_exactly_what_they_printed_before_the_refactor(): void
     {
@@ -882,8 +886,13 @@ class ShopAnalyticsEdgeCasesTest extends TestCase
 ━━━━━━━━━━━━━━
 • Pro: 1 فروش · 300,000 ت
 • Basic: 2 فروش · 200,000 ت',
-        'stats:panels' => '🖥 سرویس‌ها به تفکیک پنل
+        'stats:panels' => '🖥 به تفکیک پنل
 ━━━━━━━━━━━━━━
+💰 فروش ۳۰ روز اخیر (تعداد · درآمد):
+• DE: 1 · 300,000 ت (امروز 1 · 300,000 ت)
+• NL: 1 · 120,000 ت
+━━━━━━━━━━━━━━
+🟢 سرویس‌ها (فعال / کل):
 • بدون پنل (دستی): 0 فعال / 1 کل
 • DE: 1 فعال / 1 کل
 • NL: 1 فعال / 1 کل',

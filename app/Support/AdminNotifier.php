@@ -63,13 +63,22 @@ final class AdminNotifier
      * `backups` is narrower than any scope: a file with every customer in it reaches only full admins,
      * the rule ExportSchedule::fullAdminChats() keeps for the same file.
      *
+     * `$panels` narrows it further, for a message about a sale on particular servers: an admin the
+     * owner limited to other panels is left out (AdminPanelScope). Every fallback below keeps that
+     * filter — «nobody in the section» widens to the other admins who may SEE it, never to all.
+     *
      * @param  string|list<string>|null  $scope  overrides the stream's own scope
+     * @param  list<int|null>|null  $panels  null = not about any panel; [] = about a sale on no panel
      * @return list<int>
      */
-    public static function recipients(Tenant $tenant, ?string $stream, string|array|null $scope = null): array
+    public static function recipients(Tenant $tenant, ?string $stream, string|array|null $scope = null, ?array $panels = null): array
     {
         $admins = array_values(array_unique(array_filter(array_map('intval', (array) ($tenant->branding['admin_ids'] ?? [])))));
         $guards = app(Guards::class);
+
+        if ($panels !== null) {
+            $admins = array_values(array_filter($admins, fn (int $id): bool => AdminPanelScope::seesAny($tenant, $id, $panels)));
+        }
 
         if ($stream === 'backups' && $scope === null) {
             $full = array_values(array_filter($admins, fn (int $id): bool => $guards->isFullAdmin($tenant, $id)));
@@ -93,8 +102,11 @@ final class AdminNotifier
      *
      * @param  string|null  $stream  a NotificationChannels stream, or null to always DM
      * @param  string|list<string>|null  $scope  who among the admins it is for, when not the stream's own
+     * @param  list<int|null>|null  $panels  the servers the message is about, for AdminPanelScope;
+     *                                       while any admin may not see them, the stream's channel is
+     *                                       skipped and only the admins who may see it get a DM
      */
-    public static function send(Tenant $tenant, string $text, ?InlineKeyboardMarkup $keyboard = null, ?string $stream = null, ?string $parseMode = null, string|array|null $scope = null): int
+    public static function send(Tenant $tenant, string $text, ?InlineKeyboardMarkup $keyboard = null, ?string $stream = null, ?string $parseMode = null, string|array|null $scope = null, ?array $panels = null): int
     {
         // Held rather than queued — the backlog is on the admin root either way, and a summary line
         // cannot carry the button that makes an alert worth sending. See StaffQuietHours.
@@ -109,30 +121,35 @@ final class AdminNotifier
 
         // A stream may borrow another's channel when it has none of its own — see
         // NotificationChannels::BORROWS. DMs stay the last resort, as they always were.
-        foreach (NotificationChannels::route($stream) as $candidate) {
+        // A channel shows a message to all its members alike, so a sale some admin may not see does
+        // not go there: the owner who hid a panel from an admin in the sales channel meant it.
+        $private = $panels !== null && AdminPanelScope::hiddenFromSomeone($tenant, $panels);
+        foreach ($private ? [] : NotificationChannels::route($stream) as $candidate) {
             if (self::toChannel($bot, $tenant, $candidate, $text, $keyboard, $parseMode)) {
                 return 1;
             }
         }
 
-        $targets = self::recipients($tenant, $stream, $scope);
+        $targets = self::recipients($tenant, $stream, $scope, $panels);
         $sent = self::toAdmins($bot, $tenant, $targets, $text, $keyboard, $parseMode);
 
         // Narrowed to a section and reached NOBODY in it — blocked the bot, never started it, an old
         // id: the other admins are told, as all of them were before the section rule. A deposit the
         // section never hears of is the worse fault, by the same rule as «nobody holds the scope».
-        return $sent > 0 ? $sent : self::toAdmins($bot, $tenant, self::others($tenant, $targets), $text, $keyboard, $parseMode);
+        return $sent > 0 ? $sent : self::toAdmins($bot, $tenant, self::others($tenant, $targets, $panels), $text, $keyboard, $parseMode);
     }
 
     /**
      * The admins recipients() left out — the fallback when none of those it chose could be reached.
      *
      * @param  list<int>  $targets
+     * @param  list<int|null>|null  $panels  as for recipients(): the fallback never reaches an admin
+     *                                       the message's panels are hidden from
      * @return list<int>
      */
-    private static function others(Tenant $tenant, array $targets): array
+    private static function others(Tenant $tenant, array $targets, ?array $panels = null): array
     {
-        return array_values(array_diff(self::recipients($tenant, null), $targets));
+        return array_values(array_diff(self::recipients($tenant, null, null, $panels), $targets));
     }
 
     /**
@@ -189,9 +206,9 @@ final class AdminNotifier
     }
 
     /** Same as send(), for messages that carry HTML (copyable codes, bold headers). */
-    public static function sendHtml(Tenant $tenant, string $text, ?InlineKeyboardMarkup $keyboard = null, ?string $stream = null, string|array|null $scope = null): int
+    public static function sendHtml(Tenant $tenant, string $text, ?InlineKeyboardMarkup $keyboard = null, ?string $stream = null, string|array|null $scope = null, ?array $panels = null): int
     {
-        return self::send($tenant, $text, $keyboard, $stream, 'HTML', $scope);
+        return self::send($tenant, $text, $keyboard, $stream, 'HTML', $scope, $panels);
     }
 
     /** DM one specific chat from the tenant's bot (e.g. only the admin who started a job). */
