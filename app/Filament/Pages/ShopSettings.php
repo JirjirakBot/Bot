@@ -8,6 +8,7 @@ use App\Filament\Concerns\HasJirjirakHeader;
 use App\Filament\Schemas\ShopSettingsForm;
 use App\Models\Tenant;
 use App\Services\Provisioning\TenantProvisioner;
+use App\Support\AdminPanelScope;
 use App\Support\Switches;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -401,6 +402,21 @@ class ShopSettings extends Page
         foreach (['branding', 'switches'] as $column) {
             if (is_array($data[$column] ?? null)) {
                 $data[$column] = array_replace($this->getRecord()->{$column} ?? [], $data[$column]);
+            }
+        }
+
+        // An admin taken off the list here loses the panels they were limited to (AdminPanelScope), as
+        // they do in the bot's «ادمین‌ها» screen and the console command: re-added later, they would
+        // otherwise come back under a limit nobody set for them this time.
+        if (is_array($data['branding']['admin_ids'] ?? null) && is_array($data['branding'][AdminPanelScope::KEY] ?? null)) {
+            $kept = array_map('strval', $data['branding']['admin_ids']);
+            $data['branding'][AdminPanelScope::KEY] = array_filter(
+                $data['branding'][AdminPanelScope::KEY],
+                fn ($panels, $id): bool => in_array((string) $id, $kept, true),
+                ARRAY_FILTER_USE_BOTH,
+            );
+            if ($data['branding'][AdminPanelScope::KEY] === []) {
+                unset($data['branding'][AdminPanelScope::KEY]);
             }
         }
 

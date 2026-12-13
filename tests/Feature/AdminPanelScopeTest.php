@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Bot\BotFactory;
 use App\Bot\BotHandlers;
 use App\Bot\Screens\StatsScreen;
+use App\Filament\Pages\ShopSettings;
 use App\Filament\Store\Resources\Orders\OrderResource;
 use App\Filament\Store\Widgets\AnalyticsKpis;
 use App\Filament\Store\Widgets\SalesByPanelTable;
@@ -17,12 +18,14 @@ use App\Models\Order;
 use App\Models\Panel;
 use App\Models\Tenant;
 use App\Models\TenantAdmin;
+use App\Models\User;
 use App\Support\AdminNotifier;
 use App\Support\AdminPanelScope;
 use App\Support\TelegramSender;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Livewire\Livewire;
 use ReflectionMethod;
 use ReflectionProperty;
 use SergiX44\Nutgram\Nutgram;
@@ -435,6 +438,24 @@ class AdminPanelScopeTest extends TestCase
     }
 
     /** Removing an admin outside the bot drops their panel limit too, so re-adding them starts from every panel. */
+    public function test_removing_an_admin_in_the_shop_settings_drops_their_panel_limit(): void
+    {
+        $this->limitAgentTo($this->germany);
+        $this->actingAs(User::create(['name' => 'Admin', 'email' => 'root@b.com', 'password' => 'password']));
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->assertSame($this->tenant->id, Tenant::root()?->id, 'the settings page edits this shop');
+        $edit = fn () => Livewire::test(ShopSettings::class);
+
+        $edit()->call('save')->assertHasNoFormErrors();
+        $this->assertSame([$this->germany->id], AdminPanelScope::panelsFor($this->tenant->fresh(), self::AGENT), 'a save that keeps the admin keeps their limit');
+
+        $edit()->set('data.branding.admin_ids', [(string) self::OWNER])->call('save')->assertHasNoFormErrors();
+        $this->assertArrayNotHasKey((string) self::AGENT, $this->tenant->fresh()->branding[AdminPanelScope::KEY] ?? [], 'the removed admin\'s limit stayed behind');
+
+        $edit()->set('data.branding.admin_ids', [(string) self::OWNER, (string) self::AGENT])->call('save')->assertHasNoFormErrors();
+        $this->assertNull(AdminPanelScope::panelsFor($this->tenant->fresh(), self::AGENT), 're-added, the old limit came back');
+    }
+
     public function test_removing_an_admin_from_the_console_drops_their_panel_limit(): void
     {
         $this->limitAgentTo($this->germany);
