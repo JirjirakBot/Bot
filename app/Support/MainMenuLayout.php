@@ -295,10 +295,38 @@ final class MainMenuLayout
         return $rows;
     }
 
+    /**
+     * The custom ids an editor action must keep allowed: the button it acts on, plus every `c_*` the
+     * layout already holds.
+     *
+     * Each action used to normalize with `[$id]` alone. For a built-in button that allowed no custom id
+     * at all, and for a custom one it allowed only itself — so every OTHER custom button dropped out of
+     * the rows, the styles and the hidden list, and save() appended it back at the bottom, plain and
+     * switched on. A seller painted «📣 کانال ما» green, hid another button, and the green was gone:
+     * «دکمه‌ی دلخواه … قابلیت تغییر رنگ رو نداره». The layout these actions receive comes from
+     * forTenant(), which already admitted exactly this shop's ids, so the ids in its rows are the ones
+     * to keep; save() still re-checks them against CustomMenuButtons::ids().
+     *
+     * @return list<string>
+     */
+    private static function customIdsKept(array $layout, string $id): array
+    {
+        $ids = [$id];
+        foreach (($layout['rows'] ?? []) as $row) {
+            foreach (is_array($row) ? $row : [] as $rowId) {
+                if (is_string($rowId) && str_starts_with($rowId, CustomMenuButtons::PREFIX)) {
+                    $ids[] = $rowId;
+                }
+            }
+        }
+
+        return array_values(array_unique($ids));
+    }
+
     /** @return array{rows: list<list<string>>, styles: array<string, string>, hidden: list<string>} */
     public static function move(array $layout, string $id, string $direction): array
     {
-        $layout = self::normalize($layout, [$id]);
+        $layout = self::normalize($layout, self::customIdsKept($layout, $id));
         $positions = [];
 
         foreach ($layout['rows'] as $rowIndex => $row) {
@@ -335,7 +363,7 @@ final class MainMenuLayout
      */
     public static function toggleOwnRow(array $layout, string $id): array
     {
-        $layout = self::normalize($layout, [$id]);
+        $layout = self::normalize($layout, self::customIdsKept($layout, $id));
         [$rowIndex, $columnIndex] = self::position($layout, $id);
         if ($rowIndex === null || $columnIndex === null) {
             return $layout;
@@ -373,7 +401,7 @@ final class MainMenuLayout
     /** @return array{rows: list<list<string>>, styles: array<string, string>, hidden: list<string>} */
     public static function withStyle(array $layout, string $id, string $style): array
     {
-        $layout = self::normalize($layout, [$id]);
+        $layout = self::normalize($layout, self::customIdsKept($layout, $id));
         $known = isset(self::BUTTONS[$id]) || str_starts_with($id, CustomMenuButtons::PREFIX);
         if (! $known || ! isset(self::STYLE_LABELS[$style])) {
             return $layout;
@@ -390,7 +418,7 @@ final class MainMenuLayout
 
     public static function style(array $layout, string $id): ?string
     {
-        return self::normalize($layout, [$id])['styles'][$id] ?? null;
+        return self::normalize($layout, self::customIdsKept($layout, $id))['styles'][$id] ?? null;
     }
 
     public static function styleKey(array $layout, string $id): string
@@ -402,13 +430,13 @@ final class MainMenuLayout
     {
         $known = isset(self::BUTTONS[$id]) || str_starts_with($id, CustomMenuButtons::PREFIX);
 
-        return $known && ! in_array($id, self::normalize($layout, [$id])['hidden'], true);
+        return $known && ! in_array($id, self::normalize($layout, self::customIdsKept($layout, $id))['hidden'], true);
     }
 
     /** @return array{rows: list<list<string>>, styles: array<string, string>, hidden: list<string>} */
     public static function toggleVisible(array $layout, string $id): array
     {
-        $layout = self::normalize($layout, [$id]);
+        $layout = self::normalize($layout, self::customIdsKept($layout, $id));
         if (! isset(self::BUTTONS[$id]) && ! str_starts_with($id, CustomMenuButtons::PREFIX)) {
             return $layout;
         }

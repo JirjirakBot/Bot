@@ -197,6 +197,71 @@ class CustomMenuButtonTest extends TestCase
         $this->assertFalse(MainMenuLayout::isVisible($hidden, $id));
     }
 
+    /**
+     * «دکمه‌ی دلخواه … قابلیت تغییر رنگ رو نداره» — the colour WAS saved, and then lost on the next edit
+     * of any other button: each editor action normalized the layout with only the button it acted on
+     * allowed as a custom id, so every OTHER custom button dropped out of the rows, styles and hidden
+     * list, and save() appended it back at the bottom, plain and switched on.
+     */
+    public function test_editing_another_button_keeps_a_custom_buttons_colour_place_and_switch(): void
+    {
+        $tenant = $this->tenant();
+        $channel = CustomMenuButtons::add($tenant, '📣 کانال', 'url', 'https://t.me/c');
+        $rules = CustomMenuButtons::add($tenant->fresh(), '📜 قوانین', 'text', 'قوانین ما');
+
+        $this->tap($tenant->fresh(), "mlstyle:{$channel}:success");
+        $this->tap($tenant->fresh(), "mltoggle:{$rules}");
+        $before = MainMenuLayout::forTenant($tenant->fresh());
+        $this->assertSame('success', $before['styles'][$channel] ?? null);
+        $this->assertFalse(MainMenuLayout::isVisible($before, $rules));
+
+        // Every editor action, on a built-in button and on the other custom one.
+        $this->tap($tenant->fresh(), 'mlstyle:buy:primary');
+        $this->tap($tenant->fresh(), 'mltoggle:wallet');
+        $this->tap($tenant->fresh(), 'mlmove:buy:next');
+        $this->tap($tenant->fresh(), 'mlrow:services');
+        $this->tap($tenant->fresh(), "mlstyle:{$rules}:danger");
+
+        $after = MainMenuLayout::forTenant($tenant->fresh());
+        $this->assertSame('success', $after['styles'][$channel] ?? null, 'the custom colour survives other edits');
+        $this->assertSame('danger', $after['styles'][$rules] ?? null);
+        $this->assertSame('primary', $after['styles']['buy'] ?? null);
+        $this->assertFalse(MainMenuLayout::isVisible($after, $rules), 'a hidden custom button stays hidden');
+        // Its place in the reading order, not its row number: «mlrow:services» splitting a row above it
+        // is meant to push every later row down by one.
+        $this->assertSame(
+            array_search($channel, array_merge(...$before['rows']), true),
+            array_search($channel, array_merge(...$after['rows']), true),
+            'it stays where the seller put it',
+        );
+
+        // And the customer's menu draws it in that colour.
+        $styleOfLink = null;
+        foreach (explode("\n", trim($this->send($tenant->fresh(), '/start', self::CUSTOMER))) as $line) {
+            $markup = json_decode($line, true)['reply_markup'] ?? [];
+            $markup = is_string($markup) ? json_decode($markup, true) : $markup;
+            foreach (array_merge(...($markup['inline_keyboard'] ?? [[]])) as $button) {
+                if (($button['url'] ?? null) === 'https://t.me/c') {
+                    $styleOfLink = $button['style'] ?? null;
+                }
+            }
+        }
+        $this->assertSame('success', $styleOfLink);
+    }
+
+    /** A scheduled switch flips one button through the same mutator, so it had the same leak. */
+    public function test_a_scheduled_toggle_of_a_built_in_button_keeps_custom_buttons_intact(): void
+    {
+        $tenant = $this->tenant();
+        $channel = CustomMenuButtons::add($tenant, '📣 کانال', 'url', 'https://t.me/c');
+        MainMenuLayout::save($tenant->fresh(), ['rows' => [[$channel], ['buy']], 'styles' => [$channel => 'primary'], 'hidden' => []]);
+
+        $layout = MainMenuLayout::toggleVisible(MainMenuLayout::forTenant($tenant->fresh()), 'trial');
+
+        $this->assertSame([$channel], $layout['rows'][0]);
+        $this->assertSame('primary', $layout['styles'][$channel] ?? null);
+    }
+
     public function test_an_id_the_shop_does_not_own_is_dropped_from_the_layout(): void
     {
         // The reason custom ids are passed IN rather than added to BUTTONS: the allow-list is still
