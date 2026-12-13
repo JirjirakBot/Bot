@@ -21,6 +21,7 @@ use App\Support\PanelBacked;
 use App\Support\PaymentKeyboard;
 use App\Support\PlanLabel;
 use App\Support\ServiceView;
+use App\Support\Switches;
 use App\Support\Ui;
 use Illuminate\Support\Collection;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
@@ -43,6 +44,13 @@ use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
  */
 class InvoiceScreen extends BotScreen
 {
+    /**
+     * «🔁 تمدید با پلن دیگر» — a customer renews on another plan of the SAME category (bought 10 GB,
+     * renews with 20 GB). Off unless the seller turns it on: a renewal that changes the product is a
+     * pricing decision, and a shop that has always sold «renew = the same plan again» keeps it.
+     */
+    public const OTHER_PLAN_SWITCH = 'renew_other_plan';
+
     /**
      * The renewal a customer taps on their own service.
      *
@@ -92,14 +100,106 @@ class InvoiceScreen extends BotScreen
         // callback data lives in a message on the customer's phone for as long as the chat does, so
         // a plan since switched off, hidden, or unhooked from this server must not still be sellable
         // through the button that is sitting there.
-        $plan = $this->renewPlans($context, $account)->firstWhere('id', $planId);
+        // A service that has a plan renews on it — or, with «🔁 تمدید با پلن دیگر» on, on one of the
+        // same-category plans offered beside it. Before this a crafted `svcrenewp` could renew any
+        // service on any plan of its server: that list was built for plan-LESS services only.
+        $current = $account->currentPlan();
+        $plan = $current
+            ? $this->renewChoicesFor($context->tenant, $context->user(), $account, $current)->firstWhere('id', $planId)
+            : $this->renewPlans($context, $account)->firstWhere('id', $planId);
+        // A seller's MikroTik profile renews as one whole profile — asked of the plan actually picked.
+        if ($plan && FixedTerms::renewalRefusal($account, $plan) !== null) {
+            $plan = null;
+        }
         if (! $plan) {
             $context->bot->answerCallbackQuery(text: 'این پلن برای این سرویس در دسترس نیست.', show_alert: true);
 
             return;
         }
 
-        $this->renewInvoice($context, $account, $plan, $this->renewLocation($account, $plan));
+        $this->renewInvoice($context, $account, $plan, $this->renewQuoteLocation($account, $plan, $current));
+    }
+
+    /**
+     * Which location quotes a renewal: the service's own plan keeps the location its price was built
+     * from, exactly as «تمدید» quotes it; any other plan is priced off its location on this server.
+     */
+    private function renewQuoteLocation(Account $account, Plan $plan, ?Plan $current): ?Location
+    {
+        return $current && $plan->id === $current->id
+            ? Location::find($account->order?->meta['location_id'] ?? 0)
+            : $this->renewLocation($account, $plan);
+    }
+
+    /** «🔁 تمدید با پلن دیگر»: the same-category plans this service may be renewed on, each priced. */
+    public function renewOther(BotContext $context, int $accountId): void
+    {
+        $account = $this->renewable($context, $accountId);
+        if (! $account) {
+            return;
+        }
+        $current = $account->currentPlan();
+        $choices = $current ? $this->renewChoicesFor($context->tenant, $context->user(), $account, $current) : collect();
+        if ($choices->count() < 2) {
+            $context->bot->answerCallbackQuery(text: 'پلن دیگری برای تمدید این سرویس در دسترس نیست.', show_alert: true);
+
+            return;
+        }
+
+        $user = $context->user();
+        $reseller = $user->activeReseller();
+        $pricing = app(PricingService::class);
+        $kb = InlineKeyboardMarkup::make();
+        foreach ($choices as $plan) {
+            $amount = (int) $pricing->quote($plan, $this->renewQuoteLocation($account, $plan, $current), $reseller, $user)['amount'];
+            $kb->addRow(InlineKeyboardButton::make(
+                ($plan->id === $current->id ? '✅ ' : '').PlanLabel::button($plan, $amount),
+                callback_data: "svcrenewp:{$account->id}:{$plan->id}",
+            ));
+        }
+        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "svcrenew:{$account->id}"));
+
+        $context->bot->editMessageText(
+            text: '🔁 تمدید سرویس '.Ui::accountName($account).' با پلن دیگر'."\n"
+                .Ui::RULE."\n"
+                ."پلن فعلی: {$current->name} ✅\n"
+                .'با هر پلنی تمدید کنید، از این به بعد همان پلن سرویس شما می‌شود:',
+            reply_markup: $kb,
+        );
+        $context->bot->answerCallbackQuery();
+    }
+
+    /**
+     * The plans a service that HAS a plan may be renewed on: its own, plus — with «🔁 تمدید با پلن
+     * دیگر» on — the other plans of the same category that can become this very service.
+     *
+     * «Can become» is the whole filter. A renewal extends the account that is already there, so an
+     * alternative must be sold on the same server (renewPlansFor), must be the same kind of product,
+     * and must renew the same way: a capped plan's renewal writes the new cap, but an unlimited plan
+     * writes none — so 10 GB → «نامحدود» would take the money and leave the 10 GB cap, and the other
+     * way round would sell 20 GB and leave the service unlimited. The same holds for «بدون انقضا»
+     * against a dated plan, and for a hand-delivered (manual) plan against a panel-built one.
+     *
+     * @return Collection<int, Plan> the current plan first, then the alternatives in catalogue order
+     */
+    public function renewChoicesFor(Tenant $tenant, BotUser $user, Account $account, Plan $current): Collection
+    {
+        $own = collect([$current]);
+        if (! Switches::enabled($tenant, self::OTHER_PLAN_SWITCH)
+            || $current->category_id === null) {
+            return $own;
+        }
+
+        $alternatives = $this->renewPlansFor($tenant, $user, $account)
+            ->filter(fn (Plan $plan): bool => $plan->id !== $current->id
+                && (int) $plan->category_id === (int) $current->category_id
+                && (string) $plan->kind === (string) $current->kind
+                && (bool) $plan->is_manual === (bool) $current->is_manual
+                && $plan->hasExpiry() === $current->hasExpiry()
+                && ((float) $plan->data_limit_gb > 0) === ((float) $current->data_limit_gb > 0)
+                && FixedTerms::renewalRefusal($account, $plan) === null);
+
+        return $own->concat($alternatives)->values();
     }
 
     /**
@@ -306,7 +406,13 @@ class InvoiceScreen extends BotScreen
 
         // What is left before renewing, so the customer sees what they keep and what they pay for.
         $text = '🔄 تمدید سرویس '.Ui::accountName($account)."\n".ServiceView::remainingLine($account)."\nپلن: {$plan->name}\nمبلغ: ".number_format($price)." تومان\n\nروش پرداخت را انتخاب کنید:";
-        $context->bot->editMessageText(text: $text, reply_markup: PaymentKeyboard::forOrder($context->tenant, $order->id, 'menu:services'));
+        $keyboard = PaymentKeyboard::forOrder($context->tenant, $order->id, 'menu:services');
+        // «🔁 تمدید با پلن دیگر» under a service that has a plan and somewhere else to go.
+        $current = $account->currentPlan();
+        if ($current && $this->renewChoicesFor($context->tenant, $context->user(), $account, $current)->count() > 1) {
+            $keyboard->addRow(InlineKeyboardButton::make('🔁 تمدید با پلن دیگر', callback_data: "svcrenewalt:{$account->id}"));
+        }
+        $context->bot->editMessageText(text: $text, reply_markup: $keyboard);
         $context->bot->answerCallbackQuery();
     }
 

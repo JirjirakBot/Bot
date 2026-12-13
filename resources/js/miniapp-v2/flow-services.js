@@ -478,7 +478,7 @@
 
   /* ── renew (services-05, 15, 16) ───────────────────────────────── */
   const TOPUPS = [200000, 500000];
-  const R = { id: 0, order: null, amount: 0, noHybrid: false };
+  const R = { id: 0, order: null, amount: 0, noHybrid: false, alts: [] };
   const hundreds = (n) => n % 1000 === 0 ? fmt.n(n / 1000) + ' هزار' : fmt.n(n);
   const planMeta = (o) => { const p = o.plan || {}; return [p.fairUse ? 'نامحدود' : p.gb ? fmt.gb(p.gb) : '', p.users ? fmt.users(p.users) : '', p.duration || (p.days ? fmt.n(p.days) + ' روز' : '')].filter(Boolean).join(' \u200F·\u200F '); };
   const newEnd = (s, o) => {
@@ -494,8 +494,11 @@
   K.renewSheet = (s, o, note) => {
     R.id = s.id; R.order = o;
     const short = !o.payInBot && o.short > 0;
-    let html = K.sheetHead('تمدید سرویس', short ? 'فقط ' + fmt.toman(o.short) + ' تا تمدید فاصله داری.' : 'همان پلن، یک دوره‌ی دیگر') +
+    // «🔁 تمدید با پلن دیگر»: the same-category plans the server allows, the chosen one switched on.
+    const alts = R.id === s.id ? R.alts : [], other = alts.some(p => p.selected && !p.current);
+    let html = K.sheetHead('تمدید سرویس', short ? 'فقط ' + fmt.toman(o.short) + ' تا تمدید فاصله داری.' : other ? 'پلن تازه، از این تمدید به بعد' : 'همان پلن، یک دوره‌ی دیگر') +
       (note ? C.Note({ Tone: 'Cream', Title: note.title || 'قیمت عوض شد', Body: note.body || note, _cls: '' }) : '') +
+      (alts.length > 1 ? '<div class="jk-chips">' + alts.map(p => C.Chip({ State: p.selected ? 'On' : 'Off', Label: p.name + (p.current ? ' \u200F·\u200F فعلی' : ''), _attrs: JK.act_('svc-renew-plan', { id: s.id, plan: p.id }) })).join('') + '</div>' : '') +
       C.OrderSummary({ Action: 'None', Server: K.country(o.server && o.server.name), Title: s.label, Meta: planMeta(o), _cls: '' }) +
       K.renewRemaining(s);
     if (o.payInBot) {
@@ -524,7 +527,7 @@
     JK.btn('انصراف', { act: 'sheet-close' }, { type: 'Secondary' });
   K.renewOpen = (s, plan) => {
     if (s.nextPlan) return Promise.resolve(reserved(s));
-    return JK.api('renewOpen', plan ? { id: s.id, plan } : { id: s.id }, { raw: true }).then(r => { R.noHybrid = false; return K.renewSheet(s, r.order); }, (e) => {
+    return JK.api('renewOpen', plan ? { id: s.id, plan } : { id: s.id }, { raw: true }).then(r => { R.noHybrid = false; R.id = s.id; R.alts = r.alternatives || []; return K.renewSheet(s, r.order); }, (e) => {
       if (e && e.code === 'choose_plan' && e.plans) return choosePlan(s, e);
       JK.shared(e); return refused(s, e);
     });

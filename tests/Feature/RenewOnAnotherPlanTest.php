@@ -1,0 +1,322 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Bot\BotFactory;
+use App\Bot\BotHandlers;
+use App\Bot\Screens\InvoiceScreen;
+use App\Models\Account;
+use App\Models\BotUser;
+use App\Models\Category;
+use App\Models\Location;
+use App\Models\Order;
+use App\Models\Panel;
+use App\Models\Plan;
+use App\Models\Tenant;
+use App\Panels\PanelAdapterFactory;
+use App\Services\Provisioning\ProvisioningService;
+use App\Support\Switches;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use ReflectionProperty;
+use SergiX44\Nutgram\Nutgram;
+use SergiX44\Nutgram\Telegram\Types\Common\Update;
+use Tests\Support\FakePanelAdapterFactory;
+use Tests\Support\TelegramRequests;
+use Tests\TestCase;
+
+/**
+ * «🔁 تمدید با پلن دیگر» — renewing a service on another plan of the same category.
+ *
+ * The request: «۱۰ گیگ خریده، الان می‌خواد ۲۰ گیگ تمدید کنه». A renewal extends the account that is
+ * already there, so the only plans offered are the ones that can become THIS service: same category,
+ * same server, same kind, and the same way of renewing — a capped plan for a capped service, a dated
+ * one for a dated one. Off by default; the shop turns it on.
+ */
+class RenewOnAnotherPlanTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const CUSTOMER = 7422;
+
+    private const TOKEN = '123456:OTHER_PLAN';
+
+    private Tenant $tenant;
+
+    private Account $account;
+
+    private Location $location;
+
+    private Category $category;
+
+    /** @var array<string, Plan> */
+    private array $plans = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->app->instance(PanelAdapterFactory::class, new FakePanelAdapterFactory);
+
+        $this->tenant = Tenant::create([
+            'slug' => 'otherplan', 'name' => 'Shop', 'type' => 'seller', 'status' => 'active',
+            'currency' => 'IRT', 'bot_token' => self::TOKEN, 'bot_username' => 'otherplanbot',
+            'branding' => ['admin_ids' => [999]],
+        ]);
+        $panel = Panel::create([
+            'tenant_id' => $this->tenant->id, 'type' => '3x-ui', 'name' => 'P1',
+            'base_url' => 'http://p1.test', 'token' => 'tok', 'status' => 'active', 'audience' => 'all',
+        ]);
+        $this->location = Location::create([
+            'tenant_id' => $this->tenant->id, 'panel_id' => $panel->id, 'name' => 'DE',
+            'external_ref' => '1', 'sale_enabled' => true,
+        ]);
+        $this->category = Category::create(['tenant_id' => $this->tenant->id, 'name' => '1m', 'is_visible' => true]);
+        $otherCategory = Category::create(['tenant_id' => $this->tenant->id, 'name' => '3m', 'is_visible' => true]);
+
+        $this->plans['10'] = $this->plan('10GB', 10, 30, 50000);
+        $this->plans['20'] = $this->plan('20GB', 20, 30, 80000);
+        $this->plans['unlimited'] = $this->plan('Unlimited', 0, 30, 150000);
+        $this->plans['forever'] = $this->plan('10GB-forever', 10, 0, 60000);
+        $this->plans['hidden'] = $this->plan('20GB-off', 20, 30, 70000, ['is_active' => false]);
+        $this->plans['3m'] = $this->plan('20GB-3m', 20, 90, 200000, ['category_id' => $otherCategory->id]);
+
+        // The same category on another server: a renewal cannot move the account there.
+        $p2 = Panel::create([
+            'tenant_id' => $this->tenant->id, 'type' => '3x-ui', 'name' => 'P2',
+            'base_url' => 'http://p2.test', 'token' => 'tok', 'status' => 'active', 'audience' => 'all',
+        ]);
+        $nl = Location::create([
+            'tenant_id' => $this->tenant->id, 'panel_id' => $p2->id, 'name' => 'NL', 'external_ref' => '1', 'sale_enabled' => true,
+        ]);
+        $this->plans['elsewhere'] = $this->plan('30GB-NL', 30, 30, 90000, [], $nl);
+
+        $user = BotUser::create([
+            'tenant_id' => $this->tenant->id, 'telegram_id' => self::CUSTOMER, 'first_name' => 'Ali', 'wallet_balance' => 0,
+        ]);
+        $sold = Order::create([
+            'tenant_id' => $this->tenant->id, 'bot_user_id' => $user->id, 'plan_id' => $this->plans['10']->id,
+            'type' => 'new', 'status' => 'active', 'amount' => 50000,
+            'meta' => ['location_id' => $this->location->id],
+        ]);
+        $this->account = Account::create([
+            'tenant_id' => $this->tenant->id, 'bot_user_id' => $user->id, 'panel_id' => $panel->id,
+            'location_id' => $this->location->id, 'order_id' => $sold->id,
+            'external_id' => 'svc-1', 'data_limit_gb' => 10.0, 'used_traffic_bytes' => 0,
+            'status' => 'active', 'expires_at' => now()->addDays(3),
+        ]);
+    }
+
+    public function test_the_switch_is_off_by_default_and_listed_as_toggleable(): void
+    {
+        $this->assertFalse(Switches::enabled($this->tenant, InvoiceScreen::OTHER_PLAN_SWITCH));
+        $this->assertContains(InvoiceScreen::OTHER_PLAN_SWITCH, Switches::toggleable());
+    }
+
+    public function test_switched_off_the_invoice_has_no_other_plan_button_and_a_crafted_one_is_refused(): void
+    {
+        $out = $this->tap("svcrenew:{$this->account->id}");
+        $this->assertStringNotContainsString('svcrenewalt:', $out);
+
+        Order::where('type', 'renew')->delete();
+        $out = $this->tap("svcrenewp:{$this->account->id}:{$this->plans['20']->id}");
+        $this->assertStringContainsString('این پلن برای این سرویس در دسترس نیست', $out);
+        $this->assertSame(0, Order::where('type', 'renew')->count(), 'a service with a plan renews on it unless the shop allows otherwise');
+
+        $out = $this->tap("svcrenewalt:{$this->account->id}");
+        $this->assertStringContainsString('پلن دیگری برای تمدید این سرویس در دسترس نیست', $out);
+    }
+
+    public function test_switched_on_the_invoice_offers_the_choice(): void
+    {
+        $this->switchOn();
+
+        $out = $this->tap("svcrenew:{$this->account->id}");
+
+        $this->assertStringContainsString("svcrenewalt:{$this->account->id}", $out);
+        $this->assertStringContainsString('تمدید با پلن دیگر', $out);
+    }
+
+    public function test_only_plans_that_can_become_this_service_are_offered(): void
+    {
+        $this->switchOn();
+
+        $out = $this->tap("svcrenewalt:{$this->account->id}");
+
+        // Its own plan, marked, and the bigger one of the same category on the same server.
+        $this->assertStringContainsString("svcrenewp:{$this->account->id}:{$this->plans['10']->id}", $out);
+        $this->assertStringContainsString("svcrenewp:{$this->account->id}:{$this->plans['20']->id}\"", $out);
+        $this->assertStringContainsString('✅', $out);
+        $this->assertStringContainsString("svcrenew:{$this->account->id}", $out, 'back goes to the invoice');
+
+        foreach (['unlimited', 'forever', 'hidden', '3m', 'elsewhere'] as $excluded) {
+            $this->assertStringNotContainsString(
+                "svcrenewp:{$this->account->id}:{$this->plans[$excluded]->id}\"",
+                $out,
+                "«{$excluded}» cannot become this service and must not be offered",
+            );
+        }
+        $this->assertSame(0, Order::where('type', 'renew')->count(), 'nothing is bought by looking');
+    }
+
+    public function test_a_crafted_button_for_an_excluded_plan_is_refused_even_switched_on(): void
+    {
+        $this->switchOn();
+
+        foreach (['unlimited', 'forever', 'hidden', '3m', 'elsewhere'] as $excluded) {
+            $out = $this->tap("svcrenewp:{$this->account->id}:{$this->plans[$excluded]->id}");
+            $this->assertStringContainsString('این پلن برای این سرویس در دسترس نیست', $out, $excluded);
+        }
+        $this->assertSame(0, Order::where('type', 'renew')->count());
+    }
+
+    public function test_picking_the_other_plan_invoices_it_and_the_service_then_renews_on_it(): void
+    {
+        $this->switchOn();
+
+        $this->tap("svcrenewp:{$this->account->id}:{$this->plans['20']->id}");
+
+        $order = Order::where('type', 'renew')->where('status', 'pending')->firstOrFail();
+        $this->assertSame($this->plans['20']->id, $order->plan_id);
+        $this->assertSame(80000, (int) $order->amount);
+        $this->assertSame($this->account->id, (int) $order->meta['account_id']);
+        $this->assertSame($this->location->id, (int) $order->meta['location_id']);
+
+        // Paid and applied: the new cap is written, and the next plain «تمدید» is on the 20 GB plan.
+        $order->update(['status' => 'paid']);
+        app(ProvisioningService::class)->renew($order->fresh());
+        $order->update(['status' => 'active']);
+
+        $this->assertEqualsWithDelta(20.0, (float) $this->account->fresh()->data_limit_gb, 0.001);
+        $this->assertSame($this->plans['20']->id, $this->account->fresh()->currentPlan()?->id);
+
+        $this->tap("svcrenew:{$this->account->id}");
+        $next = Order::where('type', 'renew')->where('status', 'pending')->latest('id')->firstOrFail();
+        $this->assertSame($this->plans['20']->id, $next->plan_id);
+    }
+
+    public function test_picking_the_current_plan_from_the_list_keeps_the_sold_location(): void
+    {
+        $this->switchOn();
+
+        $this->tap("svcrenewp:{$this->account->id}:{$this->plans['10']->id}");
+
+        $order = Order::where('type', 'renew')->firstOrFail();
+        $this->assertSame($this->plans['10']->id, $order->plan_id);
+        $this->assertSame($this->location->id, (int) $order->meta['location_id']);
+    }
+
+    public function test_an_unlimited_service_is_not_offered_a_capped_plan(): void
+    {
+        $this->switchOn();
+        // The renewal of an uncapped service writes no cap, so 20 GB would be sold and the service
+        // stay unlimited. With nothing else in its shape, it has no «پلن دیگر» at all.
+        $this->account->order->update(['plan_id' => $this->plans['unlimited']->id]);
+        $this->account->update(['data_limit_gb' => 0]);
+
+        $this->assertStringNotContainsString('svcrenewalt:', $this->tap("svcrenew:{$this->account->id}"));
+        $this->assertStringContainsString('این پلن برای این سرویس در دسترس نیست', $this->tap("svcrenewp:{$this->account->id}:{$this->plans['20']->id}"));
+    }
+
+    public function test_the_mini_app_lists_the_choices_and_renews_on_the_one_asked_for(): void
+    {
+        $this->switchOn();
+
+        $first = $this->miniRenew()->assertOk();
+        $alts = collect($first->json('alternatives'));
+        $this->assertEqualsCanonicalizing([$this->plans['10']->id, $this->plans['20']->id], $alts->pluck('id')->all());
+        $this->assertTrue($alts->firstWhere('id', $this->plans['10']->id)['current']);
+        $this->assertTrue($alts->firstWhere('id', $this->plans['10']->id)['selected']);
+        $this->assertSame(80000, $alts->firstWhere('id', $this->plans['20']->id)['price']);
+
+        $this->miniRenew($this->plans['20']->id)->assertOk()
+            ->assertJsonPath('alternatives.1.selected', true);
+        $this->assertSame(1, Order::where('type', 'renew')->where('plan_id', $this->plans['20']->id)->count());
+    }
+
+    public function test_the_mini_app_refuses_a_plan_that_is_not_a_choice(): void
+    {
+        $this->miniRenew($this->plans['20']->id)->assertStatus(422)->assertJsonPath('code', 'refused');
+
+        $this->switchOn();
+        $this->miniRenew($this->plans['unlimited']->id)->assertStatus(422)->assertJsonPath('code', 'refused');
+        $this->miniRenew($this->plans['elsewhere']->id)->assertStatus(422);
+
+        $this->assertSame(0, Order::where('type', 'renew')->count());
+    }
+
+    public function test_the_mini_app_says_nothing_about_choices_when_switched_off(): void
+    {
+        $this->miniRenew()->assertOk()->assertJsonPath('alternatives', []);
+    }
+
+    private function switchOn(): void
+    {
+        $this->tenant->forceFill(['switches' => [InvoiceScreen::OTHER_PLAN_SWITCH => true]])->save();
+    }
+
+    /** @param  array<string, mixed>  $extra */
+    private function plan(string $name, float $gb, int $days, int $price, array $extra = [], ?Location $location = null): Plan
+    {
+        $plan = Plan::create($extra + [
+            'tenant_id' => $this->tenant->id, 'category_id' => $this->category->id, 'name' => $name,
+            'duration_days' => $days, 'data_limit_gb' => $gb, 'protocols' => ['vless'],
+            'price_retail' => $price, 'visibility' => 'public', 'is_active' => true,
+        ]);
+        $plan->locations()->syncWithoutDetaching([($location ?? $this->location)->id => ['price_delta' => 0]]);
+
+        return $plan;
+    }
+
+    private function miniRenew(?int $plan = null)
+    {
+        return $this->postJson("/app/{$this->tenant->slug}/api/renewOpen", ['initData' => $this->initData(), 'id' => $this->account->id]
+            + ($plan ? ['plan' => $plan] : []));
+    }
+
+    private function initData(): string
+    {
+        $params = [
+            'auth_date' => (string) time(),
+            'query_id' => 'AAts',
+            'user' => json_encode(['id' => self::CUSTOMER, 'first_name' => 'Ali'], JSON_UNESCAPED_UNICODE),
+        ];
+        ksort($params);
+        $check = [];
+        foreach ($params as $k => $v) {
+            $check[] = "{$k}={$v}";
+        }
+        $secret = hash_hmac('sha256', self::TOKEN, 'WebAppData', true);
+        $params['hash'] = hash_hmac('sha256', implode("\n", $check), $secret);
+
+        return http_build_query($params);
+    }
+
+    /** One tap of one inline button, and everything the bot sent back. */
+    private function tap(string $data): string
+    {
+        $bot = Nutgram::fake();
+        BotHandlers::register($bot, $this->tenant->fresh());
+        BotFactory::normalizeOutgoing($bot, $this->tenant);
+        $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
+        $bot->processUpdate($hydrator->hydrate([
+            'update_id' => random_int(1000, 99999),
+            'callback_query' => [
+                'id' => '1', 'chat_instance' => '1', 'data' => $data,
+                'from' => ['id' => self::CUSTOMER, 'is_bot' => false, 'first_name' => 'Ali'],
+                'message' => [
+                    'message_id' => 1, 'date' => 1000,
+                    'chat' => ['id' => self::CUSTOMER, 'type' => 'private'],
+                    'from' => ['id' => self::CUSTOMER, 'is_bot' => false, 'first_name' => 'Ali'],
+                ],
+            ],
+        ], Update::class));
+
+        $out = '';
+        foreach ($bot->getRequestHistory() as $call) {
+            if (isset($call['request'])) {
+                $out .= TelegramRequests::raw($call['request'])."\n";
+            }
+        }
+
+        return $out;
+    }
+}

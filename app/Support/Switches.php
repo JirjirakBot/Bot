@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Bot\Screens\BuyScreen;
+use App\Bot\Screens\InvoiceScreen;
 use App\Bot\Screens\MyServicesScreen;
 use App\Bot\Screens\ServiceScreen;
 use App\Jobs\ProvisionAccountJob;
@@ -27,6 +28,9 @@ final class Switches
     /** Switches that ship OFF; everything else defaults ON. */
     public const OFF_BY_DEFAULT = [
         MiniApp::PAY_IN_BOT,
+        // «🔁 تمدید با پلن دیگر» — lets a customer renew on another plan of the same category. It
+        // changes what a renewal may become, so a shop opts in (InvoiceScreen::renewChoicesFor).
+        InvoiceScreen::OTHER_PLAN_SWITCH,
         // «تأیید با اثر انگشت در مینی‌اپ» — makes the mini app's money-out calls need a biometric proof;
         // it changes what EVERY customer must do to transfer, so a shop opts in (Support\MiniAppBiometric).
         MiniAppBiometric::SWITCH,
@@ -234,6 +238,7 @@ final class Switches
             // for their own reference is not a change to make on their behalf.
             'support_tickets', 'support_direct',
             'import_config',
+            InvoiceScreen::OTHER_PLAN_SWITCH,
             // «🎯 مبلغ دقیق» on the card screen, which keeps its own button (`admin:cardexact`); here
             // so «🎛 مدیریت قابلیت‌ها» can flip it through the same applyToggle as every other switch.
             'card_exact_amount',

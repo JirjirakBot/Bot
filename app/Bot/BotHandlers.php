@@ -26,7 +26,6 @@ use App\Bot\Screens\BotTextScreen;
 use App\Bot\Screens\BroadcastScreen;
 use App\Bot\Screens\BulkCreateScreen;
 use App\Bot\Screens\BulkGiftScreen;
-use App\Bot\Screens\ServiceGiftAdminScreen;
 use App\Bot\Screens\BulkPriceScreen;
 use App\Bot\Screens\BuyScreen;
 use App\Bot\Screens\CannedReplyScreen;
@@ -127,6 +126,7 @@ use App\Bot\Screens\ResellerSettingsScreen;
 use App\Bot\Screens\ResellerTrustScreen;
 use App\Bot\Screens\RulesScreen;
 use App\Bot\Screens\ServiceFormScreen;
+use App\Bot\Screens\ServiceGiftAdminScreen;
 use App\Bot\Screens\ServiceMigrationScreen;
 use App\Bot\Screens\ServiceScreen;
 use App\Bot\Screens\ServiceTopUpScreen;
@@ -785,6 +785,7 @@ class BotHandlers
         $bot->onCallbackQueryData('svccopy:{id}', fn (Nutgram $bot, string $id) => app(ServiceScreen::class)->copyConfigs(self::context($bot, $tenant), (int) $id))->whereNumber('id');
         $bot->onCallbackQueryData('svcrenew:{id}', fn (Nutgram $bot, string $id) => app(InvoiceScreen::class)->renew(self::context($bot, $tenant), (int) $id));
         $bot->onCallbackQueryData('svcrenewp:{id}:{plan}', fn (Nutgram $bot, string $id, string $plan) => app(InvoiceScreen::class)->renewOn(self::context($bot, $tenant), (int) $id, (int) $plan));
+        $bot->onCallbackQueryData('svcrenewalt:{id}', fn (Nutgram $bot, string $id) => app(InvoiceScreen::class)->renewOther(self::context($bot, $tenant), (int) $id));
         // «⭐ تمدید ماهانه خودکار با استارز» — named apart from each other and from `svc:` so no
         // pattern swallows another (Nutgram runs every match).
         $bot->onCallbackQueryData('svcstarsub:{id}', fn (Nutgram $bot, string $id) => app(StarSubscriptionScreen::class)->offer(self::context($bot, $tenant), (int) $id))->whereNumber('id');
@@ -1080,7 +1081,6 @@ class BotHandlers
 
         // The supplier's own catalogue: pull it, look through it, take things off it.
         $bot->onCallbackQueryData('manualpage:{page}', fn (Nutgram $bot, string $page) => app(ManualSaleScreen::class)->index(self::context($bot, $tenant), (int) $page));
-
 
         // «📝 فرم سفارش» — the seller's own questions. The admin half builds them; the customer half
         // answers them before any invoice exists.

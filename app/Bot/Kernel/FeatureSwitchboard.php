@@ -3,6 +3,7 @@
 namespace App\Bot\Kernel;
 
 use App\Bot\Screens\BuyScreen;
+use App\Bot\Screens\InvoiceScreen;
 use App\Bot\Screens\MyServicesScreen;
 use App\Bot\Screens\ServiceScreen;
 use App\Jobs\ProvisionAccountJob;
@@ -103,6 +104,7 @@ final class FeatureSwitchboard
             // «⏸ غیرفعال» in the customer's «⚙️ مدیریت سرویس».
             $switch('sales', ServiceScreen::PAUSE_SWITCH, 'دکمهٔ «غیرفعال کردن سرویس» برای مشتری', 'admin:features'),
             $switch('sales', 'import_config', 'افزودن سرویس قبلی', 'admin:features'),
+            $switch('sales', InvoiceScreen::OTHER_PLAN_SWITCH, 'تمدید با پلن دیگر', 'admin:features'),
             $switch('sales', 'service_name', 'انتخاب نام اشتراک توسط کاربر', 'admin:usernamestyle'),
             // «🔗 همهٔ لینک‌های ساب» on the customer's service card (SubscriptionLinks).
             $switch('sales', SubscriptionLinks::SWITCH, 'دکمهٔ «همهٔ لینک‌های ساب» برای مشتری', 'admin:features'),

@@ -15,6 +15,7 @@ use App\Services\PricingService;
 use App\Support\BuyGate;
 use App\Support\CustomServiceLimits;
 use App\Support\CustomServiceName;
+use App\Support\FixedTerms;
 use App\Support\MiniAppInvoice;
 use App\Support\Num;
 use App\Support\OrderPricing;
@@ -78,8 +79,35 @@ class MiniAppPurchaseController extends MiniAppController
         }
 
         $plan = $account->currentPlan();
+        $alternatives = [];
         if ($plan) {
+            $current = $plan;
             $location = ($id = (int) ($account->order?->meta['location_id'] ?? 0)) > 0 ? Location::find($id) : null;
+            // «🔁 تمدید با پلن دیگر»: the same choices the bot offers (InvoiceScreen::renewChoicesFor),
+            // and a `plan` that is not one of them is refused rather than quietly renewed on the old one.
+            $choices = $invoice->renewChoicesFor($tenant, $user, $account, $current);
+            if (($asked = self::scalar($request, 'plan')) !== null && (int) $asked !== (int) $current->id) {
+                $plan = $choices->firstWhere('id', (int) $asked);
+                if (! $plan) {
+                    return response()->json(['error' => 'این پلن برای این سرویس در دسترس نیست.', 'code' => 'refused'], 422);
+                }
+                $location = $invoice->renewLocation($account, $plan);
+            }
+            if ($choices->count() > 1) {
+                $pricing = app(PricingService::class);
+                $alternatives = $choices->map(fn (Plan $p) => [
+                    'id' => (int) $p->id,
+                    'name' => PremiumEmoji::strip((string) $p->name),
+                    'price' => (int) $pricing->quote(
+                        $p,
+                        $p->id === $current->id ? $location : $invoice->renewLocation($account, $p),
+                        $user->activeReseller(),
+                        $user,
+                    )['amount'],
+                    'current' => $p->id === $current->id,
+                    'selected' => $p->id === $plan->id,
+                ])->values()->all();
+            }
         } else {
             // A service the shop never sold on one of its plans: asked WHICH plan, out of the shop's
             // own on that service's server (InvoiceScreen::askRenewPlan).
@@ -104,6 +132,10 @@ class MiniAppPurchaseController extends MiniAppController
                 ], 422);
             }
             $location = $invoice->renewLocation($account, $plan);
+        }
+        // A seller's MikroTik profile renews only at its own length — asked of the plan being sold.
+        if (($mismatch = FixedTerms::renewalRefusal($account, $plan)) !== null) {
+            return response()->json(['error' => $mismatch, 'code' => 'refused'], 422);
         }
 
         // The point-of-sale guard of a lapsed or over-limit reseller, asked before the invoice exists
@@ -149,6 +181,8 @@ class MiniAppPurchaseController extends MiniAppController
             'order' => MiniAppInvoice::view($order->refresh(), $user),
             'service' => ['id' => (int) $account->id, 'name' => PremiumEmoji::strip(Ui::accountName($account))],
             'gate' => $this->rulesGate($tenant, $user),
+            // Empty unless «🔁 تمدید با پلن دیگر» gives this service somewhere else to go.
+            'alternatives' => $alternatives,
         ]);
     }
 

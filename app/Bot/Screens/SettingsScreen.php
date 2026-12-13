@@ -450,6 +450,8 @@ class SettingsScreen extends BotScreen
         foreach (['import_config' => 'افزودن سرویس قبلی'] as $key => $label) {
             $kb->addRow(Switches::button($context->tenant, $key, $label));
         }
+        // «🔁 تمدید با پلن دیگر» on the renewal invoice: another plan of the same category and server.
+        $kb->addRow(Switches::button($context->tenant, InvoiceScreen::OTHER_PLAN_SWITCH, 'تمدید با پلن دیگرِ همان دسته'));
         // On: the buyer names each subscription and it is built as «ali_6788755». Off: named from
         // their Telegram handle without asking. The switch decides whether the buyer is ASKED; the
         // style below decides what the username is made OF — and two of the styles use no name at
@@ -821,7 +823,7 @@ class SettingsScreen extends BotScreen
             app(PhoneGateScreen::class)->index($context);
         } elseif (in_array($key, ['antispam', 'invite_only'], true)) {
             $this->access($context);
-        } elseif (in_array($key, ['notify_admin_sales', 'join_notify', 'import_config', 'service_name', ServiceScreen::PAUSE_SWITCH, 'service_status', LatinDigits::SWITCH, SubscriptionLinks::SWITCH, BotSubscription::SWITCH], true)) {
+        } elseif (in_array($key, ['notify_admin_sales', 'join_notify', 'import_config', InvoiceScreen::OTHER_PLAN_SWITCH, 'service_name', ServiceScreen::PAUSE_SWITCH, 'service_status', LatinDigits::SWITCH, SubscriptionLinks::SWITCH, BotSubscription::SWITCH], true)) {
             $this->features($context);
         } elseif (in_array($key, ['support_tickets', 'support_direct'], true)) {
             app(SupportConfigScreen::class)->index($context);
