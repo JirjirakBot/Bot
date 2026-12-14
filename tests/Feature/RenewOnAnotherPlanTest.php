@@ -473,6 +473,30 @@ class RenewOnAnotherPlanTest extends TestCase
         $this->assertEqualsWithDelta(20.0, (float) $this->account->fresh()->data_limit_gb, 0.001);
     }
 
+    public function test_an_invoice_is_not_refused_when_the_plan_it_started_from_is_deleted_after_a_renewal_that_kept_it(): void
+    {
+        $this->switchOn();
+        $this->tap("svcrenewp:{$this->account->id}:{$this->plans['20']->id}");
+        $other = Order::where('type', 'renew')->where('plan_id', $this->plans['20']->id)->firstOrFail();
+        $this->tap("svcrenew:{$this->account->id}");
+        app(OrderService::class)->markPaid(Order::where('type', 'renew')->where('plan_id', $this->plans['10']->id)->firstOrFail());
+        $this->plans['10']->delete();
+
+        $this->assertNull(app(InvoiceScreen::class)->planMovedRefusal($this->account->fresh(), $other->fresh()));
+    }
+
+    public function test_an_invoice_is_still_refused_when_a_renewal_moved_the_service_onto_another_plan_that_is_deleted_since(): void
+    {
+        $this->switchOn();
+        $this->tap("svcrenew:{$this->account->id}");
+        $old = Order::where('type', 'renew')->where('plan_id', $this->plans['10']->id)->firstOrFail();
+        $this->tap("svcrenewp:{$this->account->id}:{$this->plans['20']->id}");
+        app(OrderService::class)->markPaid(Order::where('type', 'renew')->where('plan_id', $this->plans['20']->id)->firstOrFail());
+        $this->plans['20']->delete();
+
+        $this->assertNotNull(app(InvoiceScreen::class)->planMovedRefusal($this->account->fresh(), $old->fresh()));
+    }
+
     private function switchOn(): void
     {
         $this->tenant->forceFill(['switches' => [InvoiceScreen::OTHER_PLAN_SWITCH => true]])->save();

@@ -223,6 +223,9 @@ class InvoiceScreen extends BotScreen
         if ($now !== null && (int) $now === (int) $meta[self::FROM_PLAN_MARK]) {
             return null; // a move or a renewal that kept the plan
         }
+        if ($now === null && ! Plan::query()->whereKey((int) $meta[self::FROM_PLAN_MARK])->exists()) {
+            return null; // its plan was deleted since — the starting plan only if that one is gone too
+        }
 
         return 'پلن این سرویس بعد از صادر شدن این فاکتور عوض شده است؛ برای تمدید، فاکتور تازه بگیرید.';
     }
