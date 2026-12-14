@@ -219,6 +219,13 @@ class InvoiceScreen extends BotScreen
         if ((int) $latest?->id === (int) $meta[self::FROM_ORDER_MARK]) {
             return null; // nothing applied since
         }
+        if ($order->plan_id !== null && Order::acrossTenants()->whereIn('type', ['renew', 'migrate'])->where('status', 'active')
+            ->where('meta->account_id', (int) $account->id)->where('id', '>', $order->id)
+            ->whereNotNull('plan_id')->where('plan_id', '!=', $order->plan_id)->exists()) {
+            // A newer invoice on another plan was applied first: currentPlan() goes by id and would
+            // keep reading that one while this one writes its own cap.
+            return 'پلن این سرویس بعد از صادر شدن این فاکتور عوض شده است؛ برای تمدید، فاکتور تازه بگیرید.';
+        }
         $now = $latest ? $latest->plan_id : $account->order?->plan_id;
         if ($now !== null && (int) $now === (int) $meta[self::FROM_PLAN_MARK]) {
             return null; // a move or a renewal that kept the plan

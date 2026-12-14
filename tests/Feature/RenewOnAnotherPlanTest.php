@@ -497,6 +497,39 @@ class RenewOnAnotherPlanTest extends TestCase
         $this->assertNotNull(app(InvoiceScreen::class)->planMovedRefusal($this->account->fresh(), $old->fresh()));
     }
 
+    public function test_an_invoice_on_another_plan_paid_after_a_newer_own_plan_invoice_fails_instead_of_leaving_the_service_on_two_plans(): void
+    {
+        $this->switchOn();
+        $this->tap("svcrenewp:{$this->account->id}:{$this->plans['20']->id}");
+        $other = Order::where('type', 'renew')->where('plan_id', $this->plans['20']->id)->firstOrFail();
+        $this->tap("svcrenew:{$this->account->id}");
+        $own = Order::where('type', 'renew')->where('plan_id', $this->plans['10']->id)->firstOrFail();
+        $this->assertGreaterThan($other->id, $own->id);
+
+        app(OrderService::class)->markPaid($own->fresh());
+        app(OrderService::class)->markPaid($other->fresh());
+
+        $this->assertSame('active', $own->fresh()->status);
+        $this->assertSame('failed', $other->fresh()->status);
+        $this->assertEqualsWithDelta(10.0, (float) $this->account->fresh()->data_limit_gb, 0.001);
+        $this->assertSame($this->plans['10']->id, $this->account->fresh()->currentPlan()?->id);
+    }
+
+    public function test_two_own_plan_invoices_paid_in_reverse_order_both_renew(): void
+    {
+        $this->tap("svcrenew:{$this->account->id}");
+        $first = Order::where('type', 'renew')->where('plan_id', $this->plans['10']->id)->firstOrFail();
+        $second = $first->replicate();
+        $second->tracking_number = null;
+        $second->save();
+
+        app(OrderService::class)->markPaid($second->fresh());
+        app(OrderService::class)->markPaid($first->fresh());
+
+        $this->assertSame('active', $second->fresh()->status);
+        $this->assertSame('active', $first->fresh()->status);
+    }
+
     private function switchOn(): void
     {
         $this->tenant->forceFill(['switches' => [InvoiceScreen::OTHER_PLAN_SWITCH => true]])->save();
