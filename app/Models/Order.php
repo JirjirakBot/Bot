@@ -25,6 +25,22 @@ class Order extends Model
         'vat_amount' => 'int',
     ];
 
+    protected static function booted(): void
+    {
+        // The plan a renewed or moved service is on is recorded when the order is applied, and
+        // withdrawn when an applied one stops counting (a refund) — see Account::currentPlan().
+        static::saved(function (self $order): void {
+            if (! in_array($order->type, ['renew', 'migrate'], true) || ! ($order->wasRecentlyCreated || $order->wasChanged('status'))) {
+                return;
+            }
+            if ($order->status === 'active') {
+                Account::recordAppliedPlan($order);
+            } elseif ($order->getOriginal('status') === 'active') {   // `saved` runs before syncOriginal()
+                Account::recordWithdrawnPlan($order);
+            }
+        });
+    }
+
     /** Order states in which the customer's money has actually been taken. */
     public const PAID_STATES = ['paid', 'provisioning', 'active'];
 

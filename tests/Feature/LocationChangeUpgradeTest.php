@@ -920,6 +920,7 @@ class LocationChangeUpgradeTest extends TestCase
         $this->assertSame(0, (int) $moved->used_traffic_bytes);
         $this->assertSame(10.0, (float) end(FakePanelAdapter::$createdSpecs)->dataLimitGb, 'and the panel was built with 10 GB');
         $this->assertSame($tunnelPlan->id, $moved->currentPlan()?->id, 'the service is now the tunnel plan');
+        $this->assertSame($tunnelPlan->id, (int) $moved->plan_id, 'recorded on the service when the move was applied');
     }
 
     public function test_a_paid_move_onto_the_capped_tunnel_is_invoiced_then_lands_capped(): void

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Bot\BotFactory;
 use App\Bot\BotHandlers;
 use App\Bot\Screens\InvoiceScreen;
+use App\Jobs\ProvisionAccountJob;
 use App\Models\Account;
 use App\Models\BotUser;
 use App\Models\Category;
@@ -15,11 +16,14 @@ use App\Models\Plan;
 use App\Models\Tenant;
 use App\Panels\PanelAdapterFactory;
 use App\Services\OrderService;
+use App\Services\PanelServiceSync;
 use App\Services\Provisioning\ProvisioningService;
+use App\Services\RefundService;
 use App\Services\WalletService;
 use App\Support\RenewMode;
 use App\Support\Switches;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use ReflectionProperty;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Common\Update;
@@ -555,6 +559,149 @@ class RenewOnAnotherPlanTest extends TestCase
         $this->assertSame('active', $first->fresh()->status, (string) ($first->fresh()->meta['error'] ?? ''));
         $this->assertSame('active', $second->fresh()->status);
         $this->assertSame($this->plans['20']->id, $this->account->fresh()->currentPlan()?->id);
+    }
+
+    // ── The plan a service is on is stored on it when applied, not inferred from its orders ──
+
+    public function test_a_renewal_on_another_plan_records_that_plan_on_the_service(): void
+    {
+        // Never renewed, the service records nothing and is on the plan it was sold on.
+        $this->assertNull($this->account->fresh()->plan_id);
+        $this->assertSame($this->plans['10']->id, $this->account->fresh()->currentPlan()?->id);
+
+        $this->switchOn();
+        app(OrderService::class)->markPaid($this->newRenewal("svcrenewp:{$this->account->id}:{$this->plans['20']->id}")->fresh());
+
+        $this->assertSame($this->plans['20']->id, (int) $this->account->fresh()->plan_id);
+    }
+
+    public function test_a_service_whose_renewed_plan_is_deleted_has_no_plan_instead_of_falling_back_to_its_sale_plan(): void
+    {
+        // Inferred from orders, deleting the plan blanked the renewal's plan_id and the service read
+        // its SALE plan again — renewing a 20 GB service at the 10 GB price and cap.
+        $this->switchOn();
+        app(OrderService::class)->markPaid($this->newRenewal("svcrenewp:{$this->account->id}:{$this->plans['20']->id}")->fresh());
+        $deletedId = $this->plans['20']->id;
+        $this->plans['20']->delete();
+
+        $account = $this->account->fresh();
+        $this->assertSame($deletedId, (int) $account->plan_id);
+        $this->assertNull($account->currentPlan());
+        $this->assertNull(PanelServiceSync::currentPlans([$account])[$account->id]);
+
+        // The renew button asks for a plan rather than invoicing the sale plan.
+        $before = Order::where('type', 'renew')->count();
+        $this->tap("svcrenew:{$this->account->id}");
+        $this->assertSame($before, Order::where('type', 'renew')->count());
+    }
+
+    public function test_the_service_is_on_the_plan_applied_last_even_when_an_older_invoice_is_paid_last(): void
+    {
+        // The cap is written by the renewal applied LAST. Read by the newest order id, the plan said
+        // 10 GB while the panel held the 20 GB cap the older invoice had just written.
+        $this->switchOn();
+        $older = $this->newRenewal("svcrenewp:{$this->account->id}:{$this->plans['20']->id}");
+        $newer = $this->newRenewal("svcrenew:{$this->account->id}");
+        foreach ([$older, $newer] as $order) {
+            $order->update(['meta' => array_diff_key($order->meta, [InvoiceScreen::FROM_PLAN_MARK => 1, InvoiceScreen::FROM_ORDER_MARK => 1])]);
+        }
+
+        app(OrderService::class)->markPaid($newer->fresh());
+        app(OrderService::class)->markPaid($older->fresh());
+
+        $this->assertSame('active', $older->fresh()->status, (string) ($older->fresh()->meta['error'] ?? ''));
+        $this->assertEqualsWithDelta(20.0, (float) $this->account->fresh()->data_limit_gb, 0.001);
+        $this->assertSame($this->plans['20']->id, $this->account->fresh()->currentPlan()?->id);
+        $this->assertSame($this->plans['20']->id, PanelServiceSync::currentPlans([$this->account->fresh()])[$this->account->id]);
+    }
+
+    public function test_a_refunded_renewal_on_another_plan_gives_the_service_back_its_previous_plan(): void
+    {
+        $this->switchOn();
+        $renewal = $this->newRenewal("svcrenewp:{$this->account->id}:{$this->plans['20']->id}");
+        app(OrderService::class)->markPaid($renewal->fresh());
+        $this->assertSame($this->plans['20']->id, $this->account->fresh()->currentPlan()?->id);
+
+        app(RefundService::class)->refund($renewal->fresh(), false);
+
+        $this->assertSame('refunded', $renewal->fresh()->status);
+        $this->assertSame($this->plans['10']->id, $this->account->fresh()->currentPlan()?->id);
+        $this->assertSame($this->plans['10']->id, (int) $this->account->fresh()->plan_id);
+    }
+
+    public function test_a_refund_does_not_undo_a_renewal_applied_while_it_ran(): void
+    {
+        // The refund reads the service's plan, then writes the fallback. A renewal on another plan
+        // that lands in between has moved the service on — the refund must not put it back.
+        $this->switchOn();
+        $renewal = $this->newRenewal("svcrenewp:{$this->account->id}:{$this->plans['20']->id}");
+        app(OrderService::class)->markPaid($renewal->fresh());
+        $this->assertSame($this->plans['20']->id, (int) $this->account->fresh()->plan_id);
+
+        $accountId = $this->account->id;
+        $concurrentPlanId = $this->plans['unlimited']->id;
+        $refundedWritten = false;
+        $injected = false;
+        DB::listen(function ($query) use (&$refundedWritten, &$injected, $accountId, $concurrentPlanId): void {
+            if (! $refundedWritten && str_starts_with($query->sql, 'update "orders"') && in_array('refunded', $query->bindings, true)) {
+                $refundedWritten = true;
+
+                return;
+            }
+            if ($refundedWritten && ! $injected && str_starts_with($query->sql, 'select') && str_contains($query->sql, 'from "accounts"')) {
+                $injected = true;   // the other renewal commits right after the refund's read
+                DB::table('accounts')->where('id', $accountId)->update(['plan_id' => $concurrentPlanId]);
+            }
+        });
+
+        app(RefundService::class)->refund($renewal->fresh(), false);
+
+        $this->assertTrue($injected, 'the interleaving was exercised');
+        $this->assertSame('refunded', $renewal->fresh()->status);
+        $this->assertSame($concurrentPlanId, (int) $this->account->fresh()->plan_id);
+    }
+
+    public function test_a_renewal_set_active_by_a_plain_model_write_records_its_plan_too(): void
+    {
+        // The two compare-and-set writes record the plan themselves; any other path that saves the
+        // order active (an admin fix-up, a future flow) is caught by the Order model's own hook.
+        $this->switchOn();
+        $renewal = $this->newRenewal("svcrenewp:{$this->account->id}:{$this->plans['20']->id}");
+        $this->assertNull($this->account->fresh()->plan_id);
+
+        $renewal->fresh()->update(['status' => 'active']);
+
+        $this->assertSame($this->plans['20']->id, (int) $this->account->fresh()->plan_id);
+    }
+
+    public function test_running_an_older_applied_renewal_again_does_not_move_the_service_back_to_its_plan(): void
+    {
+        // A re-dispatch of an order already active changes nothing (transition() moves no row), so it
+        // must not re-record the plan of an invoice a later one has since replaced.
+        $this->switchOn();
+        $older = $this->newRenewal("svcrenewp:{$this->account->id}:{$this->plans['20']->id}");
+        app(OrderService::class)->markPaid($older->fresh());
+        $newer = $this->newRenewal("svcrenewp:{$this->account->id}:{$this->plans['10']->id}");
+        app(OrderService::class)->markPaid($newer->fresh());
+        $this->assertSame('active', $newer->fresh()->status, (string) ($newer->fresh()->meta['error'] ?? ''));
+        $this->assertSame($this->plans['10']->id, (int) $this->account->fresh()->plan_id);
+
+        (new ProvisionAccountJob($older->id))->handle(app(ProvisioningService::class));
+
+        $this->assertSame($this->plans['10']->id, (int) $this->account->fresh()->plan_id);
+        $this->assertSame($this->plans['10']->id, $this->account->fresh()->currentPlan()?->id);
+    }
+
+    public function test_a_service_with_no_recorded_plan_still_reads_it_from_its_orders(): void
+    {
+        // Services built before the column existed carry no plan_id: they keep today's answer.
+        $this->switchOn();
+        app(OrderService::class)->markPaid($this->newRenewal("svcrenewp:{$this->account->id}:{$this->plans['20']->id}")->fresh());
+        Account::withoutGlobalScopes()->whereKey($this->account->id)->toBase()->update(['plan_id' => null]);
+
+        $account = $this->account->fresh();
+        $this->assertSame($this->plans['20']->id, $account->currentPlan()?->id);
+        $this->assertSame($this->plans['20']->id, PanelServiceSync::currentPlans([$account])[$account->id]);
     }
 
     private function newRenewal(string $button): Order

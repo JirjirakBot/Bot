@@ -245,6 +245,11 @@ class ProvisionAccountJob implements ShouldBeUnique, ShouldQueue
         if ($moved) {
             $order->setAttribute('status', $to);
             $order->syncOriginalAttribute('status');
+            // A query write skips the Order model's own hook, which records the plan a renewed or
+            // moved service is on from now on (Account::currentPlan).
+            if ($to === 'active') {
+                Account::recordAppliedPlan($order);
+            }
         }
 
         return $moved;

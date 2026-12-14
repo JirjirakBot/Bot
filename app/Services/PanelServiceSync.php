@@ -172,7 +172,7 @@ final class PanelServiceSync
             ->where('panel_id', $panel->id)
             ->where('missing_strikes', '<', Account::VANISHED_STRIKES)
             ->orderBy('id')
-            ->get(['id', 'order_id', 'external_id', 'meta', 'location_refs']);
+            ->get(['id', 'order_id', 'plan_id', 'external_id', 'meta', 'location_refs']);
 
         if ($groupName !== null) {
             $out['group'] = $this->groupPreview($panel, $adapter, $accounts->all(), $groupName);
@@ -400,6 +400,20 @@ final class PanelServiceSync
             return [];
         }
 
+        // Recorded when applied (Account::currentPlan): a plan deleted since reads as none.
+        $recorded = array_filter($accounts, fn (Account $a) => $a->plan_id !== null);
+        $existing = $recorded === [] ? [] : Plan::whereIn('id', array_map(fn (Account $a) => (int) $a->plan_id, $recorded))->pluck('id')->flip()->all();
+        $out = [];
+        foreach ($recorded as $account) {
+            $out[(int) $account->id] = isset($existing[(int) $account->plan_id]) ? (int) $account->plan_id : null;
+        }
+
+        // Built before the column existed: inferred from the orders, as before.
+        $accounts = array_values(array_filter($accounts, fn (Account $a) => $a->plan_id === null));
+        if ($accounts === []) {
+            return $out;
+        }
+
         $bought = Order::acrossTenants()
             ->whereIn('id', array_map(fn (Account $a) => (int) $a->order_id, $accounts))
             ->pluck('plan_id', 'id');
@@ -418,7 +432,6 @@ final class PanelServiceSync
                 });
         }
 
-        $out = [];
         foreach ($accounts as $account) {
             $plan = $renewed[(int) $account->id] ?? $bought[(int) $account->order_id] ?? null;
             $out[(int) $account->id] = $plan ? (int) $plan : null;

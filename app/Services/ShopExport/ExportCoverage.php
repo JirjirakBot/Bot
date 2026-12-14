@@ -119,6 +119,7 @@ final class ExportCoverage
                 'usage_digest_month' => 'internal stamp of the monthly usage digest',
                 'missing_since' => 'panel-sync health bookkeeping',
                 'missing_strikes' => 'panel-sync health bookkeeping',
+                'plan_id' => 'internal row id of the plan the service is on now; the export names the plan it was sold on (`plan`, `plan_ref`), as before',
             ],
         ],
         'orders' => [

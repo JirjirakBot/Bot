@@ -352,6 +352,23 @@ class Account extends Model
      */
     public function currentPlan(): ?Plan
     {
+        // Stored when a renewal or move was applied (recordAppliedPlan); NULL until then — the sale's
+        // plan, which never changes. A plan deleted since keeps its id here and reads as no plan: the
+        // service then asks which plan to renew on, rather than falling back to an older plan's price
+        // and cap.
+        if ($this->plan_id !== null) {
+            return Plan::find((int) $this->plan_id);
+        }
+
+        return $this->inferredPlan();
+    }
+
+    /**
+     * The order-history answer: the latest completed renewal's or move's plan by id, else the sale's.
+     * Read for a service with nothing recorded — never renewed onto a plan, or built before `plan_id`.
+     */
+    public function inferredPlan(): ?Plan
+    {
         $latest = Order::acrossTenants()
             ->whereIn('type', ['renew', 'migrate'])
             ->where('status', 'active')
@@ -362,6 +379,46 @@ class Account extends Model
             ->first();
 
         return $latest?->plan ?? $this->order?->plan;
+    }
+
+    /**
+     * A renewal or move just became `active`: the service is on its plan from now on.
+     *
+     * Called where the order turns active — the Order model's own save, and the two compare-and-set
+     * writes that bypass it (ProvisionAccountJob::transition, SupplierRenewalService). Applied order,
+     * not order id, decides: the invoice paid last is the one whose cap the panel holds.
+     */
+    public static function recordAppliedPlan(Order $order): void
+    {
+        $accountId = (int) ($order->meta['account_id'] ?? 0);
+        if ($order->plan_id === null || $accountId <= 0 || ! in_array($order->type, ['renew', 'migrate'], true)) {
+            return;
+        }
+
+        // A query write: the service's `updated_at` and its saving hooks are not this change's to move.
+        self::withoutGlobalScopes()->whereKey($accountId)->toBase()->update(['plan_id' => (int) $order->plan_id]);
+    }
+
+    /**
+     * A renewal or move that was applied is no longer `active` (refunded): if it is what put the
+     * service on its plan, the service goes back to the plan its remaining orders say it was on.
+     */
+    public static function recordWithdrawnPlan(Order $order): void
+    {
+        $accountId = (int) ($order->meta['account_id'] ?? 0);
+        if ($order->plan_id === null || $accountId <= 0 || ! in_array($order->type, ['renew', 'migrate'], true)) {
+            return;
+        }
+
+        $account = self::withoutGlobalScopes()->find($accountId);
+        if (! $account || (int) $account->plan_id !== (int) $order->plan_id) {
+            return;
+        }
+
+        // Conditional on the plan still being this order's: the check above read without a lock, and a
+        // renewal applied meanwhile has already moved the service on — its plan must not be undone.
+        self::withoutGlobalScopes()->whereKey($accountId)->where('plan_id', (int) $order->plan_id)
+            ->toBase()->update(['plan_id' => $account->inferredPlan()?->id]);
     }
 
     /** The completed renewal or move currentPlan() starts from — kept even when its plan was deleted since. */
