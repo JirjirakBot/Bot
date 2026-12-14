@@ -152,10 +152,13 @@ class MiniAppStaffOpsController extends MiniAppStaffController
         if ($auth instanceof JsonResponse) {
             return $auth;
         }
-        [$tenant] = $auth;
+        [$tenant, $user] = $auth;
 
         $page = self::pageOf($request);
+        // A limited admin sees their own servers only, as the bot's «🖥 سرورها» block lists them (AdminPanelScope).
+        $allowed = AdminPanelScope::panelsFor($tenant, (int) $user->telegram_id);
         $all = Panel::where('tenant_id', $tenant->id)->get()
+            ->filter(fn (Panel $p): bool => $allowed === null || in_array((int) $p->id, $allowed, true))
             ->sortBy(fn (Panel $p) => [StatsScreen::panelState($p)['rank'], $p->id])->values();
         $rows = $all->slice($page * self::PER_PAGE, self::PER_PAGE);
         $active = Account::where('tenant_id', $tenant->id)->where('status', 'active')->whereIn('panel_id', $rows->pluck('id'))

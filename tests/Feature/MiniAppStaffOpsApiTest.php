@@ -13,6 +13,7 @@ use App\Models\Plan;
 use App\Models\Tenant;
 use App\Models\WalletTransaction;
 use App\Services\WalletService;
+use App\Support\AdminPanelScope;
 use App\Support\TelegramSender;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -241,6 +242,24 @@ class MiniAppStaffOpsApiTest extends TestCase
         Panel::create(['tenant_id' => $this->other->id, 'type' => '3x-ui', 'name' => 'Theirs', 'base_url' => 'http://t.test', 'token' => 't', 'status' => 'unreachable', 'audience' => 'all']);
 
         $this->api('staffPanels')->assertOk()->assertJsonPath('total', 0)->assertJsonPath('down', 0);
+    }
+
+    public function test_an_admin_limited_to_some_panels_sees_only_those_servers_and_counts(): void
+    {
+        $mine = Panel::create(['tenant_id' => $this->tenant->id, 'type' => '3x-ui', 'name' => 'Mine', 'base_url' => 'http://a.test', 'token' => 'a', 'status' => 'active', 'audience' => 'all']);
+        $hidden = Panel::create(['tenant_id' => $this->tenant->id, 'type' => '3x-ui', 'name' => 'Hidden-Other', 'base_url' => 'http://b.test', 'token' => 'b', 'status' => 'unreachable', 'audience' => 'all']);
+        AdminPanelScope::set($this->tenant, self::ANALYST, [$mine->id]);
+
+        $json = $this->api('staffPanels', as: self::ANALYST)->assertOk()->json();
+        $this->assertSame([$mine->id], array_column($json['panels'], 'id'));
+        $this->assertSame(0, $json['down']);
+        $this->assertSame(1, $json['total']);
+        $this->assertStringNotContainsString('Hidden-Other', json_encode($json));
+
+        // A full admin still sees every server of the shop.
+        $full = $this->api('staffPanels')->assertOk()->json();
+        $this->assertSame([$hidden->id, $mine->id], array_column($full['panels'], 'id'));
+        $this->assertSame(1, $full['down']);
     }
 
     // ── A6: customers ───────────────────────────────────────────────────
