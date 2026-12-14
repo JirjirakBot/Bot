@@ -215,26 +215,31 @@ class InvoiceScreen extends BotScreen
         if (! isset($meta[self::FROM_PLAN_MARK]) || ! array_key_exists(self::FROM_ORDER_MARK, $meta)) {
             return null;
         }
+        $refusal = 'پلن این سرویس بعد از صادر شدن این فاکتور عوض شده است؛ برای تمدید، فاکتور تازه بگیرید.';
+        $mine = $order->plan_id === null ? null : (int) $order->plan_id;
+        $from = (int) $meta[self::FROM_PLAN_MARK];
+
+        // 1. currentPlan() reads the newest applied order by id: one newer than this invoice, on
+        //    another plan, would go on being read over the cap this one writes.
+        $read = Order::acrossTenants()->whereIn('type', ['renew', 'migrate'])->where('status', 'active')
+            ->where('meta->account_id', (int) $account->id)->whereNotNull('plan_id')->latest('id')->first();
+        if ($mine !== null && $read && $read->id > $order->id && (int) $read->plan_id !== $mine) {
+            return $refusal;
+        }
+
+        // 2. The plan the service is on now, by the order last applied — kept when its plan was deleted.
         $latest = $account->currentPlanOrder();
         if ((int) $latest?->id === (int) $meta[self::FROM_ORDER_MARK]) {
             return null; // nothing applied since
         }
-        if ($order->plan_id !== null && Order::acrossTenants()->whereIn('type', ['renew', 'migrate'])->where('status', 'active')
-            ->where('meta->account_id', (int) $account->id)->where('id', '>', $order->id)
-            ->whereNotNull('plan_id')->where('plan_id', '!=', $order->plan_id)->exists()) {
-            // A newer invoice on another plan was applied first: currentPlan() goes by id and would
-            // keep reading that one while this one writes its own cap.
-            return 'پلن این سرویس بعد از صادر شدن این فاکتور عوض شده است؛ برای تمدید، فاکتور تازه بگیرید.';
-        }
         $now = $latest ? $latest->plan_id : $account->order?->plan_id;
-        if ($now !== null && (int) $now === (int) $meta[self::FROM_PLAN_MARK]) {
-            return null; // a move or a renewal that kept the plan
-        }
-        if ($now === null && ! Plan::query()->whereKey((int) $meta[self::FROM_PLAN_MARK])->exists()) {
-            return null; // its plan was deleted since — the starting plan only if that one is gone too
+        if ($now !== null) {
+            // Still on the plan it started from, or this renewal keeps the plan it is on now.
+            return (int) $now === $from || (int) $now === $mine ? null : $refusal;
         }
 
-        return 'پلن این سرویس بعد از صادر شدن این فاکتور عوض شده است؛ برای تمدید، فاکتور تازه بگیرید.';
+        // Its plan was deleted since — the starting plan only if that one is gone too.
+        return Plan::query()->whereKey($from)->exists() ? $refusal : null;
     }
 
     /**

@@ -530,6 +530,41 @@ class RenewOnAnotherPlanTest extends TestCase
         $this->assertSame('active', $first->fresh()->status);
     }
 
+    public function test_an_own_plan_invoice_renews_when_later_renewals_moved_the_service_away_and_back_onto_its_plan(): void
+    {
+        $this->switchOn();
+        $own = $this->newRenewal("svcrenew:{$this->account->id}");
+        app(OrderService::class)->markPaid($this->newRenewal("svcrenewp:{$this->account->id}:{$this->plans['20']->id}")->fresh());
+        app(OrderService::class)->markPaid($this->newRenewal("svcrenewp:{$this->account->id}:{$this->plans['10']->id}")->fresh());
+
+        app(OrderService::class)->markPaid($own->fresh());
+
+        $this->assertSame('active', $own->fresh()->status, (string) ($own->fresh()->meta['error'] ?? ''));
+        $this->assertSame($this->plans['10']->id, $this->account->fresh()->currentPlan()?->id);
+    }
+
+    public function test_two_invoices_on_the_same_other_plan_both_renew_when_paid(): void
+    {
+        $this->switchOn();
+        $first = $this->newRenewal("svcrenewp:{$this->account->id}:{$this->plans['20']->id}");
+        $second = $this->newRenewal("svcrenewp:{$this->account->id}:{$this->plans['20']->id}");
+
+        app(OrderService::class)->markPaid($second->fresh());
+        app(OrderService::class)->markPaid($first->fresh());
+
+        $this->assertSame('active', $first->fresh()->status, (string) ($first->fresh()->meta['error'] ?? ''));
+        $this->assertSame('active', $second->fresh()->status);
+        $this->assertSame($this->plans['20']->id, $this->account->fresh()->currentPlan()?->id);
+    }
+
+    private function newRenewal(string $button): Order
+    {
+        $before = Order::where('type', 'renew')->pluck('id')->all();
+        $this->tap($button);
+
+        return Order::where('type', 'renew')->whereNotIn('id', $before)->firstOrFail();
+    }
+
     private function switchOn(): void
     {
         $this->tenant->forceFill(['switches' => [InvoiceScreen::OTHER_PLAN_SWITCH => true]])->save();
