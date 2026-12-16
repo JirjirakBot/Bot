@@ -2,6 +2,7 @@
 
 namespace App\Payments\Providers;
 
+use App\Accounting\RailSurcharge;
 use App\Models\Payment;
 use App\Models\Tenant;
 use App\Payments\Contracts\PaymentProvider;
@@ -9,6 +10,7 @@ use App\Payments\Data\InvoiceData;
 use App\Payments\Data\PaymentResult;
 use App\Payments\Exceptions\InvoiceRefused;
 use App\Services\ExchangeRate;
+use App\Services\PaymentReviewService;
 use App\Support\PublicUrl;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -21,7 +23,8 @@ use Throwable;
  *
  * SECURITY: the inbound IPN body is NOT trusted on its face — NowPayments signs every IPN with
  * HMAC-SHA512 (x-nowpayments-sig) over the key-sorted JSON, keyed by the IPN secret. verify()
- * recomputes that signature with hash_equals and only confirms a fully-paid, matching order.
+ * recomputes that signature with hash_equals and only confirms a fully-paid, matching order. Money
+ * that arrived short goes to the buyer's wallet instead, and money sent on top of a paid invoice too.
  */
 class NowPaymentsProvider implements PaymentProvider
 {
@@ -40,6 +43,15 @@ class NowPaymentsProvider implements PaymentProvider
     public const LIVE_BASE = 'https://api.nowpayments.io/v1';
 
     public const SANDBOX_BASE = 'https://api-sandbox.nowpayments.io/v1';
+
+    /**
+     * Payload key: NowPayments payment_id → Toman already credited to the buyer's wallet for an
+     * underpayment. Once set, the order can no longer be fulfilled from this payment.
+     */
+    public const WALLET_CREDITS = PaymentReviewService::UNDERPAID_CREDITS;
+
+    /** An overpayment worth less than this is exchange-rate rounding, not money the buyer sent on purpose. */
+    public const MIN_EXCESS_TOMAN = 1000;
 
     public function rail(): string
     {
@@ -229,14 +241,20 @@ class NowPaymentsProvider implements PaymentProvider
         $status = (string) ($data['payment_status'] ?? '');
         $paid = (float) ($data['actually_paid'] ?? 0);
         $expectedPay = (float) ($data['pay_amount'] ?? 0);
+        $ref = (string) ($data['payment_id'] ?? $payment->external_ref);
+        $landed = in_array($status, ['finished', 'confirmed'], true);
+        $alreadyToWallet = ! empty(($payment->payload ?? [])[self::WALLET_CREDITS] ?? null);
 
-        if (in_array($status, ['finished', 'confirmed'], true) && ($expectedPay <= 0 || $paid + 1e-8 >= $expectedPay)) {
-            return new PaymentResult(
-                'confirmed',
-                (string) ($data['payment_id'] ?? $payment->external_ref),
-                (int) $payment->amount,
-                $data,
-            );
+        // Paid in full (or more): the order is fulfilled, and anything sent on top goes to the wallet.
+        if ($landed && ! $alreadyToWallet && ($expectedPay <= 0 || $paid + 1e-8 >= $expectedPay)) {
+            return new PaymentResult('confirmed', $ref, (int) $payment->amount, $data, excess: $this->excessToman($payment, $paid, $expectedPay));
+        }
+
+        // Paid short: the money did arrive, so it is not lost — it goes to the wallet and the order
+        // stays unpaid. Once a payment went this way it keeps going this way, so a later top-up on
+        // the same invoice is credited too instead of fulfilling the order half from the wallet.
+        if (($landed || $status === 'partially_paid') && $paid > 0 && $expectedPay > 0) {
+            return new PaymentResult('underpaid', $ref, $this->paidToman($payment, $paid, $expectedPay), $data);
         }
 
         if (in_array($status, ['failed', 'refunded', 'expired'], true)) {
@@ -244,6 +262,27 @@ class NowPaymentsProvider implements PaymentProvider
         }
 
         return new PaymentResult('pending', raw: $data);
+    }
+
+    /**
+     * Toman worth of what actually arrived, in proportion to the invoice's own price (before the
+     * rail surcharge) — the rate the buyer was quoted, not today's rate.
+     */
+    private function paidToman(Payment $payment, float $paid, float $expectedPay): int
+    {
+        return (int) floor(RailSurcharge::baseOf($payment) * $paid / $expectedPay);
+    }
+
+    /** Toman worth of what arrived on top of the invoice, or null when it is only rounding. */
+    private function excessToman(Payment $payment, float $paid, float $expectedPay): ?int
+    {
+        if ($expectedPay <= 0 || $paid <= $expectedPay) {
+            return null;
+        }
+
+        $excess = (int) floor(RailSurcharge::baseOf($payment) * ($paid - $expectedPay) / $expectedPay);
+
+        return $excess >= self::MIN_EXCESS_TOMAN ? $excess : null;
     }
 
     public function handleCallback(array $payload): PaymentResult

@@ -3,13 +3,14 @@
 namespace App\Filament\Resources\Panels\Pages;
 
 use App\Filament\Concerns\HasJirjirakHeader;
+use App\Filament\Concerns\KeepsPanelStatusUnlessChanged;
 use App\Filament\Resources\Panels\PanelDeletion;
 use App\Filament\Resources\Panels\PanelResource;
 use Filament\Resources\Pages\EditRecord;
 
 class EditPanel extends EditRecord
 {
-    use HasJirjirakHeader;
+    use HasJirjirakHeader, KeepsPanelStatusUnlessChanged;
 
     protected function headerTone(): string
     {

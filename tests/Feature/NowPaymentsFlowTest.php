@@ -9,7 +9,9 @@ use App\Models\BotUser;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Tenant;
+use App\Payments\Data\PaymentResult;
 use App\Payments\Providers\NowPaymentsProvider;
+use App\Services\PaymentReviewService;
 use App\Support\TelegramSender;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -286,15 +288,180 @@ class NowPaymentsFlowTest extends TestCase
         $this->assertSame('pending', $payment->fresh()->status);
     }
 
-    public function test_an_underpayment_is_not_a_paid_order(): void
+    public function test_an_underpayment_is_not_a_paid_order_but_lands_in_the_wallet(): void
+    {
+        // $4 of a $10.02 invoice: the order is not paid, but the money arrived and is the
+        // customer's — it goes to the wallet, in proportion to the invoice's Toman price.
+        Queue::fake();
+        [$tenant, $order, $payment] = $this->world();
+
+        $this->postIpn($payment, $this->ipn($payment, ['actually_paid' => 4.0, 'pay_amount' => 10.02]))->assertOk();
+
+        $this->assertSame('pending', $payment->fresh()->status);
+        $this->assertSame('pending', $order->fresh()->status);
+        Queue::assertNotPushed(ProvisionAccountJob::class);
+        $this->assertSame((int) floor(600000 * 4.0 / 10.02), (int) $order->botUser->fresh()->wallet_balance);
+        $this->assertSame(1, AuditLog::where('tenant_id', $tenant->id)->where('action', 'payment.underpaid_to_wallet')->count());
+    }
+
+    public function test_a_partially_paid_notice_credits_the_wallet_once_however_often_it_is_replayed(): void
+    {
+        Queue::fake();
+        [, $order, $payment] = $this->world();
+        $body = $this->ipn($payment, ['payment_status' => 'partially_paid', 'actually_paid' => 5.01, 'pay_amount' => 10.02]);
+
+        $this->postIpn($payment, $body)->assertOk();
+        $this->postIpn($payment, $body)->assertOk();
+        $this->postIpn($payment, $body)->assertOk();
+
+        $this->assertSame(300000, (int) $order->botUser->fresh()->wallet_balance);
+        $this->assertSame(1, $order->botUser->walletTransactions()->count());
+        $this->assertSame('pending', $order->fresh()->status);
+    }
+
+    public function test_the_rest_sent_later_on_the_same_payment_credits_only_the_difference_and_never_fulfils(): void
+    {
+        // Half first (to the wallet), then the rest: the order must not now be fulfilled on top —
+        // the first half already sits in the wallet, so it would be paid for twice over.
+        Queue::fake();
+        [, $order, $payment] = $this->world();
+
+        $this->postIpn($payment, $this->ipn($payment, ['payment_status' => 'partially_paid', 'actually_paid' => 5.01, 'pay_amount' => 10.02]))->assertOk();
+        $this->postIpn($payment, $this->ipn($payment, ['payment_status' => 'finished', 'actually_paid' => 10.02, 'pay_amount' => 10.02]))->assertOk();
+
+        $this->assertSame(600000, (int) $order->botUser->fresh()->wallet_balance);
+        $this->assertSame(2, $order->botUser->walletTransactions()->count());
+        $this->assertSame('pending', $payment->fresh()->status);
+        $this->assertSame('pending', $order->fresh()->status);
+        Queue::assertNotPushed(ProvisionAccountJob::class);
+    }
+
+    /** @return list<string> every text the bot sent so far */
+    private function sentTexts(): array
+    {
+        $texts = [];
+        foreach ($this->bot->getRequestHistory() as $r) {
+            if (isset($r['request']) && str_contains((string) $r['request']->getUri(), 'sendMessage')) {
+                $texts[] = (string) (TelegramRequests::decode($r['request'])['text'] ?? '');
+            }
+        }
+
+        return $texts;
+    }
+
+    public function test_an_underpayment_arriving_after_the_order_was_paid_from_the_wallet_still_reaches_the_wallet(): void
+    {
+        // The customer paid the order from the wallet while the crypto was still on its way, which
+        // marks this payment failed. The crypto that then arrives is still the customer's.
+        Queue::fake();
+        [, $order, $payment] = $this->world();
+        $order->update(['status' => 'paid']);
+        $payment->update(['status' => 'failed']);
+
+        $this->postIpn($payment, $this->ipn($payment, ['payment_status' => 'partially_paid', 'actually_paid' => 5.01, 'pay_amount' => 10.02]))->assertOk();
+
+        $this->assertSame(300000, (int) $order->botUser->fresh()->wallet_balance);
+        $this->assertSame('failed', $payment->fresh()->status);
+        $this->assertNotEmpty(array_filter($this->sentTexts(), fn (string $t) => str_contains($t, 'پیش‌تر به روش دیگری پرداخت شده بود')));
+    }
+
+    public function test_an_underpayment_on_a_confirmed_payment_credits_nothing(): void
+    {
+        Queue::fake();
+        [, $order, $payment] = $this->world();
+        $payment->update(['status' => 'confirmed']);
+
+        $this->postIpn($payment, $this->ipn($payment, ['payment_status' => 'partially_paid', 'actually_paid' => 5.01, 'pay_amount' => 10.02]))->assertOk();
+
+        $this->assertSame(0, (int) $order->botUser->fresh()->wallet_balance);
+    }
+
+    public function test_an_underpaid_order_tells_the_customer_to_buy_again_from_the_wallet(): void
+    {
+        Queue::fake();
+        [, , $payment] = $this->world();
+
+        $this->postIpn($payment, $this->ipn($payment, ['actually_paid' => 4.0, 'pay_amount' => 10.02]))->assertOk();
+
+        $texts = $this->sentTexts();
+        $this->assertNotEmpty(array_filter($texts, fn (string $t) => str_contains($t, 'این سفارش پرداخت‌شده حساب نمی‌شود')));
+        $this->assertEmpty(array_filter($texts, fn (string $t) => str_contains($t, 'باقی مبلغ')));
+    }
+
+    public function test_a_wallet_charge_paid_short_says_what_was_added(): void
+    {
+        Queue::fake();
+        [, $order, $payment] = $this->world();
+        $order->update(['type' => 'topup', 'meta' => ['wallet_topup' => true]]);
+
+        $this->postIpn($payment, $this->ipn($payment, ['actually_paid' => 5.01, 'pay_amount' => 10.02]))->assertOk();
+
+        $this->assertSame(300000, (int) $order->botUser->fresh()->wallet_balance);
+        $this->assertNotEmpty(array_filter($this->sentTexts(), fn (string $t) => str_contains($t, 'همان مبلغی که رسید به کیف پولتان اضافه شد')));
+    }
+
+    public function test_a_full_payment_read_while_a_partial_notice_was_being_credited_adds_only_the_difference(): void
+    {
+        // Two notices for the same payment, in flight together: the partial one is credited to the
+        // wallet between this one being read (as paid in full) and being applied. The order must not
+        // be fulfilled, and the half already in the wallet must not be credited a second time.
+        Queue::fake();
+        [, $order, $payment] = $this->world();
+        $this->app->bind(NowPaymentsProvider::class, fn () => new class extends NowPaymentsProvider
+        {
+            public function verify(Payment $payment): PaymentResult
+            {
+                $verdict = parent::verify($payment);
+                app(PaymentReviewService::class)->creditUnderpayment($payment, 'nowpay', '5745459419', 300000);
+
+                return $verdict;
+            }
+        });
+
+        $this->postIpn($payment, $this->ipn($payment, ['actually_paid' => 10.02, 'pay_amount' => 10.02]))->assertOk();
+
+        $this->assertSame(600000, (int) $order->botUser->fresh()->wallet_balance);
+        $this->assertSame(2, $order->botUser->walletTransactions()->count());
+        $this->assertSame('pending', $order->fresh()->status);
+        Queue::assertNotPushed(ProvisionAccountJob::class);
+    }
+
+    public function test_an_overpayment_fulfils_the_order_and_puts_the_extra_in_the_wallet_once(): void
+    {
+        // $20.04 on a $10.02 invoice: the order is done, and the other half is the customer's.
+        Queue::fake();
+        [$tenant, $order, $payment] = $this->world();
+        $body = $this->ipn($payment, ['actually_paid' => 20.04, 'pay_amount' => 10.02]);
+
+        $this->postIpn($payment, $body)->assertOk();
+        $this->postIpn($payment, $body)->assertOk();
+
+        $this->assertSame('confirmed', $payment->fresh()->status);
+        Queue::assertPushed(ProvisionAccountJob::class, 1);
+        $this->assertSame(600000, (int) $order->botUser->fresh()->wallet_balance);
+        $this->assertSame(1, AuditLog::where('tenant_id', $tenant->id)->where('action', 'payment.overpaid_to_wallet')->count());
+    }
+
+    public function test_an_overpayment_of_rounding_dust_is_not_credited(): void
     {
         Queue::fake();
         [, $order, $payment] = $this->world();
 
-        $this->postIpn($payment, $this->ipn($payment, ['actually_paid' => 4.0, 'pay_amount' => 10.02]));
+        $this->postIpn($payment, $this->ipn($payment, ['actually_paid' => 10.0201, 'pay_amount' => 10.02]))->assertOk();
 
-        $this->assertSame('pending', $payment->fresh()->status);
-        $this->assertSame('pending', $order->fresh()->status);
+        $this->assertSame('confirmed', $payment->fresh()->status);
+        $this->assertSame(0, (int) $order->botUser->fresh()->wallet_balance);
+    }
+
+    public function test_an_unsigned_partial_notice_credits_nothing(): void
+    {
+        Queue::fake();
+        [, $order, $payment] = $this->world();
+        $body = $this->ipn($payment, ['payment_status' => 'partially_paid', 'actually_paid' => 5.01]);
+
+        $this->postIpn($payment, $body, signature: str_repeat('0', 128))->assertOk();
+
+        $this->assertSame(0, (int) $order->botUser->fresh()->wallet_balance);
     }
 
     public function test_a_payment_still_waiting_on_the_chain_is_not_confirmed(): void
@@ -304,7 +471,7 @@ class NowPaymentsFlowTest extends TestCase
         Queue::fake();
         [, , $payment] = $this->world();
 
-        foreach (['waiting', 'confirming', 'sending', 'partially_paid'] as $status) {
+        foreach (['waiting', 'confirming', 'sending'] as $status) {
             $this->postIpn($payment, $this->ipn($payment, ['payment_status' => $status]))->assertOk();
             $this->assertSame('pending', $payment->fresh()->status, "«{$status}» must not confirm");
         }
@@ -453,6 +620,7 @@ class NowPaymentsFlowTest extends TestCase
         $this->postIpn($payment, $this->ipn($payment), signature: '')->assertOk();
 
         $this->assertSame('pending', $payment->fresh()->status);
+        $this->assertSame((int) floor(600000 * 3.0 / 10.02), (int) $payment->order->botUser->fresh()->wallet_balance);
     }
 
     public function test_a_payment_id_that_is_not_a_number_is_never_put_in_a_url(): void

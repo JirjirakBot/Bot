@@ -6,6 +6,7 @@ use App\Bot\BotHandlers;
 use App\Bot\Screens\PanelScreen;
 use App\Jobs\SyncPanelNodesJob;
 use App\Models\Account;
+use App\Models\AuditLog;
 use App\Models\BotUser;
 use App\Models\Category;
 use App\Models\Location;
@@ -178,7 +179,7 @@ class PanelAdminTest extends TestCase
         $panel = $this->panel($tenant);
         $this->liveService($this->node($panel));
 
-        $this->tap($tenant, "paneltoggle:{$panel->id}");
+        $this->tap($tenant, "paneloff:{$panel->id}");
         $this->assertSame('disabled', $panel->fresh()->status);
 
         $body = $this->tap($tenant, "paneldel:{$panel->id}");
@@ -186,6 +187,34 @@ class PanelAdminTest extends TestCase
         $this->assertNotNull(Panel::find($panel->id));
         $this->assertSame(1, Account::count(), 'the service record survives');
         $this->assertStringContainsString('منتقل', $body, 'the admin is told to move the services');
+    }
+
+    public function test_the_status_button_sets_the_state_it_shows_and_never_flips_back(): void
+    {
+        // The button used to flip whatever the status was at tap time: a second tap, or a tap on an
+        // older card, quietly switched a panel the admin had just disabled back on.
+        $tenant = $this->shop();
+        $panel = $this->panel($tenant);
+
+        $this->tap($tenant, "paneloff:{$panel->id}");
+        $this->tap($tenant, "paneloff:{$panel->id}");
+        $this->assertSame('disabled', $panel->fresh()->status, 'a repeated «off» keeps it off');
+
+        $this->tap($tenant, "panelon:{$panel->id}");
+        $this->assertSame('active', $panel->fresh()->status);
+
+        $this->assertSame(2, AuditLog::where('action', 'panel.status')->count(), 'each real change is logged once');
+    }
+
+    public function test_a_status_button_from_an_old_card_changes_nothing(): void
+    {
+        $tenant = $this->shop();
+        $panel = $this->panel($tenant, ['status' => 'disabled']);
+
+        $this->tap($tenant, "paneltoggle:{$panel->id}");
+
+        $this->assertSame('disabled', $panel->fresh()->status);
+        $this->assertSame(0, AuditLog::where('action', 'panel.status')->count());
     }
 
     public function test_the_warning_states_how_many_services_are_at_stake(): void
@@ -344,7 +373,7 @@ class PanelAdminTest extends TestCase
         $plan->locations()->attach($node->id);
         $customer = BotUser::create(['tenant_id' => $tenant->id, 'telegram_id' => 5010, 'first_name' => 'C']);
 
-        $this->tap($tenant, "paneltoggle:{$panel->id}");
+        $this->tap($tenant, "paneloff:{$panel->id}");
         $this->tap($tenant, "buypp:{$panel->id}:{$plan->id}", from: (int) $customer->telegram_id);
 
         $this->assertSame(0, Order::where('plan_id', $plan->id)->count(), 'a disabled panel sells nothing');
@@ -561,7 +590,7 @@ class PanelAdminTest extends TestCase
         $panel = $this->panel($theirs, ['base_url' => 'http://theirs.test']);
 
         $this->tap($mine, "paneldel:{$panel->id}");
-        $this->tap($mine, "paneltoggle:{$panel->id}");
+        $this->tap($mine, "paneloff:{$panel->id}");
         $this->tap($mine, "peset:url:{$panel->id}");
         $this->type($mine, 'https://hijack.test');
 
@@ -593,7 +622,7 @@ class PanelAdminTest extends TestCase
         $tenant = $this->shop();
         $panel = $this->panel($tenant);
 
-        foreach (["paneldel:{$panel->id}", "paneltoggle:{$panel->id}", 'panelnew'] as $data) {
+        foreach (["paneldel:{$panel->id}", "paneloff:{$panel->id}", 'panelnew'] as $data) {
             $this->tap($tenant, $data, from: 4242);
         }
 

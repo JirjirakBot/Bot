@@ -68,7 +68,6 @@ use Throwable;
  */
 class PanelScreen extends BotScreen
 {
-
     /** How recent a stored health reading has to be for «تست اتصال» to answer from it. */
     private const HEALTH_FRESH_MINUTES = 6;
 
@@ -338,7 +337,7 @@ class PanelScreen extends BotScreen
                     ."🔸 آدرس سرویس REST روتر: سرویس www-ssl (یا www از نسخهٔ ۷٫۹) باید روشن باشد؛ بدون «/rest» و بدون «/» آخر.\n"
                     .'🔸 فقط RouterOS نسخهٔ ۷ پشتیبانی می‌شود و بستهٔ user-manager باید نصب باشد.',
                 'credential' => "📍 نام کاربری یک کاربر روتر (System ← Users) که به User Manager و REST دسترسی دارد.\n\n"
-                    ."ℹ️ پروفایل‌هایی که در User Manager برای پلن‌هایتان ساخته‌اید خودکار به‌عنوان لوکیشن شناسایی می‌شوند؛ "
+                    .'ℹ️ پروفایل‌هایی که در User Manager برای پلن‌هایتان ساخته‌اید خودکار به‌عنوان لوکیشن شناسایی می‌شوند؛ '
                     ."هر خرید یک کاربر با رمز تصادفی روی همان پروفایل می‌گیرد. لوکیشن «حجم و زمان اختصاصی» برای هر سرویس پروفایل جدا می‌سازد.\n"
                     ."مشتری «نام کاربری و رمز» می‌گیرد (و آدرس سرور، اگر بعداً از «تنظیمات پیشرفته» بگذارید).\n\n"
                     .'⚠️ روی پروفایل خودتان، حجم و مدت را خود روتر اعمال می‌کند؛ حجم اضافه و ریست مصرف فقط در ربات ثبت می‌شود.',
@@ -349,7 +348,7 @@ class PanelScreen extends BotScreen
                     ."🔸 آدرس سایت IBSng؛ بدون «/IBSng/admin» و بدون «/» آخر.\n"
                     .'🔸 اگر روی پورت دیگری است، پورت را هم بیاورید.',
                 'credential' => "📍 نام کاربری یک ادمین IBSng (مثلاً system) که با آن وارد /IBSng/admin می‌شوید.\n\n"
-                    ."ℹ️ حجم و مدت هر سرویس را «گروه» تعیین می‌کند: برای هر پلن یک گروه در IBSng بسازید (محدودیت ترافیک و انقضای آن را همان‌جا بگذارید)، "
+                    .'ℹ️ حجم و مدت هر سرویس را «گروه» تعیین می‌کند: برای هر پلن یک گروه در IBSng بسازید (محدودیت ترافیک و انقضای آن را همان‌جا بگذارید)، '
                     ."سپس نام دقیق گروه را از «➕ لوکیشن» اضافه کنید — IBSng فهرست گروه‌ها را به ربات نمی‌دهد.\n"
                     ."مشتری «نام کاربری و رمز» می‌گیرد.\n\n"
                     ."🌐 آدرس سروری که مشتری به آن وصل می‌شود را بعداً از «تنظیمات پیشرفته» همین پنل بگذارید (اختیاری).\n\n"
@@ -360,7 +359,7 @@ class PanelScreen extends BotScreen
                 'url' => "📝 نمونه:\nhttps://wg.example.com\nhttp://198.51.100.10:8080\n\n"
                     .'🔸 آدرسی که پنل با آن باز می‌شود؛ بدون /api و بدون «/» آخر.',
                 'credential' => "📍 کلید API را از بخش تنظیمات/API پنل WG-Mate بسازید و کامل کپی کنید.\n\n"
-                    ."ℹ️ لوکیشن «auto» را ربات خودش می‌سازد (پنل سرور را انتخاب می‌کند)؛ برای قفل‌کردن روی یک سرور، "
+                    .'ℹ️ لوکیشن «auto» را ربات خودش می‌سازد (پنل سرور را انتخاب می‌کند)؛ برای قفل‌کردن روی یک سرور، '
                     ."از «➕ لوکیشن» شناسهٔ سرور (serverId) را اضافه کنید.\n"
                     .'🔸 مشتری لینک اشتراک پنل و لینک‌های WireGuard/AmneziaWG را می‌گیرد.',
             ],
@@ -1670,7 +1669,9 @@ class PanelScreen extends BotScreen
         $kb->addRow(InlineKeyboardButton::make('⚙️ تنظیمات پیشرفته', callback_data: "apaneladv:{$p->id}"))
             ->addRow(InlineKeyboardButton::make(
                 $p->status === 'active' ? '🔴 غیرفعال کن' : '🟢 فعال کن',
-                callback_data: "paneltoggle:{$p->id}",
+                // The state the tap asks FOR, not «flip it»: a second tap, or a tap on an older copy
+                // of this card, used to turn a panel the owner had just switched off back on.
+                callback_data: $p->status === 'active' ? "paneloff:{$p->id}" : "panelon:{$p->id}",
             ))
             // Alone on its row, and last: it cascades every service record on the panel.
             ->addRow(InlineKeyboardButton::make('🗑 حذف پنل', callback_data: "paneldelask:{$p->id}", style: Ui::DESTRUCTIVE))
@@ -2787,13 +2788,32 @@ class PanelScreen extends BotScreen
         );
     }
 
-    public function toggle(BotContext $context, int $id): void
+    public function toggle(BotContext $context, int $id, ?string $to = null): void
     {
         if (! $this->requireAdmin($context, 'panels')) {
             return;
         }
         if ($p = $context->tenant->panels()->find($id)) {
-            $p->update(['status' => $p->status === 'active' ? 'disabled' : 'active']);
+            $target = match ($to) {
+                'on' => 'active',
+                'off' => 'disabled',
+                default => null,
+            };
+            if ($target === null) {
+                $context->bot->answerCallbackQuery(text: 'این دکمه قدیمی بود و کاری نکرد. وضعیت فعلی پنل را ببینید و دوباره بزنید.', show_alert: true);
+                $this->detail($context, $id);
+
+                return;
+            }
+            // Already there — a double tap, or a second admin's older card. Nothing to change.
+            if ($target === 'disabled' ? $p->status !== 'active' : $p->status === 'active') {
+                $context->bot->answerCallbackQuery(text: $p->status === 'active' ? 'این پنل همین حالا فعال است.' : 'این پنل همین حالا غیرفعال است.');
+                $this->detail($context, $id);
+
+                return;
+            }
+            $p->update(['status' => $target]);
+            AuditLog::record($context->tenant->id, 'panel.status', $context->telegramId(), $p, ['to' => $target, 'via' => 'bot']);
             $context->bot->answerCallbackQuery(text: $p->status === 'active' ? 'فعال شد ✅' : 'غیرفعال شد');
             $this->detail($context, $id);
         } else {

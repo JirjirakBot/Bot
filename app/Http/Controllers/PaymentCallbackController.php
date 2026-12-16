@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Accounting\RailSurcharge;
 use App\Models\Payment;
 use App\Payments\PaymentManager;
 use App\Services\OrderService;
@@ -74,8 +75,15 @@ class PaymentCallbackController
                 // have been loaded (and cached) by verify() before any of this ran.
                 if (! $decision['processed']) {
                     $order = $payment->order()->first();
-                    $claimed = $payment->fresh()?->status === 'confirmed';
-                    if ($order && $order->status === 'pending' && $claimed) {
+                    $fresh = $payment->fresh();
+                    $claimed = $fresh?->status === 'confirmed';
+                    if (! $claimed && ! empty($fresh?->payload[PaymentReviewService::UNDERPAID_CREDITS] ?? null)) {
+                        // Part of this invoice already went to the wallet as an underpayment (a notice
+                        // that landed while this one was being read). The rest follows it there, and
+                        // only the difference is credited — paidOnSettledOrder() would count the
+                        // already-credited part a second time.
+                        $this->review->creditUnderpayment($payment, $rail, (string) $result->externalRef, RailSurcharge::baseOf($payment) + (int) ($result->excess ?? 0));
+                    } elseif ($order && $order->status === 'pending' && $claimed) {
                         $this->orders->markPaid($order);
                     } elseif ($order && ! $claimed) {
                         // The order was settled some other way (the wallet, a second tab of this
@@ -89,6 +97,10 @@ class PaymentCallbackController
                         $this->review->paidOnSettledOrder($payment, $order, $rail, $stale);
                     }
                 }
+            } elseif ($result->isUnderpaid()) {
+                // Sent LESS than the invoice: the money arrived, so it goes to the wallet and the
+                // order stays unpaid — see PaymentReviewService::creditUnderpayment().
+                $this->review->creditUnderpayment($payment, $rail, (string) $result->externalRef, (int) $result->paidAmount);
             } elseif ($result->status === 'failed') {
                 // The provider does not show this as paid — the buyer cancelled at the bank, or the
                 // card was refused. Tell them, once, and leave the payment PENDING: see
@@ -100,6 +112,20 @@ class PaymentCallbackController
             }
         } catch (Throwable $e) {
             report($e);
+        }
+
+        // Sent MORE than the invoice: the extra is the customer's, whether the invoice itself
+        // fulfilled the order or went to the wallet above. Credited once, replays or not. Apart from
+        // the block above, so a failure in fulfilment does not also cost the customer the extra.
+        if ($result->isConfirmed() && $result->excess) {
+            try {
+                $fresh = $payment->fresh();
+                if ($fresh && ($fresh->status === 'confirmed' || ($fresh->payload['paid_on_settled_order'] ?? false))) {
+                    $this->review->creditOverpayment($fresh, $rail, $result->excess);
+                }
+            } catch (Throwable $e) {
+                report($e);
+            }
         }
 
         // Webhooks (NowPayments, HooshPay, Variza, CubePay) retry until they get a 2xx, so they must never be

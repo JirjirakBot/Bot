@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Bot\BotFactory;
 use App\Filament\Store\Resources\Panels\Pages\EditPanel;
 use App\Filament\Store\Resources\Panels\Pages\ListPanels;
+use App\Models\AuditLog;
 use App\Models\BotUser;
 use App\Models\Category;
 use App\Models\Location;
@@ -17,6 +18,7 @@ use App\Support\PanelOrder;
 use App\Support\ResellerCatalog;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 use SergiX44\Nutgram\Nutgram;
 use Tests\Support\FakePanelAdapterFactory;
@@ -339,6 +341,58 @@ class PanelOrderTest extends TestCase
 
         $this->assertSame(9, (int) $panels['Alpha']->fresh()->sort_order);
         $this->assertSame(['Gamma', 'Beta', 'Alpha'], $this->orderInShop($tenant), 'and the shop follows the number');
+    }
+
+    /**
+     * A form opened while the server was on, and saved after it was switched off from the bot,
+     * used to write «active» back: the panel came back on by itself. An untouched status now stays.
+     */
+    public function test_saving_the_edit_form_does_not_bring_back_a_status_changed_meanwhile(): void
+    {
+        [$tenant, $panels] = $this->shop(['Alpha']);
+        [$admin] = TenantAdmin::issueFor($tenant, self::ADMIN, 'Owner');
+        Filament::setCurrentPanel('store');
+        auth('store')->login($admin);
+
+        $form = Livewire::test(EditPanel::class, ['record' => $panels['Alpha']->id])
+            ->assertSet('data.status', 'active');
+
+        $panels['Alpha']->update(['status' => 'disabled']);
+
+        $form->set('data.sort_order', 4)->call('save')->assertHasNoErrors();
+
+        $this->assertSame('disabled', $panels['Alpha']->fresh()->status, 'the switch-off made elsewhere holds');
+        $this->assertSame(4, (int) $panels['Alpha']->fresh()->sort_order, 'and the field that was edited is saved');
+    }
+
+    public function test_the_browser_cannot_rewrite_the_status_the_form_opened_with(): void
+    {
+        // The guard above compares against this value, so a request that changes it could slip a
+        // stale status past the guard again.
+        [$tenant, $panels] = $this->shop(['Alpha']);
+        [$admin] = TenantAdmin::issueFor($tenant, self::ADMIN, 'Owner');
+        Filament::setCurrentPanel('store');
+        auth('store')->login($admin);
+
+        $this->expectException(CannotUpdateLockedPropertyException::class);
+
+        Livewire::test(EditPanel::class, ['record' => $panels['Alpha']->id])->set('statusWhenOpened', 'disabled');
+    }
+
+    public function test_a_status_changed_in_the_edit_form_is_saved_and_logged(): void
+    {
+        [$tenant, $panels] = $this->shop(['Alpha']);
+        [$admin] = TenantAdmin::issueFor($tenant, self::ADMIN, 'Owner');
+        Filament::setCurrentPanel('store');
+        auth('store')->login($admin);
+
+        Livewire::test(EditPanel::class, ['record' => $panels['Alpha']->id])
+            ->set('data.status', 'disabled')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertSame('disabled', $panels['Alpha']->fresh()->status);
+        $this->assertSame(1, AuditLog::where('action', 'panel.status')->count());
     }
 
     public function test_a_resellers_own_arrangement_still_wins_in_their_sub_bot(): void

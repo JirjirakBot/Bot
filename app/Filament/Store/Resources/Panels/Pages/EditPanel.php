@@ -3,12 +3,13 @@
 namespace App\Filament\Store\Resources\Panels\Pages;
 
 use App\Filament\Concerns\HasJirjirakHeader;
+use App\Filament\Concerns\KeepsPanelStatusUnlessChanged;
 use App\Filament\Store\Resources\Panels\PanelResource;
 use Filament\Resources\Pages\EditRecord;
 
 class EditPanel extends EditRecord
 {
-    use HasJirjirakHeader;
+    use HasJirjirakHeader, KeepsPanelStatusUnlessChanged;
 
     protected static string $resource = PanelResource::class;
 

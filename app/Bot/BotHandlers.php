@@ -1664,7 +1664,11 @@ class BotHandlers
         $bot->onCallbackQueryData('pdemojinone:{id}', fn (Nutgram $bot, string $id) => app(PanelScreen::class)->hideDisplayEmoji(self::context($bot, $tenant), (int) $id));
         $bot->onCallbackQueryData('pdemojiclear:{id}', fn (Nutgram $bot, string $id) => app(PanelScreen::class)->clearDisplayEmoji(self::context($bot, $tenant), (int) $id));
         $bot->onCallbackQueryData('peset:{field}:{id}', fn (Nutgram $bot, string $field, string $id) => app(PanelScreen::class)->askField(self::context($bot, $tenant), $field, (int) $id));
-        $bot->onCallbackQueryData('paneltoggle:{id}', fn (Nutgram $bot, string $id) => app(PanelScreen::class)->toggle(self::context($bot, $tenant), (int) $id));
+        // «panelon:{id}» / «paneloff:{id}» name the state asked for, so a second tap or an old card
+        // cannot flip a panel back. An old card's bare «paneltoggle:{id}» changes nothing.
+        $bot->onCallbackQueryData('panelon:{id}', fn (Nutgram $bot, string $id) => app(PanelScreen::class)->toggle(self::context($bot, $tenant), (int) $id, 'on'))->whereNumber('id');
+        $bot->onCallbackQueryData('paneloff:{id}', fn (Nutgram $bot, string $id) => app(PanelScreen::class)->toggle(self::context($bot, $tenant), (int) $id, 'off'))->whereNumber('id');
+        $bot->onCallbackQueryData('paneltoggle:{id}', fn (Nutgram $bot, string $id) => app(PanelScreen::class)->toggle(self::context($bot, $tenant), (int) $id, null))->whereNumber('id');
         $bot->onCallbackQueryData('panelaud:{id}', fn (Nutgram $bot, string $id) => app(PanelScreen::class)->cycleAudience(self::context($bot, $tenant), (int) $id));
         $bot->onCallbackQueryData('panelallib:{id}', fn (Nutgram $bot, string $id) => app(PanelScreen::class)->inboundModes(self::context($bot, $tenant), (int) $id));
         // «📌 لوکیشن ثابت» and «👤 مثل کاربر الگو» — the seller's own placement for a whole panel.

@@ -14,6 +14,7 @@ use App\Support\CardInvoiceMessage;
 use App\Support\ChannelModeration;
 use App\Support\NoticeAction;
 use App\Support\OfflineCrypto;
+use App\Support\OrderPromise;
 use App\Support\TelegramSender;
 use App\Support\Ui;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +24,9 @@ use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
 
 class PaymentReviewService
 {
+    /** Payload key: provider payment id → Toman of an underpaid crypto payment already credited to the wallet. */
+    public const UNDERPAID_CREDITS = 'underpaid_to_wallet';
+
     /**
      * Preset reasons keep moderation fast and ensure the customer always receives a useful,
      * consistent explanation. `fraud` marks reasons that should offer one-tap blocking.
@@ -132,7 +136,9 @@ class PaymentReviewService
 
             // Refused for good once: its money already went to the wallet, or another renewal took
             // its place. A sweep or a re-opened tab asking again must not build it on top.
-            if (($locked->payload['renewal_superseded'] ?? false) || ($locked->payload['paid_on_settled_order'] ?? false)) {
+            // A crypto payment that arrived short went to the wallet the same way, and stays there.
+            if (($locked->payload['renewal_superseded'] ?? false) || ($locked->payload['paid_on_settled_order'] ?? false)
+                || ! empty($locked->payload[self::UNDERPAID_CREDITS] ?? null)) {
                 return ['processed' => false, 'payment' => $locked, 'order' => $order, 'topup' => false, 'cashback' => null, 'order_settled' => true];
             }
 
@@ -363,6 +369,185 @@ class PaymentReviewService
         ], fn ($line) => $line !== null))), InlineKeyboardMarkup::make()->addRow(
             InlineKeyboardButton::make('👤 مشتری', callback_data: 'auser:'.(int) $order->bot_user_id),
         ), 'ops');
+    }
+
+    /**
+     * A crypto invoice paid SHORT: the coins arrived, but less than the invoice asked for.
+     *
+     * The rail would not confirm it, so the money used to sit at the provider with nobody told —
+     * the customer had paid and had nothing. It now goes to the customer's wallet (what reached the
+     * shop, in proportion to the invoice's own price) and the order stays unpaid: the customer can
+     * finish it from the wallet, or buy something else. The payment is stamped so it can never
+     * fulfil the order afterwards, and a later notice about the same provider payment (the buyer
+     * sending the rest) credits only the difference — replays credit nothing.
+     *
+     * @param  string  $providerRef  the provider's own payment id — one invoice can carry several
+     * @param  int  $receivedToman  Toman worth of EVERYTHING received so far on that provider payment
+     */
+    public function creditUnderpayment(Payment $payment, string $rail, string $providerRef, int $receivedToman): void
+    {
+        $credited = DB::transaction(function () use ($payment, $providerRef, $receivedToman): ?array {
+            // Order first, then payment — the order approve() takes its locks in.
+            $order = $payment->order_id ? Order::whereKey($payment->order_id)->lockForUpdate()->first() : null;
+            $locked = Payment::whereKey($payment->id)->lockForUpdate()->first();
+            // Any state but a fulfilled one: the order may have been paid from the wallet meanwhile,
+            // which marks this payment failed — the crypto that still arrives is the customer's.
+            if (! $locked || $locked->status === 'confirmed') {
+                return null;
+            }
+
+            $credits = (array) ($locked->payload[self::UNDERPAID_CREDITS] ?? []);
+            $already = (int) ($credits[$providerRef] ?? 0);
+            $delta = $receivedToman - $already;
+            if ($delta <= 0) {
+                return null;   // a replayed notice: already credited
+            }
+
+            $buyer = $order?->botUser()->lockForUpdate()->first();
+            $credits[$providerRef] = $receivedToman;
+            $locked->update(['payload' => array_merge($locked->payload ?? [], [self::UNDERPAID_CREDITS => $credits])]);
+
+            $txn = $buyer
+                ? app(WalletService::class)->credit($buyer, $delta, 'late_payment', 'پرداخت ناقص ارز دیجیتال · '.($order->tracking_number ?: '#'.$order->id), $locked)
+                : null;
+
+            return ['payment' => $locked, 'order' => $order, 'buyer' => $buyer, 'delta' => $delta, 'balance' => $txn ? (int) $txn->balance_after : null];
+        });
+
+        if ($credited === null) {
+            return;
+        }
+
+        ['payment' => $locked, 'order' => $order, 'buyer' => $buyer, 'delta' => $delta, 'balance' => $balance] = $credited;
+        $toWallet = $balance !== null;
+        $invoice = RailSurcharge::baseOf($locked);
+        $orderLabel = $order ? ($order->tracking_number ?: '#'.$order->id) : '#'.$locked->id;
+
+        AuditLog::record((int) $locked->tenant_id, 'payment.underpaid_to_wallet', null, $locked, [
+            'rail' => $rail, 'provider_payment_id' => $providerRef, 'invoice' => $invoice,
+            'received' => $receivedToman, 'credited' => $delta, 'credited_to_wallet' => $toWallet,
+        ]);
+
+        $tenant = $locked->tenant;
+        if (! $tenant) {
+            return;
+        }
+
+        // Outside the transaction: never a Telegram round-trip while holding the buyer's row.
+        if ($toWallet && $buyer->telegram_id) {
+            // A wallet charge paid short is still a charge, of what arrived. Any other order is not
+            // paid by it: the customer buys again and pays from the balance.
+            $explain = match (true) {
+                $order && in_array($order->status, Order::PAID_STATES, true) => 'این سفارش پیش‌تر به روش دیگری پرداخت شده بود؛ این مبلغ هم به کیف پولتان اضافه شد.',
+                $order && OrderPromise::isWalletTopUp($order) => 'همان مبلغی که رسید به کیف پولتان اضافه شد.',
+                default => "پول شما از دست نرفته و در کیف پولتان است، ولی این سفارش پرداخت‌شده حساب نمی‌شود.\nبرای خرید، دوباره از «🛒 خرید» شروع کنید و با موجودی کیف پول پرداخت کنید.",
+            };
+            TelegramSender::toTenantChat($tenant, (int) $buyer->telegram_id, fn ($bot) => $bot->sendMessage(
+                text: "💳 مبلغی که واریز کردید کمتر از مبلغ فاکتور بود\n"
+                ."━━━━━━━━━━━━━━\n"
+                .'🏷 سفارش: '.$orderLabel."\n"
+                .'🧾 مبلغ فاکتور: '.number_format($invoice)." تومان\n"
+                .'💰 به کیف پول اضافه شد: '.number_format($delta)." تومان\n\n"
+                .$explain."\n"
+                .'👛 موجودی جدید: '.number_format($balance).' تومان',
+                chat_id: (int) $buyer->telegram_id,
+                reply_markup: InlineKeyboardMarkup::make()->addRow(
+                    NoticeAction::button('👛 کیف پول', 'menu:wallet'),
+                    NoticeAction::button('🛒 خرید', 'menu:buy'),
+                ),
+            ));
+        }
+
+        AdminNotifier::send($tenant, Ui::screen('⚠️ پرداخت ناقص ارز دیجیتال', ...array_values(array_filter([
+            $toWallet
+                ? 'مشتری کمتر از مبلغ فاکتور واریز کرد؛ این پرداخت سفارش را تکمیل نکرد و مبلغ دریافتی به کیف پول او رفت و به خودش هم اطلاع داده شد.'
+                : 'مشتری کمتر از مبلغ فاکتور واریز کرد، ولی چون کاربرِ سفارش پیدا نشد، این مبلغ روی هیچ کیف پولی ننشست.',
+            '',
+            Ui::field('🧾', 'سفارش', $orderLabel),
+            Ui::field('🧾', 'مبلغ فاکتور', Ui::toman($invoice)),
+            Ui::field('💳', 'این بار به کیف پول رفت', Ui::toman($delta)),
+            Ui::field('🏦', 'روش', Payment::railLabel($rail, $rail)),
+            $toWallet ? Ui::field('👛', 'موجودی جدید کیف پول مشتری', Ui::toman((int) $balance)) : null,
+            '',
+            $toWallet ? 'نیازی به اقدام نیست.' : 'مبلغ را از درگاه بازپرداخت کنید.',
+        ], fn ($line) => $line !== null))), $order ? InlineKeyboardMarkup::make()->addRow(
+            InlineKeyboardButton::make('👤 مشتری', callback_data: 'auser:'.(int) $order->bot_user_id),
+        ) : null, 'ops');
+    }
+
+    /**
+     * A crypto invoice paid with MORE than it asked for: the order is fulfilled as usual, and what
+     * was sent on top goes to the customer's wallet — once, however often the notice is replayed.
+     */
+    public function creditOverpayment(Payment $payment, string $rail, int $excessToman): void
+    {
+        if ($excessToman <= 0) {
+            return;
+        }
+
+        $credited = DB::transaction(function () use ($payment, $excessToman): ?array {
+            $locked = Payment::whereKey($payment->id)->lockForUpdate()->first();
+            if (! $locked || ($locked->payload['overpaid_credited'] ?? false)) {
+                return null;
+            }
+
+            $order = $locked->order()->first();
+            $buyer = $order?->botUser()->lockForUpdate()->first();
+            $locked->update(['payload' => array_merge($locked->payload ?? [], ['overpaid_credited' => $excessToman])]);
+
+            $txn = $buyer
+                ? app(WalletService::class)->credit($buyer, $excessToman, 'late_payment', 'مازاد پرداخت ارز دیجیتال · '.($order->tracking_number ?: '#'.$order->id), $locked)
+                : null;
+
+            return ['payment' => $locked, 'order' => $order, 'buyer' => $buyer, 'balance' => $txn ? (int) $txn->balance_after : null];
+        });
+
+        if ($credited === null) {
+            return;
+        }
+
+        ['payment' => $locked, 'order' => $order, 'buyer' => $buyer, 'balance' => $balance] = $credited;
+        $toWallet = $balance !== null;
+        $orderLabel = $order ? ($order->tracking_number ?: '#'.$order->id) : '#'.$locked->id;
+
+        AuditLog::record((int) $locked->tenant_id, 'payment.overpaid_to_wallet', null, $locked, [
+            'rail' => $rail, 'excess' => $excessToman, 'credited_to_wallet' => $toWallet,
+        ]);
+
+        $tenant = $locked->tenant;
+        if (! $tenant) {
+            return;
+        }
+
+        if ($toWallet && $buyer->telegram_id) {
+            TelegramSender::toTenantChat($tenant, (int) $buyer->telegram_id, fn ($bot) => $bot->sendMessage(
+                text: "💳 بیشتر از مبلغ فاکتور واریز کرده بودید\n"
+                ."━━━━━━━━━━━━━━\n"
+                .'🏷 سفارش: '.$orderLabel."\n"
+                .'💰 مبلغ اضافه: '.number_format($excessToman)." تومان\n\n"
+                ."سفارش انجام شد و مبلغ اضافه به کیف پول شما برگشت.\n"
+                .'👛 موجودی جدید: '.number_format($balance).' تومان',
+                chat_id: (int) $buyer->telegram_id,
+                reply_markup: InlineKeyboardMarkup::make()->addRow(
+                    NoticeAction::button('👛 کیف پول', 'menu:wallet'),
+                ),
+            ));
+        }
+
+        AdminNotifier::send($tenant, Ui::screen('ℹ️ مازاد پرداخت ارز دیجیتال', ...array_values(array_filter([
+            $toWallet
+                ? 'مشتری بیشتر از مبلغ فاکتور واریز کرد؛ سفارش انجام شد و مبلغ اضافه به کیف پول او رفت.'
+                : 'مشتری بیشتر از مبلغ فاکتور واریز کرد، ولی چون کاربرِ سفارش پیدا نشد، مبلغ اضافه روی هیچ کیف پولی ننشست.',
+            '',
+            Ui::field('🧾', 'سفارش', $orderLabel),
+            Ui::field('💳', 'مبلغ اضافه', Ui::toman($excessToman)),
+            Ui::field('🏦', 'روش', Payment::railLabel($rail, $rail)),
+            $toWallet ? Ui::field('👛', 'موجودی جدید کیف پول مشتری', Ui::toman((int) $balance)) : null,
+            '',
+            $toWallet ? 'نیازی به اقدام نیست.' : 'مبلغ اضافه را از درگاه بازپرداخت کنید.',
+        ], fn ($line) => $line !== null))), $order ? InlineKeyboardMarkup::make()->addRow(
+            InlineKeyboardButton::make('👤 مشتری', callback_data: 'auser:'.(int) $order->bot_user_id),
+        ) : null, 'ops');
     }
 
     /** Money taken on an invoice the order had already replaced — tell the shop, once. */
