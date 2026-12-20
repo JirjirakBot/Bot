@@ -26,6 +26,7 @@ use App\Services\PricingService;
 use App\Services\Provisioning\LocationSelector;
 use App\Services\Provisioning\ProvisioningService;
 use App\Services\WalletService;
+use App\Support\TransferLimits;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
@@ -117,6 +118,7 @@ class CommerceTest extends TestCase
     public function test_wallet_transfer_between_users(): void
     {
         ['user' => $sender, 'tenant' => $tenant] = $this->world();
+        TransferLimits::save($tenant, ['enabled' => true]);
         app(WalletService::class)->credit($sender, 50000, 'topup');
         $recipient = BotUser::create(['tenant_id' => $tenant->id, 'telegram_id' => 999, 'wallet_balance' => 0]);
 

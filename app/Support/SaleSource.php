@@ -113,7 +113,11 @@ final class SaleSource
             $order->tenant?->parent_tenant_id,
         ])));
 
-        $row = DiscountCode::whereIn('tenant_id', $tenantIds)->where('code', $code)->first();
+        // The row the order actually reserved, when it says which: an archived code's name can be taken
+        // by a new code, and the name alone would then read the old sale as the new code's.
+        $reservedId = (int) (($order->meta ?? [])['discount_id'] ?? 0);
+        $row = $reservedId > 0 ? DiscountCode::whereIn('tenant_id', $tenantIds)->whereKey($reservedId)->first() : null;
+        $row ??= DiscountCode::whereIn('tenant_id', $tenantIds)->where('code', $code)->liveFirst()->first();
         if (! $row) {
             return 'code';   // the seller deleted it since; it was still a code the customer typed
         }

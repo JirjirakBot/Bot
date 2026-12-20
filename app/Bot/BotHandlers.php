@@ -1883,6 +1883,7 @@ class BotHandlers
         $bot->onCallbackQueryData('paymsgtoggle', fn (Nutgram $bot) => app(PaymentMessageScreen::class)->toggle(self::context($bot, $tenant)));
         $bot->onCallbackQueryData('paymsghours', fn (Nutgram $bot) => app(PaymentMessageScreen::class)->askHours(self::context($bot, $tenant)));
         $bot->onCallbackQueryData('admin:xferlim', fn (Nutgram $bot) => app(TransferLimitScreen::class)->index(self::context($bot, $tenant)));
+        $bot->onCallbackQueryData('xferlimtog', fn (Nutgram $bot) => app(TransferLimitScreen::class)->toggle(self::context($bot, $tenant)));
         $bot->onCallbackQueryData('xferlimcap', fn (Nutgram $bot) => app(TransferLimitScreen::class)->askCap(self::context($bot, $tenant)));
         $bot->onCallbackQueryData('xferlimpool', fn (Nutgram $bot) => app(TransferLimitScreen::class)->askPool(self::context($bot, $tenant)));
         $bot->onCallbackQueryData('paytrustrmok:{id}', fn (Nutgram $bot, string $id) => app(TrustedPaymentScreen::class)->remove(self::context($bot, $tenant), (int) $id));
@@ -2247,6 +2248,7 @@ class BotHandlers
         $bot->onCallbackQueryData('admin:groups', fn (Nutgram $bot) => app(UserGroupScreen::class)->index(self::context($bot, $tenant)));
         // «🆕 فقط مشتری‌های جدید» on one server (Support\PanelNewCustomers).
         $bot->onCallbackQueryData('pnewc:{id}', fn (Nutgram $bot, string $id) => app(PanelScreen::class)->toggleNewCustomers(self::context($bot, $tenant), (int) $id));
+        $bot->onCallbackQueryData('pfirst:{id}', fn (Nutgram $bot, string $id) => app(PanelScreen::class)->toggleFirstPurchase(self::context($bot, $tenant), (int) $id))->whereNumber('id');
         // «🛠 رنگ دکمهٔ سرویس دلخواه» on one server (Support\CustomServiceName::panelStyle).
         $bot->onCallbackQueryData('pcsc:{id}', fn (Nutgram $bot, string $id) => app(PanelScreen::class)->customServiceColor(self::context($bot, $tenant), (int) $id));
         $bot->onCallbackQueryData('pcscs:{color}:{id}', fn (Nutgram $bot, string $color, string $id) => app(PanelScreen::class)->setCustomServiceColor(self::context($bot, $tenant), $color, (int) $id));

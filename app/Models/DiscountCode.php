@@ -77,6 +77,24 @@ class DiscountCode extends Model
         return $this->belongsTo(Tenant::class);
     }
 
+    /**
+     * Rows that hold their name: every code that is not archived. An archived code gives its name up
+     * (unique(tenant_id, live_code)), so a new code may take it; a clash check looks only here.
+     */
+    public function scopeHoldingName(Builder $q): Builder
+    {
+        return $q->whereNull('archived_at');
+    }
+
+    /**
+     * Live rows before archived ones. A name can now belong to one live code and any number of
+     * archived ones, so a lookup by name that takes ->first() must not land on the old row.
+     */
+    public function scopeLiveFirst(Builder $q): Builder
+    {
+        return $q->orderByRaw('archived_at is not null');
+    }
+
     /** Codes the shop typed itself: not the bot's, not archived. */
     public function scopeMadeByShop(Builder $q): Builder
     {

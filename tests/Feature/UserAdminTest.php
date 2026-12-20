@@ -14,6 +14,7 @@ use App\Models\UserGroup;
 use App\Services\WalletService;
 use App\Support\TelegramSender;
 use App\Support\TenantContext;
+use App\Support\TransferLimits;
 use GuzzleHttp\Psr7\Response;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use ReflectionProperty;
@@ -197,6 +198,7 @@ class UserAdminTest extends TestCase
     public function test_the_wallet_switch_still_silences_automatic_movements(): void
     {
         $tenant = $this->shop();
+        TransferLimits::save($tenant, ['enabled' => true]);
         $tenant->update(['switches' => ['notify_wallet' => false]]);
         $customer = $this->withBalance($this->customer($tenant), 100000);
         $other = $this->customer($tenant);
@@ -228,7 +230,7 @@ class UserAdminTest extends TestCase
         $this->assertStringContainsString('بلاک', $body);
     }
 
-        /** The panel's «اصلاح موجودی»: a credit made there used to reach the customer as nothing at all. */
+    /** The panel's «اصلاح موجودی»: a credit made there used to reach the customer as nothing at all. */
     public function test_the_panel_adjustment_tells_the_customer_both_ways(): void
     {
         $tenant = $this->shop();

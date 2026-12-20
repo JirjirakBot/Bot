@@ -4,8 +4,10 @@ namespace App\Bot\Screens;
 
 use App\Bot\Kernel\BotContext;
 use App\Bot\Kernel\BotScreen;
+use App\Models\Account;
 use App\Models\BotUser;
 use App\Models\DirectMessage;
+use App\Models\Panel;
 use App\Models\Tenant;
 use App\Models\Ticket;
 use App\Models\TicketMessage;
@@ -19,12 +21,13 @@ use App\Support\SupportContact;
 use App\Support\Switches;
 use App\Support\TicketAttachments;
 use App\Support\Ui;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use SergiX44\Nutgram\Telegram\Properties\ChatType;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
 use SergiX44\Nutgram\Telegram\Types\Message\Message;
-use Throwable;
 
 /**
  * The customer's side of support: open a ticket, read the thread, reply.
@@ -82,7 +85,6 @@ class SupportScreen extends BotScreen
         if ($direct && ($url = SupportContact::url($context->tenant)) !== null) {
             $kb->addRow(InlineKeyboardButton::make('💬 گفتگو با پشتیبانی', url: $url));
         }
-
 
         // The status page is a shop's choice: a seller running one server has nothing to report on
         // it, and a page listing every location is a page that invites questions about each. Its own
@@ -189,7 +191,7 @@ class SupportScreen extends BotScreen
     }
 
     /** «🟢 در دسترس» or «🔴 اختلال» — what the status page says about one server. */
-    public static function panelIsUp(\App\Models\Panel $panel): bool
+    public static function panelIsUp(Panel $panel): bool
     {
         return $panel->status === 'active';
     }
@@ -200,7 +202,7 @@ class SupportScreen extends BotScreen
      * `panels.last_health_at` is stamped by the health monitor. A shop that never switched monitoring
      * on has never stamped it, and saying so is better than implying a check that does not happen.
      *
-     * @param  \Illuminate\Support\Collection<int, \App\Models\Panel>  $panels
+     * @param  Collection<int, Panel>  $panels
      */
     public function lastCheckedLine($panels): string
     {
@@ -210,9 +212,9 @@ class SupportScreen extends BotScreen
             return 'ℹ️ پایش خودکار سرورها برای این فروشگاه فعال نیست؛ وضعیت بالا دستی تنظیم می‌شود.';
         }
 
-        $stale = \Illuminate\Support\Carbon::parse($latest)->lt(now()->subHour());
+        $stale = Carbon::parse($latest)->lt(now()->subHour());
 
-        return ($stale ? '⚠️ ' : '🕗 ').'آخرین بررسی: '.\Illuminate\Support\Carbon::parse($latest)->diffForHumans()
+        return ($stale ? '⚠️ ' : '🕗 ').'آخرین بررسی: '.Carbon::parse($latest)->diffForHumans()
             .($stale ? ' — ممکن است به‌روز نباشد.' : '');
     }
 
@@ -227,13 +229,13 @@ class SupportScreen extends BotScreen
      * already on it, and «is MY server up?» is the question the page is opened with. Never a
      * `disabled` panel — the seller took it out of service.
      *
-     * @return \Illuminate\Support\Collection<int, \App\Models\Panel>
+     * @return Collection<int, Panel>
      */
-    public function reportedPanels(BotContext $context, BotUser $user): \Illuminate\Support\Collection
+    public function reportedPanels(BotContext $context, BotUser $user): Collection
     {
-        [$allowed, , $hidden] = app(BuyScreen::class)->scope($context, $user);
+        [$allowed, , $hidden] = app(BuyScreen::class)->scope($context, $user, forPurchase: false);
 
-        $own = \App\Models\Account::where('tenant_id', $context->tenant->id)->where('bot_user_id', $user->id)
+        $own = Account::where('tenant_id', $context->tenant->id)->where('bot_user_id', $user->id)
             ->where('status', 'active')->whereNotNull('panel_id')->distinct()->pluck('panel_id')->all();
 
         return $this->source($context)->panels()

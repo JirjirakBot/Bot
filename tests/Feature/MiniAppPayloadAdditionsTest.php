@@ -82,7 +82,9 @@ class MiniAppPayloadAdditionsTest extends TestCase
 
         // The account page's optional rows: nothing on in a bare shop, so none is drawn.
         $features = $this->api('me')->json('features');
-        $this->assertSame(['lottery', 'raffle', 'reseller'], array_keys($features));
+        $this->assertSame(['lottery', 'raffle', 'reseller', 'transfer'], array_keys($features));
+        // Wallet transfers start OFF like the rest: the owner turns them on where they are wanted.
+        $this->assertFalse($features['transfer']);
         $this->assertFalse($features['lottery']);
     }
 

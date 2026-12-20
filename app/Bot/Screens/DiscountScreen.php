@@ -377,7 +377,7 @@ class DiscountScreen extends BotScreen
             for ($i = 0; $i < 5; $i++) {
                 $code .= $alphabet[random_int(0, strlen($alphabet) - 1)];
             }
-        } while (PromoCode::clash(DiscountCode::where('tenant_id', $tenant->id), $code));
+        } while (PromoCode::clash(DiscountCode::where('tenant_id', $tenant->id)->holdingName(), $code));
 
         return $code;
     }
@@ -405,11 +405,10 @@ class DiscountScreen extends BotScreen
             return;
         }
 
-        $existing = PromoCode::clash(DiscountCode::where('tenant_id', $context->tenant->id), $code);
+        $existing = PromoCode::clash(DiscountCode::where('tenant_id', $context->tenant->id)->holdingName(), $code);
         if ($existing) {
             $this->reask($context, $admin, 'disccode',
                 "❌ کد «{$code}» از قبل وجود دارد"
-                    .($existing->archived_at ? ' (بایگانی‌شده)' : '')
                     .".\n"
                     .'یک کد دیگر بفرستید — یا برای تغییر همان کد، از فهرست کدها بازش کنید.');
 
@@ -583,7 +582,7 @@ class DiscountScreen extends BotScreen
         // which writes to this table — may have taken the word while this one picked the type and the
         // caps. This was an updateOrCreate by code, which rewrote THAT code in place: its value, its
         // caps, its «🟢» — a code already in a channel, now worth whatever was typed here.
-        if (PromoCode::clash(DiscountCode::where('tenant_id', $context->tenant->id), (string) $wizard['code'])) {
+        if (PromoCode::clash(DiscountCode::where('tenant_id', $context->tenant->id)->holdingName(), (string) $wizard['code'])) {
             $admin->update(['meta' => array_merge($admin->meta ?? [], ['awaiting' => null, 'disc_wizard' => null])]);
             $refusal = "❌ کد «{$wizard['code']}» همین حالا ساخته شد (احتمالاً توسط ادمین دیگر یا یک کمپین) و این یکی ساخته نشد.";
             $edit

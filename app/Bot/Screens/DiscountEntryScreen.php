@@ -376,6 +376,7 @@ class DiscountEntryScreen extends BotScreen
                     ->where(fn ($q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', now()))
                     ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now())))
                 ->orderByRaw('tenant_id = ? desc', [$tenant->id])
+                ->liveFirst()
                 ->first();
         };
 

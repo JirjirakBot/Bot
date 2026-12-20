@@ -54,7 +54,12 @@
     const label = b.textContent.trim();
     JK.go(/انتقال/.test(label) ? 'transfer' : /هدیه/.test(label) ? 'giftcode' : 'topup');
   });
-  JK.after(() => document.querySelectorAll('.c-BalanceCard [data-l^="Button/"]').forEach((b) => { b.setAttribute('role', 'button'); b.setAttribute('tabindex', '0'); }));
+  /* «انتقال» is gone while the shop has transfers off (me.features.transfer, TransferLimits::enabled) */
+  const transferOff = () => !!(JK.me && JK.me.features && JK.me.features.transfer === false);
+  JK.after(() => document.querySelectorAll('.c-BalanceCard [data-l^="Button/"]').forEach((b) => {
+    if (transferOff() && /انتقال/.test(b.textContent)) { b.remove(); return; }
+    b.setAttribute('role', 'button'); b.setAttribute('tabindex', '0');
+  }));
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.matches && ev.target.matches('.c-BalanceCard [data-l^="Button/"]')) ev.target.click(); });
 
   /* ── wallet-13 / wallet-24: the history ────────────────────────── */
@@ -373,6 +378,7 @@
   }
   wc.chipAct('tr-chip', (v) => { const n = v === 'all' ? wallet() : +v; wc.patchField('tr-amt', { value: n ? fmt.n(n) : '' }); document.getElementById('f-tr-amt').value = n ? fmt.n(n) : ''; trRefresh(); });
   JK.route('transfer', () => {
+    if (transferOff()) return ui.page(ui.header('انتقال اعتبار', '', 'Back'), C.StateCard({ Tone: 'Surface', Art: 'wallet', Title: 'انتقال موجودی خاموش است', Body: 'این فروشگاه فعلاً انتقال موجودی بین کاربران را بسته است.', _cls: '' }), '');
     TR.to = ''; TR.amt = 0;
     const body = wc.field('tr-to', { label: 'شناسه‌ی عددی گیرنده', hint: 'شناسه را از خود گیرنده بگیر؛ نام کاربری تلگرام جایش را نمی‌گیرد.', mode: 'numeric', ltr: false, format: idText, onInput: trRefresh }) +
       wc.field('tr-amt', { label: 'مبلغ (تومان)', mode: 'numeric', format: wc.groupDigits, onInput: trRefresh }) +

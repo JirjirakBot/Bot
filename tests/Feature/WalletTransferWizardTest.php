@@ -43,7 +43,7 @@ class WalletTransferWizardTest extends TestCase
         $tenant = Tenant::create([
             'slug' => 'wt', 'name' => 'Shop', 'type' => 'seller', 'status' => 'active',
             'currency' => 'IRT', 'bot_token' => '1:WT', 'bot_username' => 'wtbot',
-            'branding' => ['name' => 'Shop', 'admin_ids' => [1]],
+            'branding' => ['name' => 'Shop', 'admin_ids' => [1], 'transfer_limits' => ['enabled' => true]],
         ]);
         $sender = BotUser::create(['tenant_id' => $tenant->id, 'telegram_id' => self::SENDER, 'first_name' => 'Ali']);
         BotUser::create(['tenant_id' => $tenant->id, 'telegram_id' => self::RECIPIENT, 'first_name' => 'Sara']);

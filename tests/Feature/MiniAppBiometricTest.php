@@ -32,7 +32,7 @@ class MiniAppBiometricTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->tenant = Tenant::create(['slug' => 'bio', 'name' => 'B', 'type' => 'seller', 'status' => 'active', 'currency' => 'IRT', 'bot_token' => self::TOKEN, 'bot_username' => 'biobot', 'branding' => ['name' => 'B', 'admin_ids' => [1]]]);
+        $this->tenant = Tenant::create(['slug' => 'bio', 'name' => 'B', 'type' => 'seller', 'status' => 'active', 'currency' => 'IRT', 'bot_token' => self::TOKEN, 'bot_username' => 'biobot', 'branding' => ['name' => 'B', 'admin_ids' => [1], 'transfer_limits' => ['enabled' => true]]]);
         $this->me = BotUser::create(['tenant_id' => $this->tenant->id, 'telegram_id' => 4242, 'first_name' => 'Me']);
         app(WalletService::class)->credit($this->me, 50000, 'topup', 'seed');
         $this->friend = BotUser::create(['tenant_id' => $this->tenant->id, 'telegram_id' => 4343, 'first_name' => 'Friend', 'wallet_balance' => 0]);

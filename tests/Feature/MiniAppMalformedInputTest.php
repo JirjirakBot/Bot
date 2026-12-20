@@ -56,7 +56,7 @@ class MiniAppMalformedInputTest extends TestCase
 
         $this->tenant = Tenant::create([
             'slug' => 'mal', 'name' => 'Mal', 'type' => 'seller', 'status' => 'active', 'currency' => 'IRT',
-            'bot_token' => self::TOKEN, 'bot_username' => 'malbot', 'branding' => ['admin_ids' => [999]],
+            'bot_token' => self::TOKEN, 'bot_username' => 'malbot', 'branding' => ['admin_ids' => [999], 'transfer_limits' => ['enabled' => true]],
         ]);
         $panel = Panel::create([
             'tenant_id' => $this->tenant->id, 'type' => '3x-ui', 'name' => 'P1',

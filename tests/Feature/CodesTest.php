@@ -31,6 +31,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Common\Update;
+use Tests\Support\FakePanelAdapter;
 use Tests\Support\FakePanelAdapterFactory;
 use Tests\TestCase;
 
@@ -91,6 +92,34 @@ class CodesTest extends TestCase
         // Idempotent: re-running markPaid must not double-count the same order.
         app(OrderService::class)->markPaid($order->fresh());
         $this->assertSame(1, $code->fresh()->used_count);
+    }
+
+    public function test_a_reused_code_name_records_its_use_on_the_new_code(): void
+    {
+        ['tenant' => $tenant, 'plan' => $plan, 'location' => $location] = $this->seedWorld();
+        $user = BotUser::create(['tenant_id' => $tenant->id, 'telegram_id' => 1, 'wallet_balance' => 0]);
+
+        $old = DiscountCode::create([
+            'tenant_id' => $tenant->id, 'code' => 'AGAIN', 'type' => 'percent', 'value' => 10,
+            'is_active' => true, 'used_count' => 0, 'per_user_limit' => 1,
+        ]);
+        $first = app(OrderService::class)->createNew($user, $plan, $location);
+        $first->update(['discount_code' => 'AGAIN']);
+        app(OrderService::class)->markPaid($first);
+        $old->update(['is_active' => false, 'archived_at' => now()]);
+
+        $new = DiscountCode::create([
+            'tenant_id' => $tenant->id, 'code' => 'AGAIN', 'type' => 'percent', 'value' => 30,
+            'is_active' => true, 'used_count' => 0, 'per_user_limit' => 1,
+        ]);
+        $second = app(OrderService::class)->createNew($user, $plan, $location);
+        $second->update(['discount_code' => 'AGAIN']);
+        app(OrderService::class)->markPaid($second);
+
+        $this->assertSame(1, $old->fresh()->used_count, 'the old code keeps its own history');
+        $this->assertSame(1, $new->fresh()->used_count);
+        $this->assertSame([$first->id], DB::table('discount_code_redemptions')->where('discount_code_id', $old->id)->pluck('order_id')->map(fn ($id) => (int) $id)->all());
+        $this->assertSame([$second->id], DB::table('discount_code_redemptions')->where('discount_code_id', $new->id)->pluck('order_id')->map(fn ($id) => (int) $id)->all());
     }
 
     public function test_referrer_is_rewarded_once_on_first_paid_order(): void
@@ -733,7 +762,7 @@ class CodesTest extends TestCase
         ['tenant' => $tenant] = $this->seedWorld();
         $user = BotUser::create(['tenant_id' => $tenant->id, 'telegram_id' => 4001, 'first_name' => 'C']);
 
-        app(ImportServiceScreen::class)->save($this->contextFor($tenant, $user), $user, \Tests\Support\FakePanelAdapter::linkFor('adopted-1'));
+        app(ImportServiceScreen::class)->save($this->contextFor($tenant, $user), $user, FakePanelAdapter::linkFor('adopted-1'));
 
         $account = Account::where('tenant_id', $tenant->id)->where('bot_user_id', $user->id)->first();
         $this->assertNotNull($account, 'the pasted config was never adopted');
@@ -755,8 +784,8 @@ class CodesTest extends TestCase
         $user = BotUser::create(['tenant_id' => $tenant->id, 'telegram_id' => 4002, 'first_name' => 'C']);
         $context = $this->contextFor($tenant, $user);
 
-        app(ImportServiceScreen::class)->save($context, $user, \Tests\Support\FakePanelAdapter::linkFor('adopted-2'));
-        app(ImportServiceScreen::class)->save($context, $user, \Tests\Support\FakePanelAdapter::linkFor('adopted-2'));
+        app(ImportServiceScreen::class)->save($context, $user, FakePanelAdapter::linkFor('adopted-2'));
+        app(ImportServiceScreen::class)->save($context, $user, FakePanelAdapter::linkFor('adopted-2'));
 
         $this->assertSame(1, Account::where('external_id', 'adopted-2')->count());
     }
@@ -783,7 +812,7 @@ class CodesTest extends TestCase
         $m = new \ReflectionMethod(ImportServiceScreen::class, 'identifierIn');
         $call = fn (string $s) => $m->invoke(app(ImportServiceScreen::class), $s);
 
-        $this->assertSame('user-abc', $call(\Tests\Support\FakePanelAdapter::linkFor('user-abc')));
+        $this->assertSame('user-abc', $call(FakePanelAdapter::linkFor('user-abc')));
         $this->assertSame('کاربر ۱', $call('trojan://pw@host:443#'.rawurlencode('کاربر ۱')));
         $this->assertNull($call('plainuser'));                            // a bare username proves nothing
         $this->assertSame('vmuser', $call('vmess://'.base64_encode((string) json_encode(['ps' => 'vmuser', 'add' => 'h']))));

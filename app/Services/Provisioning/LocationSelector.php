@@ -7,6 +7,7 @@ use App\Models\BotUser;
 use App\Models\Location;
 use App\Models\Plan;
 use App\Models\Tenant;
+use App\Support\PanelFirstPurchase;
 use App\Support\ServiceTargets;
 use Illuminate\Support\Collection;
 use RuntimeException;
@@ -91,6 +92,11 @@ class LocationSelector
         // (or a loyalty-tier move) that happened after checkout must not strand the paid order.
         $hiddenAlways = $shop ? ServiceTargets::hiddenByReseller($shop) : [];
         $hidden = $shop ? ServiceTargets::hiddenPanels($shop, $buyer) : [];
+        if ($shop && $intent === ServiceTargets::SALE) {
+            // A newcomer's first purchase is built on the «🎯 ویژهٔ خرید اول» server even when the plan
+            // spans others (PanelFirstPurchase). A giveaway (CHOSEN) is not a purchase.
+            $hidden = array_values(array_unique([...$hidden, ...PanelFirstPurchase::hiddenFor($shop, $buyer)]));
+        }
 
         $preferredId = (int) ($preferred?->id ?? 0);
 

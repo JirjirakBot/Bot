@@ -34,7 +34,7 @@ class BotText
         // referral. The placeholder still works for a seller who wants it.
         'invite' => ['متن دعوت دوستان ({reward}=پاداش، {count}=تعداد، {link}=لینک)', "👥 دعوت دوستان\n━━━━━━━━━━━━━━\n🎁 پاداش شما برای هر دوستی که بخرد: {reward}\n\n👤 تعداد دعوت‌شدگان: {count}"],
         'gift_prompt' => ['متن درخواست کد هدیه', "🎁 ثبت کد هدیه\n━━━━━━━━━━━━━━\nکد هدیه خود را ارسال کنید:"],
-        'import_prompt' => ['متن افزودن سرویس قبلی', "➕ افزودن سرویس قبلی\n━━━━━━━━━━━━━━\nلینک کامل کانفیگ سرویس (vless / vmess / trojan / ss) را از داخل برنامهٔ خود کپی کنید و در یک پیام بفرستید. برای اطمینان از مالکیت، لینک باید با سرویس روی سرور ما مطابقت داشته باشد؛ فقط نام کاربری کافی نیست:"],
+        'import_prompt' => ['متن افزودن سرویس قبلی', "➕ افزودن سرویس قبلی\n━━━━━━━━━━━━━━\n«لینک اشتراک» سرویس (با https شروع می‌شود)، لینک کامل یکی از کانفیگ‌هایش (vless / vmess / trojan / ss) یا UUID کانفیگ را از داخل برنامهٔ خود کپی کنید و در یک پیام بفرستید. برای اطمینان از مالکیت، باید با سرویس روی سرور ما مطابقت داشته باشد؛ فقط نام کاربری کافی نیست:"],
         'banned' => ['پیام کاربر مسدود', '⛔️ دسترسی شما به این ربات مسدود شده است.'],
         'phone_request' => ['متن درخواست شماره تلفن', 'برای ادامه، لطفاً شماره تلفن خود را با دکمهٔ زیر تأیید کنید:'],
         'help_header' => ['عنوان راهنما (وقتی محتوا هست)', "📚 راهنما و آموزش\n━━━━━━━━━━━━━━\nسؤالات متداول و لینک دانلود اپلیکیشن‌ها:"],
@@ -121,7 +121,7 @@ class BotText
                 'support_new' => "🆘 New ticket\n━━━━━━━━━━━━━━\nWrite your message and we'll pass it to the support team:",
                 'invite' => "👥 Invite friends\n━━━━━━━━━━━━━━\n🎁 Your reward for each friend who buys: {reward}\n\n👤 Friends joined: {count}",
                 'gift_prompt' => "🎁 Redeem a gift code\n━━━━━━━━━━━━━━\nSend your gift code:",
-                'import_prompt' => "➕ Add an existing service\n━━━━━━━━━━━━━━\nCopy the FULL config link (vless / vmess / trojan / ss) from your app and send it in one message. It must match the service on our server — the username alone is not enough:",
+                'import_prompt' => "➕ Add an existing service\n━━━━━━━━━━━━━━\nCopy the service's subscription link (starts with https), the FULL link of one of its configs (vless / vmess / trojan / ss) or the config's UUID from your app and send it in one message. It must match the service on our server — the username alone is not enough:",
                 'banned' => '⛔️ Your access to this bot has been blocked.',
                 'phone_request' => 'To continue, please confirm your phone number with the button below:',
                 'help_header' => "📚 Help and guides\n━━━━━━━━━━━━━━\nCommon questions and app download links:",

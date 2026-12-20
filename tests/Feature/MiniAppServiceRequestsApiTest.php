@@ -18,11 +18,13 @@ use App\Models\Tenant;
 use App\Panels\PanelAdapterFactory;
 use App\Services\Provisioning\ProvisioningService;
 use App\Support\CodeGuesses;
+use App\Support\PanelUrlValidator;
 use App\Support\StarSubscriptions;
 use App\Support\TelegramSender;
 use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use SergiX44\Nutgram\Nutgram;
 use Tests\Support\FakePanelAdapter;
 use Tests\Support\FakePanelAdapterFactory;
@@ -521,7 +523,7 @@ class MiniAppServiceRequestsApiTest extends TestCase
 
     public function test_a_username_found_on_the_shops_panel_is_attached_to_the_customer(): void
     {
-        $r = $this->api('serviceImport', ['input' => \Tests\Support\FakePanelAdapter::linkFor('old_customer_1')])->assertOk()->json();
+        $r = $this->api('serviceImport', ['input' => FakePanelAdapter::linkFor('old_customer_1')])->assertOk()->json();
 
         $account = Account::findOrFail($r['service']['id']);
         $this->assertSame($this->user->id, (int) $account->bot_user_id);
@@ -535,9 +537,21 @@ class MiniAppServiceRequestsApiTest extends TestCase
         $this->assertTrue($order->meta['imported']);
     }
 
+    /** The mini app takes a bare config UUID too, as the bot does. */
+    public function test_a_bare_config_uuid_is_attached_from_the_mini_app(): void
+    {
+        FakePanelAdapter::$credentialOf['3f2a9c4e-7b1d-4e8a-9c2f-5d6e7f8a9b0c'] = ['uuid_customer'];
+
+        $r = $this->api('serviceImport', ['input' => '3F2A9C4E-7B1D-4E8A-9C2F-5D6E7F8A9B0C'])->assertOk()->json();
+
+        $account = Account::findOrFail($r['service']['id']);
+        $this->assertSame($this->user->id, (int) $account->bot_user_id);
+        $this->assertSame('uuid_customer', $account->external_id);
+    }
+
     public function test_a_vless_link_is_read_by_its_fragment(): void
     {
-        $this->api('serviceImport', ['input' => \Tests\Support\FakePanelAdapter::linkFor('adopted-1')])->assertOk();
+        $this->api('serviceImport', ['input' => FakePanelAdapter::linkFor('adopted-1')])->assertOk();
 
         $this->assertSame(1, Account::where('external_id', 'adopted-1')->count());
     }
@@ -545,7 +559,7 @@ class MiniAppServiceRequestsApiTest extends TestCase
     public function test_a_bare_username_or_someone_elses_link_does_not_prove_ownership(): void
     {
         $theirs = $this->strangersService();
-        \Tests\Support\FakePanelAdapter::linkFor('victim_user');
+        FakePanelAdapter::linkFor('victim_user');
 
         // A bare name: no secret to compare.
         $this->api('serviceImport', ['input' => 'victim_user'])->assertStatus(422)->assertJson(['code' => 'invalid']);
@@ -553,6 +567,30 @@ class MiniAppServiceRequestsApiTest extends TestCase
         $this->api('serviceImport', ['input' => 'vless://wrong-secret-000000@h:443?type=tcp#victim_user'])
             ->assertStatus(403)->assertJson(['code' => 'mismatch']);
         $this->assertSame(0, Account::where('bot_user_id', $this->user->id)->where('external_id', 'victim_user')->count());
+    }
+
+    public function test_a_panel_with_only_a_subscription_url_is_proven_through_the_subscription(): void
+    {
+        FakePanelAdapter::$subOf['sub_only_user'] = 'https://sub.example.com/sub/abc';
+        Http::fake(['sub.example.com/*' => Http::response(
+            base64_encode('vless://real-secret-0123456789@h.example.com:443?type=tcp#sub_only_user'), 200,
+        )]);
+        PanelUrlValidator::resolveUsing(fn (string $h): array => ['93.184.216.34']);
+
+        $this->api('serviceImport', ['input' => 'vless://wrong-secret-0000000@h:443?type=tcp#sub_only_user'])
+            ->assertStatus(403)->assertJson(['code' => 'mismatch']);
+        $this->api('serviceImport', ['input' => 'vless://real-secret-0123456789@h:443?type=tcp#sub_only_user'])->assertOk();
+        $this->assertSame(1, Account::where('bot_user_id', $this->user->id)->where('external_id', 'sub_only_user')->count());
+        PanelUrlValidator::resolveUsing(null);
+    }
+
+    public function test_an_unreachable_subscription_is_no_proof_not_a_mismatch(): void
+    {
+        FakePanelAdapter::$subOf['dark_sub_user'] = 'https://sub.example.com/sub/dark';
+        Http::fake(['sub.example.com/*' => Http::response('', 502)]);
+
+        $this->api('serviceImport', ['input' => 'vless://some-secret-0123456@h:443?type=tcp#dark_sub_user'])
+            ->assertStatus(403)->assertJson(['code' => 'noproof']);
     }
 
     public function test_a_panel_whose_links_carry_no_secret_is_refused_with_a_support_message(): void
@@ -567,7 +605,7 @@ class MiniAppServiceRequestsApiTest extends TestCase
     {
         $theirs = $this->strangersService();
 
-        $this->api('serviceImport', ['input' => \Tests\Support\FakePanelAdapter::linkFor($theirs->external_id)])
+        $this->api('serviceImport', ['input' => FakePanelAdapter::linkFor($theirs->external_id)])
             ->assertStatus(403)->assertJson(['code' => 'taken', 'error' => '❌ این سرویس قابل افزودن نیست.']);
 
         $this->assertSame(1, Account::where('external_id', $theirs->external_id)->count());
@@ -586,7 +624,7 @@ class MiniAppServiceRequestsApiTest extends TestCase
         ]);
         $taker = BotUser::create(['tenant_id' => $sub->id, 'telegram_id' => 8888, 'first_name' => 'Taker']);
 
-        $result = TenantContext::for($sub, fn () => app(ImportServiceScreen::class)->adopt($sub, $taker, \Tests\Support\FakePanelAdapter::linkFor($theirs->external_id)));
+        $result = TenantContext::for($sub, fn () => app(ImportServiceScreen::class)->adopt($sub, $taker, FakePanelAdapter::linkFor($theirs->external_id)));
 
         $this->assertSame('taken', $result['code']);
         $this->assertSame(0, Account::acrossTenants()->where('bot_user_id', $taker->id)->count());
@@ -594,7 +632,7 @@ class MiniAppServiceRequestsApiTest extends TestCase
 
     public function test_your_own_service_is_answered_as_already_yours(): void
     {
-        $this->api('serviceImport', ['input' => \Tests\Support\FakePanelAdapter::linkFor($this->account->external_id)])
+        $this->api('serviceImport', ['input' => FakePanelAdapter::linkFor($this->account->external_id)])
             ->assertStatus(409)->assertJson(['code' => 'yours', 'service' => ['id' => $this->account->id]]);
 
         $this->assertSame(1, Account::where('external_id', $this->account->external_id)->count());
@@ -603,27 +641,29 @@ class MiniAppServiceRequestsApiTest extends TestCase
     public function test_import_refusals_attach_nothing(): void
     {
         FakePanelAdapter::$notOnPanel = ['ghost'];
-        $this->api('serviceImport', ['input' => \Tests\Support\FakePanelAdapter::linkFor('ghost')])->assertStatus(404)->assertJson(['code' => 'notfound']);
-        $this->api('serviceImport', ['input' => 'vless://no-fragment@h:1'])->assertStatus(422)->assertJson(['code' => 'invalid']);
+        $this->api('serviceImport', ['input' => FakePanelAdapter::linkFor('ghost')])->assertStatus(404)->assertJson(['code' => 'notfound']);
+        // A config with no name is searched by its secret now; one whose secret is too short to be one is nonsense.
+        $this->api('serviceImport', ['input' => 'vless://no-fragment@h:1'])->assertStatus(404)->assertJson(['code' => 'notfound']);
+        $this->api('serviceImport', ['input' => 'vless://short@h:1'])->assertStatus(422)->assertJson(['code' => 'invalid']);
         $this->api('serviceImport', ['input' => ''])->assertStatus(422);
         $this->api('serviceImport', ['input' => ['x']])->assertStatus(422);
         $this->api('serviceImport', ['input' => str_repeat('a', 5000)])->assertStatus(422);
 
         $this->tenant->update(['switches' => ['refund_request' => true, 'import_config' => false]]);
-        $this->api('serviceImport', ['input' => \Tests\Support\FakePanelAdapter::linkFor('fine_name')])->assertStatus(403)->assertJson(['code' => 'off']);
+        $this->api('serviceImport', ['input' => FakePanelAdapter::linkFor('fine_name')])->assertStatus(403)->assertJson(['code' => 'off']);
 
         $this->assertSame(1, Account::count());
     }
 
     public function test_a_second_import_tap_is_one_service_and_a_busy_one_waits(): void
     {
-        $this->api('serviceImport', ['input' => \Tests\Support\FakePanelAdapter::linkFor('once_only')])->assertOk();
-        $this->api('serviceImport', ['input' => \Tests\Support\FakePanelAdapter::linkFor('once_only')])->assertStatus(409)->assertJson(['code' => 'yours']);
+        $this->api('serviceImport', ['input' => FakePanelAdapter::linkFor('once_only')])->assertOk();
+        $this->api('serviceImport', ['input' => FakePanelAdapter::linkFor('once_only')])->assertStatus(409)->assertJson(['code' => 'yours']);
         $this->assertSame(1, Account::where('external_id', 'once_only')->count());
 
         $lock = Cache::lock('miniapp:import:'.$this->user->id, 30);
         $this->assertTrue($lock->get());
-        $this->api('serviceImport', ['input' => \Tests\Support\FakePanelAdapter::linkFor('another_one')])->assertStatus(429);
+        $this->api('serviceImport', ['input' => FakePanelAdapter::linkFor('another_one')])->assertStatus(429);
         $lock->release();
         $this->assertSame(0, Account::where('external_id', 'another_one')->count());
     }
@@ -795,12 +835,12 @@ class MiniAppServiceRequestsApiTest extends TestCase
         $theirs = $this->strangersService();
 
         for ($i = 0; $i < CodeGuesses::MAX_MISSES; $i++) {
-            $this->api('serviceImport', ['input' => $i % 2 ? \Tests\Support\FakePanelAdapter::linkFor('ghost') : \Tests\Support\FakePanelAdapter::linkFor($theirs->external_id)])->assertStatus($i % 2 ? 404 : 403);
+            $this->api('serviceImport', ['input' => $i % 2 ? FakePanelAdapter::linkFor('ghost') : FakePanelAdapter::linkFor($theirs->external_id)])->assertStatus($i % 2 ? 404 : 403);
         }
 
-        $this->api('serviceImport', ['input' => \Tests\Support\FakePanelAdapter::linkFor('ghost')])
+        $this->api('serviceImport', ['input' => FakePanelAdapter::linkFor('ghost')])
             ->assertStatus(429)->assertJson(['code' => 'blocked', 'error' => CodeGuesses::BLOCKED_TEXT]);
-        $this->api('serviceImport', ['input' => \Tests\Support\FakePanelAdapter::linkFor('old_customer_1')])->assertStatus(429);
+        $this->api('serviceImport', ['input' => FakePanelAdapter::linkFor('old_customer_1')])->assertStatus(429);
         $this->assertSame(0, Account::where('bot_user_id', $this->user->id)->where('external_id', 'old_customer_1')->count());
     }
 }

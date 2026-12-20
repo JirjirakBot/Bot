@@ -17,6 +17,7 @@ use App\Support\Num;
 use App\Support\Pager;
 use App\Support\PaymentKeyboard;
 use App\Support\PhoneGate;
+use App\Support\TransferLimits;
 use App\Support\Ui;
 use Illuminate\Support\Facades\DB;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
@@ -46,12 +47,13 @@ class WalletScreen extends BotScreen
         }
         $user = $context->user();
 
+        // «🔄 انتقال موجودی» only while the shop allows transfers (TransferLimits::enabled).
         $kb = InlineKeyboardMarkup::make()
             ->addRow(InlineKeyboardButton::make('💳 شارژ کیف پول', callback_data: 'wallet:topup'))
-            ->addRow(
+            ->addRow(...array_filter([
                 InlineKeyboardButton::make('🎁 ثبت کد هدیه', callback_data: 'wallet:gift'),
-                InlineKeyboardButton::make('🔄 انتقال موجودی', callback_data: 'wallet:transfer'),
-            );
+                TransferLimits::enabled($context->tenant) ? InlineKeyboardButton::make('🔄 انتقال موجودی', callback_data: 'wallet:transfer') : null,
+            ]));
 
         // The customer's own numeric id, on the screen whose two transfer features are the reason
         // anybody needs it. «انتقال موجودی» asks the SENDER for the recipient's numeric id, and
@@ -137,6 +139,12 @@ class WalletScreen extends BotScreen
         if (! $this->requireEntry($context, 'menu:wallet')) {
             return;
         }
+        // A button drawn before the shop switched transfers off still answers — with why, not a wizard.
+        if (! TransferLimits::enabled($context->tenant)) {
+            $context->bot->answerCallbackQuery(text: TransferLimits::OFF_TEXT, show_alert: true);
+
+            return;
+        }
         $user = $context->user();
         if ($user->wallet_balance <= 0) {
             $context->bot->answerCallbackQuery(text: 'موجودی کیف پول شما برای انتقال کافی نیست.', show_alert: true);
@@ -151,6 +159,9 @@ class WalletScreen extends BotScreen
 
     public function saveRecipient(BotContext $context, BotUser $user, string $text): void
     {
+        if ($this->transfersClosed($context, $user)) {
+            return;
+        }
         $telegramId = Num::whole($text);
         $recipient = $telegramId !== null && $telegramId > 0
             ? BotUser::where('tenant_id', $context->tenant->id)->where('telegram_id', $telegramId)->first()
@@ -177,6 +188,23 @@ class WalletScreen extends BotScreen
     }
 
     /**
+     * A wizard step armed before the shop switched transfers off: the step and any pending preview are
+     * dropped, and the customer is told why instead of being walked to a confirm that will be refused.
+     */
+    private function transfersClosed(BotContext $context, BotUser $user): bool
+    {
+        if (TransferLimits::enabled($context->tenant)) {
+            return false;
+        }
+        $meta = $user->meta ?? [];
+        unset($meta['awaiting'], $meta['pending_transfer']);
+        $user->update(['meta' => $meta]);
+        $context->bot->sendMessage(text: TransferLimits::OFF_TEXT, reply_markup: $this->backTo('menu:wallet'));
+
+        return true;
+    }
+
+    /**
      * The typed amount — shown back for confirmation rather than sent.
      *
      * A transfer is the only movement in this bot that a customer cannot undo, cannot dispute and
@@ -191,6 +219,9 @@ class WalletScreen extends BotScreen
      */
     public function execute(BotContext $context, BotUser $user, string $payload, string $text): void
     {
+        if ($this->transfersClosed($context, $user)) {
+            return;
+        }
         $recipient = BotUser::where('tenant_id', $context->tenant->id)->find((int) $payload);
         if (! $recipient) {
             $context->bot->sendMessage(text: '❌ گیرنده یافت نشد. لطفاً انتقال را دوباره آغاز کنید.', reply_markup: $this->backTo('menu:wallet'));
@@ -256,6 +287,11 @@ class WalletScreen extends BotScreen
     public function confirmTransfer(BotContext $context, int $recipientId, int $amount): void
     {
         if (! $this->requireEntry($context, 'menu:wallet')) {
+            return;
+        }
+        if (! TransferLimits::enabled($context->tenant)) {
+            $context->bot->answerCallbackQuery(text: TransferLimits::OFF_TEXT, show_alert: true);
+
             return;
         }
         $user = $context->user();

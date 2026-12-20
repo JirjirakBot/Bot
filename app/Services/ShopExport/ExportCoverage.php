@@ -182,7 +182,8 @@ final class ExportCoverage
                 'created_at', 'per_user_limit', 'max_discount', 'first_purchase_only', 'applies_to', 'product_kind', 'group_id', 'campaign_name',
                 'starts_at', 'campaign_message', 'announced_at', 'panel_ids', 'repeat_days', 'repeat_parent_id', 'owner_telegram_id',
                 'auto_source', 'archived_at'],
-            'excluded' => ['id' => self::ROW_ID, 'tenant_id' => self::SHOP, 'updated_at' => self::TOUCHED],
+            'excluded' => ['id' => self::ROW_ID, 'tenant_id' => self::SHOP, 'updated_at' => self::TOUCHED,
+                'live_code' => 'computed by the database from code and archived_at, both exported'],
         ],
         'discount_code_redemptions' => [
             'sections' => ['discount_redemptions'],

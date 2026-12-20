@@ -20,6 +20,7 @@ use App\Services\WalletService;
 use App\Support\BulkWalletRun;
 use App\Support\TelegramSender;
 use App\Support\TenantContext;
+use App\Support\TransferLimits;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -584,6 +585,7 @@ class MassWalletZeroTest extends TestCase
     public function test_gift_only_takes_the_shops_hand_outs_and_nothing_else(): void
     {
         $tenant = $this->shop();
+        TransferLimits::save($tenant, ['enabled' => true]);
         $wallet = app(WalletService::class);
         $credit = function (string $type, ?string $desc) use ($tenant, $wallet): BotUser {
             $u = $this->customer($tenant);

@@ -71,6 +71,8 @@ final class PanelNewCustomers
                 // Kept when already on: pressing it twice must not turn this week's new customers
                 // into old ones.
                 $meta[self::KEY] = self::since($locked)?->toIso8601String() ?? now()->toIso8601String();
+                // The opposite rule — «🎯 ویژهٔ خرید اول» shows this server to everyone — cannot be on too.
+                unset($meta[PanelFirstPurchase::KEY]);
             } else {
                 unset($meta[self::KEY]);
             }

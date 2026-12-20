@@ -27,6 +27,7 @@ use App\Support\MaintenanceSettings;
 use App\Support\NoticeAction;
 use App\Support\NotificationSettings;
 use App\Support\Segment;
+use App\Support\TransferLimits;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
 use SergiX44\Nutgram\Nutgram;
@@ -207,7 +208,7 @@ class NotificationsTest extends TestCase
         $this->assertSame([2001], array_map('intval', $recipients));
     }
 
-                    // ── #5 Monthly usage digest ─────────────────────────────────────────
+    // ── #5 Monthly usage digest ─────────────────────────────────────────
 
     public function test_usage_digest_sends_once_per_month_when_enabled(): void
     {
@@ -303,7 +304,7 @@ class NotificationsTest extends TestCase
         Bus::assertDispatched(BroadcastMessageJob::class);
     }
 
-                        // ── Coverage gaps: movements the recipient could not discover on their own ───
+    // ── Coverage gaps: movements the recipient could not discover on their own ───
 
     /** Every text the shared fake bot has sent, in order. */
     private function sentTexts(): array
@@ -431,6 +432,7 @@ class NotificationsTest extends TestCase
     public function test_wallet_transfer_tells_the_recipient_money_arrived(): void
     {
         $t = $this->tenant();
+        TransferLimits::save($t, ['enabled' => true]);
         $from = BotUser::create(['tenant_id' => $t->id, 'telegram_id' => 601]);
         $to = BotUser::create(['tenant_id' => $t->id, 'telegram_id' => 602]);
         // wallet_balance is guarded — fund the sender through the ledger, like production does.

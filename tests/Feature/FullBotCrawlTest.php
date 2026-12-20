@@ -59,7 +59,7 @@ class FullBotCrawlTest extends TestCase
 
     private const RESELLER = 8903;
 
-    private const SKIP = '/(del|drop|remove|wipe|purge|restore|logout|^ban|:ban|clr|clear|zero|reset|toggle|onoff|^pst|^payexempt)/i';
+    private const SKIP = '/(del|drop|remove|wipe|purge|restore|logout|^ban|:ban|clr|clear|zero|reset|toggle|onoff|^panel(on|off):|^pst|^payexempt)/i';
 
     /** A word, a number no column holds, and markup: the three that have thrown or leaked. */
     private const WRONG_ANSWERS = ['x', '99999999999999999999', '<b>&"\''];

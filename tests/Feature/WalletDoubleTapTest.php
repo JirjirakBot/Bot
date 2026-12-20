@@ -16,7 +16,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Exceptions;
-use Illuminate\Support\Facades\Queue;
 use ReflectionProperty;
 use RuntimeException;
 use SergiX44\Nutgram\Nutgram;
@@ -62,7 +61,7 @@ class WalletDoubleTapTest extends TestCase
         $tenant = Tenant::create([
             'slug' => 'wdt', 'name' => 'Shop', 'type' => 'seller', 'status' => 'active',
             'currency' => 'IRT', 'bot_token' => self::TOKEN, 'bot_username' => 'wdtbot',
-            'branding' => ['name' => 'Shop', 'admin_ids' => [self::OWNER]],
+            'branding' => ['name' => 'Shop', 'admin_ids' => [self::OWNER], 'transfer_limits' => ['enabled' => true]],
         ]);
         BotUser::create(['tenant_id' => $tenant->id, 'telegram_id' => self::OWNER, 'first_name' => 'Owner']);
         $sender = BotUser::create(['tenant_id' => $tenant->id, 'telegram_id' => self::SENDER, 'first_name' => 'Ali']);
@@ -151,7 +150,7 @@ class WalletDoubleTapTest extends TestCase
         }
     }
 
-            // ── bot transfer ────────────────────────────────────────────────────
+    // ── bot transfer ────────────────────────────────────────────────────
 
     private function preview(Tenant $tenant, int $amount): int
     {

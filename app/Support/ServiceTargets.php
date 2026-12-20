@@ -211,6 +211,10 @@ final class ServiceTargets
     private static function panelClauses(Builder $panels, Tenant $tenant, ?BotUser $buyer, string $intent, ?int $movingFrom = null): Builder
     {
         $hidden = self::hiddenPanels($tenant, $buyer);
+        if ($intent === self::SALE) {
+            // «🎯 ویژهٔ خرید اول» narrows a newcomer's purchase only — never a move (PanelFirstPurchase).
+            $hidden = array_values(array_unique([...$hidden, ...PanelFirstPurchase::hiddenFor($tenant, $buyer)]));
+        }
 
         return $panels
             ->where('status', 'active')
@@ -298,12 +302,15 @@ final class ServiceTargets
      * refused rather than whichever one happens to be cheapest to test.
      *
      * @param  list<int>  $hidden  every hidden panel
+     * @param  list<int>  $hiddenForFirstPurchase  the ones closed to a newcomer until their first
+     *                                             purchase (PanelFirstPurchase)
      */
     public static function refusalReason(
         Location $location,
         array $audiences,
         array $hidden,
         string $intent = self::SALE,
+        array $hiddenForFirstPurchase = [],
     ): ?string {
         $panel = $location->panel;
         $where = '«'.($location->name ?: 'بدون‌نام').'»';
@@ -342,6 +349,9 @@ final class ServiceTargets
             return "$where: پنل «{$panel->name}» {$audience} است، ولی گیرندهٔ این سرویس {$buyer} است.";
         }
         if (in_array((int) $panel->id, $hidden, true)) {
+            if (in_array((int) $panel->id, $hiddenForFirstPurchase, true)) {
+                return "$where: این مشتری هنوز خرید اولش را نکرده و خرید اول فقط روی پنل «ویژهٔ خرید اول» انجام می‌شود.";
+            }
             if ($panel instanceof Panel && PanelNewCustomers::restricted($panel)) {
                 return "$where: پنل «{$panel->name}» فقط برای مشتری‌های جدید است و این مشتری پیش از روشن شدن آن عضو ربات بوده (یا پنل برای این نمایندگی مخفی است).";
             }

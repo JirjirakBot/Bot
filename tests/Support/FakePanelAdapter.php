@@ -3,6 +3,7 @@
 namespace Tests\Support;
 
 use App\Models\Panel;
+use App\Panels\Contracts\FindsAccountsByCredential;
 use App\Panels\Contracts\PanelAdapter;
 use App\Panels\Contracts\SetsResetStrategy;
 use App\Panels\Data\AccountResult;
@@ -15,7 +16,7 @@ use DateTimeInterface;
 use Illuminate\Support\Carbon;
 
 /** In-memory panel adapter for tests (no network). */
-class FakePanelAdapter implements PanelAdapter, SetsResetStrategy
+class FakePanelAdapter implements FindsAccountsByCredential, PanelAdapter, SetsResetStrategy
 {
     /**
      * The panel this instance stands for, when the factory knows it.
@@ -203,7 +204,7 @@ class FakePanelAdapter implements PanelAdapter, SetsResetStrategy
             throw new PanelRequestFailed("fake panel: no client [{$externalId}]", 404);
         }
 
-        return new AccountResult($externalId, null, self::$configsOf[$externalId] ?? [], 0, 10, Carbon::now()->addDays(30), 'active',
+        return new AccountResult($externalId, self::$subOf[$externalId] ?? null, self::$configsOf[$externalId] ?? [], 0, 10, Carbon::now()->addDays(30), 'active',
             locationRefs: self::$refsOf[$externalId] ?? null);
     }
 
@@ -216,6 +217,41 @@ class FakePanelAdapter implements PanelAdapter, SetsResetStrategy
 
     /** The config links getAccount() reports per external id — what an adoption proves ownership against. @var array<string, list<string>> */
     public static array $configsOf = [];
+
+    /** The subscription URL getAccount() reports per external id (null by default). @var array<string, string> */
+    public static array $subOf = [];
+
+    /** The clients a config secret (UUID / password) belongs to on the fake panel. @var array<string, list<string>> */
+    public static array $credentialOf = [];
+
+    /** The clients a fixed subscription token (3x-ui subId) belongs to on the fake panel. @var array<string, list<string>> */
+    public static array $subTokenOf = [];
+
+    /** Make the secret search fail like a panel that is down. */
+    public static bool $searchFails = false;
+
+    /** Every secret or token searched for, in order. @var list<string> */
+    public static array $searches = [];
+
+    public function accountsWithCredential(string $secret): array
+    {
+        self::$searches[] = $secret;
+        if (self::$searchFails) {
+            throw new PanelRequestFailed('fake panel: search timed out', 503);
+        }
+
+        return self::$credentialOf[$secret] ?? [];
+    }
+
+    public function accountsWithSubscriptionToken(string $token): array
+    {
+        self::$searches[] = $token;
+        if (self::$searchFails) {
+            throw new PanelRequestFailed('fake panel: search timed out', 503);
+        }
+
+        return self::$subTokenOf[$token] ?? [];
+    }
 
     /** A config link for `$id` that proves ownership of it (and registers it on the fake panel). */
     public static function linkFor(string $id): string

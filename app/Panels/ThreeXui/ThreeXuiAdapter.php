@@ -6,6 +6,7 @@ use App\Panels\AbstractPanelAdapter;
 use App\Panels\Concerns\XuiConventions;
 use App\Panels\Contracts\AttachesLocations;
 use App\Panels\Contracts\ControlsVisionFlow;
+use App\Panels\Contracts\FindsAccountsByCredential;
 use App\Panels\Contracts\GroupsClients;
 use App\Panels\Contracts\ListsNodes;
 use App\Panels\Data\AccountResult;
@@ -32,7 +33,7 @@ use Throwable;
  * The x-ui data conventions it shares with the alireza0 fork (negative-expiry delayed start,
  * Vision flow selection, subscription-URL assembly) live in XuiConventions.
  */
-class ThreeXuiAdapter extends AbstractPanelAdapter implements AttachesLocations, ControlsVisionFlow, GroupsClients, ListsNodes
+class ThreeXuiAdapter extends AbstractPanelAdapter implements AttachesLocations, ControlsVisionFlow, FindsAccountsByCredential, GroupsClients, ListsNodes
 {
     use ReadsNodes;
     use XuiConventions;
@@ -796,6 +797,73 @@ class ThreeXuiAdapter extends AbstractPanelAdapter implements AttachesLocations,
         }
 
         return $this->panelVersionCache = is_scalar($version) ? ltrim(trim((string) $version), 'vV') : '';
+    }
+
+    /**
+     * The clients holding `$secret` as their config UUID or password — what a customer has in hand
+     * when the configs they hold are named after the inbound rather than after them.
+     *
+     * `clients/list` (3.x) answers for the whole panel in one request. A build without it falls back
+     * to the inbound list, whose `settings.clients` carry the same fields (the UUID as `id` there).
+     *
+     * @return list<string>
+     */
+    public function accountsWithCredential(string $secret): array
+    {
+        return $this->clientsWith($secret, ['uuid', 'id', 'password', 'auth']);
+    }
+
+    /** The clients whose `subId` — the token in their subscription link — is `$token`. @return list<string> */
+    public function accountsWithSubscriptionToken(string $token): array
+    {
+        return $this->clientsWith($token, ['subId']);
+    }
+
+    /**
+     * @param  list<string>  $fields
+     * @return list<string>
+     */
+    private function clientsWith(string $secret, array $fields): array
+    {
+        if (strlen($secret) < 8) {
+            return [];
+        }
+
+        try {
+            $clients = array_values($this->clientRows());
+        } catch (Throwable) {
+            $clients = [];
+            $inbounds = $this->ok($this->api()->get('/panel/api/inbounds/list'), 'clientsWith') ?? [];
+            foreach (is_array($inbounds) ? $inbounds : [] as $inbound) {
+                $settings = is_array($inbound) ? ($inbound['settings'] ?? null) : null;
+                if (is_string($settings)) {
+                    $settings = json_decode($settings, true) ?: [];
+                }
+                foreach ((is_array($settings) ? ($settings['clients'] ?? []) : []) as $client) {
+                    if (is_array($client)) {
+                        $clients[] = $client;
+                    }
+                }
+            }
+        }
+
+        $out = [];
+        foreach ($clients as $client) {
+            $email = is_array($client) && is_scalar($client['email'] ?? null) ? (string) $client['email'] : '';
+            if ($email === '' || isset($out[$email])) {
+                continue;
+            }
+            foreach ($fields as $field) {
+                $value = $client[$field] ?? null;
+                // `id` is the row number in clients/list and the UUID in an inbound's settings.
+                if (is_string($value) && strlen($value) >= 8 && hash_equals($value, $secret)) {
+                    $out[$email] = true;
+                    break;
+                }
+            }
+        }
+
+        return array_map('strval', array_keys($out));
     }
 
     /**

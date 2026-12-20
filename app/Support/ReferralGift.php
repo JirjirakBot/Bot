@@ -382,6 +382,7 @@ final class ReferralGift
     {
         return DiscountCode::where('tenant_id', OfferCode::source($tenant)->id)
             ->where('code', $code)
+            ->liveFirst()
             ->first();
     }
 }

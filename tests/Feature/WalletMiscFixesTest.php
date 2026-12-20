@@ -14,9 +14,8 @@ use App\Models\Plan;
 use App\Models\Tenant;
 use App\Services\WalletService;
 use App\Support\TelegramSender;
+use App\Support\TransferLimits;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Queue;
 use SergiX44\Nutgram\Nutgram;
 use Tests\Support\WalksBot;
 use Tests\TestCase;
@@ -63,6 +62,7 @@ class WalletMiscFixesTest extends TestCase
     public function test_wallet_transfer_accepts_persian_digits_for_recipient_id_and_preserves_balances(): void
     {
         $tenant = $this->shop();
+        TransferLimits::save($tenant, ['enabled' => true]);
         $sender = $this->person($tenant, self::CUSTOMER);
         $friend = $this->person($tenant, self::FRIEND);
 
@@ -77,7 +77,7 @@ class WalletMiscFixesTest extends TestCase
         $this->assertSame(200_000, (int) $friend->fresh()->wallet_balance);
     }
 
-        public function test_auto_renew_respects_payment_wallet_switch_and_hidden_rails(): void
+    public function test_auto_renew_respects_payment_wallet_switch_and_hidden_rails(): void
     {
         $tenant = $this->shop();
         $user = $this->person($tenant);

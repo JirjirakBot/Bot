@@ -18,6 +18,12 @@ use Throwable;
  * A ring of pooled gifts is worth knowing about: the owner is
  * told once a week per wallet when this many different customers have sent it money in seven days.
  * Both are owner settings: a 2,000,000 cap and 3 senders by default, 0 turns either off.
+ *
+ * And the transfer itself can be switched off: a zero cap means «no cap», not «no transfers», so a
+ * shop that wanted the door shut had no way to shut it. `enabled` defaults OFF, for every shop that
+ * has not turned it on, existing ones included: transfers are how lottery rings pool their wins, so a
+ * shop opts in. Off, WalletService::transfer refuses every one and the «🔄 انتقال موجودی» buttons are
+ * not drawn.
  */
 final class TransferLimits
 {
@@ -27,12 +33,16 @@ final class TransferLimits
 
     public const POOL_DAYS = 7;
 
-    /** @return array{daily_cap:int, pool_senders:int} */
+    /** What a customer is told when the shop has switched transfers off. */
+    public const OFF_TEXT = 'انتقال موجودی در این فروشگاه فعلاً خاموش است.';
+
+    /** @return array{enabled:bool, daily_cap:int, pool_senders:int} */
     public static function forTenant(Tenant $tenant): array
     {
         $raw = (array) ($tenant->branding['transfer_limits'] ?? []);
 
         return [
+            'enabled' => (bool) ($raw['enabled'] ?? false),
             'daily_cap' => max(0, (int) ($raw['daily_cap'] ?? self::DEFAULT_CAP)),
             'pool_senders' => max(0, (int) ($raw['pool_senders'] ?? self::DEFAULT_SENDERS)),
         ];
@@ -44,12 +54,32 @@ final class TransferLimits
         return self::forTenant(OfferCode::source($tenant));
     }
 
-    public static function save(Tenant $tenant, string $key, int $value): void
+    /**
+     * Writes the given fields over the current ones: `enabled` as a bool, the two numbers as whole
+     * numbers of zero or more. Unknown keys are dropped.
+     *
+     * @param  array<string, int|bool>  $changes
+     */
+    public static function save(Tenant $tenant, array $changes): void
     {
+        $set = self::forTenant($tenant);
+        foreach ($changes as $key => $value) {
+            if ($key === 'enabled') {
+                $set['enabled'] = (bool) $value;
+            } elseif (in_array($key, ['daily_cap', 'pool_senders'], true)) {
+                $set[$key] = max(0, (int) $value);
+            }
+        }
         $branding = $tenant->branding ?? [];
-        $branding['transfer_limits'] = array_merge(self::forTenant($tenant), [$key => max(0, $value)]);
+        $branding['transfer_limits'] = $set;
         $tenant->update(['branding' => $branding]);
         $tenant->refresh();
+    }
+
+    /** Whether this shop's customers may send each other money at all (a reseller follows its seller). */
+    public static function enabled(Tenant $tenant): bool
+    {
+        return self::policyFor($tenant)['enabled'];
     }
 
     /** Toman this customer has sent to others today. */
@@ -62,7 +92,11 @@ final class TransferLimits
     /** Why this transfer may not go now, in Persian — or null. Called under the sender's row lock. */
     public static function refusal(Tenant $tenant, BotUser $sender, int $amount): ?string
     {
-        $cap = self::policyFor($tenant)['daily_cap'];
+        $policy = self::policyFor($tenant);
+        if (! $policy['enabled']) {
+            return self::OFF_TEXT;
+        }
+        $cap = $policy['daily_cap'];
         if ($cap <= 0 || ($sent = self::sentToday($sender)) + $amount <= $cap) {
             return null;
         }

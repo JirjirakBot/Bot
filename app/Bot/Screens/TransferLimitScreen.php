@@ -14,9 +14,10 @@ use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
 
 /**
- * «🔁 انتقال بین کاربران» — the daily cap on what one customer sends others, and how many different
- * senders into one wallet in a week make the owner hear about it (TransferLimits). Each is one
- * typed number, one step, cancelable; 0 turns it off.
+ * «🔁 انتقال بین کاربران» — whether customers may send each other money at all, the daily cap on what
+ * one customer sends others, and how many different senders into one wallet in a week make the owner
+ * hear about it (TransferLimits). The two numbers are each one typed number, one step, cancelable;
+ * 0 turns that limit off. The switch is one tap.
  */
 class TransferLimitScreen extends BotScreen
 {
@@ -28,14 +29,22 @@ class TransferLimitScreen extends BotScreen
         $set = TransferLimits::forTenant($context->tenant);
 
         $kb = InlineKeyboardMarkup::make()
+            ->addRow(InlineKeyboardButton::make(
+                ($set['enabled'] ? '🟢 ' : '🔴 ').'انتقال موجودی بین کاربران',
+                callback_data: 'xferlimtog',
+                style: $set['enabled'] ? Ui::CONFIRM : Ui::DESTRUCTIVE,
+            ))
             ->addRow(InlineKeyboardButton::make('✏️ سقف انتقال روزانه‌ی هر نفر', callback_data: 'xferlimcap'))
             ->addRow(InlineKeyboardButton::make('✏️ هشدار جمع شدن پول', callback_data: 'xferlimpool'))
             ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:payrules'));
 
         $context->bot->editMessageText(
             text: Ui::screen('🔁 انتقال بین کاربران',
-                'مشتری‌ها می‌توانند از کیف پول‌شان به هم تومان منتقل کنند. موجودی هدیه و جایزه با انتقال هدیه می‌ماند و ارز نمی‌خرد.',
+                $set['enabled']
+                    ? 'مشتری‌ها می‌توانند از کیف پول‌شان به هم تومان منتقل کنند. موجودی هدیه و جایزه با انتقال هدیه می‌ماند و ارز نمی‌خرد.'
+                    : 'انتقال موجودی خاموش است: دکمهٔ «🔄 انتقال موجودی» به مشتری‌ها نشان داده نمی‌شود و هیچ انتقالی انجام نمی‌شود.',
                 '',
+                Ui::field('🔄', 'انتقال موجودی', $set['enabled'] ? 'روشن' : 'خاموش'),
                 Ui::field('💸', 'سقف انتقال روزانه‌ی هر نفر', self::cap($set['daily_cap'])),
                 Ui::field('👥', 'هشدار جمع شدن پول', self::pool($set['pool_senders'])),
                 '',
@@ -44,6 +53,18 @@ class TransferLimitScreen extends BotScreen
             reply_markup: $kb,
         );
         $context->bot->answerCallbackQuery();
+    }
+
+    /** «🟢/🔴 انتقال موجودی بین کاربران» — one tap flips it and redraws the screen. */
+    public function toggle(BotContext $context): void
+    {
+        if (! $this->requireOwner($context, 'finance')) {
+            return;
+        }
+        $on = ! TransferLimits::forTenant($context->tenant)['enabled'];
+        TransferLimits::save($context->tenant, ['enabled' => $on]);
+        AuditLog::record($context->tenant->id, 'wallet.transfer_limits', $context->telegramId(), $context->tenant, ['enabled' => $on]);
+        $this->index($context);
     }
 
     public function askCap(BotContext $context): void
@@ -114,7 +135,7 @@ class TransferLimitScreen extends BotScreen
 
     private function store(BotContext $context, BotUser $admin, string $key, int $value, string $line): void
     {
-        TransferLimits::save($context->tenant, $key, $value);
+        TransferLimits::save($context->tenant, [$key => $value]);
         $this->wizard->disarm($admin);
         AuditLog::record($context->tenant->id, 'wallet.transfer_limits', (int) $admin->telegram_id, $context->tenant, [$key => $value]);
         $context->bot->sendMessage(

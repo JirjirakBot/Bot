@@ -49,6 +49,7 @@ use App\Support\OnboardingGate;
 use App\Support\OrderPricing;
 use App\Support\OrderPromise;
 use App\Support\PanelDisplay;
+use App\Support\PanelFirstPurchase;
 use App\Support\PaymentKeyboard;
 use App\Support\PaymentMessages;
 use App\Support\PhoneGate;
@@ -211,17 +212,22 @@ class BuyScreen extends BotScreen
             : "buyp:{$panelId}";
     }
 
-    /** Audience / visibility / hidden-panel scope for the buyer (shared by the buy flow). */
-    public function scope(BotContext $context, BotUser $user): array
+    /**
+     * Audience / visibility / hidden-panel scope for the buyer (shared by the buy flow).
+     *
+     * `$forPurchase` false leaves out «🎯 ویژهٔ خرید اول» (PanelFirstPurchase): that rule narrows a
+     * newcomer's PURCHASE only, never the free-test or server-status list.
+     */
+    public function scope(BotContext $context, BotUser $user, bool $forPurchase = true): array
     {
-        return $this->scopeFor($context->tenant, $user);
+        return $this->scopeFor($context->tenant, $user, $forPurchase);
     }
 
     /**
      * scope() without a Telegram update: the same three answers for the mini app's free-value flows
      * (trial), so a server or plan hidden from this buyer is hidden there too.
      */
-    public function scopeFor(Tenant $tenant, BotUser $user): array
+    public function scopeFor(Tenant $tenant, BotUser $user, bool $forPurchase = true): array
     {
         // TRADING, not merely `status = active`: an N2 whose term ran out keeps that status, and was
         // still shown the reseller-only shelf at the retail prices pricing gave them (isTrading()).
@@ -231,7 +237,9 @@ class BuyScreen extends BotScreen
             $isReseller ? ['all', 'reseller'] : ['all', 'customer'],   // panel audiences
             $isReseller ? ['public', 'reseller_only'] : ['public'],    // plan visibilities
             // A reseller's hidden panels, and the panels hidden from this buyer's group.
-            ServiceTargets::hiddenPanels($tenant, $user),
+            $forPurchase
+                ? array_values(array_unique([...ServiceTargets::hiddenPanels($tenant, $user), ...PanelFirstPurchase::hiddenFor($tenant, $user)]))
+                : ServiceTargets::hiddenPanels($tenant, $user),
         ];
     }
 

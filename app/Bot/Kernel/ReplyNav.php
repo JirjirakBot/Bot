@@ -20,6 +20,7 @@ use App\Support\PlanStock;
 use App\Support\PremiumEmoji;
 use App\Support\ReplyMenu;
 use App\Support\Switches;
+use App\Support\TransferLimits;
 use App\Support\Ui;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\KeyboardButton;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\ReplyKeyboardMarkup;
@@ -241,7 +242,7 @@ final class ReplyNav
             $destination === 'buyproducts', $destination === 'menu:store' => $this->productCategoryRows($context),
             $parts[0] === 'buypcat' && isset($parts[1]) => $this->productRows($context, (int) $parts[1]),
             $destination === 'menu:services' => $this->serviceRows($context),
-            $destination === 'menu:wallet' => $this->walletRows(),
+            $destination === 'menu:wallet' => $this->walletRows($context),
             $destination === 'menu:support' => $this->supportRows($context),
             $destination === 'menu:help' => $this->helpRows($context),
             default => null,
@@ -437,11 +438,17 @@ final class ReplyNav
     }
 
     /** @return list<array<string, string|array{0:string,1:?string}>> */
-    private function walletRows(): array
+    private function walletRows(BotContext $context): array
     {
+        // The same rule as WalletScreen's inline keyboard: no transfer button while transfers are off.
+        $giftRow = ['🎁 ثبت کد هدیه' => 'wallet:gift'];
+        if (TransferLimits::enabled($context->tenant)) {
+            $giftRow['🔄 انتقال موجودی'] = 'wallet:transfer';
+        }
+
         return [
             ['💳 شارژ کیف پول' => 'wallet:topup'],
-            ['🎁 ثبت کد هدیه' => 'wallet:gift', '🔄 انتقال موجودی' => 'wallet:transfer'],
+            $giftRow,
             ['📜 تاریخچه تراکنش‌ها' => 'wallet:history'],
         ];
     }

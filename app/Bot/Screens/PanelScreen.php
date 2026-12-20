@@ -35,6 +35,7 @@ use App\Support\NextPlanRenewal;
 use App\Support\Num;
 use App\Support\PanelAdminLimits;
 use App\Support\PanelDisplay;
+use App\Support\PanelFirstPurchase;
 use App\Support\PanelLeftovers;
 use App\Support\PanelNewCustomers;
 use App\Support\PanelOrder;
@@ -1814,6 +1815,12 @@ class PanelScreen extends BotScreen
             '🆕 فقط مشتری‌های جدید: '.($newSince !== null ? 'روشن، از '.Jalali::date($newSince) : 'خاموش'),
             callback_data: "pnewc:{$p->id}",
         ));
+        // A newcomer's first purchase is offered on this server only; afterwards every server (PanelFirstPurchase).
+        $firstSince = PanelFirstPurchase::since($p);
+        $kb->addRow(InlineKeyboardButton::make(
+            '🎯 ویژهٔ خرید اول: '.($firstSince !== null ? 'روشن، از '.Jalali::date($firstSince) : 'خاموش'),
+            callback_data: "pfirst:{$p->id}",
+        ));
         // What a «تغییر لوکیشن» onto this server costs, as a factor on the shop's fee (1 = unchanged).
         $kb->addRow(InlineKeyboardButton::make(
             '🧩 ضریب هزینهٔ تغییر لوکیشن: '.Num::persian((string) $p->locationChangeMultiplier()),
@@ -2993,6 +3000,39 @@ class PanelScreen extends BotScreen
             text: $on
                 ? 'از همین حالا فقط کاربرانی که تازه وارد ربات می‌شوند این پنل را می‌بینند. سرویس‌های فعلی روی این پنل مثل قبل تمدید می‌شوند.'
                 : 'این پنل دوباره به همه نمایش داده می‌شود ✅',
+            show_alert: $on,
+        );
+        $this->sale($context, $id);
+    }
+
+    /**
+     * «🎯 ویژهٔ خرید اول» on and off. On: from this moment, someone who joins the bot and has not bought
+     * yet is offered only this server; after their first purchase they are offered every server. Old
+     * members keep seeing every server, this one included. Switching it on switches
+     * «🆕 فقط مشتری‌های جدید» off on this server.
+     */
+    public function toggleFirstPurchase(BotContext $context, int $id): void
+    {
+        if (! $this->requireAdmin($context, 'panels')) {
+            return;
+        }
+        $p = $context->tenant->panels()->find($id);
+        if (! $p) {
+            $context->bot->answerCallbackQuery(text: 'این پنل پیدا نشد؛ ممکن است حذف شده باشد.', show_alert: true);
+
+            return;
+        }
+
+        $on = PanelFirstPurchase::set($p, ! PanelFirstPurchase::enabled($p));
+        AuditLog::record($context->tenant->id, 'panel.first_purchase', (int) $context->bot->userId(), $p, [
+            'on' => $on,
+            'since' => PanelFirstPurchase::since($p)?->toIso8601String(),
+        ]);
+
+        $context->bot->answerCallbackQuery(
+            text: $on
+                ? 'از همین حالا کسی که تازه وارد ربات می‌شود، خرید اولش را فقط از این پنل می‌تواند بزند. بعد از خرید اول همهٔ پنل‌ها را می‌بیند. مشتری‌های فعلی مثل قبل همهٔ پنل‌ها، از جمله همین پنل، را می‌بینند.'
+                : 'خرید اول دیگر به این پنل محدود نیست ✅',
             show_alert: $on,
         );
         $this->sale($context, $id);

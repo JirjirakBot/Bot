@@ -1239,7 +1239,7 @@ class OrderService
         $discount = ($order->meta['discount_id'] ?? null)
             ? DiscountCode::find($order->meta['discount_id'])
             : DiscountCode::whereIn('tenant_id', array_unique([$order->tenant_id, $sourceTenantId]))
-                ->where('code', $order->discount_code)->first();
+                ->where('code', $order->discount_code)->liveFirst()->first();
         if (! $discount) {
             return;
         }

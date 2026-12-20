@@ -7,9 +7,15 @@ use App\Models\BotUser;
 use App\Models\DiscountCode;
 use App\Models\GiftCode;
 use App\Models\Tenant;
+use App\Support\DiscountCodeAdmin;
 use App\Support\PromoCode;
+use App\Support\ReferralGift;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use ReflectionProperty;
+use RuntimeException;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Common\Update;
 use Tests\Support\TelegramRequests;
@@ -187,6 +193,126 @@ class PromoCodeIntegrityTest extends TestCase
         $this->assertNull(PromoCode::canonical('٪٪'));
         $this->assertNull(PromoCode::canonical('a'));
         $this->assertNull(PromoCode::canonical('   '));
+    }
+
+    // ── archived codes give their name up ───────────────────────────────
+
+    /**
+     * «کدهای تخفیف که قبلا گذاشتیم و منقضی شده قابلیت حذف کامل نداره و بایگانی میشه. دوباره نمیشه به
+     * همون نام یه کد تخفیف جدید ساخت» (owner, 12-19): a used code can only be archived, and the
+     * archived row held its name for good.
+     */
+    public function test_the_name_of_an_archived_code_can_be_used_again(): void
+    {
+        $this->makeDiscount('NOROUZ', 'percent', '10', '100');
+        $old = DiscountCode::where('code', 'NOROUZ')->sole();
+        $old->update(['used_count' => 3, 'expires_at' => now()->subDay()]);
+        DiscountCodeAdmin::archive($this->tenant, $old, self::ADMIN);
+
+        $this->makeDiscount('NOROUZ', 'percent', '25', '50');
+
+        $rows = DiscountCode::where('tenant_id', $this->tenant->id)->where('code', 'NOROUZ')->orderBy('id')->get();
+        $this->assertCount(2, $rows);
+        $this->assertNotNull($rows[0]->archived_at, 'the old code stays archived, with its history');
+        $this->assertSame(3, (int) $rows[0]->used_count);
+        $this->assertSame(10, (int) $rows[0]->value);
+        $this->assertNull($rows[1]->archived_at);
+        $this->assertTrue((bool) $rows[1]->is_active);
+        $this->assertSame(25, (int) $rows[1]->value);
+        $this->assertSame(0, (int) $rows[1]->used_count, 'the new code starts with no uses of the old one');
+    }
+
+    /** Freeing an archived name does not free a live one: a live code with it is still refused. */
+    public function test_a_name_held_by_a_live_code_is_still_refused_next_to_an_archived_one(): void
+    {
+        $this->makeDiscount('SALE', 'percent', '10', '0');
+        DiscountCodeAdmin::archive($this->tenant, DiscountCode::where('code', 'SALE')->sole(), self::ADMIN);
+        $this->makeDiscount('SALE', 'percent', '20', '0');
+
+        $this->tap('discnew');
+        $refusal = $this->type('sale');
+
+        $this->assertStringContainsString('از قبل وجود دارد', $refusal);
+        $this->assertStringNotContainsString('بایگانی', $refusal);
+        $this->assertSame(1, DiscountCode::where('tenant_id', $this->tenant->id)->whereNull('archived_at')->count());
+    }
+
+    /** The database holds the rule too: two live rows cannot share a name; archived rows can. */
+    public function test_the_unique_index_counts_only_live_codes(): void
+    {
+        $row = fn (array $extra = []) => DiscountCode::create(array_merge([
+            'tenant_id' => $this->tenant->id, 'code' => 'TWICE', 'type' => 'percent', 'value' => 5,
+            'is_active' => true, 'used_count' => 0,
+        ], $extra));
+
+        $row(['archived_at' => now()->subDays(2), 'is_active' => false]);
+        $row(['archived_at' => now()->subDay(), 'is_active' => false]);
+        $row();
+        $this->assertSame(3, DiscountCode::where('code', 'TWICE')->count());
+
+        $this->expectException(UniqueConstraintViolationException::class);
+        $row();
+    }
+
+    /** A lookup by name lands on the live code, not on an older archived row that kept the word. */
+    public function test_a_lookup_by_name_prefers_the_live_code(): void
+    {
+        $archived = DiscountCode::create([
+            'tenant_id' => $this->tenant->id, 'code' => 'WELCOME', 'type' => 'percent', 'value' => 5,
+            'is_active' => false, 'used_count' => 4, 'archived_at' => now()->subWeek(),
+        ]);
+        $live = DiscountCode::create([
+            'tenant_id' => $this->tenant->id, 'code' => 'WELCOME', 'type' => 'percent', 'value' => 30,
+            'is_active' => true, 'used_count' => 0,
+        ]);
+
+        $this->assertLessThan($live->id, $archived->id, 'the archived row comes first by id');
+        $this->assertSame($live->id, ReferralGift::codeOf($this->tenant, 'WELCOME')?->id);
+        $this->assertSame($live->id, DiscountCode::where('code', 'WELCOME')->liveFirst()->first()?->id);
+    }
+
+    /** Rolling back cannot squeeze a reused name into the old index, so it refuses instead of renaming data. */
+    public function test_the_rollback_refuses_once_a_name_has_been_reused(): void
+    {
+        $migration = require database_path('migrations/2026_12_21_000002_an_archived_discount_code_frees_its_name.php');
+        foreach ([['archived_at' => now(), 'is_active' => false], []] as $extra) {
+            DiscountCode::create(array_merge([
+                'tenant_id' => $this->tenant->id, 'code' => 'AGAIN', 'type' => 'percent', 'value' => 5,
+                'is_active' => true, 'used_count' => 0,
+            ], $extra));
+        }
+
+        try {
+            $migration->down();
+            $this->fail('the rollback went ahead with a reused name');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('AGAIN', $e->getMessage());
+        }
+        $this->assertSame(2, DiscountCode::where('code', 'AGAIN')->count(), 'nothing was rewritten');
+    }
+
+    /** With no reused name the rollback restores the old index, and up() brings the new one back. */
+    public function test_the_rollback_restores_the_old_index_when_no_name_was_reused(): void
+    {
+        $migration = require database_path('migrations/2026_12_21_000002_an_archived_discount_code_frees_its_name.php');
+        DiscountCode::create([
+            'tenant_id' => $this->tenant->id, 'code' => 'ONCE', 'type' => 'percent', 'value' => 5,
+            'is_active' => false, 'used_count' => 1, 'archived_at' => now(),
+        ]);
+
+        $migration->down();
+        $this->assertFalse(Schema::hasColumn('discount_codes', 'live_code'));
+        try {
+            DB::table('discount_codes')->insert([
+                'tenant_id' => $this->tenant->id, 'code' => 'ONCE', 'type' => 'percent', 'value' => 5,
+                'is_active' => true, 'used_count' => 0,
+            ]);
+            $this->fail('the old index let a second row take an archived name');
+        } catch (UniqueConstraintViolationException) {
+        }
+
+        $migration->up();
+        $this->assertTrue(Schema::hasColumn('discount_codes', 'live_code'));
     }
 
     private function makeDiscount(string $code, string $type, string $value, string $maxUses): void

@@ -179,7 +179,7 @@ final class SubscriptionLinks
      * with the headers a proxy may relay — what the bot-hosted subscription answers with. fetch() is
      * this plus decode(), so both go through the same guards.
      *
-     * @return array{body: ?string, error: ?string, content_type: ?string, content_disposition: ?string}
+     * @return array{body: ?string, error: ?string, content_type: ?string, content_disposition: ?string, status?: int}
      */
     public static function fetchRaw(string $url, ?Panel $panel, int $timeout = 8, bool $peerCheck = false): array
     {
@@ -211,7 +211,8 @@ final class SubscriptionLinks
         }
 
         if (! $res->successful()) {
-            return $fail(self::ERR_HTTP);
+            // The status rides along: a 404 says «no such subscription», a 502 only «not now».
+            return $fail(self::ERR_HTTP) + ['status' => $res->status()];
         }
 
         $body = $res->body();

@@ -465,7 +465,7 @@ class TrialScreenCustomer extends BotScreen
     public function testablePanelsFor(Tenant $tenant, BotUser $user): Collection
     {
         $source = OfferCode::source($tenant);
-        [$allowed, , $hidden] = app(BuyScreen::class)->scopeFor($tenant, $user);
+        [$allowed, , $hidden] = app(BuyScreen::class)->scopeFor($tenant, $user, forPurchase: false);
         $pinned = TrialPolicy::settings($source)['panels'];
 
         return $source->panels()

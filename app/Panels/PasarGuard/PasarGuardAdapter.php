@@ -3,6 +3,7 @@
 namespace App\Panels\PasarGuard;
 
 use App\Panels\AbstractPanelAdapter;
+use App\Panels\Contracts\FindsAccountsByCredential;
 use App\Panels\Contracts\ListsNodes;
 use App\Panels\Contracts\ReservesNextPlan;
 use App\Panels\Data\AccountResult;
@@ -36,7 +37,7 @@ use Throwable;
  * `subscription_url` — which is why toResult() fetches the per-config URIs from the subscription
  * service instead of reading them off the user, the way the Marzban adapter can.
  */
-class PasarGuardAdapter extends AbstractPanelAdapter implements ListsNodes, ReservesNextPlan
+class PasarGuardAdapter extends AbstractPanelAdapter implements FindsAccountsByCredential, ListsNodes, ReservesNextPlan
 {
     use ReadsNodes;
 
@@ -760,6 +761,61 @@ class PasarGuardAdapter extends AbstractPanelAdapter implements ListsNodes, Rese
         'expire' => true, 'on_hold_expire_duration' => true, 'subscription_url' => true,
         'links' => true, 'group_ids' => true, 'hwid_limit' => true, 'online_at' => true,
     ];
+
+    /**
+     * The most users accountsWithCredential() reads before giving up. It runs inside the customer's
+     * webhook request, 200 users a page at roughly a second each, so the cap keeps the answer within
+     * Telegram's patience; a shop past it still adds services by their subscription link.
+     */
+    private const CREDENTIAL_SCAN_LIMIT = 6000;
+
+    /**
+     * The user whose config UUID or password is exactly `$secret`. The user list carries every
+     * user's `proxy_settings` (vless/vmess `id`, trojan/shadowsocks `password`), which is where a
+     * pasted config's secret lives; the list is streamed, never kept, and stops at the first match.
+     *
+     * @return list<string>
+     */
+    public function accountsWithCredential(string $secret): array
+    {
+        if (strlen($secret) < 8) {
+            return [];
+        }
+
+        $read = 0;
+        foreach ($this->allUsers() as $user) {
+            if (++$read > self::CREDENTIAL_SCAN_LIMIT) {
+                break;
+            }
+            $username = $user['username'] ?? null;
+            $settings = $user['proxy_settings'] ?? null;
+            if (! is_scalar($username) || (string) $username === '' || ! is_array($settings)) {
+                continue;
+            }
+            foreach ($settings as $protocol) {
+                foreach (['id', 'password', 'auth'] as $field) {
+                    $value = is_array($protocol) ? ($protocol[$field] ?? null) : null;
+                    if (is_string($value) && strlen($value) >= 8 && hash_equals($value, $secret)) {
+                        return [(string) $username];
+                    }
+                }
+            }
+        }
+
+        return [];
+    }
+
+    /**
+     * Never: PasarGuard does not store a subscription token, it signs a fresh one into every answer,
+     * so no user «has» the token a customer pasted. Such a link is resolved by its own answer instead
+     * (the username in `Content-Disposition`), see ImportServiceScreen.
+     *
+     * @return list<string>
+     */
+    public function accountsWithSubscriptionToken(string $token): array
+    {
+        return [];
+    }
 
     private function allUsers(): \Generator
     {

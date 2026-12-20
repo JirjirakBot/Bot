@@ -90,6 +90,7 @@ use App\Support\TelegramSender;
 use App\Support\TelegramWebAppAuth;
 use App\Support\TicketAttachments;
 use App\Support\TopUpHandoff;
+use App\Support\TransferLimits;
 use App\Support\TransferRules;
 use App\Support\TrustedCustomers;
 use Illuminate\Http\JsonResponse;
@@ -148,6 +149,8 @@ class MiniAppController
             'raffle' => Raffle::where('tenant_id', $tenant->id)->where('status', Raffle::OPEN)
                 ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))->exists(),
             'reseller' => ($reseller !== null && (int) $reseller->parent_tenant_id === (int) $tenant->id) || ResellerApplications::open($tenant),
+            // The wallet's «انتقال» button; WalletService::transfer refuses on its own as well.
+            'transfer' => TransferLimits::enabled($tenant),
         ];
     }
 

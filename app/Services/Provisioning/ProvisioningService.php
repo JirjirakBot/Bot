@@ -29,6 +29,7 @@ use App\Support\LocationChange;
 use App\Support\NextPlanRenewal;
 use App\Support\NoticeAction;
 use App\Support\NotificationSettings;
+use App\Support\PanelFirstPurchase;
 use App\Support\PanelLeftovers;
 use App\Support\PanelQuota;
 use App\Support\RenewMode;
@@ -2265,6 +2266,8 @@ class ProvisioningService
 
             $audiences = ServiceTargets::audiencesFor($order->botUser);
             $hidden = $order->tenant ? ServiceTargets::hiddenPanels($order->tenant, $order->botUser) : [];
+            $firstPurchase = $order->tenant ? PanelFirstPurchase::hiddenFor($order->tenant, $order->botUser) : [];
+            $hidden = array_values(array_unique([...$hidden, ...$firstPurchase]));
             $preferredId = (int) ($order->meta['location_id'] ?? 0);
             // The order's own node is exempt from the level list (see LocationSelector::candidates).
             $always = $order->tenant ? ServiceTargets::hiddenByReseller($order->tenant) : [];
@@ -2272,7 +2275,7 @@ class ProvisioningService
             $reasons = $locations
                 ->map(fn (Location $l) => (int) $l->id === $preferredId
                     ? ServiceTargets::refusalReason($l, $audiences, $always, ServiceTargets::CHOSEN)
-                    : ServiceTargets::refusalReason($l, $audiences, $hidden, ServiceTargets::SALE))
+                    : ServiceTargets::refusalReason($l, $audiences, $hidden, ServiceTargets::SALE, $firstPurchase))
                 ->filter()
                 ->values()
                 ->all();

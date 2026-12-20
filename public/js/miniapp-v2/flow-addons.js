@@ -310,9 +310,9 @@
   /* ── import an old service (addons-15) ─────────────────────────── */
   JK.route('import', () => (K.servicesUnder ? K.servicesUnder() : Promise.resolve('')).then(html => {
     JK.after(() => {
-      JK.sheet.open(K.sheetHead('سرویس قبلی‌ات را اضافه کن', 'کانفیگ یا نام کاربری سرویس را بچسبان.') +
-        C.Field({ State: 'Focused', Label: 'کانفیگ یا نام کاربری', Hint: 'اگر روی سرورهای همین فروشگاه باشد، به حسابت اضافه می‌شود.', _cls: '',
-          _html: { Value: K.field('id="jk-im" type="text" dir="ltr" enterkeyhint="done" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="کانفیگ یا نام کاربری" placeholder="vless://… یا نام کاربری"') } }) +
+      JK.sheet.open(K.sheetHead('سرویس قبلی‌ات را اضافه کن', 'لینک اشتراک، لینک کامل یکی از کانفیگ‌ها یا UUID کانفیگ را از برنامه‌ات کپی کن و بچسبان؛ نام کاربری تنها کافی نیست.') +
+        C.Field({ State: 'Focused', Label: 'لینک اشتراک، کانفیگ یا UUID', Hint: 'اگر روی سرورهای همین فروشگاه باشد، به حسابت اضافه می‌شود.', _cls: '',
+          _html: { Value: K.field('id="jk-im" type="text" dir="ltr" enterkeyhint="done" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="لینک اشتراک، کانفیگ یا UUID" placeholder="https://… یا vless://…"') } }) +
         JK.btn('جست‌وجو و افزودن', { act: 'im-send' }) + JK.btn('انصراف', { act: 'sheet-close' }, { type: 'Secondary' }), K.leave('import'));
       const i = document.getElementById('jk-im'); if (i) i.focus();
     });
@@ -320,7 +320,7 @@
   }));
   JK.on('im-send', (el) => {
     const v = ((document.getElementById('jk-im') || {}).value || '').trim();
-    if (!v) return JK.toast('کانفیگ یا نام کاربری را بچسبان.', 'Warning');
+    if (!v) return JK.toast('لینک اشتراک، کانفیگ یا UUID را بچسبان.', 'Warning');
     const done = JK.busy(el);
     return JK.api('serviceImport', { input: v }, { raw: true }).then(r => {
       JK.toast(fmt.text(r.message)); K.keepRoute = true; JK.sheet.close();
