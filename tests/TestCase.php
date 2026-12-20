@@ -4,6 +4,7 @@ namespace Tests;
 
 use App\Bot\BotFactory;
 use App\Bot\BotHandlers;
+use App\Bot\Kernel\BackTrail;
 use App\Bot\Kernel\BotContext;
 use App\Models\Tenant;
 use App\Support\OutboundUrl;
@@ -140,6 +141,7 @@ abstract class TestCase extends BaseTestCase
     {
         // Static test doubles start every test clean — see FakePanelAdapter::resetState().
         FakePanelAdapter::resetState();
+        BackTrail::reset();
 
         // Pinned BEFORE the app boots, and in $_SERVER/$_ENV rather than through putenv(), because
         // neither of the two mechanisms that look like they already do this actually does:

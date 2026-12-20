@@ -116,7 +116,10 @@ final class ResellerCustomersScreen extends BotScreen
         $active = (clone $accounts)->where('status', 'active')->count();
         $all = (clone $accounts)->count();
         $sales = Order::where('tenant_id', $context->tenant->id)->where('bot_user_id', $u->id)->sales();
+        // Money that came in: a purchase paid from the wallet spends what an earlier load already
+        // brought, and counting it again showed a customer with 460,000 in as 658,200.
         $payments = Payment::where('tenant_id', $context->tenant->id)->where('status', 'confirmed')
+            ->where('rail', '!=', 'wallet')
             ->whereHas('order', fn ($o) => $o->where('bot_user_id', $u->id));
         $note = $u->meta['admin_note'] ?? null;
         $name = trim(($u->first_name ?? '').' '.($u->username ? '@'.$u->username : '')) ?: '—';

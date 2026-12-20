@@ -239,11 +239,14 @@ class WalkthroughMenuAndHelpTest extends TestCase
         $this->assertCount(40, array_unique($urls));
 
         // A question on page 4 — by id, and a legacy one by position — comes back to page 4.
+        // Each question on a message of its own: the back written into the answer, not the trail
+        // of the pages walked above (see BackTrail).
+        $message = 100;
         foreach ([$stored['faqs'][34]['id'], '33'] as $ref) {
-            $this->tap($this->tenant, "faq:{$ref}", self::CUSTOMER);
+            $this->tap($this->tenant, "faq:{$ref}", self::CUSTOMER, ++$message);
             $this->assertButton('helppg:3', "«{$ref}» goes back to its page");
         }
-        $this->tap($this->tenant, "faq:{$stored['faqs'][1]['id']}", self::CUSTOMER);
+        $this->tap($this->tenant, "faq:{$stored['faqs'][1]['id']}", self::CUSTOMER, ++$message);
         $this->assertButton('menu:help', 'and a first-page one to the help itself');
     }
 

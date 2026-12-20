@@ -2,6 +2,7 @@
 
 namespace App\Bot;
 
+use App\Bot\Kernel\BackTrail;
 use App\Bot\Kernel\EditFallback;
 use App\Bot\Kernel\PromptReply;
 use App\Bot\Kernel\ReplyMirror;
@@ -214,6 +215,11 @@ class BotFactory
             // of leaving a «⏳ …» that never becomes anything. See SyntheticTap.
             $request = SyntheticTap::watch($request, $endpoint);
 
+            // «🔙» back along the path the chat really took, when the screen was opened from somewhere
+            // its own back does not go. After the mirror (so it sees the buttons that are really
+            // drawn) and before EditFallback (so a re-sent edit carries the same buttons). See BackTrail.
+            $request = BackTrail::normalizeRequest($request, $endpoint, $bot, $tenant);
+
             // Last, so what it keeps is what actually went out: the payload of an `editMessageText`,
             // ready to be re-sent as a new message if Telegram refuses to edit a message that has
             // been sitting in somebody's chat for more than two days. See EditFallback.
@@ -224,5 +230,9 @@ class BotFactory
         // mechanism: remembering the request is useless without the recovery, and the recovery has
         // nothing to send without the request.
         EditFallback::install($bot);
+
+        // The id of a message just sent, so the trail knows which message its next tap comes from.
+        // ONE registration, like the normalizer above: the slot is assigned, not appended.
+        $bot->afterApiRequest(fn (Nutgram $bot, mixed $json): mixed => BackTrail::afterResponse($json));
     }
 }

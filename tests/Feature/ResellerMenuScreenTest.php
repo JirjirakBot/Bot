@@ -252,6 +252,9 @@ class ResellerMenuScreenTest extends TestCase
             'settings' => ['admin:settings', 'admin:channels', 'admin:rules', 'admin:notifychannels', 'reseller:brand', 'setval:support', 'admin:dataexport'],
         ];
         foreach ($expect as $group => $callbacks) {
+            // Each group opened from the root, as the reseller does: from a group the next one is
+            // not a button, and its «🔙» would rightly lead to the group before (see BackTrail).
+            $this->tap($sub, 'admin:menu');
             $screen = $this->tap($sub, "rgrp:{$group}");
             foreach ($callbacks as $cb) {
                 $this->assertStringContainsString($cb, $screen, "{$group} -> {$cb}");

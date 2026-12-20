@@ -119,6 +119,21 @@ class AdminOversightTest extends TestCase
         $this->assertStringContainsString('پرداخت‌های موفق: 1', $card);
     }
 
+    /** A purchase paid from the wallet is not money in a second time: the load that filled the wallet was. */
+    public function test_the_user_card_counts_wallet_money_once(): void
+    {
+        [$tenant, $customer] = $this->world();
+        $load = Order::create(['tenant_id' => $tenant->id, 'bot_user_id' => $customer->id, 'type' => 'topup', 'status' => 'active', 'amount' => 100_000, 'currency' => 'IRT', 'meta' => ['wallet_topup' => true]]);
+        Payment::create(['tenant_id' => $tenant->id, 'order_id' => $load->id, 'rail' => 'card', 'amount' => 100_000, 'status' => 'confirmed']);
+        $bought = Order::create(['tenant_id' => $tenant->id, 'bot_user_id' => $customer->id, 'type' => 'new', 'status' => 'active', 'amount' => 60_000, 'currency' => 'IRT', 'meta' => []]);
+        Payment::create(['tenant_id' => $tenant->id, 'order_id' => $bought->id, 'rail' => 'wallet', 'amount' => 60_000, 'status' => 'confirmed']);
+
+        $card = $this->tap($tenant, "auser:{$customer->id}");
+
+        $this->assertStringContainsString('خریدهای موفق: 1 · 60,000', $card, 'the purchase is a purchase');
+        $this->assertStringContainsString('پرداخت‌های موفق: 1 · 100,000', $card, 'only the load brought money in');
+    }
+
     public function test_the_log_is_reachable_from_the_user_screen(): void
     {
         [$tenant, $customer] = $this->world();

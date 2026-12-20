@@ -2,6 +2,7 @@
 
 namespace App\Bot;
 
+use App\Bot\Kernel\BackTrail;
 use App\Bot\Kernel\BotContext;
 use App\Bot\Kernel\CancelRouter;
 use App\Bot\Kernel\Guards;
@@ -765,6 +766,8 @@ class BotHandlers
         $bot->onCallbackQueryData('buyprod:{id}', fn (Nutgram $bot, string $id) => app(BuyScreen::class)->product(self::context($bot, $tenant), (int) $id))->whereNumber('id');
         $bot->onCallbackQueryData('buypcat:{id}', fn (Nutgram $bot, string $id) => app(BuyScreen::class)->productsOf(self::context($bot, $tenant), (int) $id));
         $bot->onCallbackQueryData('buymanual', fn (Nutgram $bot) => app(BuyScreen::class)->manual(self::context($bot, $tenant)));
+        // «🔙» sent back along the path the chat took instead of to the screen's fixed parent. See BackTrail.
+        $bot->onCallbackQueryData(BackTrail::PREFIX.'{target}', fn (Nutgram $bot, string $target) => BackTrail::goBack($bot, $tenant, $target));
         $bot->onCallbackQueryData('menu:services', fn (Nutgram $bot) => app(MyServicesScreen::class)->index(self::context($bot, $tenant)));
         $bot->onCallbackQueryData('svcpage:{page}', fn (Nutgram $bot, string $page) => app(MyServicesScreen::class)->index(self::context($bot, $tenant), (int) $page));
         // «🔍 جستجوی سرویس» — a customer with forty configs looking for the one they named.

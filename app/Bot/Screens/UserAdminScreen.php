@@ -268,8 +268,11 @@ class UserAdminScreen extends BotScreen
      */
     public static function facts(Tenant $tenant, BotUser $u): array
     {
-        // Every confirmed payment, wallet loads included: what the customer actually handed over.
+        // Every confirmed payment, wallet loads included: what the customer actually handed over. A
+        // purchase paid from the wallet spends what an earlier load already brought, and counting
+        // it again showed a customer with 460,000 in as 658,200.
         $payments = Payment::where('tenant_id', $tenant->id)->where('status', 'confirmed')
+            ->where('rail', '!=', 'wallet')
             ->whereHas('order', fn ($o) => $o->where('bot_user_id', $u->id));
         $trustedByAdmin = TrustedCustomers::marked($u);
 
