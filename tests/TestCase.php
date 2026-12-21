@@ -17,6 +17,7 @@ use RuntimeException;
 use SergiX44\Nutgram\Nutgram;
 use Tests\Support\ContextFreeSyncQueue;
 use Tests\Support\FakePanelAdapter;
+use Tests\Support\GarbagePacer;
 use Tests\Support\TenantBoundBot;
 
 abstract class TestCase extends BaseTestCase
@@ -128,6 +129,16 @@ abstract class TestCase extends BaseTestCase
         return $value;
     }
 
+    /** Automatic garbage collection back on for the next test, whatever this one walked. */
+    protected function tearDown(): void
+    {
+        try {
+            parent::tearDown();
+        } finally {
+            GarbagePacer::reset();
+        }
+    }
+
     /**
      * SAFETY BACKSTOP — tests must be physically incapable of touching live data.
      *
@@ -173,18 +184,39 @@ abstract class TestCase extends BaseTestCase
         $mysqlTarget = (string) ($_SERVER['SUITE_MYSQL_DATABASE'] ?? getenv('SUITE_MYSQL_DATABASE') ?: '');
         $onMysql = $mysqlTarget !== '' && preg_match('/^(test|suite_)/i', $mysqlTarget) === 1;
 
+        // The rest of phpunit.xml's <env> list is pinned the same way, so a bare `vendor/bin/paratest`
+        // inside the container (where $_SERVER carries the live values) runs exactly the suite that
+        // `composer test` runs: no real mail, no broadcast, none of the switches that make a test
+        // wait or resolve a host. DB_URL too: a URL in the environment overrides the sqlite
+        // connection's driver, and the backstop below would then refuse every test.
         foreach ([
+            'APP_ENV' => 'testing',
             'CACHE_STORE' => 'array',
             'SESSION_DRIVER' => 'array',
             'QUEUE_CONNECTION' => 'sync',
+            'MAIL_MAILER' => 'array',
+            'BROADCAST_CONNECTION' => 'null',
+            'PULSE_ENABLED' => 'false',
+            'TELESCOPE_ENABLED' => 'false',
+            'NIGHTWATCH_ENABLED' => 'false',
+            'PANELS_RESOLVE_HOSTS' => 'false',
+            'LOTTERY_ANIMATION' => 'false',
             'DB_CONNECTION' => $onMysql ? 'mysql' : 'sqlite',
             'DB_DATABASE' => $onMysql ? $mysqlTarget : ':memory:',
-        ] as $key => $value) {
+        ] + ($onMysql ? [] : ['DB_URL' => '']) as $key => $value) {
             $_SERVER[$key] = $_ENV[$key] = $value;
             putenv("{$key}={$value}");
         }
 
         parent::refreshApplication();
+
+        // The Filament panels load their theme through Vite, and public/build exists only after
+        // `npm run build`, which a fresh worktree or a CI job without node never ran: every panel
+        // page then failed with ViteManifestNotFoundException, a build artifact and not a defect.
+        // With a build present the real manifest is still used.
+        if (! is_file(public_path('build/manifest.json'))) {
+            $this->withoutVite();
+        }
 
         // TelegramSender caches one bot per tenant for the life of the process; without this a
         // test would inherit the previous test's fake bot (and its request history).
@@ -204,7 +236,13 @@ abstract class TestCase extends BaseTestCase
         // jobs those updates queue run OUTSIDE it, as they do on Horizon. See TenantBoundBot and
         // ContextFreeSyncQueue. flush() is the backstop for a test that died inside a context.
         TenantContext::flush();
-        BotHandlers::afterRegisterUsing(TenantBoundBot::bind(...));
+        // The same seam paces garbage collection: every update a test sends builds a whole bot that
+        // is garbage once the update is done — see GarbagePacer.
+        GarbagePacer::reset();
+        BotHandlers::afterRegisterUsing(static function (Nutgram $bot, Tenant $tenant): void {
+            GarbagePacer::tick();
+            TenantBoundBot::bind($bot, $tenant);
+        });
         $this->app['queue']->addConnector('sync', fn () => new class implements ConnectorInterface
         {
             public function connect(array $config)

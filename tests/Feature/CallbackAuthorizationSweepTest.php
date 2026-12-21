@@ -21,6 +21,7 @@ use App\Panels\PanelAdapterFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use PHPUnit\Framework\Attributes\Large;
 use ReflectionProperty;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Common\Update;
@@ -45,6 +46,7 @@ use Tests\TestCase;
  * A new callback that writes to the database for any of them — and is not on the short list of things
  * a customer legitimately does — fails here by name, whoever forgot the guard.
  */
+#[Large]
 class CallbackAuthorizationSweepTest extends TestCase
 {
     use RefreshDatabase;

@@ -32,6 +32,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use PHPUnit\Framework\Attributes\Large;
 use SergiX44\Nutgram\Nutgram;
 use Tests\Support\FakePanelAdapterFactory;
 use Tests\Support\WalksBot;
@@ -50,6 +51,7 @@ use Throwable;
  *
  * Deleting taps are skipped (they would remove the rows the rest of the walk needs).
  */
+#[Large]
 class BackButtonMapTest extends TestCase
 {
     use RefreshDatabase;
@@ -266,13 +268,25 @@ class BackButtonMapTest extends TestCase
     /** Taps that change something rather than open a screen. */
     private const ACTION = '/(tog|tg:|toggle|onoff|switch|set|ok$|:ok|yes|confirm|pay|buy|send|close|approve|reject|apply|accept|dismiss|move|:up|:down|add|new|save|claim|spin|cancel|rev|undo|copy|test|run|sync|start|stop|pause|resume)/i';
 
+    /**
+     * A tool, not a check: writes every screen and its buttons to BACKMAP=<file> for reading by hand.
+     *
+     * It runs only when BACKMAP is set. Its own assertion is assertTrue(true), the admin walk it
+     * repeats is the one test_back_returns_to_the_screen_the_tap_came_from already makes (with
+     * WalksBot checking every screen on it), and it was 220 s of the suite's critical path while
+     * writing /tmp/backmap.json on every run.
+     */
     public function test_dump_the_back_map(): void
     {
+        if (! getenv('BACKMAP')) {
+            $this->markTestSkipped('Set BACKMAP=<file> to write the back map.');
+        }
+
         $out = [];
         foreach ([['admin:menu', self::ADMIN, 'admin'], ['menu:main', self::CUSTOMER, 'customer']] as [$start, $from, $who]) {
             $out[$who] = $this->map($start, $from);
         }
-        file_put_contents(getenv('BACKMAP') ?: '/tmp/backmap.json', json_encode($out, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+        file_put_contents(getenv('BACKMAP'), json_encode($out, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
         $this->assertTrue(true);
     }
 

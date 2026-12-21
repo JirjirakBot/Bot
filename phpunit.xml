@@ -3,7 +3,19 @@
          xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
          bootstrap="vendor/autoload.php"
          colors="true"
+         enforceTimeLimit="true"
+         defaultTimeLimit="120"
+         timeoutForLargeTests="900"
+         failOnRisky="true"
 >
+    <!--
+        A test that hangs fails instead of holding its worker forever. Ordinary tests get 120 s: the
+        slowest one takes ~30 s on a loaded machine, the median 0.1 s. The tests that walk the whole bot
+        are marked #[Large] and get 900 s; they take 40-120 s. PHPUnit reports a test that runs out of
+        time as risky, so failOnRisky is what turns the abort into a failed run. The limit is enforced
+        by an alarm signal (phpunit/php-invoker + pcntl), so it stops a spinning test; a test stuck in a
+        blocking C call that ignores the signal is not stopped by it (wrap the run in `timeout` for that).
+    -->
     <testsuites>
         <testsuite name="Unit">
             <directory>tests/Unit</directory>
@@ -27,6 +39,8 @@
         -->
         <ini name="memory_limit" value="512M"/>
         <env name="APP_ENV" value="testing"/>
+        <!-- A throwaway key, so a checkout without .env (a fresh worktree, CI) can encrypt and sign. -->
+        <env name="APP_KEY" value="base64:MYZ4q/gIKdFVKDxMi3UcU47g/tTvSzY+pbYPVbu2rdI="/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>

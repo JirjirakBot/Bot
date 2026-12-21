@@ -13,6 +13,7 @@ use App\Models\Tenant;
 use App\Panels\PanelAdapterFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use PHPUnit\Framework\Attributes\Large;
 use ReflectionClass;
 use SergiX44\Nutgram\Nutgram;
 use Tests\Support\FakePanelAdapterFactory;
@@ -30,6 +31,7 @@ use Throwable;
  * step shares: it answers (retry prompt, refusal, or the next screen), never throws, and nothing it
  * says to the person carries SQL, a file path or an exception (WalksBot checks that).
  */
+#[Large]
 class WizardGarbageInputTest extends TestCase
 {
     use RefreshDatabase;

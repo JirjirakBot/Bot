@@ -9,6 +9,7 @@ use App\Models\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\Large;
 use ReflectionClass;
 use ReflectionMethod;
 use ReflectionProperty;
@@ -34,6 +35,7 @@ use Throwable;
  * The anti-spam limit is cleared between updates: twenty taps in ten seconds is a flood, and a
  * dropped update would make every later step pass without having been asked anything.
  */
+#[Large]
 class WizardStepSafetyTest extends TestCase
 {
     use RefreshDatabase;
