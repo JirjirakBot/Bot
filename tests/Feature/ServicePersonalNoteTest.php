@@ -237,7 +237,7 @@ class ServicePersonalNoteTest extends TestCase
 
         $ask = $this->tap($tenant, "svcnotedelask:{$account->id}");
         $this->assertStringContainsString("svcnotedelok:{$account->id}", $ask);
-        $this->assertStringContainsString("svc:{$account->id}", $ask, 'with a way out');
+        $this->assertStringContainsString("svcmore:{$account->id}", $ask, 'with a way out, back to the management menu');
         $this->assertSame('یادداشت', $account->fresh()->meta['note'], 'the ask alone changes nothing');
 
         $this->tap($tenant, "svcnotedelok:{$account->id}");

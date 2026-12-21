@@ -58,7 +58,7 @@ final class StarSubscriptionScreen extends BotScreen
             ),
             reply_markup: InlineKeyboardMarkup::make()
                 ->addRow(InlineKeyboardButton::make('⭐ پرداخت و فعال‌سازی', url: (string) $link, style: Ui::CONFIRM))
-                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "svc:{$account->id}")),
+                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "svcmore:{$account->id}")),
             parse_mode: 'HTML',
         );
         $context->bot->answerCallbackQuery();
@@ -134,7 +134,7 @@ final class StarSubscriptionScreen extends BotScreen
             ),
             reply_markup: InlineKeyboardMarkup::make()
                 ->addRow(InlineKeyboardButton::make('✅ بله، لغو شود', callback_data: "svcstarsubxok:{$account->id}", style: Ui::DESTRUCTIVE))
-                ->addRow(InlineKeyboardButton::make('🔙 نه، بماند', callback_data: "svc:{$account->id}")),
+                ->addRow(InlineKeyboardButton::make('🔙 نه، بماند', callback_data: "svcmore:{$account->id}")),
         );
         $context->bot->answerCallbackQuery();
     }

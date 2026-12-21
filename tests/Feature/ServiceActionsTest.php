@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Bot\BotHandlers;
+use App\Bot\Screens\ServiceScreen;
 use App\Models\Account;
 use App\Models\BotUser;
 use App\Models\Order;
@@ -422,4 +423,57 @@ class ServiceActionsTest extends TestCase
         $this->assertStringContainsString('سرویس یافت نشد', $body);
     }
 
-                                }
+    /** «⏸ غیرفعال» in «⚙️ مدیریت سرویس» asks first and says the expiry keeps running; «انصراف» changes nothing. */
+    public function test_managing_asks_before_pausing_and_says_the_expiry_keeps_running(): void
+    {
+        $tenant = $this->shop();
+        $account = $this->service($tenant);
+
+        $manage = $this->tap($tenant, "svcmore:{$account->id}");
+        $this->assertStringContainsString("svcpause:{$account->id}", $manage);
+        $this->assertStringNotContainsString("svcstatus:{$account->id}", $manage, 'no one-tap pause');
+
+        $ask = $this->tap($tenant, "svcpause:{$account->id}");
+        $this->assertSame('active', $account->fresh()->status, 'asking pauses nothing');
+        $this->assertStringContainsString('تاریخ انقضا همان می‌ماند', $ask);
+        $this->assertStringContainsString("svcstatus:{$account->id}", $ask);
+
+        $this->tap($tenant, "svcstatus:{$account->id}");
+        $this->assertSame('disabled', $account->fresh()->status);
+    }
+
+    /** An old «⏸» after the shop turned pausing off, or on a paused service, asks nothing. */
+    public function test_the_pause_question_is_not_asked_when_the_pause_cannot_happen(): void
+    {
+        $tenant = $this->shop();
+        $account = $this->service($tenant);
+        $tenant->update(['switches' => array_merge($tenant->switches ?? [], [ServiceScreen::PAUSE_SWITCH => false])]);
+
+        $body = $this->tap($tenant->fresh(), "svcpause:{$account->id}");
+        $this->assertStringContainsString('غیرفعال کردن سرویس در این فروشگاه امکان‌پذیر نیست', $body);
+        $this->assertStringNotContainsString('تاریخ انقضا همان می‌ماند', $body);
+
+        $tenant->update(['switches' => array_merge($tenant->fresh()->switches ?? [], [ServiceScreen::PAUSE_SWITCH => true])]);
+        $expired = $this->service($tenant, ['status' => 'expired', 'expires_at' => now()->subDay()]);
+        $this->assertStringNotContainsString("svcpause:{$expired->id}", $this->tap($tenant->fresh(), "svcmore:{$expired->id}"), 'nothing running to pause');
+        $this->assertStringContainsString('فقط سرویس فعال را می‌شود غیرفعال کرد', $this->tap($tenant->fresh(), "svcpause:{$expired->id}"));
+
+        $paused = $this->service($tenant, ['status' => 'disabled']);
+        $body = $this->tap($tenant->fresh(), "svcpause:{$paused->id}");
+        $this->assertStringNotContainsString('تاریخ انقضا همان می‌ماند', $body, 'already paused: the card, not the question');
+        $this->assertStringContainsString("svcstatus:{$paused->id}", $body, 'with its «▶️ فعال‌سازی»');
+    }
+
+    public function test_another_customers_pause_and_management_are_refused(): void
+    {
+        $tenant = $this->shop();
+        $account = $this->service($tenant);
+
+        foreach (["svcpause:{$account->id}", "svcmore:{$account->id}"] as $data) {
+            $body = $this->tap($tenant, $data, from: self::STRANGER);
+            $this->assertStringNotContainsString('svcstatus:', $body, $data);
+            $this->assertStringNotContainsString('svcdelask:', $body, $data);
+        }
+        $this->assertSame('active', $account->fresh()->status);
+    }
+}

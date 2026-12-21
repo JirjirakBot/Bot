@@ -80,7 +80,7 @@ class ReplacementScreen extends BotScreen
             ),
             reply_markup: InlineKeyboardMarkup::make()
                 ->addRow(InlineKeyboardButton::make('✍️ ثبت درخواست', callback_data: "repgo:{$account->id}", style: Ui::CONFIRM))
-                ->addRow(InlineKeyboardButton::make('↩️ انصراف', callback_data: "svc:{$account->id}")),
+                ->addRow(InlineKeyboardButton::make('↩️ انصراف', callback_data: "svcmore:{$account->id}")),
             parse_mode: 'HTML',
         );
         $context->bot->answerCallbackQuery();

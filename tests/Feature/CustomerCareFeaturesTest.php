@@ -16,7 +16,6 @@ use App\Models\Ticket;
 use App\Panels\PanelAdapterFactory;
 use App\Services\WalletService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Carbon;
 use ReflectionProperty;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Common\Update;
@@ -484,7 +483,6 @@ class CustomerCareFeaturesTest extends TestCase
         $this->assertStringContainsString('پایش خودکار سرورها برای این فروشگاه فعال نیست', $body);
     }
 
-
     // ── 🗂 the answers the shop already gave ────────────────────────────
 
     private function ticket(Tenant $tenant, string $subject, string $status = 'open'): Ticket
@@ -601,4 +599,14 @@ class CustomerCareFeaturesTest extends TestCase
         $this->assertStringNotContainsString('🆘 پشتیبانی (', $this->start($tenant->fresh()));
     }
 
+    public function test_after_the_link_is_changed_the_customer_can_go_back_to_the_service(): void
+    {
+        $tenant = $this->shop();
+        $account = $this->service($tenant);
+
+        $body = $this->tap($tenant, "svcrevokeok:{$account->id}");
+
+        $this->assertStringContainsString("svclink:{$account->id}", $body);
+        $this->assertStringContainsString('"svc:'.$account->id.'"', $body, 'not a dead end with one button');
     }
+}

@@ -11,6 +11,7 @@ use App\Bot\Kernel\ReplyNav;
 use App\Bot\Kernel\StepRenderer;
 use App\Bot\Kernel\SyntheticTap;
 use App\Bot\Kernel\TextRouter;
+use App\Bot\Kernel\TypedShortcut;
 use App\Bot\Kernel\Verdict;
 use App\Bot\Kernel\WizardState;
 use App\Bot\Screens\AbandonedCartScreen;
@@ -768,6 +769,8 @@ class BotHandlers
         $bot->onCallbackQueryData('buymanual', fn (Nutgram $bot) => app(BuyScreen::class)->manual(self::context($bot, $tenant)));
         // «🔙» sent back along the path the chat took instead of to the screen's fixed parent. See BackTrail.
         $bot->onCallbackQueryData(BackTrail::PREFIX.'{target}', fn (Nutgram $bot, string $target) => BackTrail::goBack($bot, $tenant, $target));
+        // A step's «-» / «0» answer as a button instead of a character to type. See TypedShortcut.
+        $bot->onCallbackQueryData(TypedShortcut::PREFIX.'{value}:{stamp}', fn (Nutgram $bot, string $value, string $stamp) => TypedShortcut::answer($bot, $tenant, $value, $stamp));
         $bot->onCallbackQueryData('menu:services', fn (Nutgram $bot) => app(MyServicesScreen::class)->index(self::context($bot, $tenant)));
         $bot->onCallbackQueryData('svcpage:{page}', fn (Nutgram $bot, string $page) => app(MyServicesScreen::class)->index(self::context($bot, $tenant), (int) $page));
         // «🔍 جستجوی سرویس» — a customer with forty configs looking for the one they named.
@@ -778,6 +781,7 @@ class BotHandlers
         $bot->onCallbackQueryData('svccfg:{id}:{index}', fn (Nutgram $bot, string $id, string $index) => app(ServiceScreen::class)->sendConfig(self::context($bot, $tenant), (int) $id, (int) $index));
         $bot->onCallbackQueryData('svcmore:{id}', fn (Nutgram $bot, string $id) => app(ServiceScreen::class)->manage(self::context($bot, $tenant), (int) $id))->whereNumber('id');
         $bot->onCallbackQueryData('svcstatus:{id}', fn (Nutgram $bot, string $id) => app(ServiceScreen::class)->toggleStatus(self::context($bot, $tenant), (int) $id))->whereNumber('id');
+        $bot->onCallbackQueryData('svcpause:{id}', fn (Nutgram $bot, string $id) => app(ServiceScreen::class)->confirmPause(self::context($bot, $tenant), (int) $id))->whereNumber('id');
         $bot->onCallbackQueryData('svclink:{id}', fn (Nutgram $bot, string $id) => app(ServiceScreen::class)->link(self::context($bot, $tenant), (int) $id));
         // «🔗 همهٔ لینک‌های ساب» and «📋 کپی همه کانفیگ‌ها». Numeric constraints on every segment so
         // none of these four can ever match one of the others, or a `svc…` route added later.

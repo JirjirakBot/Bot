@@ -130,6 +130,90 @@ class BackTrailTest extends TestCase
         $this->assertNotContains('fhpg:1', $this->callbacks(), 'and from the board to the screen before it');
     }
 
+    /**
+     * The owner's film (2026-12-21): admin menu → VPN → panels, «🔙 VPN», then «🔙 بازگشت» on VPN
+     * went to the panels again, and the two kept swapping. A screen's own fixed «🔙» is a step back,
+     * not a new screen opened from the one it leaves.
+     */
+    public function test_a_fixed_back_walks_up_the_path_instead_of_bouncing(): void
+    {
+        $this->go('admin:menu');
+        $menu = $this->callbacks();
+        $this->go('admin:vpn');
+        $hub = $this->callbacks();
+        $this->go('admin:panels');
+        $toHub = $this->backOnScreen();
+        $this->assertSame('admin:vpn', $toHub, 'the panels list keeps its own back to VPN');
+
+        $this->go($toHub);
+        $this->assertSame($hub, $this->callbacks(), 'back on the VPN hub');
+        $toMenu = $this->backOnScreen();
+        $this->assertNotNull($toMenu);
+        $this->go($toMenu);
+        $this->assertSame($menu, $this->callbacks(), 'and from VPN to the admin menu, not to the panels again');
+    }
+
+    /** The same through a rerouted back first: the trail stays one path, whichever back is tapped. */
+    public function test_mixed_backs_never_loop(): void
+    {
+        $this->go('admin:menu');
+        $menu = $this->callbacks();
+        $this->go('admin:featurehub');
+        $board = $this->callbacks();
+        $this->go($this->hubSettingsButton());
+        $this->go((string) $this->backOnScreen());
+        $this->assertSame($board, $this->callbacks());
+        $this->go((string) $this->backOnScreen());
+        $this->assertSame($menu, $this->callbacks(), 'two backs from the setting reach the admin menu');
+        $this->go('admin:vpn');
+        $this->go('admin:panels');
+        $this->go((string) $this->backOnScreen());
+        $this->go((string) $this->backOnScreen());
+        $this->assertSame($menu, $this->callbacks(), 'and so do two backs from the panels list');
+    }
+
+    /**
+     * A button straight to a screen higher up the path (the admin menu from a setting, not via «🔙»)
+     * cuts the trail there. Pushed as new, the menu got a back to the setting and the board opened
+     * from it got a back to the menu that led to the setting again.
+     */
+    public function test_a_screen_higher_up_reached_directly_cuts_the_trail_there(): void
+    {
+        $this->go('admin:menu');
+        $menu = $this->callbacks();
+        $menuBack = $this->backOnScreen();
+        $this->go('admin:featurehub');
+        $boardBack = $this->backOnScreen();
+        $this->go($this->hubSettingsButton());
+
+        $this->go('admin:menu');
+        $this->assertSame($menu, $this->callbacks());
+        $this->assertSame($menuBack, $this->backOnScreen(), 'the menu keeps its own back, not one to the setting');
+
+        $this->go('admin:featurehub');
+        $this->assertSame($boardBack, $this->backOnScreen(), 'the board opened again goes back to the menu');
+        $this->go((string) $this->backOnScreen());
+        $this->assertSame($menu, $this->callbacks());
+    }
+
+    /**
+     * A walk that began below a screen's parent (the panels list drawn first): its fixed «🔙» opens
+     * the parent as a fresh walk, whose own «🔙» then goes to its fixed target — never back down.
+     */
+    public function test_a_parent_the_trail_never_saw_starts_a_fresh_walk(): void
+    {
+        $this->go('admin:menu', 9);
+        $menu = $this->callbacks();
+
+        $this->go('admin:panels', 1);
+        $this->assertSame('admin:vpn', $this->backOnScreen());
+        $this->go('admin:vpn', 1);
+        $up = (string) $this->backOnScreen();
+        $this->assertStringStartsNotWith(BackTrail::PREFIX, $up, 'nothing on the trail to reroute to');
+        $this->go($up, 1);
+        $this->assertSame($menu, $this->callbacks(), 'VPN goes up to the admin menu, not down to the panels');
+    }
+
     /** A rewritten back on a message whose trail is gone still goes somewhere: the fixed target. */
     public function test_without_a_trail_the_back_goes_to_its_fixed_target(): void
     {

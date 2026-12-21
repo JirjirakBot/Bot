@@ -729,4 +729,13 @@ class RaffleTest extends TestCase
 
         return $out;
     }
+
+    public function test_the_condition_and_end_pickers_can_be_left_without_saving(): void
+    {
+        $raffle = $this->raffle();
+
+        // Bare, or behind BackTrail's «bk:» when one picker was opened from the other.
+        $this->assertMatchesRegularExpression('/"(bk:)?araf:'.$raffle->id.'"/', $this->tap("arafcond:{$raffle->id}"));
+        $this->assertMatchesRegularExpression('/"(bk:)?araf:'.$raffle->id.'"/', $this->tap("arafend:{$raffle->id}"));
+    }
 }

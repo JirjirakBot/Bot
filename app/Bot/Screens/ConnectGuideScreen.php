@@ -130,9 +130,22 @@ class ConnectGuideScreen extends BotScreen
         } else {
             // No one-tap app the shop offers runs here: the shop's own download links, then copy-paste.
             $downloads = array_values(array_filter(HelpEntries::customerApps($tenant), fn (array $a) => HelpEntries::platformOf($a) === $device));
-            $lines[] = $downloads !== []
-                ? '۱. یکی از برنامه‌های زیر را نصب کنید.'
-                : '۱. یک برنامهٔ V2Ray برای '.$deviceName.' نصب کنید (از «📚 راهنما» یا پشتیبانی بپرسید کدام).';
+            // No download link of the shop's own for this device: name an app the shop works with and
+            // link its store page. «یک برنامهٔ V2Ray نصب کنید» named nothing, and a customer who does
+            // not know what V2Ray is stopped at step one and opened a ticket.
+            if ($downloads === []) {
+                foreach (ClientApps::forPlatform($tenant, $device) as $key) {
+                    if (($store = self::downloadLink($tenant, $key, $device)) !== null) {
+                        $downloads[] = ['name' => ClientApps::APPS[$key][0], 'url' => $store];
+                        break;
+                    }
+                }
+            }
+            $lines[] = match (true) {
+                count($downloads) > 1 => '۱. یکی از برنامه‌های زیر را نصب کنید.',
+                $downloads !== [] => '۱. برنامهٔ '.$downloads[0]['name'].' را از دکمهٔ «⬇️» زیر نصب کنید.',
+                default => '۱. یک برنامهٔ V2Ray برای '.$deviceName.' نصب کنید (از «📚 راهنما» یا پشتیبانی بپرسید کدام).',
+            };
             $lines[] = '۲. لینک اشتراک را با دکمهٔ «📋 کپی لینک اشتراک» کپی کنید.';
             $lines[] = '۳. در برنامه «افزودن اشتراک» یا «Import from clipboard» را بزنید، لینک را بچسبانید و وصل شوید.';
             foreach (array_slice($downloads, 0, 3) as $app) {

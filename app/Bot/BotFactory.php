@@ -7,6 +7,7 @@ use App\Bot\Kernel\EditFallback;
 use App\Bot\Kernel\PromptReply;
 use App\Bot\Kernel\ReplyMirror;
 use App\Bot\Kernel\SyntheticTap;
+use App\Bot\Kernel\TypedShortcut;
 use App\Models\Tenant;
 use App\Support\ChatScope;
 use App\Support\LatinDigits;
@@ -204,6 +205,10 @@ class BotFactory
             // Third: while a bottom-menu tap is being served, an inline button the bottom keyboard is
             // already carrying is not drawn again. A no-op at every other moment — see ReplyMirror.
             $request = ReplyMirror::normalizeRequest($request);
+
+            // A step prompt that says «-» clears its field gets a button that sends the «-». Before
+            // PromptReply, so the reply field it opens is set on the keyboard that goes out. See TypedShortcut.
+            $request = TypedShortcut::normalizeRequest($request, $endpoint, $bot, $tenant);
 
             // A wizard question sent as a new message opens the reply field by itself. Sends only:
             // Telegram refuses to change `force_reply` on an edit. See PromptReply.

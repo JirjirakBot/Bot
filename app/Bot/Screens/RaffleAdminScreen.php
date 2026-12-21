@@ -509,6 +509,8 @@ class RaffleAdminScreen extends BotScreen
             $kb->addRow(InlineKeyboardButton::make((in_array($key, $on, true) ? '✅ ' : '▫️ ').$label, callback_data: "arafcondt:{$raffle->id}:{$key}"));
         }
         $kb->addRow(InlineKeyboardButton::make('💾 ذخیره و ادامه', callback_data: "arafconddone:{$raffle->id}", style: Ui::CONFIRM));
+        // A way out without saving: opened from the raffle's own card to look, an admin had to save to leave.
+        $kb->addRow(InlineKeyboardButton::make('🔙 قرعه‌کشی', callback_data: "araf:{$raffle->id}"));
 
         $context->bot->editMessageText(
             text: Ui::screen('👥 چه کسی شرکت کند؟',
@@ -571,7 +573,8 @@ class RaffleAdminScreen extends BotScreen
         }
         $kb->addRow(InlineKeyboardButton::make('⌨️ تعداد روز دلخواه', callback_data: "arafendtype:{$raffle->id}"))
             ->addRow(InlineKeyboardButton::make('🔁 تکراری: هر شب یا هر هفته', callback_data: "arafrep:{$raffle->id}"))
-            ->addRow(InlineKeyboardButton::make('♾ بدون زمان — خودم قرعه می‌کشم', callback_data: "arafendset:{$raffle->id}:0"));
+            ->addRow(InlineKeyboardButton::make('♾ بدون زمان — خودم قرعه می‌کشم', callback_data: "arafendset:{$raffle->id}:0"))
+            ->addRow(InlineKeyboardButton::make('🔙 قرعه‌کشی', callback_data: "araf:{$raffle->id}"));
 
         $context->bot->editMessageText(
             text: Ui::screen('⏰ پایان ثبت‌نام',

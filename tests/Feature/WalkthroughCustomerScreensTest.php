@@ -121,7 +121,7 @@ class WalkthroughCustomerScreensTest extends TestCase
         // 🗑 asks, confirm deletes, a double tap and the stale 🗑 are harmless.
         $this->tap($this->tenant, "svcnotedelask:{$svc->id}", self::CUSTOMER);
         $this->assertButton("svcnotedelok:{$svc->id}");
-        $this->assertButton("svc:{$svc->id}");
+        $this->assertButton("svcmore:{$svc->id}", 'a cancel goes back to «⚙️ مدیریت سرویس», where the note lives');
         $this->tap($this->tenant, "svcnotedelok:{$svc->id}", self::CUSTOMER);
         $this->assertArrayNotHasKey('note', $svc->fresh()->meta ?? []);
         $this->tap($this->tenant, "svcnotedelok:{$svc->id}", self::CUSTOMER);

@@ -221,7 +221,26 @@ final class BackTrail
         $frames = $trail['frames'];
         $top = $frames === [] ? null : $frames[count($frames) - 1];
 
-        if ($top !== null && $tap === $top['entry']) {
+        // A tap that goes up the path — the screen's own fixed «🔙», or a button to a screen already
+        // on the trail — is a step back, not a screen opened from the one it leaves. Pushed as new,
+        // VPN reached by «🔙 VPN» from the panels got a back to the panels, and the two kept swapping.
+        $earlier = null;
+        if ($top !== null && (self::isScreen($tap) || $tap === $top['back'])) {
+            for ($i = count($frames) - 2; $i >= 0; $i--) {
+                if ($frames[$i]['entry'] === $tap) {
+                    $earlier = $i;
+                    break;
+                }
+            }
+        }
+
+        if ($earlier !== null) {
+            $frames = array_slice($frames, 0, $earlier + 1);
+            $frames[$earlier] = self::frame($tap, $back, $frames[$earlier]['jump'], $fields, $editing);
+        } elseif ($top !== null && $back !== $top['back'] && $tap === $top['back']) {
+            // Its fixed parent, which the trail never saw (the walk began below it): a fresh walk from there.
+            $frames = [self::frame($tap, $back, false, $fields, $editing)];
+        } elseif ($top !== null && $tap === $top['entry']) {
             // The same screen drawn again (a refresh, or the screen a «🔙» returned to).
             $frames[count($frames) - 1] = self::frame($tap, $back, $top['jump'], $fields, $editing);
         } elseif ($top !== null && $back !== null && $back === $top['back'] && (self::sameScreen($top['shape'] ?? [], self::shapeOf($grid)) || self::turnsPage($top, $tap))) {
@@ -439,7 +458,13 @@ final class BackTrail
         }
 
         if ($markup instanceof InlineKeyboardMarkup) {
-            return self::markup($bot, $grid);
+            // The rows replaced on a copy of the original, not a new keyboard: PromptReply may have
+            // set `force_reply` on it, and a fresh object dropped that — the reply field of a step
+            // prompt carrying a «🔙» then stopped opening by itself.
+            $copy = clone $markup;
+            $copy->inline_keyboard = self::markup($bot, $grid)->inline_keyboard;
+
+            return $copy;
         }
 
         $markup['inline_keyboard'] = $grid;

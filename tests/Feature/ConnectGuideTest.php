@@ -208,4 +208,17 @@ class ConnectGuideTest extends TestCase
 
         return $out;
     }
+
+    /** With no one-tap install and no download link of the shop's own, the guide still names an app. */
+    public function test_the_copy_paste_fallback_names_an_app_and_links_its_store(): void
+    {
+        [$tenant, $account] = $this->world(['install_apps' => ['v2rayng']]);
+        config(['services.telegram.webhook_base_url' => '']);
+
+        [$text, $kb] = ConnectGuideScreen::guide($tenant, $account, 'android');
+
+        $this->assertStringContainsString('برنامهٔ v2rayNG را', $text);
+        $this->assertStringNotContainsString('یک برنامهٔ V2Ray', $text);
+        $this->assertContains('https://play.google.com/store/apps/details?id=com.v2ray.ang', array_column(self::buttons($kb), 'url'));
+    }
 }

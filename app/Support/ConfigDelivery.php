@@ -152,7 +152,7 @@ class ConfigDelivery
         }
 
         if ($wayBack) {
-            self::wayBack($bot, $bucket, $chatId);
+            self::wayBack($bot, $bucket, $chatId, $account);
         }
 
         return $sent;
@@ -308,14 +308,26 @@ class ConfigDelivery
      * who have learned to type it. One extra message per delivery, at the one moment the customer is
      * definitely reading.
      */
-    public static function wayBack(Nutgram $bot, string $bucket, int|string $chatId): void
+    public static function wayBack(Nutgram $bot, string $bucket, int|string $chatId, ?Account $account = null): void
     {
-        TelegramSender::send($bucket, fn () => $bot->sendMessage(
-            text: "✅ تمام شد.\nبرای ادامه، دکمهٔ زیر را بزنید یا دستور /start را بفرستید.",
-            chat_id: $chatId,
-            reply_markup: InlineKeyboardMarkup::make()->addRow(
+        // The service's own screen beside the menu: most people who asked for their link again were
+        // in the middle of something on that service (a renewal, the connection guide), and the menu
+        // alone sent them three taps back to it. Only for the service's owner — a gift's link can go
+        // to the buyer, whose tap on someone else's service would be refused.
+        $kb = InlineKeyboardMarkup::make();
+        if ($account !== null && (string) ($account->botUser?->telegram_id ?? '') === (string) $chatId) {
+            $kb->addRow(
+                InlineKeyboardButton::make('📦 صفحهٔ این سرویس', callback_data: "svc:{$account->id}"),
                 InlineKeyboardButton::make('🏠 منوی اصلی', callback_data: 'menu:main'),
-            ),
+            );
+        } else {
+            $kb->addRow(InlineKeyboardButton::make('🏠 منوی اصلی', callback_data: 'menu:main'));
+        }
+
+        TelegramSender::send($bucket, fn () => $bot->sendMessage(
+            text: "✅ تمام شد.\nبرای ادامه، یکی از دکمه‌های زیر را بزنید یا دستور /start را بفرستید.",
+            chat_id: $chatId,
+            reply_markup: $kb,
         ));
     }
 

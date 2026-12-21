@@ -156,7 +156,7 @@ class ServiceScreen extends BotScreen
             text: Ui::screen('🗑 حذف یادداشت', $note, '', 'حذف شود؟'),
             reply_markup: InlineKeyboardMarkup::make()
                 ->addRow(InlineKeyboardButton::make('✅ بله، حذف کن', callback_data: "svcnotedelok:{$account->id}"))
-                ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "svc:{$account->id}")),
+                ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "svcmore:{$account->id}")),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -267,7 +267,7 @@ class ServiceScreen extends BotScreen
             text: Ui::screen('♻️ درخواست بازگشت وجه', ...$lines),
             reply_markup: InlineKeyboardMarkup::make()
                 ->addRow(InlineKeyboardButton::make('✍️ ثبت درخواست', callback_data: "svcrefgo:{$account->id}", style: Ui::CONFIRM))
-                ->addRow(InlineKeyboardButton::make('↩️ انصراف', callback_data: "svc:{$account->id}")),
+                ->addRow(InlineKeyboardButton::make('↩️ انصراف', callback_data: "svcmore:{$account->id}")),
             parse_mode: 'HTML',
         );
         $context->bot->answerCallbackQuery();
@@ -352,7 +352,7 @@ class ServiceScreen extends BotScreen
         }
         $kb = InlineKeyboardMarkup::make()
             ->addRow(InlineKeyboardButton::make('✅ بله، حذف کن', callback_data: "svcdelok:{$accountId}"))
-            ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "svc:{$accountId}"));
+            ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "svcmore:{$accountId}"));
         $context->bot->editMessageText(
             text: "⚠️ حذف سرویس\n\nبا حذف، اتصال شما قطع می‌شود و این کار قابل بازگشت نیست (حتی اگر زمان یا حجم باقی مانده باشد). مطمئنید؟",
             reply_markup: $kb,
@@ -785,7 +785,8 @@ class ServiceScreen extends BotScreen
         // owner paused is theirs to resume (Account::shopHold), and a pool-sold config has no panel.
         $isDisabled = $account->status === 'disabled';
         if ($controls && $account->panel !== null && ($isDisabled ? $shopHold === null : ($account->status === 'active' && Switches::enabled($context->tenant, self::PAUSE_SWITCH)))) {
-            $manage[] = InlineKeyboardButton::make($isDisabled ? '▶️ فعال‌سازی' : '⏸ غیرفعال', callback_data: "svcstatus:{$account->id}");
+            // A pause asks first (confirmPause); a resume needs no second thought.
+            $manage[] = InlineKeyboardButton::make($isDisabled ? '▶️ فعال‌سازی' : '⏸ غیرفعال', callback_data: $isDisabled ? "svcstatus:{$account->id}" : "svcpause:{$account->id}");
         }
         foreach (array_chunk($manage, 2) as $row) {
             $kb->addRow(...$row);
@@ -1018,6 +1019,55 @@ class ServiceScreen extends BotScreen
     }
 
     // ── «⏸ غیرفعال» / «▶️ فعال‌سازی» ────────────────────────────────────
+
+    /**
+     * «⏸ غیرفعال» asks first. One tap used to cut the customer's connection on the spot — and what it
+     * does NOT do was said nowhere: the expiry keeps running while the service is paused, which is
+     * exactly what a customer pausing to «save» days believes it stops. The pause itself is still
+     * svcstatus (toggleStatus()), so old cards keep working.
+     */
+    public function confirmPause(BotContext $context, int $accountId): void
+    {
+        $account = $this->account($context, $accountId);
+        if (! $account) {
+            return;
+        }
+        if ($account->status === 'disabled') {
+            $this->manage($context, $accountId);
+
+            return;
+        }
+
+        // What flipStatus() would refuse is refused here, before the question: an old «⏸» must not
+        // ask «مطمئنید؟» about a pause that cannot happen.
+        $refusal = match (true) {
+            ! $account->panel => 'این سرویس روی پنل نیست و وضعیتش قابل تغییر نیست.',
+            ! Switches::enabled($context->tenant, self::PAUSE_SWITCH) => 'غیرفعال کردن سرویس در این فروشگاه امکان‌پذیر نیست.',
+            $account->status !== 'active' => 'فقط سرویس فعال را می‌شود غیرفعال کرد.',
+            ! $account->panel->controlsRunningAccounts() => 'روی این نوع سرویس، غیرفعال و فعال‌سازی از ربات ممکن نیست؛ از پشتیبانی بخواهید.',
+            default => null,
+        };
+        if ($refusal !== null) {
+            $context->bot->answerCallbackQuery(text: $refusal, show_alert: true);
+
+            return;
+        }
+
+        $context->bot->editMessageText(
+            text: Ui::screen(
+                '⏸ غیرفعال کردن «'.$account->displayName().'»',
+                'تا وقتی دوباره فعالش نکنید، این سرویس وصل نمی‌شود.',
+                '',
+                '⚠️ زمان سرویس در این مدت متوقف نمی‌شود؛ تاریخ انقضا همان می‌ماند و روزهای غیرفعال جبران نمی‌شوند.',
+                '',
+                'هر وقت خواستید، از «⚙️ مدیریت سرویس» همین سرویس «▶️ فعال‌سازی» را بزنید.',
+            ),
+            reply_markup: InlineKeyboardMarkup::make()
+                ->addRow(InlineKeyboardButton::make('⏸ بله، غیرفعال شود', callback_data: "svcstatus:{$account->id}"))
+                ->addRow(InlineKeyboardButton::make('🔙 انصراف', callback_data: "svcmore:{$account->id}")),
+        );
+        $context->bot->answerCallbackQuery();
+    }
 
     public function toggleStatus(BotContext $context, int $accountId): void
     {
@@ -1371,7 +1421,7 @@ class ServiceScreen extends BotScreen
 
         $kb = InlineKeyboardMarkup::make()
             ->addRow(InlineKeyboardButton::make('✅ بله، لینک را عوض کن', callback_data: "svcrevokeok:{$accountId}"))
-            ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "svc:{$accountId}"));
+            ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "svcmore:{$accountId}"));
         $context->bot->editMessageText(
             text: "⚠️ تعویض لینک اشتراک\n\nبا این کار، لینک و کانفیگ‌های فعلی شما از کار می‌افتند و لینک تازه‌ای دریافت می‌کنید. مناسب زمانی است که لینک شما لو رفته باشد. مطمئنید؟".$left,
             reply_markup: $kb,
@@ -1445,7 +1495,7 @@ class ServiceScreen extends BotScreen
                         LoginCredential::in((array) ($result->configs ?? [])) !== null ? '🔐 دریافت رمز جدید' : '🔗 دریافت لینک جدید و QR',
                         callback_data: "svclink:{$accountId}",
                     ),
-                ),
+                )->addRow(InlineKeyboardButton::make('🔙 سرویس', callback_data: "svc:{$accountId}")),
             );
             // A WireGuard profile is not refreshed by a new link — its key was just replaced, so the
             // imported `.conf` is dead. Sent now, not left behind the button. Nothing for a service

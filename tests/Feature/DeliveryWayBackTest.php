@@ -91,4 +91,22 @@ class DeliveryWayBackTest extends TestCase
         $this->assertGreaterThan(1, count($calls), 'the link and the closing message');
         $this->assertStringNotContainsString('menu:main', $calls[0]['body'], 'the first message is the config');
     }
+
+    /** The owner gets their service's screen beside the menu; anyone else (a gift's buyer) the menu alone. */
+    public function test_the_way_back_leads_the_owner_to_the_service_too(): void
+    {
+        $account = $this->account();
+
+        $bot = Nutgram::fake();
+        ConfigDelivery::wayBack($bot, 'b', 8100, $account);
+        $owner = TelegramRequests::raw($bot->getRequestHistory()[0]['request']);
+        $this->assertStringContainsString('svc:'.$account->id, $owner);
+        $this->assertStringContainsString('menu:main', $owner);
+
+        $bot = Nutgram::fake();
+        ConfigDelivery::wayBack($bot, 'b', 9999, $account);
+        $other = TelegramRequests::raw($bot->getRequestHistory()[0]['request']);
+        $this->assertStringNotContainsString('svc:'.$account->id, $other);
+        $this->assertStringContainsString('menu:main', $other);
+    }
 }

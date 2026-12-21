@@ -66,11 +66,11 @@ class BotTextScreen extends BotScreen
         $kb = InlineKeyboardMarkup::make();
         foreach (BotText::BOT as $key => [$label]) {
             $mark = $this->isOverridden($context, 'bot', $key) ? '✏️ ' : '';
-            $kb->addRow(InlineKeyboardButton::make("{$mark}🤖 {$label}", callback_data: "txtedit:bot:{$key}"));
+            $kb->addRow(InlineKeyboardButton::make("{$mark}🤖 ".BotText::title($label), callback_data: "txtedit:bot:{$key}"));
         }
         foreach (BotText::MINIAPP as $key => [$label]) {
             $mark = $this->isOverridden($context, 'mini', $key) ? '✏️ ' : '';
-            $kb->addRow(InlineKeyboardButton::make("{$mark}📱 {$label}", callback_data: "txtedit:mini:{$key}"));
+            $kb->addRow(InlineKeyboardButton::make("{$mark}📱 ".BotText::title($label), callback_data: "txtedit:mini:{$key}"));
         }
         // The picture the welcome is sent under. Beside the texts because it IS the welcome: the
         // caption is the «متن خوش‌آمد» row above, and a seller looking for one looks here for both.
@@ -121,7 +121,9 @@ class BotTextScreen extends BotScreen
         $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:texts'));
 
         $context->bot->editMessageText(
-            text: "📝 {$meta[0]}\n━━━━━━━━━━━━━━\nمقدار فعلی ".($over ? '(سفارشی)' : '(پیش‌فرض)').":\n\n".$this->current($context, $scope, $key),
+            text: '📝 '.BotText::title($meta[0])."\n━━━━━━━━━━━━━━\n"
+                .(($hint = BotText::hint($meta[0])) !== null ? "🧩 {$hint}\n\n" : '')
+                .'مقدار فعلی '.($over ? '(سفارشی)' : '(پیش‌فرض)').":\n\n".$this->current($context, $scope, $key),
             reply_markup: $kb,
         );
         $context->bot->answerCallbackQuery();
@@ -140,9 +142,18 @@ class BotTextScreen extends BotScreen
         }
         $u = $context->user();
         $u->update(['meta' => array_merge($u->meta ?? [], ['awaiting' => "txtset:{$scope}:{$key}"])]);
+        // The way back to the default is a button, not a «-» to be typed: a seller does not guess
+        // that a dash means «reset», and typing one by accident used to be the only other way.
+        $kb = InlineKeyboardMarkup::make();
+        if ($this->isOverridden($context, $scope, $key)) {
+            $kb->addRow(InlineKeyboardButton::make('♻️ بازگردانی به پیش‌فرض', callback_data: "txtdef:{$scope}:{$key}"));
+        }
+        $kb->addRow(InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel'));
+        $hint = BotText::hint($meta[0]);
         $context->bot->editMessageText(
-            text: "✏️ «{$meta[0]}»\nمتن جدید را بفرستید. برای بازگردانی پیش‌فرض «-» بفرستید.",
-            reply_markup: $this->cancelRow(false),
+            text: '✏️ «'.BotText::title($meta[0])."»\nمتن جدید را بفرستید."
+                .($hint !== null ? "\n\n🧩 {$hint}" : ''),
+            reply_markup: $kb,
         );
         $context->bot->answerCallbackQuery();
     }
@@ -161,7 +172,7 @@ class BotTextScreen extends BotScreen
         // screen both report «(پیش‌فرض)» and drop the ♻️ button, while every send of that text went
         // out empty. Refused where it is typed; «-» is the way to reset.
         if (trim($text) === '') {
-            $this->reask($context, $admin, "txtset:{$scope}:{$key}", '❌ متن خالی است. متن جدید را بفرستید (یا «-» برای بازگردانی پیش‌فرض):');
+            $this->reask($context, $admin, "txtset:{$scope}:{$key}", '❌ متن خالی است. متن جدید را بفرستید:');
 
             return;
         }
@@ -205,6 +216,12 @@ class BotTextScreen extends BotScreen
             $context->bot->answerCallbackQuery(text: 'این متن پیدا نشد؛ ممکن است حذف شده باشد.', show_alert: true);
 
             return;
+        }
+        // Reachable from the edit prompt too, where a text step is armed: a reset ends it, or the
+        // next thing the admin types would be saved as the text they just reset.
+        $admin = $context->user();
+        if (($admin->meta['awaiting'] ?? null) === "txtset:{$scope}:{$key}") {
+            $this->wizard->disarm($admin);
         }
         $bucket = $scope === 'mini' ? 'miniapp_texts' : 'texts';
         $branding = $context->tenant->branding ?? [];

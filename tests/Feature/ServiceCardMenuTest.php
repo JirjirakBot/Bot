@@ -138,7 +138,7 @@ class ServiceCardMenuTest extends TestCase
         $a = $this->service($tenant);
 
         $card = $this->flat($this->rows($tenant, "svc:{$a->id}"));
-        foreach (['svcauto', 'svcrevoke', 'svcrename', 'svcnote', 'svcdelask', 'svcmigrate', 'svcstatus', 'svcusers'] as $moved) {
+        foreach (['svcauto', 'svcrevoke', 'svcrename', 'svcnote', 'svcdelask', 'svcmigrate', 'svcstatus', 'svcpause', 'svcusers'] as $moved) {
             $this->assertStringNotContainsString($moved, $card, "$moved belongs in «⚙️ مدیریت سرویس»");
         }
     }
@@ -152,12 +152,13 @@ class ServiceCardMenuTest extends TestCase
 
         $this->assertContains("🔁 تمدید خودکار ❌ => svcauto:{$a->id}", array_merge(...$rows));
         $flat = $this->flat($rows);
-        foreach (["svcrevoke:{$a->id}", "svcrename:{$a->id}", "svcnote:{$a->id}", "svcstatus:{$a->id}", "svcmigrate:{$a->id}"] as $cb) {
+        foreach (["svcrevoke:{$a->id}", "svcrename:{$a->id}", "svcnote:{$a->id}", "svcpause:{$a->id}", "svcmigrate:{$a->id}"] as $cb) {
             $this->assertStringContainsString($cb, $flat);
         }
         $this->assertSame(["🗑 حذف سرویس => svcdelask:{$a->id}"], $rows[count($rows) - 2], 'delete is alone, above the way back');
         $this->assertSame(["🔙 بازگشت => svc:{$a->id}"], $rows[count($rows) - 1]);
-        $this->assertStringContainsString("⏸ غیرفعال => svcstatus:{$a->id}", $flat);
+        // A pause asks first (svcpause → confirmation → svcstatus).
+        $this->assertStringContainsString("⏸ غیرفعال => svcpause:{$a->id}", $flat);
     }
 
     public function test_a_server_that_sells_no_addon_draws_only_the_renewal(): void
@@ -219,7 +220,7 @@ class ServiceCardMenuTest extends TestCase
     {
         $tenant = $this->shop(['service_pause' => false]);
         $a = $this->service($tenant);
-        $this->assertStringNotContainsString('svcstatus', $this->flat($this->rows($tenant, "svcmore:{$a->id}")), 'switch off: no «⏸»');
+        $this->assertDoesNotMatchRegularExpression('/svc(status|pause)/', $this->flat($this->rows($tenant, "svcmore:{$a->id}")), 'switch off: no «⏸»');
 
         $a->update(['status' => 'disabled', 'meta' => ['paused_at' => now()->toDateTimeString()]]);
         $this->assertStringContainsString("▶️ فعال‌سازی => svcstatus:{$a->id}", $this->flat($this->rows($tenant, "svcmore:{$a->id}")), 'a paused service can always resume');
@@ -231,7 +232,7 @@ class ServiceCardMenuTest extends TestCase
         $a = $this->service($tenant);
         $a->update(['panel_id' => null]);
 
-        $this->assertStringNotContainsString('svcstatus', $this->flat($this->rows($tenant, "svcmore:{$a->id}")));
+        $this->assertDoesNotMatchRegularExpression('/svc(status|pause)/', $this->flat($this->rows($tenant, "svcmore:{$a->id}")));
     }
 
     public function test_pausing_and_resuming_flips_the_status_and_redraws_the_submenu(): void
@@ -278,5 +279,18 @@ class ServiceCardMenuTest extends TestCase
         $rows = $this->rows($tenant, "svcauto:{$a->id}");
 
         $this->assertStringContainsString("svcdelask:{$a->id}", $this->flat($rows), 'the submenu, not the card, is redrawn');
+    }
+
+    /** A confirmation asked from «⚙️ مدیریت سرویس» says «انصراف» back to it, not to the card. */
+    public function test_a_confirmation_from_the_menu_cancels_back_to_the_menu(): void
+    {
+        $tenant = $this->shop();
+        $a = $this->service($tenant);
+
+        foreach (["svcrevoke:{$a->id}", "svcdelask:{$a->id}"] as $confirm) {
+            $flat = $this->flat($this->rows($tenant, $confirm));
+            $this->assertStringContainsString("=> svcmore:{$a->id}", $flat, $confirm);
+            $this->assertStringNotContainsString("=> svc:{$a->id}\n", $flat."\n", $confirm);
+        }
     }
 }

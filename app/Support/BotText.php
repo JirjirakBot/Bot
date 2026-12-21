@@ -249,4 +249,27 @@ class BotText
 
         return $value;
     }
+
+    /**
+     * A text's name for its button: the label without the placeholder guide in brackets.
+     *
+     * The labels carry their own help — «({service} = نام سرویس، {plan} = …)» — and on a button that
+     * help is 150 characters a phone cuts after the first 30, so the list of texts read as a column
+     * of «🤖 پیام فعال‌سازی سرویس (پس از خرید) ({serv…». The guide is shown where it is used instead:
+     * on the text's own screen and in the prompt that asks for it (hint()).
+     */
+    public static function title(string $label): string
+    {
+        return trim((string) preg_replace('/\s*\([^()]*\{[^()]*\)/u', '', $label));
+    }
+
+    /** The placeholder guide title() leaves off the button, or null when the text has none. */
+    public static function hint(string $label): ?string
+    {
+        if (preg_match_all('/\(([^()]*\{[^()]*)\)/u', $label, $m) === 0) {
+            return null;
+        }
+
+        return implode('؛ ', array_map('trim', $m[1]));
+    }
 }
