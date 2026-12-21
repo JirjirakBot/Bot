@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToTenant;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -16,6 +17,7 @@ class Ticket extends Model
 
     protected $casts = [
         'last_message_at' => 'datetime',
+        'archived_at' => 'datetime',
         'meta' => 'array',
         'rating' => 'integer',
         'rated_at' => 'datetime',
@@ -66,14 +68,43 @@ class Ticket extends Model
             'status' => $sender === 'admin' ? 'pending' : 'open',
             'last_message_at' => now(),
         ];
+        // A customer writing brings an archived ticket back to the queue: archiving hides what is
+        // finished, never what somebody has just said.
+        if ($sender !== 'admin') {
+            $changes['archived_at'] = null;
+        }
         $meta = $this->meta ?? [];
-        if ($sender !== 'admin' && array_key_exists('sla_alerted_at', $meta)) {
-            unset($meta['sla_alerted_at']);
-            $changes['meta'] = $meta;
+        // «برگرداندن به صف» holds the auto-archive rule off this ticket until the conversation moves — now.
+        $spent = array_intersect_key($meta, ['unarchived_at' => 1] + ($sender !== 'admin' ? ['sla_alerted_at' => 1] : []));
+        if ($spent !== []) {
+            $changes['meta'] = array_diff_key($meta, $spent);
         }
         $this->update($changes);
 
         return $msg;
+    }
+
+    /**
+     * Tickets the shop still has in front of it — what every queue, count and reminder reads.
+     *
+     * @param  Builder<Ticket>  $query
+     * @return Builder<Ticket>
+     */
+    public function scopeNotArchived(Builder $query): Builder
+    {
+        return $query->whereNull($query->qualifyColumn('archived_at'));
+    }
+
+    /** Take the ticket out of the shop's queue, or put it back. The customer is not told either way. */
+    public function archive(bool $archived = true): void
+    {
+        $meta = $this->meta ?? [];
+        unset($meta['unarchived_at']);
+        if (! $archived) {
+            // Read by bot:ticket-autoarchive, which would otherwise put it away again tonight.
+            $meta['unarchived_at'] = now()->toIso8601String();
+        }
+        $this->update(['archived_at' => $archived ? now() : null, 'meta' => $meta]);
     }
 
     /**

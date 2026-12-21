@@ -69,6 +69,7 @@ class SendOpsAlertsCommand extends Command
                     if ($tenant->switch('notify_ticket_sla', true)) {
                         $stale = Ticket::where('tenant_id', $tenant->id)
                             ->where('status', 'open') // 'open' = last message was the customer's
+                            ->notArchived()
                             ->where('last_message_at', '<=', now()->subHours($settings['ticket_sla_hours']))
                             // Not yet alerted, asked HERE: filtered in the loop, twenty open tickets that
                             // had been alerted and never answered were the page, and no new ticket was

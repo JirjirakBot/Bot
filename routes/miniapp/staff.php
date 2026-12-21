@@ -49,5 +49,6 @@ Route::middleware([BindTenantContext::class, 'throttle:miniapp-write'])->group(f
     Route::post('/app/{slug}/api/staffTicketNote', [MiniAppStaffTicketsController::class, 'staffTicketNote'])->name('miniapp.staffTicketNote');
     Route::post('/app/{slug}/api/staffTicketReact', [MiniAppStaffTicketsController::class, 'staffTicketReact'])->name('miniapp.staffTicketReact');
     Route::post('/app/{slug}/api/staffTicketClose', [MiniAppStaffTicketsController::class, 'staffTicketClose'])->name('miniapp.staffTicketClose');
+    Route::post('/app/{slug}/api/staffTicketArchive', [MiniAppStaffTicketsController::class, 'staffTicketArchive'])->name('miniapp.staffTicketArchive');
     Route::post('/app/{slug}/api/staffWalletAdjust', [MiniAppStaffOpsController::class, 'staffWalletAdjust'])->name('miniapp.staffWalletAdjust');
 });

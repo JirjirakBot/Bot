@@ -65,7 +65,7 @@ final class AdminInbox
      */
     public static function tickets(Tenant $tenant): int
     {
-        return Ticket::where('tenant_id', $tenant->id)->where('status', 'open')->count();
+        return Ticket::where('tenant_id', $tenant->id)->where('status', 'open')->notArchived()->count();
     }
 
     /** Money the customer has asked for back and nobody has decided. */

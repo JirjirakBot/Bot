@@ -213,7 +213,7 @@ final class ExportCoverage
         ],
         'tickets' => [
             'sections' => ['tickets'],
-            'exported' => ['bot_user_id', 'subject', 'category', 'status', 'assigned_to', 'last_message_at', 'created_at', 'meta', 'account_id'],
+            'exported' => ['bot_user_id', 'subject', 'category', 'status', 'assigned_to', 'last_message_at', 'archived_at', 'created_at', 'meta', 'account_id'],
             'partial' => ['meta' => ['assigned_at']],
             'excluded' => ['id' => self::ROW_ID, 'tenant_id' => self::SHOP, 'updated_at' => self::TOUCHED,
                 // Support-account post-ticket survey (SupportSurvey): the export schema has no rating field yet.

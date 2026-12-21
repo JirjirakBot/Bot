@@ -189,7 +189,7 @@ class CallbackAuthorizationSweepTest extends TestCase
     ];
 
     /** What a ticket-scoped admin is also allowed to change: the help desk's own lists. */
-    private const TICKET_ADMIN_WRITES = ['faqdel:1', 'appdel:1', 'hcatdel:1', 'aticket:1', 'tclose:1'];
+    private const TICKET_ADMIN_WRITES = ['faqdel:1', 'appdel:1', 'hcatdel:1', 'aticket:1', 'tclose:1', 'tarch:1', 'tunarch:1'];
 
     /** @return list<string> every callback pattern with its placeholders filled */
     private function callbacks(): array

@@ -53,6 +53,7 @@ class ReleaseStaleTicketsCommand extends Command
             ->forActiveTenant()
             ->whereNotNull('assigned_to')
             ->where('status', 'open')
+            ->notArchived()
             ->orderBy('id')
             ->limit((int) $this->option('limit'))
             ->get();

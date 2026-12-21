@@ -745,6 +745,7 @@ class ShopExporter
                         'service_username' => $services[(int) $t->account_id] ?? null,
                         'created_at' => ExportValues::date($t->created_at),
                         'last_message_at' => ExportValues::date($t->last_message_at),
+                        'archived_at' => ExportValues::date($t->archived_at),
                         'messages' => $messages,
                     ]);
                 }

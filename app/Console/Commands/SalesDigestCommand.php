@@ -328,7 +328,7 @@ class SalesDigestCommand extends Command
      */
     private function ticketBacklog(Tenant $tenant, InlineKeyboardMarkup $keyboard): array
     {
-        $waiting = Ticket::where('tenant_id', $tenant->id)->where('status', 'open');
+        $waiting = Ticket::where('tenant_id', $tenant->id)->where('status', 'open')->notArchived();
         $count = (clone $waiting)->count();
         if ($count === 0) {
             return ['lines' => '', 'button' => false];

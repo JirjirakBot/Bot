@@ -218,7 +218,7 @@ class MiniAppStaffTicketsApiTest extends TestCase
         $this->assertTrue($rows[$mine->id]['late']);
         $this->assertNull($rows[$free->id]['assigned']);
         $this->assertFalse($rows[$answered->id]['waiting']);
-        $this->assertSame(['all', 'free', 'mine', 'old'], array_column($json['filters'], 'key'));
+        $this->assertSame(['all', 'free', 'mine', 'old', 'arch'], array_column($json['filters'], 'key'));
     }
 
     public function test_the_bots_filters_narrow_the_queue(): void
@@ -269,6 +269,19 @@ class MiniAppStaffTicketsApiTest extends TestCase
         $this->api('staffTickets', ['customer' => $theirs->id])->assertOk()->assertJsonPath('total', 0);
     }
 
+    public function test_an_archived_ticket_moves_from_the_queue_to_the_archive_tab_and_back(): void
+    {
+        $t = $this->ticket('سلام', 'open');
+
+        $this->api('staffTicketArchive', ['id' => $t->id, 'archived' => true])->assertOk()->assertJsonPath('archived', true);
+        $this->api('staffTickets')->assertOk()->assertJsonPath('total', 0);
+        $this->api('staffTickets', ['filter' => 'arch'])->assertOk()->assertJsonPath('total', 1);
+        $this->api('staffTicket', ['id' => $t->id])->assertOk()->assertJsonPath('ticket.archived', true);
+
+        $this->api('staffTicketArchive', ['id' => $t->id, 'archived' => false])->assertOk()->assertJsonPath('archived', false);
+        $this->api('staffTickets')->assertOk()->assertJsonPath('total', 1);
+    }
+
     // ── every desk endpoint, every outsider ─────────────────────────────
 
     /** @return array<string, array{0: string}> */
@@ -276,7 +289,7 @@ class MiniAppStaffTicketsApiTest extends TestCase
     {
         return [
             'queue' => ['staffTickets'], 'thread' => ['staffTicket'], 'canned' => ['staffCanned'],
-            'reply' => ['staffTicketReply'], 'note' => ['staffTicketNote'], 'close' => ['staffTicketClose'],
+            'reply' => ['staffTicketReply'], 'note' => ['staffTicketNote'], 'close' => ['staffTicketClose'], 'archive' => ['staffTicketArchive'],
         ];
     }
 

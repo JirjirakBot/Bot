@@ -144,6 +144,7 @@ use App\Bot\Screens\StoreConsoleScreen;
 use App\Bot\Screens\SupportConfigScreen;
 use App\Bot\Screens\SupportScreen;
 use App\Bot\Screens\TicketAdminScreen;
+use App\Bot\Screens\TicketArchiveScreen;
 use App\Bot\Screens\TopUpPresetScreen;
 use App\Bot\Screens\TopUpTierScreen;
 use App\Bot\Screens\TransferLimitScreen;
@@ -1360,6 +1361,12 @@ class BotHandlers
         $bot->onCallbackQueryData('treply:{id}', fn (Nutgram $bot, string $id) => app(TicketAdminScreen::class)->askReply(self::context($bot, $tenant), (int) $id));
         $bot->onCallbackQueryData('aticket:{id}', fn (Nutgram $bot, string $id) => app(TicketAdminScreen::class)->view(self::context($bot, $tenant), (int) $id));
         $bot->onCallbackQueryData('tclose:{id}', fn (Nutgram $bot, string $id) => app(TicketAdminScreen::class)->close(self::context($bot, $tenant), (int) $id));
+        // «🗄 آرشیو» — off the queue, never deleted
+        $bot->onCallbackQueryData('tarch:{id}', fn (Nutgram $bot, string $id) => app(TicketArchiveScreen::class)->set(self::context($bot, $tenant), (int) $id, true));
+        $bot->onCallbackQueryData('tunarch:{id}', fn (Nutgram $bot, string $id) => app(TicketArchiveScreen::class)->set(self::context($bot, $tenant), (int) $id, false));
+        $bot->onCallbackQueryData('tarchmenu', fn (Nutgram $bot) => app(TicketArchiveScreen::class)->menu(self::context($bot, $tenant)));
+        $bot->onCallbackQueryData('tarchask:{kind}', fn (Nutgram $bot, string $kind) => app(TicketArchiveScreen::class)->confirm(self::context($bot, $tenant), $kind));
+        $bot->onCallbackQueryData('tarchgo:{kind}:{asof}', fn (Nutgram $bot, string $kind, string $asof) => app(TicketArchiveScreen::class)->run(self::context($bot, $tenant), $kind, (int) $asof));
         // «👤 واگذاری» — `tickets.assigned_to` had no reader, no writer and no button anywhere.
         $bot->onCallbackQueryData('tassign:{id}', fn (Nutgram $bot, string $id) => app(TicketAdminScreen::class)->assignPicker(self::context($bot, $tenant), (int) $id));
         $bot->onCallbackQueryData('tassignto:{id}:{admin}', fn (Nutgram $bot, string $id, string $admin) => app(TicketAdminScreen::class)->assign(self::context($bot, $tenant), (int) $id, (int) $admin));

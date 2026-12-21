@@ -340,6 +340,7 @@ final class ExportSchema
                 'service_username' => 'سرویس مرتبط',
                 'created_at' => 'زمان باز شدن',
                 'last_message_at' => 'آخرین پیام',
+                'archived_at' => 'زمان آرشیو شدن؛ خالی یعنی در صف',
                 'messages' => 'پیام‌ها به ترتیب؛ visibility = internal یعنی یادداشت داخلی ادمین‌ها که مشتری هرگز ندیده',
             ],
         ],

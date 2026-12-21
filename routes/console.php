@@ -99,6 +99,7 @@ Schedule::command('bot:emergency-configs')->hourly()->withoutOverlapping(120)->r
 Schedule::command('bot:ticket-release')->hourly()->withoutOverlapping(120)->runInBackground();
 // Daily: the setting is in days. Off by default per shop, so this is a no-op for most of them.
 Schedule::command('bot:ticket-autoclose')->dailyAt('04:20')->withoutOverlapping(120)->runInBackground();
+Schedule::command('bot:ticket-autoarchive')->dailyAt('04:35')->withoutOverlapping(120)->runInBackground();
 // Once a day is often enough for a reminder that fires 72h into a pause and never repeats. Its own
 // minute rather than sharing a start with another daily sweep — this scheduler has filled its
 // process table with zombies before, and two daily sweeps starting together is the shape that does it.

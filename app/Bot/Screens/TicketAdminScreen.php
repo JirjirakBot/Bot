@@ -277,6 +277,9 @@ class TicketAdminScreen extends BotScreen
                 .($account->expires_at ? ' · انقضا: '.Jalali::date($account->expires_at) : '')."\n";
         }
 
+        if ($ticket->archived_at) {
+            $header .= '🗄 در آرشیو از '.Jalali::date($ticket->archived_at)."\n";
+        }
         $header .= $this->waitingLine($context, $ticket);
         $header .= $this->assigneeLine($context, $ticket);
 
@@ -305,6 +308,9 @@ class TicketAdminScreen extends BotScreen
                 ),
                 InlineKeyboardButton::make('🔒 بستن تیکت', callback_data: "tclose:{$ticket->id}"),
             );
+            $kb->addRow($ticket->archived_at
+                ? InlineKeyboardButton::make('♻️ برگرداندن به صف', callback_data: "tunarch:{$ticket->id}")
+                : InlineKeyboardButton::make('🗄 آرشیو', callback_data: "tarch:{$ticket->id}"));
         }
         // Straight to the reported service's server, and to the customer's file.
         if ($account?->panel_id) {
@@ -1030,11 +1036,11 @@ class TicketAdminScreen extends BotScreen
     }
 
     /**
-     * The four questions an operator opens this queue with.
+     * The questions an operator opens this queue with.
      *
      * «همه» is what it always was. The other three are the ones that used to be answered by reading
      * every row: which of these is nobody holding, which are mine, and — the one that decides where
-     * to start — who has been waiting longest without an answer.
+     * to start — who has been waiting longest without an answer. «آرشیو» is what they put aside.
      *
      * @var array<string,string>
      */
@@ -1043,16 +1049,21 @@ class TicketAdminScreen extends BotScreen
         'free' => '🆓 بی‌مسئول',
         'mine' => '🙋 مال من',
         'old' => '⏰ منتظرترین',
+        'arch' => '🗄 آرشیو',
     ];
 
     /**
-     * The open tickets a filter tab shows — one definition for the bot's queue and the mini app's.
+     * The tickets a filter tab shows — one definition for the bot's queue and the mini app's.
      *
      * @return Builder<Ticket>
      */
     public static function queue(Tenant $tenant, string $filter, int $telegramId): Builder
     {
-        $base = Ticket::where('tenant_id', $tenant->id)->whereIn('status', ['open', 'pending']);
+        // Closed ones too, when they were archived before they closed: put aside is put aside.
+        if ($filter === 'arch') {
+            return Ticket::where('tenant_id', $tenant->id)->whereNotNull('archived_at');
+        }
+        $base = Ticket::where('tenant_id', $tenant->id)->whereIn('status', ['open', 'pending'])->notArchived();
 
         return match ($filter) {
             'free' => $base->whereNull('assigned_to'),
@@ -1141,9 +1152,11 @@ class TicketAdminScreen extends BotScreen
             // that drops its own navigation when it is empty strands whoever filtered into it.
             $this->addFilterRow($kb, $filter);
             $context->bot->editMessageText(
-                text: $filter === 'all'
-                    ? 'تیکت بازی وجود ندارد.'
-                    : 'با این فیلتر تیکتی نیست: '.self::FILTERS[$filter],
+                text: match ($filter) {
+                    'all' => 'تیکت بازی وجود ندارد.',
+                    'arch' => 'آرشیو خالی است.',
+                    default => 'با این فیلتر تیکتی نیست: '.self::FILTERS[$filter],
+                },
                 reply_markup: $kb
                     ->addRow($direct)
                     ->addRow($settings)
@@ -1154,7 +1167,11 @@ class TicketAdminScreen extends BotScreen
         }
 
         foreach ($tickets as $t) {
-            $flag = $t->status === 'open' ? '🟢' : '💬';
+            $flag = match ($t->status) {
+                'open' => '🟢',
+                'closed' => '🔒',
+                default => '💬',
+            };
             // Who has it, before anybody starts typing. «🙋» is mine, «👤» is somebody else's, and
             // nothing at all still means nobody has picked it up — which is the row to take.
             $owner = (int) ($t->assigned_to ?? 0);
@@ -1165,17 +1182,23 @@ class TicketAdminScreen extends BotScreen
             };
             $kb->addRow(InlineKeyboardButton::make(
                 "{$flag} #{$t->id}{$mark} — ".($t->botUser?->first_name ?? '-')
-                    .' · '.mb_substr((string) $t->subject, 0, 18).$this->waitLabel($t, $slaHours),
+                    .' · '.mb_substr((string) $t->subject, 0, 18).($filter === 'arch' ? '' : $this->waitLabel($t, $slaHours)),
                 callback_data: "aticket:{$t->id}",
             ));
         }
         Pager::addNav($kb, $total, $page, fn (int $p) => "atq:{$filter}:{$p}");
         $this->addFilterRow($kb, $filter);
+        if ($filter !== 'arch') {
+            $kb->addRow(InlineKeyboardButton::make('🧹 آرشیو گروهی', callback_data: 'tarchmenu'));
+        }
         $kb->addRow($direct);
         $kb->addRow($settings);
         $kb->addRow(AdminNav::sectionBack($context->tenant, 'admin:people'));
         $context->bot->editMessageText(
-            text: '🎫 تیکت‌های باز — '.self::FILTERS[$filter]."\n📄 ".Pager::label($total, $page)."\n"
+            text: $filter === 'arch' ? "🗄 آرشیو تیکت‌ها\n📄 ".Pager::label($total, $page)."\n"
+                ."این تیکت‌ها در صف و یادآوری‌ها نیستند؛ با پیام تازهٔ مشتری خودکار به صف برمی‌گردند.\n"
+                .'🟢 مشتری منتظر پاسخ بود · 💬 پاسخ داده‌اید · 🔒 بسته'
+                : '🎫 تیکت‌های باز — '.self::FILTERS[$filter]."\n📄 ".Pager::label($total, $page)."\n"
                 ."🙋 مسئولش شمایید · 👤 مسئول دیگری دارد · بدون نشان = هنوز کسی برنداشته\n"
                 .'⏰ = بیش از '.Num::persian((string) $slaHours)." ساعت بی‌پاسخ مانده\n"
                 .'یکی را انتخاب کنید:',

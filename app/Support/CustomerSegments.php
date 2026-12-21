@@ -212,8 +212,8 @@ final class CustomerSegments
             'joined_days' => $q->where('bot_users.created_at', $op === 'gte' ? '<=' : '>=', now()->subDays((int) $v)),
             'referred' => $v ? $q->whereNotNull('bot_users.referrer_id') : $q->whereNull('bot_users.referrer_id'),
             'open_ticket' => $v
-                ? $q->whereHas('tickets', fn ($t) => $t->whereIn('status', ['open', 'pending']))
-                : $q->whereDoesntHave('tickets', fn ($t) => $t->whereIn('status', ['open', 'pending'])),
+                ? $q->whereHas('tickets', fn ($t) => $t->whereIn('status', ['open', 'pending'])->notArchived())
+                : $q->whereDoesntHave('tickets', fn ($t) => $t->whereIn('status', ['open', 'pending'])->notArchived()),
             'wallet_balance' => $q->where('bot_users.wallet_balance', $cmp, (int) $v),
         };
     }

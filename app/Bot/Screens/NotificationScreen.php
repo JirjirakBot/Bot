@@ -34,6 +34,7 @@ class NotificationScreen extends BotScreen
         'capacity_threshold' => ['آستانه ظرفیت را به درصد بفرستید (۵۰ تا ۱۰۰):', 50, 100],
         'ticket_sla_hours' => ['مهلت پاسخ تیکت را به ساعت بفرستید (۱ تا ۱۶۸):', 1, 168],
         'ticket_autoclose_days' => ['تیکتی که این‌قدر روز بی‌حرکت بماند خودکار بسته شود. تعداد روز را بفرستید (۳ تا ۳۶۵)، یا ۰ برای خاموش کردن:', 0, 365],
+        'ticket_autoarchive_days' => ['تیکتی که جوابش را داده‌اید و این‌قدر روز بی‌حرکت مانده، بی‌سروصدا به آرشیو برود (بسته نمی‌شود، به مشتری پیامی نمی‌رسد و با پیام تازهٔ او برمی‌گردد). تیکتی که مشتری‌اش منتظر پاسخ است آرشیو نمی‌شود. تعداد روز را بفرستید (۱ تا ۳۶۵)، یا ۰ برای خاموش کردن:', 0, 365],
         'sales_drop_percent' => ['آستانه افت فروش را به درصد بفرستید (۱۰ تا ۱۰۰):', 10, 100],
     ];
 
@@ -90,6 +91,7 @@ class NotificationScreen extends BotScreen
             ->addRow(InlineKeyboardButton::make('📦 آستانه ظرفیت: '.$s['capacity_threshold'].'٪', callback_data: 'nfset:capacity_threshold'))
             ->addRow(InlineKeyboardButton::make('⏰ مهلت پاسخ تیکت: '.$s['ticket_sla_hours'].' ساعت', callback_data: 'nfset:ticket_sla_hours'))
             ->addRow(InlineKeyboardButton::make('🧹 بستن خودکار تیکت‌های بی‌حرکت: '.($s['ticket_autoclose_days'] > 0 ? $s['ticket_autoclose_days'].' روز' : 'خاموش'), callback_data: 'nfset:ticket_autoclose_days'))
+            ->addRow(InlineKeyboardButton::make('🗄 آرشیو خودکار تیکت‌های پاسخ‌داده‌شده: '.($s['ticket_autoarchive_days'] > 0 ? $s['ticket_autoarchive_days'].' روز' : 'خاموش'), callback_data: 'nfset:ticket_autoarchive_days'))
             ->addRow(InlineKeyboardButton::make('📈 آستانه افت فروش: '.$s['sales_drop_percent'].'٪', callback_data: 'nfset:sales_drop_percent'))
             // Quiet hours sit with the thresholds rather than on a screen of their own: both answer
             // «چقدر و کِی به من خبر بده», and a seller tuning one is tuning the other.

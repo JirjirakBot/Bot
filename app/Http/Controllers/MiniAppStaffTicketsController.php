@@ -85,7 +85,9 @@ class MiniAppStaffTicketsController extends MiniAppStaffController
             'status' => $t->status,
             'waiting' => $since !== null,
             'waitingHours' => $hours,
-            'late' => $since !== null && $hours >= $slaHours,
+            // Nobody is reminded about an archived ticket, so its card does not cry late either.
+            'late' => $since !== null && $hours >= $slaHours && $t->archived_at === null,
+            'archived' => $t->archived_at !== null,
             'assigned' => $owner === 0 ? null : ($owner === $me ? 'me' : 'other'),
             'customer' => self::personOf($t->botUser),
             'last' => self::whenOf($t->last_message_at),
@@ -151,6 +153,7 @@ class MiniAppStaffTicketsController extends MiniAppStaffController
             'customer' => self::personOf($ticket->botUser),
             'assigned' => $owner === 0 ? null : ($owner === $me ? 'me' : 'other'),
             'last' => self::whenOf($ticket->last_message_at),
+            'archived' => $ticket->archived_at !== null,
         ];
     }
 
@@ -363,6 +366,24 @@ class MiniAppStaffTicketsController extends MiniAppStaffController
         }
 
         return response()->json(['ok' => true, 'already' => false, 'status' => 'closed']);
+    }
+
+    /** «🗄 آرشیو» — off the queue, or back on it. The customer is not told (Ticket::archive). */
+    public function staffTicketArchive(Request $request, string $slug): JsonResponse
+    {
+        $auth = $this->staff($request, $slug, 'tickets');
+        if ($auth instanceof JsonResponse) {
+            return $auth;
+        }
+        [$tenant] = $auth;
+
+        $ticket = $this->ticketOf($tenant, $request);
+        if (! $ticket) {
+            return self::notFound();
+        }
+        $ticket->archive($request->boolean('archived', true));
+
+        return response()->json(['ok' => true, 'archived' => $ticket->archived_at !== null]);
     }
 
     /** The shop's saved replies (the bot's «📋 پاسخ آماده»), to put into the reply box. */

@@ -248,11 +248,12 @@
   const TQ = { items: [], page: 0, more: false, total: 0, filter: 'all', slaHours: 0 };
   const TICKET = { open: ['Open', 'باز'], pending: ['Answered', 'پاسخ داده شد'], closed: ['Closed', 'بسته'] };
   const ticketCards = () => {
+    if (!TQ.items.length && TQ.filter === 'arch') return empty('success', 'آرشیو خالی است', 'تیکتی که آرشیو کنید این‌جا می‌ماند.');
     if (!TQ.items.length) return empty('success', 'تیکتی در این صف نیست', 'تیکت تازه که برسد همین‌جا می‌آید.');
     return TQ.items.map(t => {
       const [state, label] = TICKET[t.status] || TICKET.open;
       const meta = [name(t.customer), 'تیکت ' + fmt.id(t.id), ago(t.last), t.assigned === 'me' ? 'مال من' : t.assigned === 'other' ? 'دست همکار' : null].filter(Boolean).join(fmt.sep);
-      const hint = t.waiting ? (t.waitingHours > 0 ? 'پاسخ بده' + fmt.sep + fmt.n(t.waitingHours) + ' ساعت منتظر' : 'پاسخ بده') : 'مشاهده گفتگو';
+      const hint = t.waiting && TQ.filter !== 'arch' ? (t.waitingHours > 0 ? 'پاسخ بده' + fmt.sep + fmt.n(t.waitingHours) + ' ساعت منتظر' : 'پاسخ بده') : 'مشاهده گفتگو';
       return C.TicketCard({ Status: state, Subject: fmt.text(t.subject || 'بدون عنوان'), Meta: meta, l: hint, Label: t.late ? 'دیرکرد' : label, _attrs: JK.go_('admin-ticket', { id: t.id }), _cls: '' });
     }).join('') + moreBtn('tickets', TQ);
   };
@@ -260,7 +261,7 @@
     Object.assign(TQ, { items: r.tickets, page: r.page, more: r.more, total: r.total, filter: r.filter || p.filter || 'all', slaHours: r.slaHours });
     listOf('tickets', TQ, (page) => JK.api('staffTickets', { filter: TQ.filter, page }), x => x.tickets, ticketCards);
     const chips = (r.filters || []).map(f => C.FilterChip({ State: f.key === TQ.filter ? 'On' : 'Off', Label: plain(f.label), _attrs: JK.act_('adm-tfilter', { f: f.key }) })).join('');
-    return ui.page(ui.header('تیکت‌های منتظر پاسخ', fmt.n(r.total) + ' تیکت', 'Back'), '<div class="jk-filters">' + chips + '</div><div id="adm-tickets" ' + HOST + '>' + ticketCards() + '</div>');
+    return ui.page(ui.header(TQ.filter === 'arch' ? 'آرشیو تیکت‌ها' : 'تیکت‌های منتظر پاسخ', fmt.n(r.total) + ' تیکت', 'Back'), '<div class="jk-filters">' + chips + '</div><div id="adm-tickets" ' + HOST + '>' + ticketCards() + '</div>');
   }), skelPage('تیکت‌های منتظر پاسخ', '', 'Back'));
   JK.on('adm-tfilter', (el) => JK.replace('admin-tickets', { filter: el.getAttribute('data-f') }));
 
@@ -296,6 +297,7 @@
       C.FilterChip({ State: 'On', Label: 'پاسخ آماده', _attrs: JK.act_('adm-canned') }),
       C.FilterChip({ State: TH.note ? 'On' : 'Off', Label: 'یادداشت داخلی', _attrs: JK.act_('adm-note-mode') }),
       t.status === 'closed' ? '' : C.FilterChip({ State: 'Off', Label: 'بستن تیکت', _attrs: JK.act_('adm-close', { id: t.id }) }),
+      t.status === 'closed' ? '' : C.FilterChip({ State: 'Off', Label: t.archived ? 'برگرداندن به صف' : 'آرشیو', _attrs: JK.act_('adm-archive', { id: t.id, a: t.archived ? '0' : '1' }) }),
       r.customerCard ? C.FilterChip({ State: 'Off', Label: '👤 پرونده‌ی مشتری در ربات', _attrs: JK.act_('adm-card-bot', { p: r.customerCard }) }) : '',
     ].join('');
     const svc = t.service ? C.Note({ Tone: 'Lavender', Title: 'سرویس مرتبط' + fmt.sep + t.service.label, Body: [t.service.panel, t.service.expires && t.service.expires.label ? 'تا ' + when(t.service.expires).day : null].filter(Boolean).join(fmt.sep) || '—', _cls: '' }) : '';
@@ -402,6 +404,12 @@
       JK.fail(e);
     });
   }
+  // Off the queue, not closed: nothing is sent to the customer, and their next message brings it back.
+  JK.on('adm-archive', (el) => {
+    const on = el.getAttribute('data-a') === '1';
+    const done = JK.busy(el);
+    return JK.api('staffTicketArchive', { id: el.getAttribute('data-id'), archived: on }).then(() => { JK.toast(on ? 'آرشیو شد؛ با پیام تازه‌ی مشتری برمی‌گردد' : 'به صف برگشت'); JK.back(); }, e => { done(); JK.fail(e); });
+  });
   JK.on('adm-close', (el) => JK.confirm('این تیکت بسته شود؟ مشتری هم باخبر می‌شود.').then(ok => {
     if (!ok) return;
     const done = JK.busy(el);
