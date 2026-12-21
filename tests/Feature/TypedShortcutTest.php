@@ -7,9 +7,11 @@ use App\Bot\Kernel\TypedShortcut;
 use App\Models\BotUser;
 use App\Models\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Exceptions;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
+use SergiX44\Nutgram\Telegram\Types\Keyboard\ReplyKeyboardRemove;
 use Tests\Support\WalksBot;
 use Tests\TestCase;
 
@@ -199,5 +201,26 @@ class TypedShortcutTest extends TestCase
         ]], 'editMessageText', Nutgram::fake(), $this->tenant);
 
         $this->assertCount(1, $out['json']['reply_markup']['inline_keyboard']);
+    }
+
+    /**
+     * A reply keyboard sent as an OBJECT (the «✅ شماره شما ثبت شد» answer to a shared contact uses
+     * ReplyKeyboardRemove::make(true)) has no inline rows: the request goes out untouched, and
+     * nothing is reported. It used to be read as an array, throw, and be reported on every shared
+     * contact — the message still went out, but every one left an error behind.
+     */
+    public function test_a_reply_keyboard_object_passes_through_without_an_error(): void
+    {
+        Exceptions::fake();
+        $request = ['json' => [
+            'chat_id' => self::ADMIN,
+            'text' => '✅ شماره شما ثبت شد. متشکریم!',
+            'reply_markup' => ReplyKeyboardRemove::make(true),
+        ]];
+
+        $out = TypedShortcut::normalizeRequest($request, 'sendMessage', Nutgram::fake(), $this->tenant);
+
+        $this->assertSame($request, $out);
+        Exceptions::assertNothingReported();
     }
 }

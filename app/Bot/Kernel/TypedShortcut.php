@@ -104,7 +104,13 @@ final class TypedShortcut
         if (! is_string($text) || $markup === null) {
             return $request;
         }
-        $grid = $markup instanceof InlineKeyboardMarkup ? json_decode(json_encode($markup), true)['inline_keyboard'] ?? null : ($markup['inline_keyboard'] ?? null);
+        // Any other keyboard object (ReplyKeyboardRemove, ReplyKeyboardMarkup, ForceReply) has no
+        // inline rows; reading it as an array threw, and the throw was reported on every send.
+        $grid = match (true) {
+            $markup instanceof InlineKeyboardMarkup => json_decode(json_encode($markup), true)['inline_keyboard'] ?? null,
+            is_array($markup) => $markup['inline_keyboard'] ?? null,
+            default => null,
+        };
         if (! is_array($grid)) {
             return $request;
         }
