@@ -1719,6 +1719,7 @@ class BuyScreen extends BotScreen
         if ($order->type === 'renew' && $order->plan
             && ($renewed = Account::where('tenant_id', $context->tenant->id)->find((int) ($order->meta['account_id'] ?? 0)))
             && ($why = app(InvoiceScreen::class)->planMovedRefusal($renewed, $order)
+                ?? InvoiceScreen::panelRenewRefusal($renewed)
                 ?? FixedTerms::renewalRefusal($renewed, $order->plan)
                 ?? app(InvoiceScreen::class)->otherPlanRefusal($context->tenant, $context->user(), $renewed, $order->plan)) !== null) {
             $context->bot->editMessageText(

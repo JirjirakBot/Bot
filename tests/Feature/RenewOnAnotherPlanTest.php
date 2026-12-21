@@ -712,6 +712,46 @@ class RenewOnAnotherPlanTest extends TestCase
         return Order::where('type', 'renew')->whereNotIn('id', $before)->firstOrFail();
     }
 
+    // ── a switched-off server ─────────────────────────────────────────────
+
+    public function test_a_service_on_a_switched_off_server_is_not_invoiced_a_renewal(): void
+    {
+        $this->account->panel->update(['status' => 'disabled']);
+
+        $this->assertStringContainsString('تمدید روی این سرور در دسترس نیست', $this->tap("svcrenew:{$this->account->id}"));
+        $this->assertSame(0, Order::where('type', 'renew')->count());
+    }
+
+    public function test_a_bot_renewal_invoice_drawn_before_its_server_was_switched_off_is_refused_at_pay_time(): void
+    {
+        $this->tap("svcrenew:{$this->account->id}");
+        $order = Order::where('type', 'renew')->where('status', 'pending')->firstOrFail();
+        $expires = $this->account->expires_at->toDateTimeString();
+        $this->account->panel->update(['status' => 'disabled']);
+        $payer = $this->account->botUser;
+        app(WalletService::class)->credit($payer, 100000, 'topup', 'seed');
+
+        $this->assertStringContainsString('تمدید روی این سرور در دسترس نیست', $this->tap("pay:{$order->id}:wallet"));
+        $this->assertSame(100000, (int) $payer->fresh()->wallet_balance, 'nothing is taken');
+        $this->assertSame('pending', $order->fresh()->status);
+        $this->assertSame($expires, $this->account->fresh()->expires_at->toDateTimeString());
+    }
+
+    public function test_a_mini_app_renewal_invoice_drawn_before_its_server_was_switched_off_is_refused_at_pay_time(): void
+    {
+        $this->miniRenew()->assertOk();
+        $order = Order::where('type', 'renew')->where('status', 'pending')->firstOrFail();
+        $this->account->panel->update(['status' => 'disabled']);
+        $payer = $this->account->botUser;
+        app(WalletService::class)->credit($payer, 100000, 'topup', 'seed');
+
+        $this->postJson("/app/{$this->tenant->slug}/api/checkoutPay", ['initData' => $this->initData(), 'order' => $order->id, 'expect' => (int) $order->amount])
+            ->assertStatus(422)
+            ->assertJsonPath('error', fn (string $error): bool => str_contains($error, 'تمدید روی این سرور در دسترس نیست'));
+        $this->assertSame(100000, (int) $payer->fresh()->wallet_balance, 'nothing is taken');
+        $this->assertSame('pending', $order->fresh()->status);
+    }
+
     private function switchOn(): void
     {
         $this->tenant->forceFill(['switches' => [InvoiceScreen::OTHER_PLAN_SWITCH => true]])->save();

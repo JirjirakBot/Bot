@@ -122,7 +122,6 @@ class Panel extends Model
         return $this->belongsTo(Tenant::class);
     }
 
-
     /** Services the bot deleted while this panel kept them — PanelLeftovers. */
     public function leftovers(): HasMany
     {
@@ -463,11 +462,6 @@ class Panel extends Model
     }
 
     /**
-     * May a service on this panel be renewed right now? The seller's switch (allowsRenew), and the
-     * panel actually taking the write. Every point of sale asks this; the settings screen asks
-     * allowsRenew() alone, because that is the switch it draws.
-     */
-    /**
      * Can the bot change a RUNNING account on this panel — a new password, a lock, a new volume or date?
      * False on a fixed-plan type (IBSng): the adapter can only create, read and delete there, so every
      * button and endpoint that would end in UnsupportedPanelOperation is simply not offered.
@@ -477,9 +471,19 @@ class Panel extends Model
         return ! PanelType::fixedPlan((string) $this->type);
     }
 
+    /**
+     * May a service on this panel be renewed right now? The panel is not switched off, the seller's
+     * switch (allowsRenew), and the panel actually taking the write. Every point of sale asks this;
+     * the settings screen asks allowsRenew() alone, because that is the switch it draws.
+     *
+     * A `disabled` panel is «this server is not to be touched» (see sellsInShop()), and it already
+     * stops new sales. It did not stop renewals: a seller switched off «اشتراک نامحدود» to close the
+     * product, and an hour later a customer renewed on it and the panel was written to anyway.
+     */
     public function renewable(): bool
     {
-        return $this->allowsRenew() && $this->acceptsWrites() && ! PanelType::fixedPlan((string) $this->type);
+        return $this->status !== 'disabled'
+            && $this->allowsRenew() && $this->acceptsWrites() && ! PanelType::fixedPlan((string) $this->type);
     }
 
     /**

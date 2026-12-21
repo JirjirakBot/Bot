@@ -165,6 +165,27 @@ class PanelActionSwitchesTest extends TestCase
         $this->assertTrue($p->allowsMoveIn());
     }
 
+    public function test_a_switched_off_panel_takes_no_renewal_whatever_its_renewal_switch_says(): void
+    {
+        // «اشتراک نامحدود» was switched off to close the product; its «🔄 امکان تمدید» was still on,
+        // and a customer renewed on it an hour later.
+        $t = $this->tenant();
+        $off = $this->panel($t, 'Off');
+        $off->update(['status' => 'disabled']);
+
+        $this->assertTrue($off->allowsRenew(), 'the seller\'s own switch is left as it was');
+        $this->assertFalse($off->renewable());
+    }
+
+    public function test_an_unreachable_panel_still_renews(): void
+    {
+        // A health check failing is a passing fault, not the seller closing the server.
+        $flaky = $this->panel($this->tenant(), 'Flaky');
+        $flaky->update(['status' => 'unreachable']);
+
+        $this->assertTrue($flaky->renewable());
+    }
+
     // ── «انتقال به این سرور: خاموش» must not touch a PURCHASE ────────────
 
     public function test_a_purchase_still_builds_on_the_node_its_own_order_names(): void

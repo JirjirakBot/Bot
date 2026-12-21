@@ -1570,7 +1570,7 @@ class PanelScreen extends BotScreen
             // it is sold at. Off, the button disappears from the customer's service screen and
             // «🔄 تمدید» is the only way forward — see Panel::sellsExtraGb().
             .'➕ فروش افزودنی: حجم '.($p->sellsExtraGb() ? '🟢' : '🔴').' · زمان '.($p->sellsExtraDays() ? '🟢' : '🔴')."\n"
-            .'🔄 تمدید '.($p->allowsRenew() ? '🟢' : '🔴').' · 🧩 انتقال به این سرور '.($p->allowsMoveIn() ? '🟢' : '🔴')
+            .'🔄 تمدید '.($p->status === 'disabled' ? '🔴 (سرور غیرفعال)' : ($p->allowsRenew() ? '🟢' : '🔴')).' · 🧩 انتقال به این سرور '.($p->allowsMoveIn() ? '🟢' : '🔴')
             .' · 🚪 خروج از این سرور '.($p->allowsMoveOut() ? '🟢' : '🔴')."\n"
             .($transferRules > 0 ? '🔀 قوانین انتقال: '.$transferRules." مسیر\n" : '')
             .(($note = $p->shelfNote()) !== null ? '📝 توضیح پلن‌ها: '.Ui::clip($note, 60)."\n" : '')

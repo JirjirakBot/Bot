@@ -382,6 +382,21 @@ class InvoiceScreen extends BotScreen
     }
 
     /**
+     * Why the service's server takes no renewal, or null: switched off, «🔄 امکان تمدید» off, or the
+     * panel refusing writes (Panel::renewable()). A service with no panel has nothing to ask here.
+     *
+     * Its own method because the bot's pay step asks it too. An invoice drawn before the seller closed
+     * the server is still payable from the chat, and that step asked the plan's questions only, so
+     * an old renewal invoice on a switched-off server was charged and written to the panel.
+     */
+    public static function panelRenewRefusal(Account $account): ?string
+    {
+        return $account->panel && ! $account->panel->renewable()
+            ? 'تمدید روی این سرور در دسترس نیست. برای ادامهٔ سرویس، یک سرویس جدید تهیه کنید یا با پشتیبانی در تماس باشید.'
+            : null;
+    }
+
+    /**
      * Why this service may not be renewed right now, or null — the guards that need no Telegram.
      *
      * The second half of renewable(), carried out of it so the mini app's renewal invoice asks the
@@ -397,8 +412,8 @@ class InvoiceScreen extends BotScreen
         // locked it, so a renewal takes the money and then fails on the panel — «قفل کرده طرف که
         // ازش خریدم، نه یوزر پاک میتونم کنم نه تمدید». Refused here rather than at the panel,
         // which is after the customer has paid. See Panel::allowsRenew().
-        if ($account->panel && ! $account->panel->renewable()) {
-            return 'تمدید روی این سرور در دسترس نیست. برای ادامهٔ سرویس، یک سرویس جدید تهیه کنید یا با پشتیبانی در تماس باشید.';
+        if (($closed = self::panelRenewRefusal($account)) !== null) {
+            return $closed;
         }
         // A seller's own MikroTik profile renews as one whole profile: a plan of another length is refused.
         // Asked of the plan the renewal will apply — an invoice passes its own.

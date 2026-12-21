@@ -92,6 +92,18 @@ class AutoRenewLockedServerTest extends TestCase
         $this->assertTrue((bool) ($account->fresh()->meta['auto_renew_blocked'] ?? false));
     }
 
+    public function test_auto_renew_does_not_charge_a_service_on_a_switched_off_server(): void
+    {
+        ['user' => $user, 'panel' => $panel, 'account' => $account] = $this->world();
+        $panel->update(['status' => 'disabled']);
+
+        $this->artisan(AutoRenewCommand::class)->assertSuccessful();
+
+        $this->assertSame(0, Order::where('type', 'renew')->count(), 'no renewal order on a switched-off server');
+        $this->assertSame(500000, (int) $user->fresh()->wallet_balance, 'the wallet must not be debited');
+        $this->assertTrue((bool) ($account->fresh()->meta['auto_renew_blocked'] ?? false));
+    }
+
     public function test_auto_renew_still_charges_on_a_server_that_renews(): void
     {
         // The guard must not over-reach: the same service on an open server renews as before.
