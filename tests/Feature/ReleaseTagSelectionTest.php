@@ -85,4 +85,55 @@ class ReleaseTagSelectionTest extends TestCase
 
         $this->assertSame('2.0.0', $this->newest($script));
     }
+
+    /**
+     * update.sh's whole choice, run in a clone that is one commit behind a release while the branch has
+     * moved on past it. With $offline, asking the remote for its tags fails.
+     *
+     * @return array{0: string, 1: string} [the tag or branch it chose, everything it said]
+     */
+    private function chosenByUpdate(bool $tagged, bool $offline): array
+    {
+        $commit = 'git -c user.name=t -c user.email=t@t commit -q --allow-empty -m ';
+        $clone = $this->repo.'/clone';
+        $this->sh('git branch -M main && git clone -q . '.escapeshellarg($clone), $this->repo);
+        $this->sh($commit.'release'.($tagged ? ' && git tag v0.0.9' : '').' && '.$commit.'unreleased', $this->repo);
+
+        $src = (string) file_get_contents(base_path('scripts/update.sh'));
+        $from = strpos($src, 'git fetch --quiet --tags --force origin "$BRANCH"');
+        $to = strpos($src, 'say "updating to ${TARGET_DESC}');
+        $this->assertTrue($from !== false && $to > $from, 'update.sh no longer has the part this test runs');
+
+        $git = $offline ? 'git() { [[ $1 == ls-remote ]] && return 128; command git "$@"; }'."\n" : '';
+        file_put_contents($this->repo.'/choose.sh', "set -Eeuo pipefail\n".$git
+            .'curl() { return 22; }; say() { echo "$*"; }; warn() { echo "$*"; }; die() { echo "DIED $*"; exit 1; }'."\n"
+            ."BRANCH=main; BRANCH_FORCED=''; FROM_SHA=\$(git rev-parse HEAD)\n"
+            .substr($src, $from, $to - $from).'echo "CHOSE $(git log -1 --format=%s "$TO_SHA")"'."\n");
+        $out = $this->sh('bash ../choose.sh 2>&1', $clone);
+
+        return [preg_match('/^CHOSE (.*)$/m', $out, $m) ? $m[1] : '', $out];
+    }
+
+    public function test_an_update_installs_the_release_and_not_what_came_after_it_on_the_branch(): void
+    {
+        $this->assertSame('release', $this->chosenByUpdate(tagged: true, offline: false)[0]);
+    }
+
+    public function test_a_failed_tag_lookup_still_installs_the_release(): void
+    {
+        $this->assertSame('release', $this->chosenByUpdate(tagged: true, offline: true)[0]);
+    }
+
+    public function test_an_update_that_cannot_tell_whether_there_is_a_release_changes_nothing(): void
+    {
+        [$chosen, $said] = $this->chosenByUpdate(tagged: false, offline: true);
+
+        $this->assertSame('', $chosen);
+        $this->assertStringContainsString('DIED could not read the list of releases', $said);
+    }
+
+    public function test_a_repository_with_no_release_at_all_uses_the_branch(): void
+    {
+        $this->assertSame('unreleased', $this->chosenByUpdate(tagged: false, offline: false)[0]);
+    }
 }

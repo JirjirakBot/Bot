@@ -207,10 +207,16 @@ else
   # The newest VERSION TAG wins, whether or not a GitHub Release object was ever made for it: a plain
   # `git tag v0.0.1 && git push --tags` is a release for this script. Only plain x.y.z (optionally
   # v-prefixed) tags count, so `v1.0.0-rc1` never beats `v1.0.0`. The Releases API is the fallback for a
-  # repository whose releases carry some other tag naming; with neither, the branch head is used.
+  # repository whose releases carry some other tag naming; a repository with no release at all uses the
+  # branch head. A lookup that FAILED is not «no release»: that would put unreleased code on a live bot.
   REL_TAG=$(git ls-remote --tags --refs origin 2>/dev/null \
     | sed -n 's#.*refs/tags/\(v\{0,1\}\([0-9]\{1,\}\.[0-9]\{1,\}\.[0-9]\{1,\}\)\)$#\2 \1#p' \
     | sort -V -k1,1 | tail -n 1 | cut -d' ' -f2 || true)
+  if [[ -z $REL_TAG ]]; then
+    # The fetch above already brought the tags, so one dropped connection here changes nothing.
+    REL_TAG=$(git tag --list | sed -n 's#^\(v\{0,1\}\([0-9]\{1,\}\.[0-9]\{1,\}\.[0-9]\{1,\}\)\)$#\2 \1#p' \
+      | sort -V -k1,1 | tail -n 1 | cut -d' ' -f2 || true)
+  fi
   if [[ -z $REL_TAG ]]; then
     REL_TAG=$(curl -fsS --max-time 15 "https://api.github.com/repos/${REPO_SLUG}/releases/latest" 2>/dev/null \
       | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -1 || true)
@@ -222,8 +228,12 @@ else
     if [[ $TO_SHA != "$FROM_SHA" ]] && git merge-base --is-ancestor "$TO_SHA" "$FROM_SHA" 2>/dev/null; then
       warn "this install is already newer than the latest release (${REL_TAG}) — staying on it"
       TO_SHA=$FROM_SHA
+      TARGET_DESC="the version already installed"
     fi
   else
+    [[ -z $REL_TAG ]] || die "release ${REL_TAG} could not be downloaded — nothing was changed, try again"
+    git ls-remote --tags --refs origin >/dev/null 2>&1 \
+      || die "could not read the list of releases from GitHub — nothing was changed, try again"
     TO_SHA=$(git rev-parse "origin/${BRANCH}")
     warn "no published release found — using the ${BRANCH} branch"
   fi

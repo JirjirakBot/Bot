@@ -154,7 +154,7 @@ doctor: ## Everything you want to know when the bot "does not respond"
 	@$(MAKE) --no-print-directory queue-status
 
 # ── deploy ────────────────────────────────────────────────────────────
-update: ## Update this checkout to the latest commit (production)
+update: ## Update this checkout to the latest release (production)
 	bash scripts/update.sh
 
 deploy: update ## Alias for update

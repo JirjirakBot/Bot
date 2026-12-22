@@ -363,6 +363,31 @@ truncate_container_logs() {
 # ══════════════════════════════════════════════════════════════════════
 # 4 · UPDATE
 # ══════════════════════════════════════════════════════════════════════
+
+# The newest version tag this checkout knows, picked the way update.sh picks it. Empty when none.
+latest_release() {
+  git -C "$APP_DIR" tag --list | sed -n 's#^\(v\{0,1\}\([0-9]\{1,\}\.[0-9]\{1,\}\.[0-9]\{1,\}\)\)$#\2 \1#p' \
+      | sort -V -k1,1 | tail -n 1 | cut -d' ' -f2
+}
+
+# What `jir update` would do. Measured against the newest RELEASE, never the branch: commits on the
+# branch that are not released yet are not an update, and update.sh does not install them.
+check_for_updates() {
+  local rel n
+  git -C "$APP_DIR" fetch --quiet --tags --force origin "$(git_branch)" 2>/dev/null \
+    || { err "fetch failed — can this server reach github.com?"; return 1; }
+  rel=$(latest_release)
+  [[ -n $rel ]] || { warn "no release has been published yet"; return 0; }
+  n=$(git -C "$APP_DIR" rev-list --count "HEAD..refs/tags/${rel}" 2>/dev/null || echo 0)
+  if (( n == 0 )); then
+    ok "already on the latest release (${rel})"
+    printf '  %s\n' "${D}the checkout being current does not prove the RUNNING image is — option 4 redeploys it${R}"
+  else
+    say "release ${rel} is available — ${n} new commit(s):"
+    git -C "$APP_DIR" --no-pager log --oneline --no-decorate "HEAD..refs/tags/${rel}" | head -30
+  fi
+}
+
 menu_update() {
   while :; do
     clear; banner
@@ -372,10 +397,10 @@ menu_update() {
     cat <<'MENU'
 
   ── Update ──────────────────────────────────────────────────────────
-   1) Check for updates                (fetch, then list what is new)
-   2) Update to the latest commit      (backup → build → swap → health check → auto-rollback)
+   1) Check for updates                (is there a newer release?)
+   2) Update to the latest release     (backup → build → swap → health check → auto-rollback)
    3) Update, stashing local edits     (--force)
-   4) Rebuild and redeploy this commit (when the image is older than the checkout)
+   4) Rebuild and redeploy             (no questions; a newer release is installed if there is one)
    5) Switch to another branch
    6) Roll back one commit             (migrations are NOT undone)
    7) Reinstall the `jir` command
@@ -384,15 +409,7 @@ MENU
     local c=''; read -r -p "  > " c
     case ${c,,} in
       1) head2 "Fetching"
-         git -C "$APP_DIR" fetch --quiet origin "$(git_branch)" 2>/dev/null || { err "fetch failed — can this server reach github.com?"; pause; continue; }
-         local n; n=$(git -C "$APP_DIR" rev-list --count "HEAD..origin/$(git_branch)" 2>/dev/null || echo 0)
-         if (( n == 0 )); then
-           ok "already on the latest commit of $(git_branch)"
-           printf '  %s\n' "${D}the checkout being current does not prove the RUNNING image is — option 4 redeploys it${R}"
-         else
-           say "${n} new commit(s):"
-           git -C "$APP_DIR" --no-pager log --oneline --no-decorate "HEAD..origin/$(git_branch)" | head -30
-         fi
+         check_for_updates
          pause ;;
       2) bash scripts/update.sh; pause ;;
       3) confirm "Stash any local modifications and update?" && bash scripts/update.sh --force; pause ;;

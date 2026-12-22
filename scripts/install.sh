@@ -421,7 +421,8 @@ REL_TAG=''
 if [[ -z $REF_OVERRIDE ]]; then
   # The newest VERSION TAG, whether or not a GitHub Release object exists for it (a plain
   # `git tag v0.0.1 && git push --tags` is enough). Only plain x.y.z tags, optionally v-prefixed, count.
-  # The Releases API is the fallback for other tag names; with neither, the branch head is installed.
+  # The Releases API is the fallback for other tag names. If both lookups fail, the tags that come with
+  # the download decide; only a repository with no release at all installs the branch head.
   REL_TAG=$(git ls-remote --tags --refs "https://github.com/${REPO}.git" 2>/dev/null \
     | sed -n 's#.*refs/tags/\(v\{0,1\}\([0-9]\{1,\}\.[0-9]\{1,\}\.[0-9]\{1,\}\)\)$#\2 \1#p' \
     | sort -V -k1,1 | tail -n 1 | cut -d' ' -f2 || true)
@@ -429,7 +430,6 @@ if [[ -z $REF_OVERRIDE ]]; then
     REL_TAG=$(curl -fsS --max-time 15 "https://api.github.com/repos/${REPO}/releases/latest" 2>/dev/null \
       | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -1 || true)
   fi
-  [[ -n $REL_TAG ]] && ok "latest release: ${REL_TAG}" || warn "no published release yet — installing the ${BRANCH} branch"
 fi
 
 if [[ -d $INSTALL_DIR/.git ]]; then
@@ -442,6 +442,13 @@ else
   mkdir -p "$(dirname "$INSTALL_DIR")"
   git clone --quiet --branch "$BRANCH" "https://github.com/${REPO}.git" "$INSTALL_DIR" \
     || die "download failed — can this server reach github.com? · دانلود ناموفق؛ دسترسی سرور به github.com را بررسی کنید"
+fi
+if [[ -z $REF_OVERRIDE ]]; then
+  if [[ -z $REL_TAG ]]; then
+    REL_TAG=$(git -C "$INSTALL_DIR" tag --list | sed -n 's#^\(v\{0,1\}\([0-9]\{1,\}\.[0-9]\{1,\}\.[0-9]\{1,\}\)\)$#\2 \1#p' \
+      | sort -V -k1,1 | tail -n 1 | cut -d' ' -f2 || true)
+  fi
+  [[ -n $REL_TAG ]] && ok "latest release: ${REL_TAG}" || warn "no published release yet — installing the ${BRANCH} branch"
 fi
 # Stay on the branch (update.sh expects one) but point it at the release commit.
 if [[ -n $REL_TAG ]]; then
