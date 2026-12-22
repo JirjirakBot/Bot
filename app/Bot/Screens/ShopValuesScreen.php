@@ -89,35 +89,35 @@ class ShopValuesScreen extends BotScreen
         // a gigabyte. They are a programme, not a price list, and they now have «🫂 دعوت دوستان» of
         // their own under فروش و بازاریابی; this is the one door to it that stays here, because a
         // seller who came looking for «پاداش دعوت» among the numbers should not find nothing.
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(
-                InlineKeyboardButton::make('➕ قیمت هر گیگ', callback_data: 'setval:price_per_gb'),
-                InlineKeyboardButton::make('📅 قیمت هر روز', callback_data: 'setval:price_per_day'),
+                new InlineKeyboardButton('➕ قیمت هر گیگ', callback_data: 'setval:price_per_gb'),
+                new InlineKeyboardButton('📅 قیمت هر روز', callback_data: 'setval:price_per_day'),
             )
-            ->addRow(InlineKeyboardButton::make('👤 قیمت هر کاربر اضافه', callback_data: 'setval:price_per_user'))
-            ->addRow(InlineKeyboardButton::make('🪜 قیمت پلکانی افزایش حجم و زمان', callback_data: 'admin:tptiers'))
+            ->addRow(new InlineKeyboardButton('👤 قیمت هر کاربر اضافه', callback_data: 'setval:price_per_user'))
+            ->addRow(new InlineKeyboardButton('🪜 قیمت پلکانی افزایش حجم و زمان', callback_data: 'admin:tptiers'))
             // The quick-pick buttons on the customer's «افزایش حجم / زمان» screens, beside the rates they multiply.
             ->addRow(
-                InlineKeyboardButton::make('🔢 گزینه‌های افزایش حجم', callback_data: 'tpgb'),
-                InlineKeyboardButton::make('🔢 گزینه‌های افزایش زمان', callback_data: 'tpdays'),
+                new InlineKeyboardButton('🔢 گزینه‌های افزایش حجم', callback_data: 'tpgb'),
+                new InlineKeyboardButton('🔢 گزینه‌های افزایش زمان', callback_data: 'tpdays'),
             )
             ->addRow(
-                InlineKeyboardButton::make('🧩 هزینه تغییر لوکیشن', callback_data: 'setval:location_change_price'),
-                InlineKeyboardButton::make('🔁 سقف تغییر لوکیشن', callback_data: 'setval:max_location_changes'),
+                new InlineKeyboardButton('🧩 هزینه تغییر لوکیشن', callback_data: 'setval:location_change_price'),
+                new InlineKeyboardButton('🔁 سقف تغییر لوکیشن', callback_data: 'setval:max_location_changes'),
             )
             // The switch and the rule it governs, on one row: «تغییر لوکیشن» off makes the mode
             // beside it moot, and a seller deciding whether to allow the feature at all is deciding
             // both. See LocationChange for why the mode exists.
             ->addRow(
                 Switches::button($context->tenant, LocationChange::SWITCH, 'تغییر لوکیشن'),
-                InlineKeyboardButton::make('⚖️ '.LocationChange::modeLabel($locMode), callback_data: 'admin:locmode'),
+                new InlineKeyboardButton('⚖️ '.LocationChange::modeLabel($locMode), callback_data: 'admin:locmode'),
             )
             ->addRow(
-                InlineKeyboardButton::make('🔄 آستانه تمدید (روز)', callback_data: 'setval:renew_threshold_days'),
-                InlineKeyboardButton::make('⏳ مهلت پس از انقضا', callback_data: 'setval:grace_days'),
+                new InlineKeyboardButton('🔄 آستانه تمدید (روز)', callback_data: 'setval:renew_threshold_days'),
+                new InlineKeyboardButton('⏳ مهلت پس از انقضا', callback_data: 'setval:grace_days'),
             )
-            ->addRow(InlineKeyboardButton::make('🔄 سقف تعویض لینک', callback_data: 'setval:max_revokes_month'))
-            ->addRow(InlineKeyboardButton::make('🫂 پاداش دعوت دوستان', callback_data: 'admin:referral'))
+            ->addRow(new InlineKeyboardButton('🔄 سقف تعویض لینک', callback_data: 'setval:max_revokes_month'))
+            ->addRow(new InlineKeyboardButton('🫂 پاداش دعوت دوستان', callback_data: 'admin:referral'))
             ->addRow(AdminNav::sectionBack($context->tenant, 'admin:vpn'));
 
         $context->bot->editMessageText(text: $text, reply_markup: $kb);
@@ -351,20 +351,20 @@ class ShopValuesScreen extends BotScreen
         // Resellers reach only `support` here (from their panel) — send them back to it.
         // Gateway-visibility knobs live under «⚙️ قوانین پرداخت»; everything else under «قیمت‌های پایه».
         $back = match (true) {
-            $context->tenant->type === 'reseller' => InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:menu'),
-            str_starts_with($key, 'gateway_') => InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:payrules'),
+            $context->tenant->type === 'reseller' => new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:menu'),
+            str_starts_with($key, 'gateway_') => new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:payrules'),
             // Asked from the reward screen, so that is where saving returns to.
-            in_array($key, ['referral_reward', 'referral_join_reward', 'referral_reward_days', 'referral_reward_gb'], true) => InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:refreward'),
+            in_array($key, ['referral_reward', 'referral_join_reward', 'referral_reward_days', 'referral_reward_gb'], true) => new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:refreward'),
             // The invitee's gift has its own picker, and both of its values are asked from there.
-            in_array($key, ['referral_invitee_percent', 'referral_invitee_amount', 'referral_invitee_days', 'referral_signup_gift'], true) => InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:refgift'),
+            in_array($key, ['referral_invitee_percent', 'referral_invitee_amount', 'referral_invitee_days', 'referral_signup_gift'], true) => new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:refgift'),
             // The numbers around the reward belong to the referral hub now, not to the price list.
-            str_starts_with($key, 'referral_') => InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:referral'),
+            str_starts_with($key, 'referral_') => new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:referral'),
             // The support id is edited from «تنظیمات پشتیبانی», where it sits beside the switch that
             // decides whether it is shown at all — so that is where saving it returns to. It is still
             // listed and editable under «قیمت‌های پایه» like every other value.
-            $key === 'support' => InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:supportcfg'),
-            $key === 'welcome_text' => InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:texts'),
-            default => InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:values'),
+            $key === 'support' => new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:supportcfg'),
+            $key === 'welcome_text' => new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:texts'),
+            default => new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:values'),
         };
         // Read back, not merely acknowledged. «✅ ذخیره شد» is an assertion the admin has to take on
         // trust, and these fields normalise what was typed — a Persian «۵۰۰۰۰» is stored as 50000, a
@@ -375,7 +375,7 @@ class ShopValuesScreen extends BotScreen
             text: Ui::screen('✅ ذخیره شد',
                 Ui::field('✏️', self::PROMPTS[$key][0] ?? $key, $this->currentLabel($context, $key)),
             ),
-            reply_markup: InlineKeyboardMarkup::make()->addRow($back),
+            reply_markup: new InlineKeyboardMarkup()->addRow($back),
         );
     }
 }

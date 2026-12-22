@@ -170,7 +170,7 @@ final class ReferralAlerts
         ]);
 
         if (Switches::enabled($tenant, self::SWITCH)) {
-            AdminNotifier::send($tenant, self::message($alert, $referrer), InlineKeyboardMarkup::make()->addRow(
+            AdminNotifier::send($tenant, self::message($alert, $referrer), new InlineKeyboardMarkup()->addRow(
                 NoticeAction::button('👤 پروندهٔ معرف', 'auser:'.$referrer->id),
                 NoticeAction::button('🚨 هشدارهای دعوت', 'refalerts'),
             ), scope: 'marketing');

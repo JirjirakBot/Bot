@@ -110,7 +110,7 @@ class TrialLocationModeTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $update = $hydrator->hydrate([
+        $update = $hydrator->hydrate(Update::class, [
             'update_id' => random_int(1000, 999999),
             'callback_query' => [
                 'id' => '1', 'chat_instance' => '1', 'data' => $data,
@@ -121,7 +121,7 @@ class TrialLocationModeTest extends TestCase
                     'from' => ['id' => $from, 'is_bot' => false, 'first_name' => 'C'],
                 ],
             ],
-        ], Update::class);
+        ]);
         // As production runs it: the webhook resolves the tenant and every query is scoped to it.
         TenantContext::for($tenant, fn () => $bot->processUpdate($update));
 

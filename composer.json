@@ -26,7 +26,7 @@
         "source": "https://github.com/JirjirakBot/Bot"
     },
     "require": {
-        "php": "^8.3",
+        "php": "^8.4",
         "bacon/bacon-qr-code": "^3.1",
         "endroid/qr-code": "^6.1",
         "filament/filament": "^5.7",
@@ -36,20 +36,20 @@
         "laravel/octane": "^2.17",
         "laravel/tinker": "^3.0",
         "livewire/livewire": "^4.3",
-        "nutgram/laravel": "^1.7",
-        "nutgram/nutgram": "^4.50.3",
+        "nutgram/laravel": "^2.0",
+        "nutgram/nutgram": "^5.0.7",
         "shetabit/multipay": "^2.10",
         "shetabit/payment": "^6.4"
     },
     "require-dev": {
-        "brianium/paratest": "^7.20",
+        "brianium/paratest": "^7.31",
         "fakerphp/faker": "^1.23",
         "laravel/pail": "^1.2.5",
         "laravel/pao": "^1.0.6",
         "laravel/pint": "^1.27",
         "mockery/mockery": "^1.6",
         "nunomaduro/collision": "^8.6",
-        "phpunit/phpunit": "^12.5.12"
+        "phpunit/phpunit": "^13.5"
     },
     "autoload": {
         "psr-4": {
@@ -115,7 +115,7 @@
             "php-http/discovery": true
         },
         "platform": {
-            "php": "8.5.8"
+            "php": "8.6.1"
         }
     },
     "minimum-stability": "stable",

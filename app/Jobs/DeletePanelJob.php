@@ -144,7 +144,7 @@ class DeletePanelJob implements ShouldBeUnique, ShouldQueue
             text: $html,
             chat_id: $chat,
             parse_mode: 'HTML',
-            reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:panels')),
+            reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:panels')),
         ));
     }
 }

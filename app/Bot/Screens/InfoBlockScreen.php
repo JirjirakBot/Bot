@@ -59,15 +59,15 @@ class InfoBlockScreen extends BotScreen
         }
 
         $blocks = $owner->infoBlocks()->get();
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('➕ افزودن بلوک', callback_data: $this->newCallback($kind, (int) $owner->id), style: Ui::PRIMARY));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('➕ افزودن بلوک', callback_data: $this->newCallback($kind, (int) $owner->id), style: Ui::PRIMARY));
         foreach ($blocks as $block) {
             $kb->addRow(
-                InlineKeyboardButton::make($block->emoji().' '.PremiumEmoji::truncate(Ui::clean(PremiumEmoji::strip((string) $block->title)), 40), callback_data: "ibv:{$block->id}"),
-                InlineKeyboardButton::make('🗑', callback_data: "ibdelask:{$block->id}"),
+                new InlineKeyboardButton($block->emoji().' '.PremiumEmoji::truncate(Ui::clean(PremiumEmoji::strip((string) $block->title)), 40), callback_data: "ibv:{$block->id}"),
+                new InlineKeyboardButton('🗑', callback_data: "ibdelask:{$block->id}"),
             );
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: $this->ownerBack($kind, $owner)));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: $this->ownerBack($kind, $owner)));
 
         $context->bot->editMessageText(
             text: '🗂 بلوک‌های اطلاعات «'.$this->ownerName($owner)."»\n".Ui::RULE."\n"
@@ -238,9 +238,9 @@ class InfoBlockScreen extends BotScreen
 
         $context->bot->sendMessage(
             text: "✅ بلوک ساخته شد.\n".Ui::RULE."\n".$this->preview($block),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('➕ بلوک دیگر', callback_data: $this->newCallback($w['kind'], (int) $owner->id)))
-                ->addRow(InlineKeyboardButton::make('🗂 فهرست بلوک‌ها', callback_data: $this->listCallback($w['kind'], (int) $owner->id))),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('➕ بلوک دیگر', callback_data: $this->newCallback($w['kind'], (int) $owner->id)))
+                ->addRow(new InlineKeyboardButton('🗂 فهرست بلوک‌ها', callback_data: $this->listCallback($w['kind'], (int) $owner->id))),
         );
     }
 
@@ -259,21 +259,21 @@ class InfoBlockScreen extends BotScreen
         }
 
         [$pos, $total] = $this->position($block);
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(
-                InlineKeyboardButton::make('🏷 نوع', callback_data: "ibet:{$block->id}"),
-                InlineKeyboardButton::make('✏️ عنوان', callback_data: "ibetitle:{$block->id}"),
-                InlineKeyboardButton::make('✏️ متن', callback_data: "ibebody:{$block->id}"),
+                new InlineKeyboardButton('🏷 نوع', callback_data: "ibet:{$block->id}"),
+                new InlineKeyboardButton('✏️ عنوان', callback_data: "ibetitle:{$block->id}"),
+                new InlineKeyboardButton('✏️ متن', callback_data: "ibebody:{$block->id}"),
             );
         $moves = array_values(array_filter([
-            $pos > 1 ? InlineKeyboardButton::make('⬆️ بالاتر', callback_data: "ibup:{$block->id}") : null,
-            $pos < $total ? InlineKeyboardButton::make('⬇️ پایین‌تر', callback_data: "ibdown:{$block->id}") : null,
+            $pos > 1 ? new InlineKeyboardButton('⬆️ بالاتر', callback_data: "ibup:{$block->id}") : null,
+            $pos < $total ? new InlineKeyboardButton('⬇️ پایین‌تر', callback_data: "ibdown:{$block->id}") : null,
         ]));
         if ($moves !== []) {
             $kb->addRow(...$moves);
         }
-        $kb->addRow(InlineKeyboardButton::make('🗑 حذف', callback_data: "ibdelask:{$block->id}", style: Ui::DESTRUCTIVE))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: $this->listFor($block)));
+        $kb->addRow(new InlineKeyboardButton('🗑 حذف', callback_data: "ibdelask:{$block->id}", style: Ui::DESTRUCTIVE))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: $this->listFor($block)));
 
         // No parse mode: the seller's words are escaped by the outgoing normaliser and only their
         // premium-emoji tags render.
@@ -297,7 +297,7 @@ class InfoBlockScreen extends BotScreen
             return;
         }
         $kb = $this->typeKeyboard(fn (string $type) => "ibsett:{$block->id}:{$type}", $block->type);
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "ibv:{$block->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "ibv:{$block->id}"));
         $context->bot->editMessageText(text: '🏷 نوع این بلوک را انتخاب کنید:', reply_markup: $kb);
         $context->bot->answerCallbackQuery();
     }
@@ -374,8 +374,8 @@ class InfoBlockScreen extends BotScreen
         $block->update([$field => $value]);
         $context->bot->sendMessage(
             text: "✅ ذخیره شد.\n".Ui::RULE."\n".$this->preview($block->fresh()),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "ibv:{$block->id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "ibv:{$block->id}")),
         );
     }
 
@@ -428,9 +428,9 @@ class InfoBlockScreen extends BotScreen
         }
         $context->bot->editMessageText(
             text: "⚠️ این بلوک حذف شود؟\n".Ui::RULE."\n".$this->preview($block),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، حذف کن', callback_data: "ibdel:{$block->id}", style: Ui::DESTRUCTIVE))
-                ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "ibv:{$block->id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، حذف کن', callback_data: "ibdel:{$block->id}", style: Ui::DESTRUCTIVE))
+                ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: "ibv:{$block->id}")),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -458,15 +458,15 @@ class InfoBlockScreen extends BotScreen
     /** @param  callable(string): string  $callback */
     private function typeKeyboard(callable $callback, ?string $current = null): InlineKeyboardMarkup
     {
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (array_chunk(array_keys(InfoBlock::TYPES), 2) as $pair) {
-            $kb->addRow(...array_map(fn (string $type) => InlineKeyboardButton::make(
+            $kb->addRow(...array_map(fn (string $type) => new InlineKeyboardButton(
                 ($current === $type ? '✅ ' : '').InfoBlock::TYPES[$type][0].' '.InfoBlock::TYPES[$type][1],
                 callback_data: $callback($type),
             ), $pair));
         }
         if ($current === null) {
-            $kb->addRow(InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel'));
+            $kb->addRow(new InlineKeyboardButton('❌ لغو', callback_data: 'cancel'));
         }
 
         return $kb;

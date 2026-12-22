@@ -25,7 +25,6 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Queue\SerializesModels;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
@@ -697,7 +696,7 @@ class SyncPanelAccountsJob implements ShouldQueue
             '',
             'پنل دیگر این اکانت را نمی‌شناسد. تا زمانی که برنگردد، تمدید خودکار برای آن انجام نمی‌شود',
             'تا مبلغی بابت سرویسی که وجود ندارد از مشتری کسر نشود.',
-        ), InlineKeyboardMarkup::make()->addRow(
+        ), new InlineKeyboardMarkup()->addRow(
             NoticeAction::button('📦 سرویس', "asvc:{$account->id}"),
             NoticeAction::button('🖥 سرور', 'apanel:'.(int) $account->panel_id),
         ), 'ops');
@@ -732,7 +731,7 @@ class SyncPanelAccountsJob implements ShouldQueue
             '',
             ...$sample,
             ...(count($accounts) > 10 ? ['… و '.(count($accounts) - 10).' سرویس دیگر'] : []),
-        ), InlineKeyboardMarkup::make()->addRow(
+        ), new InlineKeyboardMarkup()->addRow(
             NoticeAction::button('📦 نمونه', 'asvc:'.$accounts[0]->id),
             NoticeAction::button('🖥 سرور', 'apanel:'.(int) $panel->id),
         ), 'ops');

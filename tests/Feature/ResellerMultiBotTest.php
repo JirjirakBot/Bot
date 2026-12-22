@@ -20,14 +20,13 @@ use App\Services\OrderService;
 use App\Support\TelegramSender;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use ReflectionMethod;
 use ReflectionProperty;
 use RuntimeException;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Common\Update;
 use Tests\Support\FakePanelAdapterFactory;
+use Tests\Support\TelegramAnswers;
 use Tests\Support\TelegramRequests;
 use Tests\TestCase;
 
@@ -75,7 +74,7 @@ class ResellerMultiBotTest extends TestCase
     private function submit(Tenant $parent, BotUser $user, string $method, string $token, string $username, ?int $botId = null): Nutgram
     {
         $bot = Nutgram::fake();
-        $bot->willReceive(['id' => crc32($username), 'is_bot' => true, 'first_name' => 'Child', 'username' => $username]);
+        $bot->willReceive(TelegramAnswers::getMe(['id' => crc32($username), 'is_bot' => true, 'first_name' => 'Child', 'username' => $username]));
         BotFactory::fakeUsing(fn () => $bot);
 
         try {
@@ -106,7 +105,7 @@ class ResellerMultiBotTest extends TestCase
         $preflight->invoke($bot);
 
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(['update_id' => random_int(1000, 99999)] + $payload, Update::class));
+        $bot->processUpdate($hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 99999)] + $payload));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {

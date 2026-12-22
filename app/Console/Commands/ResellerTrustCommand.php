@@ -53,8 +53,8 @@ class ResellerTrustCommand extends Command
                         TelegramSender::toTenantChat($shop, $chat, fn ($bot) => $bot->sendMessage(
                             text: ResellerTrust::moveNotice($move),
                             chat_id: $chat,
-                            reply_markup: InlineKeyboardMarkup::make()->addRow(
-                                InlineKeyboardButton::make('🎖 سطح من', callback_data: 'reseller:mylevel'),
+                            reply_markup: new InlineKeyboardMarkup()->addRow(
+                                new InlineKeyboardButton('🎖 سطح من', callback_data: 'reseller:mylevel'),
                             ),
                         ));
                     }

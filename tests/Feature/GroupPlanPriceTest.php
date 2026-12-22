@@ -498,8 +498,8 @@ class GroupPlanPriceTest extends TestCase
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
         $bot->processUpdate($hydrator->hydrate(
-            array_merge(['update_id' => random_int(1000, 99999)], $payload),
             Update::class,
+            array_merge(['update_id' => random_int(1000, 99999)], $payload),
         ));
 
         $out = '';

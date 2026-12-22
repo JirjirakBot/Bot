@@ -56,8 +56,8 @@ final class AdminNav
     /** Straight to the admin root — for screens that hang off no hub. */
     public static function toRoot(): InlineKeyboardMarkup
     {
-        return InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:menu'));
+        return new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:menu'));
     }
 
     /**
@@ -71,8 +71,8 @@ final class AdminNav
         $section = AdminMap::resolve($section);
 
         return $tenant->type === 'reseller'
-            ? InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:menu')
-            : InlineKeyboardButton::make('🔙 بازگشت', callback_data: $section);
+            ? new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:menu')
+            : new InlineKeyboardButton('🔙 بازگشت', callback_data: $section);
     }
 
     /**
@@ -94,7 +94,7 @@ final class AdminNav
     public static function botSettingsBack(Tenant $tenant): InlineKeyboardButton
     {
         return $tenant->type === 'reseller'
-            ? InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:settings')
+            ? new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:settings')
             : self::sectionBack($tenant, 'admin:config');
     }
 

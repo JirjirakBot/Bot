@@ -52,12 +52,12 @@ final class ResellerPricingScreen extends BotScreen
             Ui::field('🛍', 'سود سرویس‌های آماده', ResellerPricing::virtualDefault($tenant) > 0 ? self::percent(ResellerPricing::virtualDefault($tenant)).'٪' : 'ندارد'),
             Ui::field('🛠', 'تعرفهٔ سرویس دلخواه', ResellerPricing::customTariff($tenant) !== null ? 'تعرفهٔ خودتان' : 'تعرفهٔ فروشگاه'),
             Ui::field('📍', 'تغییر لوکیشن', ResellerPricing::locationTerms($tenant) === ['fee' => null, 'max' => null, 'window' => 0] ? 'مثل فروشگاه' : 'تنظیم خودتان'),
-        ), reply_markup: InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('🖥 درصد فروش هر سرور', callback_data: 'rprice:pan'))
-            ->addRow(InlineKeyboardButton::make('🛍 سود سرویس‌های آماده', callback_data: 'rpvm:0'))
-            ->addRow(InlineKeyboardButton::make('🛠 تعرفهٔ سرویس دلخواه', callback_data: 'rprice:ct'))
-            ->addRow(InlineKeyboardButton::make('📍 هزینه و سقف تغییر لوکیشن', callback_data: 'rprice:lc'))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:menu')));
+        ), reply_markup: new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('🖥 درصد فروش هر سرور', callback_data: 'rprice:pan'))
+            ->addRow(new InlineKeyboardButton('🛍 سود سرویس‌های آماده', callback_data: 'rpvm:0'))
+            ->addRow(new InlineKeyboardButton('🛠 تعرفهٔ سرویس دلخواه', callback_data: 'rprice:ct'))
+            ->addRow(new InlineKeyboardButton('📍 هزینه و سقف تغییر لوکیشن', callback_data: 'rprice:lc'))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:menu')));
         $context->bot->answerCallbackQuery();
     }
 
@@ -67,16 +67,16 @@ final class ResellerPricingScreen extends BotScreen
         if (! $this->allowed($context)) {
             return;
         }
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $panels = app(ResellerCatalogScreen::class)->panels($context);
         foreach ($panels as $panel) {
             $percent = ResellerPricing::panelPercent($context->tenant, (int) $panel->id);
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '🖥 '.Ui::label((string) $panel->name, 24).' · '.($percent > 0 ? '+'.self::percent($percent).'٪' : 'قیمت فروشگاه'),
                 callback_data: "rpask:pan:{$panel->id}",
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'rprice'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'rprice'));
 
         $context->bot->editMessageText(text: Ui::screen(
             '🖥 درصد فروش هر سرور',
@@ -99,20 +99,20 @@ final class ResellerPricingScreen extends BotScreen
         $all = $this->virtualPlans($context);
         $page = Pager::clamp($page, $all->count());
         $default = ResellerPricing::virtualDefault($context->tenant);
-        $kb = InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make(
+        $kb = new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton(
             '🛍 درصد پیش‌فرض همهٔ محصولات: '.($default > 0 ? self::percent($default).'٪' : 'ندارد'),
             callback_data: 'rpask:vmd:0',
             style: Ui::PRIMARY,
         ));
         foreach ($all->slice(Pager::offset($page), Pager::PER_PAGE) as $plan) {
             $own = ResellerPricing::virtualOwn($context->tenant, (int) $plan->id);
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '📦 '.Ui::label((string) $plan->name, 22).' · '.($own === null ? 'پیش‌فرض' : ($own > 0 ? '+'.self::percent($own).'٪' : 'بدون سود')),
                 callback_data: "rpask:vmp:{$plan->id}",
             ));
         }
         Pager::addNav($kb, $all->count(), $page, fn (int $p) => "rpvm:{$p}");
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'rprice'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'rprice'));
 
         $context->bot->editMessageText(text: Ui::screen(
             '🛍 سود سرویس‌های آماده',
@@ -148,14 +148,14 @@ final class ResellerPricingScreen extends BotScreen
             $costs[] = Ui::field('📅', 'هزینهٔ شما برای هر روز', Ui::toman($pricing->customWholesale($source, $owner, 0.0, 1, 0)));
         }
 
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(Switches::button($tenant, 'custom_service', CustomServiceName::of($tenant).' برای مشتری'))
-            ->addRow(InlineKeyboardButton::make('📊 قیمت هر گیگ: '.($perGb > 0 ? Ui::toman($perGb) : 'تنظیم نشده'), callback_data: 'rpask:ctg:0'))
-            ->addRow(InlineKeyboardButton::make('📅 قیمت هر روز: '.($perDay > 0 ? Ui::toman($perDay) : 'تنظیم نشده'), callback_data: 'rpask:ctd:0'));
+            ->addRow(new InlineKeyboardButton('📊 قیمت هر گیگ: '.($perGb > 0 ? Ui::toman($perGb) : 'تنظیم نشده'), callback_data: 'rpask:ctg:0'))
+            ->addRow(new InlineKeyboardButton('📅 قیمت هر روز: '.($perDay > 0 ? Ui::toman($perDay) : 'تنظیم نشده'), callback_data: 'rpask:ctd:0'));
         if ($perGb > 0 || $perDay > 0) {
-            $kb->addRow(InlineKeyboardButton::make('↩️ برگشت به تعرفهٔ فروشگاه', callback_data: 'rpclr:ct:0'));
+            $kb->addRow(new InlineKeyboardButton('↩️ برگشت به تعرفهٔ فروشگاه', callback_data: 'rpclr:ct:0'));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'rprice'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'rprice'));
 
         $context->bot->editMessageText(text: Ui::screen(
             '🛠 تعرفهٔ سرویس دلخواه',
@@ -198,16 +198,16 @@ final class ResellerPricingScreen extends BotScreen
         $shopMax = LocationChange::policyFor(OfferCode::source($tenant))['max'];
         $capped = $shopMax > 0 && $own['max'] !== null && $own['max'] !== $policy['max'];
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('🧩 هزینهٔ تغییر لوکیشن: '.($own['fee'] !== null ? Ui::toman($policy['fee']) : 'مثل فروشگاه'), callback_data: 'rpask:lcf:0'))
-            ->addRow(InlineKeyboardButton::make('🔁 سقف تغییر: '.self::limitLabel($policy), callback_data: 'rpask:lcn:0'));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('🧩 هزینهٔ تغییر لوکیشن: '.($own['fee'] !== null ? Ui::toman($policy['fee']) : 'مثل فروشگاه'), callback_data: 'rpask:lcf:0'))
+            ->addRow(new InlineKeyboardButton('🔁 سقف تغییر: '.self::limitLabel($policy), callback_data: 'rpask:lcn:0'));
         if ($own['max'] !== null && $own['max'] > 0) {
-            $kb->addRow(InlineKeyboardButton::make('🗓 دورهٔ سقف: '.($own['window'] > 0 ? Num::persian((string) $own['window']).' روز' : 'کل عمر سرویس'), callback_data: 'rpask:lcw:0'));
+            $kb->addRow(new InlineKeyboardButton('🗓 دورهٔ سقف: '.($own['window'] > 0 ? Num::persian((string) $own['window']).' روز' : 'کل عمر سرویس'), callback_data: 'rpask:lcw:0'));
         }
         if ($own !== ['fee' => null, 'max' => null, 'window' => 0]) {
-            $kb->addRow(InlineKeyboardButton::make('↩️ برگشت به تنظیم فروشگاه', callback_data: 'rpclr:lc:0'));
+            $kb->addRow(new InlineKeyboardButton('↩️ برگشت به تنظیم فروشگاه', callback_data: 'rpclr:lc:0'));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'rprice'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'rprice'));
 
         $context->bot->editMessageText(text: Ui::screen(
             '📍 هزینه و سقف تغییر لوکیشن',
@@ -295,7 +295,7 @@ final class ResellerPricingScreen extends BotScreen
             $this->ask($context, $user, "rpset:vmp:{$id}", '📦 «'.Ui::label((string) $plan->name, 30).'»'
                 ."\nدرصدی که فقط روی این محصول اضافه شود را بفرستید (۰ تا ".Num::persian((string) ResellerPricing::MAX_PERCENT).'، «۰» = بدون سود).'
                 .($own !== null ? "\nمقدار فعلی: ".self::percent($own).'٪' : "\nفعلاً از درصد پیش‌فرض پیروی می‌کند."), edit: true,
-                extraRows: $own !== null ? [[InlineKeyboardButton::make('↩️ همان درصد پیش‌فرض', callback_data: "rpclr:vmp:{$id}")]] : []);
+                extraRows: $own !== null ? [[new InlineKeyboardButton('↩️ همان درصد پیش‌فرض', callback_data: "rpclr:vmp:{$id}")]] : []);
 
             return;
         }

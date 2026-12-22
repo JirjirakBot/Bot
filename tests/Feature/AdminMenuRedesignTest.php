@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Bot\BotHandlers;
 use App\Bot\Kernel\AdminMap;
+use App\Bot\Kernel\FeatureSwitchboard;
+use App\Bot\Kernel\Guards;
 use App\Models\BotUser;
 use App\Models\Tenant;
 use App\Support\LotteryWheel;
@@ -51,7 +53,7 @@ class AdminMenuRedesignTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(['update_id' => random_int(1000, 99999), 'callback_query' => [
+        $bot->processUpdate($hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 99999), 'callback_query' => [
             'id' => '1', 'chat_instance' => '1', 'data' => $data,
             'from' => ['id' => $from, 'is_bot' => false, 'first_name' => 'A'],
             'message' => [
@@ -59,7 +61,7 @@ class AdminMenuRedesignTest extends TestCase
                 'chat' => ['id' => $from, 'type' => 'private'],
                 'from' => ['id' => $from, 'is_bot' => false, 'first_name' => 'A'],
             ],
-        ]], Update::class));
+        ]]));
 
         $kb = [];
         foreach ($bot->getRequestHistory() as $r) {
@@ -163,7 +165,7 @@ class AdminMenuRedesignTest extends TestCase
     public function test_search_still_finds_every_moved_screen(): void
     {
         $tenant = $this->shop();
-        $allow = AdminMap::opener($tenant, self::OWNER, app(\App\Bot\Kernel\Guards::class));
+        $allow = AdminMap::opener($tenant, self::OWNER, app(Guards::class));
 
         foreach (['راه‌اندازی' => 'admin:setup', 'کانال اجباری' => 'admin:channels', 'قوانین' => 'admin:rules', 'مقصد اعلان' => 'admin:notifychannels',
             'ظاهر مینی‌اپ' => 'admin:palette', 'ایموجی' => 'admin:emoji', 'کرون' => 'admin:crons', 'تعمیرات' => 'admin:maintenance', 'خروجی کامل' => 'admin:dataexport',
@@ -203,7 +205,7 @@ class AdminMenuRedesignTest extends TestCase
         $this->assertTrue(MainMenuLayout::isVisible(MainMenuLayout::forTenant($tenant), 'lottery'));
 
         // The switchboard has ONE wheel row (no second one for the menu button), and turning it off keeps the button's place.
-        $ids = array_column(\App\Bot\Kernel\FeatureSwitchboard::entries(), 'id');
+        $ids = array_column(FeatureSwitchboard::entries(), 'id');
         $this->assertContains('lottery', $ids);
         $this->assertNotContains('m_lottery', $ids);
         $this->tap($tenant, 'fhtg:lottery:0');
@@ -213,7 +215,7 @@ class AdminMenuRedesignTest extends TestCase
     public function test_trial_has_one_switch_which_lives_on_the_trial_screen(): void
     {
         $tenant = $this->shop();
-        $row = \App\Bot\Kernel\FeatureSwitchboard::find('trial');
+        $row = FeatureSwitchboard::find('trial');
 
         $this->assertSame('link', $row['kind'], 'the board row only leads to the trial screen');
         $this->assertContains('🟢 تست رایگان: روشن', $this->labels($this->tap($tenant, 'admin:trial')));

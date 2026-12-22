@@ -71,15 +71,15 @@ class PlanFormScreen extends BotScreen
         $counts = PlanField::whereIn('plan_id', $plans->pluck('id'))
             ->selectRaw('plan_id, count(*) as n')->groupBy('plan_id')->pluck('n', 'plan_id');
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($plans as $plan) {
             $n = (int) ($counts[$plan->id] ?? 0);
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 Ui::label((string) $plan->name, 34).($n > 0 ? ' · '.Num::persian((string) $n).' سؤال' : ''),
                 callback_data: "pform:{$plan->id}",
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:manual'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:manual'));
 
         $context->bot->editMessageText(
             text: Ui::screen('📝 فرم سفارش',
@@ -106,30 +106,30 @@ class PlanFormScreen extends BotScreen
         }
 
         $fields = $this->fieldsOf($plan);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
 
         foreach ($fields as $i => $field) {
-            $kb->addRow(InlineKeyboardButton::make($this->rowLabel($field, $i + 1), callback_data: "pf:{$field->id}"));
+            $kb->addRow(new InlineKeyboardButton($this->rowLabel($field, $i + 1), callback_data: "pf:{$field->id}"));
             // Reorder and delete on their own row, so the question itself stays one tappable line
             // rather than a label squeezed between three glyphs.
             $row = [];
             if ($i > 0) {
-                $row[] = InlineKeyboardButton::make('⬆️', callback_data: "pfup:{$field->id}");
+                $row[] = new InlineKeyboardButton('⬆️', callback_data: "pfup:{$field->id}");
             }
             if ($i < $fields->count() - 1) {
-                $row[] = InlineKeyboardButton::make('⬇️', callback_data: "pfdown:{$field->id}");
+                $row[] = new InlineKeyboardButton('⬇️', callback_data: "pfdown:{$field->id}");
             }
-            $row[] = InlineKeyboardButton::make('🗑', callback_data: "pfdelask:{$field->id}", style: Ui::DESTRUCTIVE);
+            $row[] = new InlineKeyboardButton('🗑', callback_data: "pfdelask:{$field->id}", style: Ui::DESTRUCTIVE);
             $kb->addRow(...$row);
         }
 
         if ($fields->count() < self::MAX_FIELDS) {
-            $kb->addRow(InlineKeyboardButton::make('➕ افزودن سؤال', callback_data: "pfadd:{$plan->id}"));
+            $kb->addRow(new InlineKeyboardButton('➕ افزودن سؤال', callback_data: "pfadd:{$plan->id}"));
         }
         if ($fields->isNotEmpty()) {
-            $kb->addRow(InlineKeyboardButton::make('👁 پیش‌نمایش فرم', callback_data: "pfpreview:{$plan->id}"));
+            $kb->addRow(new InlineKeyboardButton('👁 پیش‌نمایش فرم', callback_data: "pfpreview:{$plan->id}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "manualmore:{$plan->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "manualmore:{$plan->id}"));
 
         $lines = $fields->isEmpty()
             ? [
@@ -250,11 +250,11 @@ class PlanFormScreen extends BotScreen
 
     private function askType(BotContext $context, Plan $plan): void
     {
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (PlanField::TYPES as $type => $label) {
-            $kb->addRow(InlineKeyboardButton::make($label, callback_data: "pftype:{$plan->id}:{$type}"));
+            $kb->addRow(new InlineKeyboardButton($label, callback_data: "pftype:{$plan->id}:{$type}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('✖️ انصراف', callback_data: "pform:{$plan->id}"));
+        $kb->addRow(new InlineKeyboardButton('✖️ انصراف', callback_data: "pform:{$plan->id}"));
 
         $lines = ['۲ از ۴ — جواب این سؤال چه شکلی است؟', ''];
         // The question as the seller typed it, one step back: a password-shaped question is steered
@@ -332,20 +332,20 @@ class PlanFormScreen extends BotScreen
 
         $options = array_values(array_filter((array) ($wizard['options'] ?? []), fn ($o) => is_string($o) && $o !== ''));
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($options as $i => $option) {
             $kb->addRow(
                 Ui::inert('🔘 '.Ui::label($option, 28)),
-                InlineKeyboardButton::make('🗑', callback_data: "pfoptdrop:{$plan->id}:{$i}", style: Ui::DESTRUCTIVE),
+                new InlineKeyboardButton('🗑', callback_data: "pfoptdrop:{$plan->id}:{$i}", style: Ui::DESTRUCTIVE),
             );
         }
         if (count($options) < PlanField::MAX_OPTIONS) {
-            $kb->addRow(InlineKeyboardButton::make('➕ افزودن گزینه', callback_data: "pfoptadd:{$plan->id}"));
+            $kb->addRow(new InlineKeyboardButton('➕ افزودن گزینه', callback_data: "pfoptadd:{$plan->id}"));
         }
         if (count($options) >= 2) {
-            $kb->addRow(InlineKeyboardButton::make('✅ همین‌ها کافی است', callback_data: "pfoptdone:{$plan->id}"));
+            $kb->addRow(new InlineKeyboardButton('✅ همین‌ها کافی است', callback_data: "pfoptdone:{$plan->id}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('✖️ انصراف', callback_data: "pform:{$plan->id}"));
+        $kb->addRow(new InlineKeyboardButton('✖️ انصراف', callback_data: "pform:{$plan->id}"));
 
         $context->bot->editMessageText(
             text: Ui::screen('🔘 گزینه‌های «'.Ui::label((string) ($wizard['label'] ?? ''), 24).'»',
@@ -469,12 +469,12 @@ class PlanFormScreen extends BotScreen
                 '🔒 الزامی: بدون جواب، خرید ادامه پیدا نمی‌کند.',
                 '➖ اختیاری: مشتری می‌تواند از آن رد شود.',
             ),
-            reply_markup: InlineKeyboardMarkup::make()
+            reply_markup: new InlineKeyboardMarkup()
                 ->addRow(
-                    InlineKeyboardButton::make('🔒 الزامی', callback_data: "pfreq:{$plan->id}:1"),
-                    InlineKeyboardButton::make('➖ اختیاری', callback_data: "pfreq:{$plan->id}:0"),
+                    new InlineKeyboardButton('🔒 الزامی', callback_data: "pfreq:{$plan->id}:1"),
+                    new InlineKeyboardButton('➖ اختیاری', callback_data: "pfreq:{$plan->id}:0"),
                 )
-                ->addRow(InlineKeyboardButton::make('✖️ انصراف', callback_data: "pform:{$plan->id}")),
+                ->addRow(new InlineKeyboardButton('✖️ انصراف', callback_data: "pform:{$plan->id}")),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -510,9 +510,9 @@ class PlanFormScreen extends BotScreen
                 "💡 راهنما (اختیاری)\nیک خط کوتاه که زیر سؤال به مشتری نشان داده می‌شود — مثلاً «در تنظیمات بازی، بالای صفحه».",
                 4, 4,
             ),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('⏭ رد کردن و ثبت سؤال', callback_data: "pfhelpskip:{$plan->id}"))
-                ->addRow(InlineKeyboardButton::make('✖️ انصراف', callback_data: "pform:{$plan->id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('⏭ رد کردن و ثبت سؤال', callback_data: "pfhelpskip:{$plan->id}"))
+                ->addRow(new InlineKeyboardButton('✖️ انصراف', callback_data: "pform:{$plan->id}")),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -624,28 +624,28 @@ class PlanFormScreen extends BotScreen
             });
         }
 
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(
-                InlineKeyboardButton::make('✏️ متن سؤال', callback_data: "pfset:label:{$field->id}"),
-                InlineKeyboardButton::make('💡 راهنما', callback_data: "pfset:help:{$field->id}"),
+                new InlineKeyboardButton('✏️ متن سؤال', callback_data: "pfset:label:{$field->id}"),
+                new InlineKeyboardButton('💡 راهنما', callback_data: "pfset:help:{$field->id}"),
             )
-            ->addRow(InlineKeyboardButton::make(
+            ->addRow(new InlineKeyboardButton(
                 $field->is_required ? '➖ اختیاری کن' : '🔒 الزامی کن',
                 callback_data: "pftoggle:{$field->id}",
             ));
 
         if ($field->type === PlanField::CHOICE) {
-            $kb->addRow(InlineKeyboardButton::make('🔘 گزینه‌ها', callback_data: "pfopts:{$field->id}"));
+            $kb->addRow(new InlineKeyboardButton('🔘 گزینه‌ها', callback_data: "pfopts:{$field->id}"));
         }
         if ($field->type === PlanField::NUMBER) {
             $kb->addRow(
-                InlineKeyboardButton::make('🔽 کمترین', callback_data: "pfset:min:{$field->id}"),
-                InlineKeyboardButton::make('🔼 بیشترین', callback_data: "pfset:max:{$field->id}"),
+                new InlineKeyboardButton('🔽 کمترین', callback_data: "pfset:min:{$field->id}"),
+                new InlineKeyboardButton('🔼 بیشترین', callback_data: "pfset:max:{$field->id}"),
             );
         }
 
-        $kb->addRow(InlineKeyboardButton::make('🗑 حذف سؤال', callback_data: "pfdelask:{$field->id}", style: Ui::DESTRUCTIVE))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "pform:{$field->plan_id}"));
+        $kb->addRow(new InlineKeyboardButton('🗑 حذف سؤال', callback_data: "pfdelask:{$field->id}", style: Ui::DESTRUCTIVE))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "pform:{$field->plan_id}"));
 
         $context->bot->editMessageText(
             text: Ui::screen('❓ '.Ui::label((string) $field->label, 28), ...$lines),
@@ -805,17 +805,17 @@ class PlanFormScreen extends BotScreen
         }
 
         $options = $field->choices();
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($options as $i => $option) {
             $kb->addRow(
                 Ui::inert('🔘 '.Ui::label($option, 28)),
-                InlineKeyboardButton::make('🗑', callback_data: "pfoptdel:{$field->id}:{$i}", style: Ui::DESTRUCTIVE),
+                new InlineKeyboardButton('🗑', callback_data: "pfoptdel:{$field->id}:{$i}", style: Ui::DESTRUCTIVE),
             );
         }
         if (count($options) < PlanField::MAX_OPTIONS) {
-            $kb->addRow(InlineKeyboardButton::make('➕ افزودن گزینه', callback_data: "pfoptnew:{$field->id}"));
+            $kb->addRow(new InlineKeyboardButton('➕ افزودن گزینه', callback_data: "pfoptnew:{$field->id}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "pf:{$field->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "pf:{$field->id}"));
 
         $context->bot->editMessageText(
             text: Ui::screen('🔘 گزینه‌های «'.Ui::label((string) $field->label, 24).'»',
@@ -921,10 +921,10 @@ class PlanFormScreen extends BotScreen
                 '',
                 'از این به بعد پرسیده نمی‌شود. جواب‌هایی که مشتری‌ها قبلاً داده‌اند روی سفارش‌های خودشان می‌مانند و از بین نمی‌روند.',
             ),
-            reply_markup: InlineKeyboardMarkup::make()
+            reply_markup: new InlineKeyboardMarkup()
                 ->addRow(
-                    InlineKeyboardButton::make('✅ بله، حذف کن', callback_data: "pfdel:{$field->id}", style: Ui::DESTRUCTIVE),
-                    InlineKeyboardButton::make('❌ انصراف', callback_data: "pf:{$field->id}"),
+                    new InlineKeyboardButton('✅ بله، حذف کن', callback_data: "pfdel:{$field->id}", style: Ui::DESTRUCTIVE),
+                    new InlineKeyboardButton('❌ انصراف', callback_data: "pf:{$field->id}"),
                 ),
         );
         $context->bot->answerCallbackQuery();

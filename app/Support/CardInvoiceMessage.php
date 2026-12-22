@@ -76,7 +76,7 @@ final class CardInvoiceMessage
                     text: $text,
                     chat_id: (int) $user->telegram_id,
                     message_id: (int) $screen['m'],
-                    reply_markup: InlineKeyboardMarkup::make()->addRow(self::button($order)),
+                    reply_markup: new InlineKeyboardMarkup()->addRow(self::button($order)),
                 ),
             );
         } catch (Throwable $e) {
@@ -107,7 +107,7 @@ final class CardInvoiceMessage
                     text: "❌ پرداخت این فاکتور تأیید نشد.\n📌 ".$reason."\n\nاگر مبلغ را فرستاده‌اید با پشتیبانی تماس بگیرید.",
                     chat_id: (int) $user->telegram_id,
                     message_id: (int) $screen['m'],
-                    reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🆘 پشتیبانی', callback_data: 'menu:support')),
+                    reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🆘 پشتیبانی', callback_data: 'menu:support')),
                 ),
             );
         } catch (Throwable $e) {
@@ -119,8 +119,8 @@ final class CardInvoiceMessage
     public static function button(?Order $order): InlineKeyboardButton
     {
         return match (true) {
-            $order && OrderPromise::isWalletTopUp($order) && ! OrderPromise::isHybridTopUp($order) => InlineKeyboardButton::make(MainMenuLayout::BUTTONS['wallet'], callback_data: 'menu:wallet'),
-            default => InlineKeyboardButton::make(MainMenuLayout::BUTTONS['services'], callback_data: 'menu:services'),
+            $order && OrderPromise::isWalletTopUp($order) && ! OrderPromise::isHybridTopUp($order) => new InlineKeyboardButton(MainMenuLayout::BUTTONS['wallet'], callback_data: 'menu:wallet'),
+            default => new InlineKeyboardButton(MainMenuLayout::BUTTONS['services'], callback_data: 'menu:services'),
         };
     }
 }

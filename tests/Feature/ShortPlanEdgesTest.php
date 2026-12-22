@@ -21,8 +21,6 @@ use App\Support\Num;
 use App\Support\ProRata;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
 use ReflectionProperty;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Common\Update;
@@ -564,8 +562,8 @@ class ShortPlanEdgesTest extends TestCase
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
         $bot->processUpdate($hydrator->hydrate(
-            array_merge(['update_id' => random_int(1000, 99999)], $payload),
             Update::class,
+            array_merge(['update_id' => random_int(1000, 99999)], $payload),
         ));
 
         $out = '';

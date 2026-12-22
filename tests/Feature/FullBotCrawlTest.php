@@ -30,6 +30,7 @@ use App\Models\UserGroup;
 use App\Panels\PanelAdapterFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use PHPUnit\Framework\Attributes\Large;
 use SergiX44\Nutgram\Nutgram;
 use Tests\Support\FakePanelAdapterFactory;
 use Tests\Support\WalksBot;
@@ -48,6 +49,7 @@ use Throwable;
  *
  * Deleting taps are skipped (they would remove the rows the rest of the walk needs).
  */
+#[Large]
 class FullBotCrawlTest extends TestCase
 {
     use RefreshDatabase;

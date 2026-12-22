@@ -90,7 +90,7 @@ class AdminHubScreen extends BotScreen
         $pending = $counts['receipts'];
 
         $telegramId = (int) $context->bot->userId();
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $lines = [];
 
         // ── «امروز» ──────────────────────────────────────────────────────────────────────────
@@ -121,7 +121,7 @@ class AdminHubScreen extends BotScreen
         // that is a task rather than a place. Shown at zero too — an operator has to be able to find
         // an empty queue, or they cannot tell «nothing waiting» from «I cannot find the queue».
         if ($this->guards->hasScope($context->tenant, $telegramId, 'finance')) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '📥 رسیدهای در انتظار ('.Num::persian((string) $pending).')',
                 callback_data: 'admin:requests',
             ));
@@ -132,7 +132,7 @@ class AdminHubScreen extends BotScreen
         if (SetupChecklist::shouldNag($context->tenant)) {
             $p = SetupChecklist::progress($context->tenant);
             $blocked = SetupChecklist::isBlocked($context->tenant);
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 ($blocked ? '⛔ راه‌اندازی' : '🚀 راه‌اندازی').' — '.Num::persian((string) $p['percent']).'٪',
                 callback_data: 'admin:setup',
                 style: Ui::PRIMARY,
@@ -160,7 +160,7 @@ class AdminHubScreen extends BotScreen
             $badge = $badgeScope !== null && $this->guards->hasScope($context->tenant, $telegramId, $badgeScope)
                 ? AdminInbox::badge($callback, $counts) : '';
             $lines[] = $hub['title'].$badge.' — '.$hub['blurb'];
-            $pair[] = InlineKeyboardButton::make($hub['title'].$badge, callback_data: $callback);
+            $pair[] = new InlineKeyboardButton($hub['title'].$badge, callback_data: $callback);
             if (count($pair) === 2) {
                 $kb->addRow(...$pair);
                 $pair = [];
@@ -170,9 +170,9 @@ class AdminHubScreen extends BotScreen
             $kb->addRow(...$pair);
         }
 
-        $search = InlineKeyboardButton::make('🔎 جستجو', callback_data: 'admin:find');
+        $search = new InlineKeyboardButton('🔎 جستجو', callback_data: 'admin:find');
         $kb->addRow($search);
-        $kb->addRow(InlineKeyboardButton::make('🏠 منوی اصلی', callback_data: 'menu:main'));
+        $kb->addRow(new InlineKeyboardButton('🏠 منوی اصلی', callback_data: 'menu:main'));
 
         $lines[] = '';
         $lines[] = '🔎 دنبال چیزی می‌گردید؟ نامش را همین‌جا تایپ کنید.';
@@ -216,11 +216,11 @@ class AdminHubScreen extends BotScreen
 
         $rows = AdminMap::rows($key, $allows);
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $lines = [$meta['lead'], ''];
         foreach ($rows as $row) {
             $kb->addRow(...array_map(
-                fn (array $item) => InlineKeyboardButton::make(
+                fn (array $item) => new InlineKeyboardButton(
                     $item['label'],
                     callback_data: $item['cb'],
                     style: ($item['style'] ?? null) === 'primary' ? Ui::PRIMARY : null,
@@ -235,14 +235,14 @@ class AdminHubScreen extends BotScreen
         // The public API documentation: maintenance only. A URL button, so there is nothing to
         // route; the page itself holds no shop data.
         if ($key === 'admin:tools') {
-            $kb->addRow(InlineKeyboardButton::make('📚 مستندات API', url: rtrim((string) config('app.url'), '/').'/docs/api'));
+            $kb->addRow(new InlineKeyboardButton('📚 مستندات API', url: rtrim((string) config('app.url'), '/').'/docs/api'));
         }
 
         // A hub inside another one returns to it, not to the root it never hung off.
         $parent = $meta['parent'] ?? null;
         $kb->addRow($parent !== null
             ? AdminNav::sectionBack($context->tenant, $parent)
-            : InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:menu'));
+            : new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:menu'));
 
         $context->bot->editMessageText(text: Ui::screen($meta['title'], ...$lines), reply_markup: $kb);
         $context->bot->answerCallbackQuery();

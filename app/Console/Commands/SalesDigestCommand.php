@@ -167,7 +167,7 @@ class SalesDigestCommand extends Command
         $review = $this->receiptReview($tenant, $start, $end);
 
         // Tickets waiting on the shop, and the way to the queue — see ticketBacklog().
-        $keyboard = $review['keyboard'] ?? InlineKeyboardMarkup::make();
+        $keyboard = $review['keyboard'] ?? new InlineKeyboardMarkup;
         $backlog = $this->ticketBacklog($tenant, $keyboard);
         $keyboard = ($review['keyboard'] !== null || $backlog['button']) ? $keyboard : null;
 
@@ -226,7 +226,7 @@ class SalesDigestCommand extends Command
             $text .= "\n🚧 {$count} مشتری روی سرور «{$panel->name}» حجمشان تمام شده و راهی برای ادامه ندارند؛ "
                 // A panel whose admin quota is spent refuses writes for now — not the shop's settings.
                 .($blocked ? 'سهمیهٔ ادمین این پنل تمام شده و فعلاً تمدید و حجم اضافه نمی‌پذیرد.' : 'این سرور نه تمدید دارد نه حجم اضافه.');
-            $keyboard ??= InlineKeyboardMarkup::make();
+            $keyboard ??= new InlineKeyboardMarkup;
             $keyboard->addRow(NoticeAction::button('🖥 '.Ui::clip($panel->name, 24), "apanel:{$panel->id}"));
         }
 
@@ -301,7 +301,7 @@ class SalesDigestCommand extends Command
             $lines .= '⚠️ '.$stale.' رسید بیش از یک روز است بی‌جواب مانده؛ تأیید یا ردشان کنید تا مشتری بلاتکلیف نماند.'."\n";
         }
 
-        $keyboard = InlineKeyboardMarkup::make();
+        $keyboard = new InlineKeyboardMarkup;
         $hasButton = false;
         if ($stale > 0) {
             $keyboard->addRow(NoticeAction::button('📥 درخواست‌های خرید', 'admin:requests'));

@@ -69,7 +69,7 @@ class RemindResellerApplicationsCommand extends Command
                     Ui::field('⏳', 'قدیمی‌ترین', Num::persian((string) $waited).' ساعت'),
                     '',
                     'متقاضی تا تصمیم شما فقط «در حال بررسی» می‌بیند. تأیید، رد یا یک سؤال در گفتگو کافی است.',
-                ), InlineKeyboardMarkup::make()->addRow(NoticeAction::button('📥 درخواست‌های در انتظار', 'rapps')), 'resellers');
+                ), new InlineKeyboardMarkup()->addRow(NoticeAction::button('📥 درخواست‌های در انتظار', 'rapps')), 'resellers');
             } catch (Throwable $e) {
                 report($e);
 

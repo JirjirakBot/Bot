@@ -926,7 +926,7 @@ class ProvisioningService
             // them to find the plan by hand — «📦 پلن‌ها» → the right category → the right row →
             // «📦 موجودی» — which is four screens between being told and being able to act, at the
             // one moment the shop is not selling.
-            $kb = InlineKeyboardMarkup::make()
+            $kb = new InlineKeyboardMarkup()
                 ->addRow(NoticeAction::button('📦 افزایش موجودی', "pset:stock:{$plan->id}"))
                 ->addRow(NoticeAction::button('📋 صفحهٔ پلن', "aplan:{$plan->id}"));
 
@@ -1340,7 +1340,7 @@ class ProvisioningService
             // product. This is the alert the whole ready-product feature turns on — «خرید بعدی
             // ناموفق خواهد بود» with nowhere to tap was the operator being told about a fire and
             // left to find the building.
-            $kb = InlineKeyboardMarkup::make()
+            $kb = new InlineKeyboardMarkup()
                 ->addRow(NoticeAction::button('📥 افزودن گروهی', "manualbulk:{$plan->id}"))
                 ->addRow(NoticeAction::button('🧾 صفحهٔ محصول', "manualp:{$plan->id}"));
 

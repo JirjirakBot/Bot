@@ -79,9 +79,9 @@ class BroadcastScreen extends BotScreen
 
         $waiting = $this->pendingSchedules($context)->count();
         $kb = $this->audienceKeyboard($context, repick: false)
-            ->addRow(InlineKeyboardButton::make('↪️ فوروارد همگانی (به‌جای متن)', callback_data: 'admin:forward'))
-            ->addRow(InlineKeyboardButton::make('📊 نظرسنجی', callback_data: 'admin:polls'))
-            ->addRow(InlineKeyboardButton::make('🗓 پیام‌های زمان‌بندی‌شده'.($waiting > 0 ? ' ('.Num::persian((string) $waiting).')' : ''), callback_data: 'bcschlist'))
+            ->addRow(new InlineKeyboardButton('↪️ فوروارد همگانی (به‌جای متن)', callback_data: 'admin:forward'))
+            ->addRow(new InlineKeyboardButton('📊 نظرسنجی', callback_data: 'admin:polls'))
+            ->addRow(new InlineKeyboardButton('🗓 پیام‌های زمان‌بندی‌شده'.($waiting > 0 ? ' ('.Num::persian((string) $waiting).')' : ''), callback_data: 'bcschlist'))
             ->addRow(AdminNav::sectionBack($context->tenant, 'admin:growth'));
 
         $context->bot->editMessageText(
@@ -107,12 +107,12 @@ class BroadcastScreen extends BotScreen
     private function audienceKeyboard(BotContext $context, bool $repick, ?string $current = null): InlineKeyboardMarkup
     {
         $prefix = $repick ? 'bcaudseg:' : 'bcseg:';
-        $button = fn (string $label, string $seg) => InlineKeyboardButton::make(
+        $button = fn (string $label, string $seg) => new InlineKeyboardButton(
             ($repick && $seg === $current ? '✔️ ' : '').$label,
             callback_data: $prefix.$seg,
         );
 
-        return InlineKeyboardMarkup::make()
+        return new InlineKeyboardMarkup()
             ->addRow($button('📢 همه کاربران', 'all'))
             ->addRow($button('🔴 بدون سرویس فعال', 'noactive'), $button('🟢 دارای سرویس', 'active'))
             ->addRow(...array_values(array_filter([
@@ -123,7 +123,7 @@ class BroadcastScreen extends BotScreen
             ])))
             // The audiences that name a row — a saved audience, a plan's buyers, a group, a server.
             // Segment resolves them all; AudienceScreen is the picker, one for every consumer.
-            ->addRow(InlineKeyboardButton::make('🎯 هدف‌گیری دقیق‌تر', callback_data: $repick ? 'aud:bcaud' : 'aud:bc', style: Ui::PRIMARY));
+            ->addRow(new InlineKeyboardButton('🎯 هدف‌گیری دقیق‌تر', callback_data: $repick ? 'aud:bcaud' : 'aud:bc', style: Ui::PRIMARY));
     }
 
     /**
@@ -164,19 +164,19 @@ class BroadcastScreen extends BotScreen
         if (! $this->requireAdmin($context, 'marketing')) {
             return;
         }
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('📢 همه کاربران', callback_data: 'fwdseg:all'))
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('📢 همه کاربران', callback_data: 'fwdseg:all'))
             ->addRow(
-                InlineKeyboardButton::make('🔴 بدون سرویس فعال', callback_data: 'fwdseg:noactive'),
-                InlineKeyboardButton::make('🟢 دارای سرویس', callback_data: 'fwdseg:active'),
+                new InlineKeyboardButton('🔴 بدون سرویس فعال', callback_data: 'fwdseg:noactive'),
+                new InlineKeyboardButton('🟢 دارای سرویس', callback_data: 'fwdseg:active'),
             )
             ->addRow(...array_values(array_filter([
-                InlineKeyboardButton::make('⏳ منقضی‌شده', callback_data: 'fwdseg:expired'),
-                InlineKeyboardButton::make('↩️ خریداران قبلی', callback_data: 'fwdseg:lapsed'),
-                Segment::availableIn($context->tenant, 'reseller') ? InlineKeyboardButton::make('🤝 نمایندگان', callback_data: 'fwdseg:reseller') : null,
+                new InlineKeyboardButton('⏳ منقضی‌شده', callback_data: 'fwdseg:expired'),
+                new InlineKeyboardButton('↩️ خریداران قبلی', callback_data: 'fwdseg:lapsed'),
+                Segment::availableIn($context->tenant, 'reseller') ? new InlineKeyboardButton('🤝 نمایندگان', callback_data: 'fwdseg:reseller') : null,
             ])))
-            ->addRow(InlineKeyboardButton::make('🎯 هدف‌گیری دقیق‌تر', callback_data: 'aud:fwd', style: Ui::PRIMARY))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:broadcast'));
+            ->addRow(new InlineKeyboardButton('🎯 هدف‌گیری دقیق‌تر', callback_data: 'aud:fwd', style: Ui::PRIMARY))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:broadcast'));
         $context->bot->editMessageText(text: "↪️ فوروارد همگانی\n━━━━━━━━━━━━━━\nمخاطبان را انتخاب کنید:", reply_markup: $kb);
         $context->bot->answerCallbackQuery();
     }
@@ -288,18 +288,18 @@ class BroadcastScreen extends BotScreen
             }
         }
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make("✅ ارسال به {$count} نفر", callback_data: 'fwdsend'))
-            ->addRow(InlineKeyboardButton::make('📌 ارسال + سنجاق (پین)', callback_data: 'fwdsendpin'))
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton("✅ ارسال به {$count} نفر", callback_data: 'fwdsend'))
+            ->addRow(new InlineKeyboardButton('📌 ارسال + سنجاق (پین)', callback_data: 'fwdsendpin'))
             // A real forward, kept as its own button because it is a different message: it carries
             // «Forwarded from», and it reproduces the original exactly — including premium emoji the
             // bot itself may not be permitted to send.
-            ->addRow(InlineKeyboardButton::make('↪️ فوروارد با نام منبع', callback_data: 'fwdsendorig'))
+            ->addRow(new InlineKeyboardButton('↪️ فوروارد با نام منبع', callback_data: 'fwdsendorig'))
             ->addRow(
-                InlineKeyboardButton::make('🧪 آزمایشی (کپی)', callback_data: 'fwdtest'),
-                InlineKeyboardButton::make('🧪 آزمایشی (فوروارد)', callback_data: 'fwdtestorig'),
+                new InlineKeyboardButton('🧪 آزمایشی (کپی)', callback_data: 'fwdtest'),
+                new InlineKeyboardButton('🧪 آزمایشی (فوروارد)', callback_data: 'fwdtestorig'),
             )
-            ->addRow(InlineKeyboardButton::make('❌ لغو', callback_data: 'bccancel'));
+            ->addRow(new InlineKeyboardButton('❌ لغو', callback_data: 'bccancel'));
 
         $context->bot->sendMessage(
             text: match ($test) {
@@ -407,17 +407,17 @@ class BroadcastScreen extends BotScreen
         $noPreview = (bool) ($p['no_preview'] ?? false);
         $media = BroadcastDelivery::mediaLabel($p['photo'] ?? null, $p['media_type'] ?? null);
 
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(
-                InlineKeyboardButton::make("✅ ارسال به {$count} نفر", callback_data: 'bcsend'),
-                InlineKeyboardButton::make('❌ لغو', callback_data: 'bccancel'),
+                new InlineKeyboardButton("✅ ارسال به {$count} نفر", callback_data: 'bcsend'),
+                new InlineKeyboardButton('❌ لغو', callback_data: 'bccancel'),
             )
-            ->addRow(InlineKeyboardButton::make('📌 ارسال + سنجاق (پین)', callback_data: 'bcsendpin'))
-            ->addRow(InlineKeyboardButton::make(
+            ->addRow(new InlineKeyboardButton('📌 ارسال + سنجاق (پین)', callback_data: 'bcsendpin'))
+            ->addRow(new InlineKeyboardButton(
                 '🔘 دکمه‌های زیر پیام: '.BroadcastButton::summary($p['button'] ?? null),
                 callback_data: 'bcbutton',
             ))
-            ->addRow(InlineKeyboardButton::make(
+            ->addRow(new InlineKeyboardButton(
                 $noPreview ? '🔗 پیش‌نمایش لینک: خاموش' : '🔗 پیش‌نمایش لینک: روشن',
                 callback_data: 'bclinkpreview',
             ))
@@ -425,16 +425,16 @@ class BroadcastScreen extends BotScreen
             // preview is drawn once at compose time and then the draft keeps changing underneath
             // it — a button added, link previews switched off — so «what will arrive» has to be
             // askable again rather than only shown once, before those choices existed.
-            ->addRow(InlineKeyboardButton::make('🧪 ارسال آزمایشی (فقط برای خودم)', callback_data: 'bctest'))
+            ->addRow(new InlineKeyboardButton('🧪 ارسال آزمایشی (فقط برای خودم)', callback_data: 'bctest'))
             // «چه کسانی؟» — a headcount is a number to trust, and «۴۲ نفر» is not checkable. Asked
             // for by a seller who wanted the numeric ids so they could confirm the audience was
             // really who they meant before pressing send.
-            ->addRow(InlineKeyboardButton::make('👁 این پیام به چه کسانی می‌رسد؟', callback_data: 'bcwho:0'))
+            ->addRow(new InlineKeyboardButton('👁 این پیام به چه کسانی می‌رسد؟', callback_data: 'bcwho:0'))
             // Asked for by a seller who saw the headcount, wanted a different group, and had to
             // cancel and write the whole message — buttons, pin, link preview — over again. The
             // audience is one field of the draft like the others, so it is changeable like them.
-            ->addRow(InlineKeyboardButton::make('👥 تغییر گیرندگان', callback_data: 'bcaud'))
-            ->addRow(InlineKeyboardButton::make('🕒 زمان‌بندی ارسال', callback_data: 'bcsched'));
+            ->addRow(new InlineKeyboardButton('👥 تغییر گیرندگان', callback_data: 'bcaud'))
+            ->addRow(new InlineKeyboardButton('🕒 زمان‌بندی ارسال', callback_data: 'bcsched'));
 
         // The control panel describes the send; the message itself is shown as a real message just
         // above it. Pasting the body into this text was a preview of the wrong thing the moment a
@@ -533,7 +533,7 @@ class BroadcastScreen extends BotScreen
         $seg = (string) $p['seg'];
         $count = (int) ($p['count'] ?? Segment::reachable($context->tenant, $seg)->count());
         $kb = $this->audienceKeyboard($context, repick: true, current: $seg)
-            ->addRow(InlineKeyboardButton::make('❌ لغو (بازگشت به پیش‌نمایش)', callback_data: 'bcaudback'));
+            ->addRow(new InlineKeyboardButton('❌ لغو (بازگشت به پیش‌نمایش)', callback_data: 'bcaudback'));
 
         $context->bot->editMessageText(
             text: Ui::screen('👥 تغییر گیرندگان',
@@ -672,9 +672,9 @@ class BroadcastScreen extends BotScreen
     /** Under «ارسال آغاز شد»: the way to stop it, above the way back. */
     private static function runningKeyboard(string $ref): InlineKeyboardMarkup
     {
-        return InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('⛔️ توقف ارسال', callback_data: "bcstop:{$ref}", style: Ui::DESTRUCTIVE))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:menu'));
+        return new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('⛔️ توقف ارسال', callback_data: "bcstop:{$ref}", style: Ui::DESTRUCTIVE))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:menu'));
     }
 
     /**
@@ -726,9 +726,9 @@ class BroadcastScreen extends BotScreen
             text: "🗑 حذف پیام همگانی از چت گیرنده‌ها\n━━━━━━━━━━━━━━\n"
                 ."این پیام از چت همهٔ کسانی که دریافتش کرده‌اند پاک می‌شود. این کار برگشت‌پذیر نیست.\n\n"
                 .'ℹ️ تلگرام فقط پیام‌های کمتر از ۴۸ ساعت را پاک می‌کند.',
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، حذف کن', callback_data: "bcdelok:{$ref}", style: Ui::DESTRUCTIVE))
-                ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: 'admin:menu')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، حذف کن', callback_data: "bcdelok:{$ref}", style: Ui::DESTRUCTIVE))
+                ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: 'admin:menu')),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -791,17 +791,17 @@ class BroadcastScreen extends BotScreen
 
             return;
         }
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(
-                InlineKeyboardButton::make('۱ ساعت دیگر', callback_data: 'bcschedgo:1'),
-                InlineKeyboardButton::make('۶ ساعت دیگر', callback_data: 'bcschedgo:6'),
+                new InlineKeyboardButton('۱ ساعت دیگر', callback_data: 'bcschedgo:1'),
+                new InlineKeyboardButton('۶ ساعت دیگر', callback_data: 'bcschedgo:6'),
             )
             ->addRow(
-                InlineKeyboardButton::make('۱۲ ساعت دیگر', callback_data: 'bcschedgo:12'),
-                InlineKeyboardButton::make('۲۴ ساعت دیگر', callback_data: 'bcschedgo:24'),
+                new InlineKeyboardButton('۱۲ ساعت دیگر', callback_data: 'bcschedgo:12'),
+                new InlineKeyboardButton('۲۴ ساعت دیگر', callback_data: 'bcschedgo:24'),
             )
-            ->addRow(InlineKeyboardButton::make('⏱ زمان دلخواه (ساعت)', callback_data: 'bcschedcustom'))
-            ->addRow(InlineKeyboardButton::make('❌ لغو', callback_data: 'bccancel'));
+            ->addRow(new InlineKeyboardButton('⏱ زمان دلخواه (ساعت)', callback_data: 'bcschedcustom'))
+            ->addRow(new InlineKeyboardButton('❌ لغو', callback_data: 'bccancel'));
         $context->bot->editMessageText(text: '🕒 پیام چه زمانی ارسال شود؟', reply_markup: $kb);
         $context->bot->answerCallbackQuery();
     }
@@ -892,9 +892,9 @@ class BroadcastScreen extends BotScreen
 
         $context->bot->sendMessage(
             text: '🕒 پیام همگانی برای '.Num::persian((string) $hours).' ساعت دیگر ('.Jalali::dateTime(now()->addHours($hours)).') زمان‌بندی شد.',
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('🗓 پیام‌های زمان‌بندی‌شده', callback_data: 'bcschlist'))
-                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:menu')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('🗓 پیام‌های زمان‌بندی‌شده', callback_data: 'bcschlist'))
+                ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:menu')),
         );
     }
 
@@ -919,15 +919,15 @@ class BroadcastScreen extends BotScreen
         $rows = $this->pendingSchedules($context)->orderBy('send_at')->orderBy('id')
             ->skip(Pager::offset($page, self::SCHEDULE_PER_PAGE))->take(self::SCHEDULE_PER_PAGE)->get();
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($rows as $row) {
             $kb->addRow(
-                InlineKeyboardButton::make('🕒 '.Jalali::dateTime($row->send_at).' · '.ChannelPostScreen::excerpt($row->message, 22, $row->parse_mode), callback_data: "bcschview:{$row->id}"),
-                InlineKeyboardButton::make('🗑', callback_data: "bcschcxask:{$row->id}", style: Ui::DESTRUCTIVE),
+                new InlineKeyboardButton('🕒 '.Jalali::dateTime($row->send_at).' · '.ChannelPostScreen::excerpt($row->message, 22, $row->parse_mode), callback_data: "bcschview:{$row->id}"),
+                new InlineKeyboardButton('🗑', callback_data: "bcschcxask:{$row->id}", style: Ui::DESTRUCTIVE),
             );
         }
         Pager::addNav($kb, $total, $page, fn (int $pg) => "bcschpg:{$pg}", self::SCHEDULE_PER_PAGE);
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:broadcast'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:broadcast'));
 
         $pageLine = Pager::label($total, $page, self::SCHEDULE_PER_PAGE);
         $context->bot->editMessageText(
@@ -960,11 +960,11 @@ class BroadcastScreen extends BotScreen
                 BroadcastDelivery::mediaLabel($row->photo, $row->media_type),
                 '📝 '.ChannelPostScreen::excerpt($row->message, 300, $row->parse_mode),
             ),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('👁 پیش‌نمایش برای خودم', callback_data: "bcschpv:{$row->id}"))
-                ->addRow(InlineKeyboardButton::make('✏️ ویرایش (برگرداندن به پیش‌نویس)', callback_data: "bcschedit:{$row->id}"))
-                ->addRow(InlineKeyboardButton::make('🗑 لغو این زمان‌بندی', callback_data: "bcschcxask:{$row->id}", style: Ui::DESTRUCTIVE))
-                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'bcschlist')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('👁 پیش‌نمایش برای خودم', callback_data: "bcschpv:{$row->id}"))
+                ->addRow(new InlineKeyboardButton('✏️ ویرایش (برگرداندن به پیش‌نویس)', callback_data: "bcschedit:{$row->id}"))
+                ->addRow(new InlineKeyboardButton('🗑 لغو این زمان‌بندی', callback_data: "bcschcxask:{$row->id}", style: Ui::DESTRUCTIVE))
+                ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'bcschlist')),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -1074,9 +1074,9 @@ class BroadcastScreen extends BotScreen
                 '',
                 'مطمئنید؟',
             ),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، لغو کن', callback_data: "bcschcx:{$row->id}", style: Ui::DESTRUCTIVE))
-                ->addRow(InlineKeyboardButton::make('❌ نه، بماند', callback_data: "bcschview:{$row->id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، لغو کن', callback_data: "bcschcx:{$row->id}", style: Ui::DESTRUCTIVE))
+                ->addRow(new InlineKeyboardButton('❌ نه، بماند', callback_data: "bcschview:{$row->id}")),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -1191,9 +1191,9 @@ class BroadcastScreen extends BotScreen
             $lines[] = 'در این گروه کسی نیست.';
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         Pager::addNav($kb, $total, $page, fn (int $pg) => "bcwho:{$pg}");
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'bcpreview'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'bcpreview'));
 
         $context->bot->editMessageText(
             text: Ui::screen('👁 مخاطبان این پیام', ...$lines),

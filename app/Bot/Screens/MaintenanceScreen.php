@@ -34,10 +34,10 @@ class MaintenanceScreen extends BotScreen
             return;
         }
         $m = MaintenanceSettings::forTenant($context->tenant);
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make($m['active'] ? '🔄 تعریف مجدد تعمیرات' : '➕ تعریف تعمیرات', callback_data: 'mtnew'));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton($m['active'] ? '🔄 تعریف مجدد تعمیرات' : '➕ تعریف تعمیرات', callback_data: 'mtnew'));
         if ($m['active']) {
-            $kb->addRow(InlineKeyboardButton::make('🗑 لغو تعمیرات', callback_data: 'mtclear', style: Ui::DESTRUCTIVE));
+            $kb->addRow(new InlineKeyboardButton('🗑 لغو تعمیرات', callback_data: 'mtclear', style: Ui::DESTRUCTIVE));
         }
         $kb->addRow(AdminNav::sectionBack($context->tenant, 'admin:tools'));
 
@@ -135,7 +135,7 @@ class MaintenanceScreen extends BotScreen
         ]);
         $admin->update(['meta' => array_merge($admin->meta ?? [], ['maintenance_wizard' => null])]);
         AuditLog::record($context->tenant->id, 'maintenance.scheduled', (int) $admin->telegram_id, $context->tenant);
-        $context->bot->sendMessage(text: '✅ تعمیرات ثبت شد و در زمان شروع به کاربران اطلاع داده می‌شود.', reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:maintenance')));
+        $context->bot->sendMessage(text: '✅ تعمیرات ثبت شد و در زمان شروع به کاربران اطلاع داده می‌شود.', reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:maintenance')));
     }
 
     public function clear(BotContext $context): void

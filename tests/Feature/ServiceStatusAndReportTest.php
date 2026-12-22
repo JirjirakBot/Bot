@@ -6,6 +6,7 @@ use App\Bot\BotHandlers;
 use App\Models\Account;
 use App\Models\BotUser;
 use App\Models\Location;
+use App\Models\Order;
 use App\Models\Panel;
 use App\Models\Tenant;
 use App\Models\Ticket;
@@ -54,7 +55,7 @@ class ServiceStatusAndReportTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(array_merge(['update_id' => random_int(1000, 99999)], $payload), Update::class));
+        $bot->processUpdate($hydrator->hydrate(Update::class, array_merge(['update_id' => random_int(1000, 99999)], $payload)));
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {
             if (isset($r['request'])) {
@@ -132,7 +133,7 @@ class ServiceStatusAndReportTest extends TestCase
             'username' => 'u', 'password' => 'p', 'status' => 'active', 'audience' => 'all',
         ]);
         $customer = BotUser::where('telegram_id', self::CUSTOMER)->first();
-        $order = \App\Models\Order::create(['tenant_id' => $tenant->id, 'bot_user_id' => $customer->id, 'type' => 'new', 'status' => 'active', 'amount' => 1, 'currency' => 'IRT', 'meta' => []]);
+        $order = Order::create(['tenant_id' => $tenant->id, 'bot_user_id' => $customer->id, 'type' => 'new', 'status' => 'active', 'amount' => 1, 'currency' => 'IRT', 'meta' => []]);
         Account::create([
             'tenant_id' => $tenant->id, 'bot_user_id' => $customer->id, 'order_id' => $order->id, 'panel_id' => $own->id, 'external_id' => 'x',
             'sub_token' => 't', 'status' => 'active', 'used_traffic_bytes' => 0, 'data_limit_gb' => 1,

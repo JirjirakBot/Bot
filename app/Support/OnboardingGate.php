@@ -326,11 +326,11 @@ final class OnboardingGate
     public static function keyboard(array $pending, ?Tenant $tenant = null): InlineKeyboardMarkup
     {
         $version = (int) ($pending['rules']['version'] ?? 0);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
 
         foreach ($pending['channels'] as $chat) {
             if ($chat['url'] !== null) {
-                $kb->addRow(InlineKeyboardButton::make(
+                $kb->addRow(new InlineKeyboardButton(
                     $tenant
                         ? BotText::get($tenant, 'gate_join_button', ['title' => Ui::label($chat['title'], 40)])
                         : '➕ عضویت در '.Ui::label($chat['title'], 40),
@@ -339,7 +339,7 @@ final class OnboardingGate
             }
         }
 
-        return $kb->addRow(InlineKeyboardButton::make(
+        return $kb->addRow(new InlineKeyboardButton(
             $pending['channels'] === []
                 ? '✅ قوانین را می‌پذیرم'
                 : ($tenant ? BotText::get($tenant, 'gate_check_button') : '✅ بررسی و ادامه'),

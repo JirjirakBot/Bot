@@ -118,7 +118,7 @@ class TestHarnessTenantContextTest extends TestCase
             $method->invoke($bot);
         }
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => random_int(1, 2_000_000_000),
             'message' => [
                 'message_id' => 1, 'date' => time(), 'text' => '/start',
@@ -126,7 +126,7 @@ class TestHarnessTenantContextTest extends TestCase
                 'from' => ['id' => 4242, 'is_bot' => false, 'first_name' => 'U'],
                 'entities' => [['type' => 'bot_command', 'offset' => 0, 'length' => 6]],
             ],
-        ], Update::class));
+        ]));
     }
 
     private function tenant(string $slug, array $extra = []): Tenant

@@ -326,7 +326,7 @@ final class RaffleService
                 : '🔁 دور '.Num::persian((string) $next->round).' ساخته شد، اما چون قرعه‌کشی دیگری در حال ثبت‌نام است، پیش‌نویس ماند؛ از کارتش باز کنید.';
         }
 
-        $kb = InlineKeyboardMarkup::make()->addRow(NoticeAction::button('🎲 مشاهدهٔ قرعه‌کشی', "araf:{$raffle->id}"));
+        $kb = new InlineKeyboardMarkup()->addRow(NoticeAction::button('🎲 مشاهدهٔ قرعه‌کشی', "araf:{$raffle->id}"));
         if ($next !== null) {
             $kb->addRow(NoticeAction::button('🔁 دور بعد', "araf:{$next->id}"));
         }
@@ -472,7 +472,7 @@ final class RaffleService
         $raffle = $winner->raffle;
         $prize = $this->prizeFor($raffle, (int) $winner->rank) ?? [];
         $delivery = (array) ($winner->delivery ?? []);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
 
         $text = '🎉 <b>تبریک!</b> در قرعه‌کشی «'.e($raffle->title).'» '.RafflePrize::rankLabel((int) $winner->rank)." شدید.\n\n"
             .'🎁 جایزهٔ شما: '.e(RafflePrize::label($prize))."\n";

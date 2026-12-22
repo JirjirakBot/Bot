@@ -142,7 +142,7 @@ class ConfigFileTemplateTest extends TestCase
         $payload = isset($payload['data'])
             ? ['callback_query' => ['id' => '1', 'chat_instance' => '1', 'data' => $payload['data'], 'from' => $user, 'message' => ['message_id' => 1, 'date' => 1000, 'chat' => $chat, 'from' => $user]]]
             : ['message' => ['message_id' => random_int(2, 99999), 'date' => 1000, 'text' => $payload['text'], 'chat' => $chat, 'from' => $user]];
-        $bot->processUpdate($hydrator->hydrate(array_merge(['update_id' => random_int(1000, 999999)], $payload), Update::class));
+        $bot->processUpdate($hydrator->hydrate(Update::class, array_merge(['update_id' => random_int(1000, 999999)], $payload)));
     }
 
     public function test_the_owner_sets_and_clears_the_template(): void

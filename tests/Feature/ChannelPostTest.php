@@ -20,6 +20,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionProperty;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Common\Update;
+use Tests\Support\TelegramAnswers;
 use Tests\Support\TelegramRequests;
 use Tests\TestCase;
 
@@ -99,8 +100,8 @@ class ChannelPostTest extends TestCase
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
         $bot->processUpdate($hydrator->hydrate(
-            array_merge(['update_id' => random_int(1000, 99999)], $payload),
             Update::class,
+            array_merge(['update_id' => random_int(1000, 99999)], $payload),
         ));
 
         $out = '';
@@ -436,7 +437,7 @@ class ChannelPostTest extends TestCase
 
     private function me(): Response
     {
-        return $this->ok(['id' => 777, 'is_bot' => true, 'first_name' => 'Bot', 'username' => 'shopbot1']);
+        return $this->ok(TelegramAnswers::getMe(['id' => 777, 'is_bot' => true, 'first_name' => 'Bot', 'username' => 'shopbot1']));
     }
 
     /** getChatMember answering «the bot is an administrator here», with every field Telegram sends. */
@@ -587,7 +588,7 @@ class ChannelPostTest extends TestCase
         BotHandlers::register($bot, $tenant);
         (new \ReflectionMethod(Nutgram::class, 'preflight'))->invoke($bot);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(array_merge(['update_id' => random_int(1000, 99999)], $payload), Update::class));
+        $bot->processUpdate($hydrator->hydrate(Update::class, array_merge(['update_id' => random_int(1000, 99999)], $payload)));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {

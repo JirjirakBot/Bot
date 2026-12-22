@@ -62,7 +62,7 @@ class GroupSilenceTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => random_int(1000, 99999),
             'message' => [
                 'message_id' => random_int(1, 9999), 'date' => 1000,
@@ -70,7 +70,7 @@ class GroupSilenceTest extends TestCase
                 'from' => ['id' => $from, 'is_bot' => false, 'first_name' => 'X'],
                 'text' => $text,
             ],
-        ], Update::class));
+        ]));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {
@@ -217,7 +217,7 @@ class GroupSilenceTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => 77,
             'message' => [
                 'message_id' => 5, 'date' => 1000,
@@ -225,7 +225,7 @@ class GroupSilenceTest extends TestCase
                 'from' => ['id' => self::ADMIN, 'is_bot' => false, 'first_name' => 'A'],
                 'sticker' => ['file_id' => 'x', 'file_unique_id' => 'y', 'width' => 1, 'height' => 1, 'is_animated' => false, 'is_video' => false, 'type' => 'regular'],
             ],
-        ], Update::class));
+        ]));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {

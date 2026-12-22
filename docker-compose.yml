@@ -40,7 +40,7 @@ services:
     # is the same blindness wearing a different command. `php artisan` is how the horizon service
     # below has always probed itself.
     healthcheck:
-      test: ["CMD", "php", "artisan", "bot:health"]
+      test: ["CMD", "env", "PHP_CLI_OPCACHE=1", "php", "artisan", "bot:health"]
       interval: 30s
       timeout: 10s
       retries: 5
@@ -62,7 +62,7 @@ services:
     # or broadcast chunk happened to be mid-flight. Give it room to drain instead.
     stop_grace_period: 300s
     healthcheck:
-      test: ["CMD", "php", "artisan", "horizon:status"]
+      test: ["CMD", "env", "PHP_CLI_OPCACHE=1", "php", "artisan", "horizon:status"]
       interval: 30s
       timeout: 10s
       retries: 5
@@ -72,6 +72,8 @@ services:
   scheduler:
     <<: *app
     command: ["php", "artisan", "schedule:work"]
+    environment:
+      PHP_CLI_OPCACHE: "1"    # short-lived processes only; see docker/php-cli.ini
     # An init process, because `schedule:work` is PID 1 here and PID 1 has a job it does not do.
     #
     # Every task scheduled with `runInBackground()` is spawned as a detached shell; when it exits it

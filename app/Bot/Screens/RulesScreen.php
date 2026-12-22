@@ -35,25 +35,25 @@ class RulesScreen extends BotScreen
         $inherited = $own['text'] === '' && ShopRules::holder($context->tenant)->id !== $context->tenant->id;
         $hasText = $own['text'] !== '';
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make(
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton(
                 $hasText ? '✏️ ویرایش متن قوانین' : '➕ نوشتن متن قوانین',
                 callback_data: 'rulesedit',
                 style: $hasText ? null : Ui::PRIMARY,
             ));
 
         if ($hasText) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 ($own['enabled'] ? '🟢' : '🔴').' الزام پذیرش قوانین',
                 callback_data: 'rulestoggle',
                 style: $own['enabled'] ? Ui::CONFIRM : Ui::DESTRUCTIVE,
-            ))->addRow(InlineKeyboardButton::make(
+            ))->addRow(new InlineKeyboardButton(
                 ($own['reaccept'] ? '🟢' : '🔴').' پذیرش دوباره پس از ویرایش',
                 callback_data: 'rulesreaccept',
             ))->addRow(
-                InlineKeyboardButton::make('👁 پیش‌نمایش', callback_data: 'rulesview'),
-                InlineKeyboardButton::make('🔁 همه دوباره بپذیرند', callback_data: 'rulesbumpask'),
-            )->addRow(InlineKeyboardButton::make('🗑 حذف قوانین', callback_data: 'rulesdelask', style: Ui::DESTRUCTIVE));
+                new InlineKeyboardButton('👁 پیش‌نمایش', callback_data: 'rulesview'),
+                new InlineKeyboardButton('🔁 همه دوباره بپذیرند', callback_data: 'rulesbumpask'),
+            )->addRow(new InlineKeyboardButton('🗑 حذف قوانین', callback_data: 'rulesdelask', style: Ui::DESTRUCTIVE));
         }
         $kb->addRow(AdminNav::sectionBack($context->tenant, 'admin:config'));
 
@@ -126,9 +126,9 @@ class RulesScreen extends BotScreen
         $context->bot->sendMessage(
             text: '✅ قوانین ذخیره شد (نسخهٔ '.Num::persian((string) $config['version']).').'
                 .($config['enabled'] ? '' : "\n⚠️ الزام پذیرش خاموش است؛ برای اعمال، آن را روشن کنید."),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('👁 پیش‌نمایش', callback_data: 'rulesview'))
-                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:rules')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('👁 پیش‌نمایش', callback_data: 'rulesview'))
+                ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:rules')),
         );
     }
 
@@ -173,8 +173,8 @@ class RulesScreen extends BotScreen
         $pending = ['rules' => ['text' => $own['text'], 'version' => $own['version']], 'channels' => []];
         $context->bot->sendMessage(
             text: OnboardingGate::text($pending),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:rules')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:rules')),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -187,9 +187,9 @@ class RulesScreen extends BotScreen
         $context->bot->editMessageText(
             text: Ui::screen('🔁 پذیرش دوباره',
                 'نسخهٔ قوانین یکی بالا می‌رود و همهٔ مشتریان (حتی کسانی که قبلاً پذیرفته‌اند) پیش از ادامه باید دوباره بپذیرند. مطمئنید؟'),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، همه دوباره بپذیرند', callback_data: 'rulesbumpok', style: Ui::CONFIRM))
-                ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: 'admin:rules')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، همه دوباره بپذیرند', callback_data: 'rulesbumpok', style: Ui::CONFIRM))
+                ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: 'admin:rules')),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -216,9 +216,9 @@ class RulesScreen extends BotScreen
         }
         $context->bot->editMessageText(
             text: Ui::screen('🗑 حذف قوانین', 'متن قوانین پاک و الزام پذیرش خاموش می‌شود. مطمئنید؟'),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، حذف کن', callback_data: 'rulesdelok', style: Ui::DESTRUCTIVE))
-                ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: 'admin:rules')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، حذف کن', callback_data: 'rulesdelok', style: Ui::DESTRUCTIVE))
+                ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: 'admin:rules')),
         );
         $context->bot->answerCallbackQuery();
     }

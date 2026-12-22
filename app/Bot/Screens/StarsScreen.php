@@ -55,14 +55,14 @@ class StarsScreen extends BotScreen
         $rate = Stars::rate($tenant);
         $on = $tenant->switch('payment_stars', Switches::defaultFor('payment_stars'));
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make(
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton(
                 $rate > 0 ? '💱 تغییر نرخ هر استار' : '💱 تعیین نرخ هر استار',
                 callback_data: 'admin:starsrate',
                 style: $rate > 0 ? null : Ui::PRIMARY,
             ))
             ->addRow(Switches::button($tenant, 'payment_stars', 'پرداخت با استارز'))
-            ->addRow(InlineKeyboardButton::make('💰 موجودی استارز ربات', callback_data: 'admin:starsbalance'));
+            ->addRow(new InlineKeyboardButton('💰 موجودی استارز ربات', callback_data: 'admin:starsbalance'));
 
         $example = $rate > 0 ? Stars::forToman($tenant, 100_000) : null;
 
@@ -81,7 +81,7 @@ class StarsScreen extends BotScreen
             $lines[] = '⚠️ تا وقتی نرخ تعیین نشود، این روش به مشتری نمایش داده نمی‌شود.';
         }
 
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:payments'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:payments'));
 
         $context->bot->editMessageText(
             text: Ui::screen('⭐ استارز تلگرام', ...$lines),
@@ -126,7 +126,7 @@ class StarsScreen extends BotScreen
 
         $context->bot->sendMessage(
             text: '✅ نرخ هر استار روی '.Ui::toman($rate).' تنظیم شد.',
-            reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('⭐ استارز تلگرام', callback_data: 'admin:stars')),
+            reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('⭐ استارز تلگرام', callback_data: 'admin:stars')),
             parse_mode: 'HTML',
         );
     }
@@ -287,7 +287,7 @@ class StarsScreen extends BotScreen
                 .'مبلغ استارز با فاکتور یکی نیست — سفارش تأیید نشد.',
                 // A payment the shop refused is a customer who thinks they paid. The operator's
                 // move is to look at them, and the alert gave them a payment number to search for.
-                InlineKeyboardMarkup::make()->addRow(
+                new InlineKeyboardMarkup()->addRow(
                     NoticeAction::button('👤 پروندهٔ مشتری', 'auser:'.(int) $context->user()->id),
                 ),
                 'sales');
@@ -379,9 +379,9 @@ class StarsScreen extends BotScreen
                 // there is the wrong move, and the stars go back instead.
                 // provretry only builds a paid order; on a pending one it only answers «پرداخت نشده».
                 $settled || ! in_array($payment->order()->value('status'), ['paid', 'provisioning', 'failed'], true)
-                    ? InlineKeyboardMarkup::make()
+                    ? new InlineKeyboardMarkup()
                         ->addRow(NoticeAction::button('👤 پروندهٔ مشتری', 'auser:'.(int) $context->user()->id))
-                    : InlineKeyboardMarkup::make()
+                    : new InlineKeyboardMarkup()
                         ->addRow(NoticeAction::button('🔄 تلاش مجدد برای تحویل', 'provretry:'.(int) $payment->order_id))
                         ->addRow(NoticeAction::button('👤 پروندهٔ مشتری', 'auser:'.(int) $context->user()->id)),
                 'sales');
@@ -398,9 +398,9 @@ class StarsScreen extends BotScreen
                         ? 'سرویس شما به‌زودی فعال و ارسال می‌شود.'
                         : '⚠️ ثبت پرداخت شما با مشکل روبه‌رو شد. مبلغ شما محفوظ است و پشتیبانی در جریان قرار گرفت؛ لطفاً چند دقیقه دیگر «📦 سرویس‌های من» را ببینید یا با پشتیبانی تماس بگیرید.',
                 ),
-                reply_markup: InlineKeyboardMarkup::make()
-                    ->addRow(InlineKeyboardButton::make('📦 سرویس‌های من', callback_data: 'menu:services', style: Ui::PRIMARY))
-                    ->addRow(InlineKeyboardButton::make('🏠 منوی اصلی', callback_data: 'menu:main')),
+                reply_markup: new InlineKeyboardMarkup()
+                    ->addRow(new InlineKeyboardButton('📦 سرویس‌های من', callback_data: 'menu:services', style: Ui::PRIMARY))
+                    ->addRow(new InlineKeyboardButton('🏠 منوی اصلی', callback_data: 'menu:main')),
                 parse_mode: 'HTML',
             );
         } catch (Throwable $e) {

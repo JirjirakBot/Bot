@@ -6,6 +6,8 @@ use App\Bot\BotFactory;
 use App\Bot\BotHandlers;
 use App\Bot\Screens\AdminServiceScreen;
 use App\Bot\Screens\CustomServiceScreen;
+use App\Bot\Screens\ServiceScreen;
+use App\Bot\Screens\ServiceTopUpScreen;
 use App\Jobs\ProvisionAccountJob;
 use App\Models\Account;
 use App\Models\BotUser;
@@ -107,7 +109,7 @@ class CredentialPanelFlowsTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(array_merge(['update_id' => random_int(1000, 99999)], $payload), Update::class));
+        $bot->processUpdate($hydrator->hydrate(Update::class, array_merge(['update_id' => random_int(1000, 99999)], $payload)));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {
@@ -165,7 +167,7 @@ class CredentialPanelFlowsTest extends TestCase
         $tenant = $this->shop();
         $fixed = $this->service($tenant, 'ibsng', ['status' => 'disabled']);
 
-        $result = app(\App\Bot\Screens\ServiceScreen::class)->flipStatus($tenant, $fixed);
+        $result = app(ServiceScreen::class)->flipStatus($tenant, $fixed);
         $this->assertFalse($result['ok']);
         $this->assertSame('unsupported', $result['code']);
         $this->assertSame('disabled', $fixed->fresh()->status);
@@ -446,8 +448,8 @@ class CredentialPanelFlowsTest extends TestCase
         $profile = $this->profileService($tenant);
         $own = $this->profileService($tenant, 'usermanager');
 
-        $this->assertSame(FixedTerms::NO_PARTIAL_TIME, app(\App\Bot\Screens\ServiceTopUpScreen::class)->daysRefusal($profile));
-        $this->assertNull(app(\App\Bot\Screens\ServiceTopUpScreen::class)->daysRefusal($own));
+        $this->assertSame(FixedTerms::NO_PARTIAL_TIME, app(ServiceTopUpScreen::class)->daysRefusal($profile));
+        $this->assertNull(app(ServiceTopUpScreen::class)->daysRefusal($own));
 
         $profile->update(['status' => 'expired', 'expires_at' => now()->subHours(3)]);
         $this->artisan('bot:apply-grace')->assertSuccessful();
@@ -490,7 +492,7 @@ class CredentialPanelFlowsTest extends TestCase
         Queue::fake();
         $this->app->instance(PanelAdapterFactory::class, new class extends FakePanelAdapterFactory
         {
-            public function make(\App\Models\Panel $panel): PanelAdapter
+            public function make(Panel $panel): PanelAdapter
             {
                 return new class($panel) extends FakePanelAdapter
                 {
@@ -588,13 +590,13 @@ class CredentialPanelFlowsTest extends TestCase
         {
             public function __construct(public array &$calls) {}
 
-            public function make(\App\Models\Panel $panel): PanelAdapter
+            public function make(Panel $panel): PanelAdapter
             {
                 $calls = &$this->calls;
 
                 return new class($panel, $calls) extends FakePanelAdapter
                 {
-                    public function __construct(?\App\Models\Panel $panel, private array &$calls)
+                    public function __construct(?Panel $panel, private array &$calls)
                     {
                         parent::__construct($panel);
                     }

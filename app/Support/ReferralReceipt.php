@@ -35,7 +35,7 @@ final class ReferralReceipt
                 return [$text, $keyboard];
             }
 
-            $rows = $keyboard ? clone $keyboard : InlineKeyboardMarkup::make();
+            $rows = $keyboard ? clone $keyboard : new InlineKeyboardMarkup;
 
             return [$extended, $rows->addRow($block['button'])];
         } catch (Throwable $e) {
@@ -96,6 +96,6 @@ final class ReferralReceipt
             'text' => "من از {$name} استفاده می‌کنم. اگه خواستی سرویس‌هاش رو ببینی، از لینک دعوت من وارد شو.",
         ], '', '&', PHP_QUERY_RFC3986);
 
-        return ['text' => $text, 'button' => InlineKeyboardButton::make(self::SHARE, url: $share)];
+        return ['text' => $text, 'button' => new InlineKeyboardButton(self::SHARE, url: $share)];
     }
 }

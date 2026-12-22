@@ -44,9 +44,9 @@ class ReferralRewardScreen extends BotScreen
         $b = $context->tenant->branding ?? [];
         $mode = self::modeOf($context->tenant->branding ?? []);
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (self::MODES as $key => [$label]) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 ($key === $mode ? '✅ ' : '').$label,
                 callback_data: "refmodeset:{$key}",
                 style: $key === $mode ? Ui::CONFIRM : null,
@@ -56,11 +56,11 @@ class ReferralRewardScreen extends BotScreen
         // Only the CHOSEN mode's value is offered. Four amount buttons on one screen is four numbers
         // a seller has to work out which of matters.
         [, $valueLabel, $valueCallback] = self::MODES[$mode];
-        $kb->addRow(InlineKeyboardButton::make('✏️ '.$valueLabel, callback_data: $valueCallback, style: Ui::PRIMARY));
+        $kb->addRow(new InlineKeyboardButton('✏️ '.$valueLabel, callback_data: $valueCallback, style: Ui::PRIMARY));
         // Separate from the purchase reward above: paid when the friend merely joins (ReferralRewards).
         $join = (int) ($b[ReferralRewards::JOIN_KEY] ?? 0);
-        $kb->addRow(InlineKeyboardButton::make('👋 پاداش هر عضویت', callback_data: 'setval:'.ReferralRewards::JOIN_KEY));
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:referral'));
+        $kb->addRow(new InlineKeyboardButton('👋 پاداش هر عضویت', callback_data: 'setval:'.ReferralRewards::JOIN_KEY));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:referral'));
 
         $context->bot->editMessageText(
             text: Ui::screen(
@@ -115,15 +115,15 @@ class ReferralRewardScreen extends BotScreen
             ->limit(30)
             ->get();
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($plans as $plan) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 (($current === (int) $plan->id) ? '✅ ' : '').$plan->name,
                 callback_data: "refplanset:{$plan->id}",
                 style: $current === (int) $plan->id ? Ui::CONFIRM : null,
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:refreward'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:refreward'));
 
         $lines = ['کدام پلن به‌عنوان سرویس هدیهٔ معرف ساخته شود؟'];
         if ($plans->isEmpty()) {

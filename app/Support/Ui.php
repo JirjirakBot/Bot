@@ -124,7 +124,7 @@ final class Ui
      */
     public static function inert(string $text): InlineKeyboardButton
     {
-        return InlineKeyboardButton::make($text, disabled: new DisabledButton);
+        return new InlineKeyboardButton($text, disabled: new DisabledButton);
     }
 
     /**

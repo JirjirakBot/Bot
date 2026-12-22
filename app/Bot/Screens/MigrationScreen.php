@@ -74,7 +74,7 @@ class MigrationScreen extends BotScreen
         $panels = $context->tenant->panels()->count();
         $wizard = $context->user()->meta['migration_wizard'] ?? null;
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $lines = [
             'پشتیبان دیتابیس ربات قبلی‌تان را بفرستید تا مشتریان، کیف پول، سرویس‌ها و سوابق پرداختشان به این ربات منتقل شود.',
             '',
@@ -95,13 +95,13 @@ class MigrationScreen extends BotScreen
         if ($panels === 0) {
             $lines[] = '';
             $lines[] = '❌ هنوز هیچ پنلی اضافه نکرده‌اید. اول از «🖥 پنل‌ها» پنل خود را اضافه کنید.';
-            $kb->addRow(InlineKeyboardButton::make('🖥 پنل‌ها', callback_data: 'admin:panels'));
+            $kb->addRow(new InlineKeyboardButton('🖥 پنل‌ها', callback_data: 'admin:panels'));
         } else {
-            $kb->addRow(InlineKeyboardButton::make('📤 ارسال فایل پشتیبان', callback_data: 'wzupload', style: Ui::PRIMARY));
+            $kb->addRow(new InlineKeyboardButton('📤 ارسال فایل پشتیبان', callback_data: 'wzupload', style: Ui::PRIMARY));
         }
 
         if (is_array($wizard) && ($wizard['path'] ?? '') !== '') {
-            $kb->addRow(InlineKeyboardButton::make('↩️ ادامهٔ انتقال قبلی', callback_data: 'wzmap'));
+            $kb->addRow(new InlineKeyboardButton('↩️ ادامهٔ انتقال قبلی', callback_data: 'wzmap'));
         }
         $kb->addRow(AdminNav::sectionBack($context->tenant, 'admin:tools'));
 
@@ -313,7 +313,7 @@ class MigrationScreen extends BotScreen
         $counts = $wizard['counts'] ?? [];
         $panels = Panel::where('tenant_id', $context->tenant->id)->pluck('name', 'id');
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $i = 0;
 
         foreach ($servers as $serverId => $server) {
@@ -328,7 +328,7 @@ class MigrationScreen extends BotScreen
             // Persian with emoji in it, and callback data has 64 bytes for everything. The list is
             // re-read from the same payload on the other side, so the index is only ever resolved
             // against the order that drew it.
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 Ui::label((string) ($server['label'] ?? $serverId), 22).' · '
                     .Num::persian((string) ($server['services'] ?? 0)).' سرویس → '.$label,
                 callback_data: "wzsrv:{$i}",
@@ -344,16 +344,16 @@ class MigrationScreen extends BotScreen
         $sourcePlans = $wizard['plans'] ?? [];
         if ($sourcePlans !== []) {
             $planned = count(array_filter($wizard['planmap'] ?? [], fn ($t) => isset($t['plan_id'])));
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '📦 نگاشت پلن‌ها ('.Num::persian((string) $planned).' از '.Num::persian((string) count($sourcePlans)).')',
                 callback_data: 'wzplans',
             ));
         }
 
         if ($mapped > 0) {
-            $kb->addRow(InlineKeyboardButton::make('✅ شروع انتقال', callback_data: 'wzstart', style: Ui::CONFIRM));
+            $kb->addRow(new InlineKeyboardButton('✅ شروع انتقال', callback_data: 'wzstart', style: Ui::CONFIRM));
         }
-        $kb->addRow(InlineKeyboardButton::make('↩️ لغو انتقال (فایل پاک می‌شود)', callback_data: 'wzcancel'));
+        $kb->addRow(new InlineKeyboardButton('↩️ لغو انتقال (فایل پاک می‌شود)', callback_data: 'wzcancel'));
 
         $willMove = 0;
         foreach ($servers as $serverId => $server) {
@@ -415,15 +415,15 @@ class MigrationScreen extends BotScreen
             return;
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (Panel::where('tenant_id', $context->tenant->id)->orderBy('name')->get() as $panel) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '🖥 '.Ui::label((string) $panel->name, 30),
                 callback_data: "wzset:{$index}:{$panel->id}",
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('⏭ این سرور را رد کن', callback_data: "wzskip:{$index}"));
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'wzmap'));
+        $kb->addRow(new InlineKeyboardButton('⏭ این سرور را رد کن', callback_data: "wzskip:{$index}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'wzmap'));
 
         $this->render($context, Ui::screen(
             '🖥 '.Ui::label((string) $server['label'], 40),
@@ -496,7 +496,7 @@ class MigrationScreen extends BotScreen
         $map = $wizard['planmap'] ?? [];
         $mine = Plan::where('tenant_id', $context->tenant->id)->pluck('name', 'id');
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $i = 0;
         foreach ($plans as $key => $plan) {
             $target = $map[(string) $key] ?? null;
@@ -508,14 +508,14 @@ class MigrationScreen extends BotScreen
 
             // By POSITION, like the servers: a WizWiz key is a numeric id but a Mirza key is the
             // product's Persian name, and callback data has 64 bytes for all of it.
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 Ui::label((string) ($plan['label'] ?? $key), 22).' · '
                     .Num::persian((string) ($plan['services'] ?? 0)).' سرویس → '.$label,
                 callback_data: "wzpln:{$i}",
             ));
             $i++;
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'wzmap'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'wzmap'));
 
         $unplanned = 0;
         foreach ($plans as $key => $plan) {
@@ -564,15 +564,15 @@ class MigrationScreen extends BotScreen
             return;
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (Plan::where('tenant_id', $context->tenant->id)->orderBy('name')->get() as $mine) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '📦 '.Ui::label((string) $mine->name, 30),
                 callback_data: "wzplnset:{$index}:{$mine->id}",
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('⏭ بدون پلن منتقل شود', callback_data: "wzplnskip:{$index}"));
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'wzplans'));
+        $kb->addRow(new InlineKeyboardButton('⏭ بدون پلن منتقل شود', callback_data: "wzplnskip:{$index}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'wzplans'));
 
         $facts = [
             Ui::field('🤖', 'در ربات', SourceDetector::label((string) ($wizard['source'] ?? ''))),

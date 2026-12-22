@@ -673,7 +673,7 @@ class ResellerApiTest extends TestCase
             $bot = Nutgram::fake();
             BotHandlers::register($bot, $this->sub);
             $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-            $bot->processUpdate($hydrator->hydrate([
+            $bot->processUpdate($hydrator->hydrate(Update::class, [
                 'update_id' => $n + 1,
                 'callback_query' => [
                     'id' => '1', 'chat_instance' => '1',
@@ -685,7 +685,7 @@ class ResellerApiTest extends TestCase
                         'from' => ['id' => 900, 'is_bot' => false, 'first_name' => 'R'],
                     ],
                 ],
-            ], Update::class));
+            ]));
         }
 
         $this->assertSame(420000, (int) $this->reseller->fresh()->credit, 'The bot tap did not debit credit.');

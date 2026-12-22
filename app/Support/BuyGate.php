@@ -106,8 +106,8 @@ final class BuyGate
             $lines[] = '';
             $lines[] = 'برای دریافت لینک با پشتیبانی در تماس باشید.';
             if ($url = SupportContact::url($tenant)) {
-                $kb = InlineKeyboardMarkup::make()->addRow(
-                    InlineKeyboardButton::make('🎫 '.SupportContact::label($tenant), url: $url),
+                $kb = new InlineKeyboardMarkup()->addRow(
+                    new InlineKeyboardButton('🎫 '.SupportContact::label($tenant), url: $url),
                 );
             }
         }

@@ -2458,7 +2458,7 @@ class MiniAppController
     {
         // NoticeAction: the ticket screen draws with editMessageText, and this notification is the
         // only place the customer's message body is written down.
-        return InlineKeyboardMarkup::make()
+        return new InlineKeyboardMarkup()
             ->addRow(NoticeAction::button('💬 مشاهده و پاسخ', "aticket:{$ticket->id}"));
     }
 }

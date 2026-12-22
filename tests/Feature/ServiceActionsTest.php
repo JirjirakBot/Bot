@@ -111,7 +111,7 @@ class ServiceActionsTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => random_int(1000, 99999),
             'callback_query' => [
                 'id' => '1', 'chat_instance' => '1', 'data' => $data,
@@ -122,7 +122,7 @@ class ServiceActionsTest extends TestCase
                     'from' => ['id' => $from, 'is_bot' => false, 'first_name' => 'A'],
                 ],
             ],
-        ], Update::class));
+        ]));
 
         return $this->drain($bot);
     }
@@ -132,7 +132,7 @@ class ServiceActionsTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => random_int(1000, 99999),
             'message' => [
                 'message_id' => 2, 'date' => 1000,
@@ -140,7 +140,7 @@ class ServiceActionsTest extends TestCase
                 'from' => ['id' => $from, 'is_bot' => false, 'first_name' => 'A'],
                 'text' => $text,
             ],
-        ], Update::class));
+        ]));
 
         return $this->drain($bot);
     }

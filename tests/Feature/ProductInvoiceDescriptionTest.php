@@ -5,6 +5,9 @@ namespace Tests\Feature;
 use App\Bot\BotFactory;
 use App\Bot\BotHandlers;
 use App\Models\BotUser;
+use App\Models\Category;
+use App\Models\ManualConfig;
+use App\Models\Plan;
 use App\Models\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use ReflectionProperty;
@@ -12,9 +15,6 @@ use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Common\Update;
 use Tests\Support\TelegramRequests;
 use Tests\TestCase;
-use App\Models\Category;
-use App\Models\ManualConfig;
-use App\Models\Plan;
 
 /**
  * The seller's description, on the pre-invoice of every shelf.
@@ -64,7 +64,7 @@ class ProductInvoiceDescriptionTest extends TestCase
         $this->assertStringContainsString('روش پرداخت', $out, 'on the screen that carries the payment buttons');
     }
 
-        public function test_a_product_with_no_description_gains_no_empty_line(): void
+    public function test_a_product_with_no_description_gains_no_empty_line(): void
     {
         // The common case, and the one a careless fix breaks: a bare «📝» or a stray blank line on
         // every invoice in every shop that never wrote one.
@@ -104,7 +104,7 @@ class ProductInvoiceDescriptionTest extends TestCase
         return $tenant;
     }
 
-            private function tap(Tenant $tenant, string $data, int $from = self::ADMIN): string
+    private function tap(Tenant $tenant, string $data, int $from = self::ADMIN): string
     {
         $sender = ['id' => $from, 'is_bot' => false, 'first_name' => 'X'];
 
@@ -125,8 +125,8 @@ class ProductInvoiceDescriptionTest extends TestCase
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
         $bot->processUpdate($hydrator->hydrate(
-            array_merge(['update_id' => random_int(1000, 99999)], $payload),
             Update::class,
+            array_merge(['update_id' => random_int(1000, 99999)], $payload),
         ));
 
         $out = '';

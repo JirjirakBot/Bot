@@ -39,23 +39,23 @@ class ResellerApplicationSettingsScreen extends BotScreen
         $questions = ResellerApplications::questions($tenant);
         $active = $questions->where('is_active', true)->count();
 
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(
-                InlineKeyboardButton::make('📥 در انتظار ('.Num::persian((string) $pending).')', callback_data: 'rapps', style: $pending > 0 ? Ui::PRIMARY : null),
-                InlineKeyboardButton::make('📜 بررسی‌شده‌ها', callback_data: 'rappsh:0'),
+                new InlineKeyboardButton('📥 در انتظار ('.Num::persian((string) $pending).')', callback_data: 'rapps', style: $pending > 0 ? Ui::PRIMARY : null),
+                new InlineKeyboardButton('📜 بررسی‌شده‌ها', callback_data: 'rappsh:0'),
             )
-            ->addRow(InlineKeyboardButton::make('⚡️ تأیید خودکار: '.(ResellerAutoApproval::settings($tenant)['on'] ? 'روشن' : 'خاموش'), callback_data: 'rauto'))
-            ->addRow(InlineKeyboardButton::make('📝 فرم درخواست ('.Num::persian((string) $active).' سؤال)', callback_data: 'rform'))
+            ->addRow(new InlineKeyboardButton('⚡️ تأیید خودکار: '.(ResellerAutoApproval::settings($tenant)['on'] ? 'روشن' : 'خاموش'), callback_data: 'rauto'))
+            ->addRow(new InlineKeyboardButton('📝 فرم درخواست ('.Num::persian((string) $active).' سؤال)', callback_data: 'rform'))
             ->addRow(
-                InlineKeyboardButton::make('🛒 حداقل خرید: '.($program['gate_orders'] > 0 ? Num::persian((string) $program['gate_orders']) : 'ندارد'), callback_data: 'rshnum:gord'),
-                InlineKeyboardButton::make('🗓 حداقل عضویت: '.($program['gate_days'] > 0 ? Num::persian((string) $program['gate_days']).' روز' : 'ندارد'), callback_data: 'rshnum:gday'),
+                new InlineKeyboardButton('🛒 حداقل خرید: '.($program['gate_orders'] > 0 ? Num::persian((string) $program['gate_orders']) : 'ندارد'), callback_data: 'rshnum:gord'),
+                new InlineKeyboardButton('🗓 حداقل عضویت: '.($program['gate_days'] > 0 ? Num::persian((string) $program['gate_days']).' روز' : 'ندارد'), callback_data: 'rshnum:gday'),
             )
             ->addRow(
-                InlineKeyboardButton::make('🧪 آزمایشی: '.Num::persian((string) $program['trial_days']).' روز', callback_data: 'rshnum:trial'),
-                InlineKeyboardButton::make('⏰ یادآوری: '.($program['remind_hours'] > 0 ? Num::persian((string) $program['remind_hours']).' ساعت' : 'خاموش'), callback_data: 'rshnum:remind'),
+                new InlineKeyboardButton('🧪 آزمایشی: '.Num::persian((string) $program['trial_days']).' روز', callback_data: 'rshnum:trial'),
+                new InlineKeyboardButton('⏰ یادآوری: '.($program['remind_hours'] > 0 ? Num::persian((string) $program['remind_hours']).' ساعت' : 'خاموش'), callback_data: 'rshnum:remind'),
             )
-            ->addRow(InlineKeyboardButton::make('📋 دلیل‌های رد آماده ('.Num::persian((string) count($program['reject_reasons'])).')', callback_data: 'rshrr'))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'rshub'));
+            ->addRow(new InlineKeyboardButton('📋 دلیل‌های رد آماده ('.Num::persian((string) count($program['reject_reasons'])).')', callback_data: 'rshrr'))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'rshub'));
 
         $gate = [];
         if ($program['gate_orders'] > 0) {
@@ -91,17 +91,17 @@ class ResellerApplicationSettingsScreen extends BotScreen
         }
 
         $reasons = ResellerProgram::forTenant($context->tenant)['reject_reasons'];
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($reasons as $i => $reason) {
             $kb->addRow(
-                InlineKeyboardButton::make('✏️ '.Ui::label($reason, 34), callback_data: "rshrred:{$i}"),
-                InlineKeyboardButton::make('🗑', callback_data: "rshrrdel:{$i}", style: Ui::DESTRUCTIVE),
+                new InlineKeyboardButton('✏️ '.Ui::label($reason, 34), callback_data: "rshrred:{$i}"),
+                new InlineKeyboardButton('🗑', callback_data: "rshrrdel:{$i}", style: Ui::DESTRUCTIVE),
             );
         }
         if (count($reasons) < ResellerProgram::MAX_REASONS) {
-            $kb->addRow(InlineKeyboardButton::make('➕ افزودن دلیل', callback_data: 'rshrrnew', style: Ui::PRIMARY));
+            $kb->addRow(new InlineKeyboardButton('➕ افزودن دلیل', callback_data: 'rshrrnew', style: Ui::PRIMARY));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'rappset'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'rappset'));
 
         $context->bot->editMessageText(
             text: Ui::screen('📋 دلیل‌های رد آماده',

@@ -290,7 +290,7 @@ class AutoRenewInviteTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $this->tenant->fresh());
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(['update_id' => random_int(1000, 999999), 'callback_query' => [
+        $bot->processUpdate($hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 999999), 'callback_query' => [
             'id' => '1', 'chat_instance' => '1', 'data' => $data,
             'from' => ['id' => $who, 'is_bot' => false, 'first_name' => 'A'],
             'message' => [
@@ -298,7 +298,7 @@ class AutoRenewInviteTest extends TestCase
                 'chat' => ['id' => $who, 'type' => 'private'],
                 'from' => ['id' => $who, 'is_bot' => false, 'first_name' => 'A'],
             ],
-        ]], Update::class));
+        ]]));
 
         $out = '';
         foreach ($this->calls($bot) as $c) {

@@ -62,11 +62,11 @@ class GatewayScreen extends BotScreen
             .'وضعیت نمایش به کاربر: '.($on ? '🟢 روشن' : '🔴 خاموش (از «💳 پرداخت‌ها» یا «🎛 مدیریت قابلیت‌ها» روشن کنید)')."\n\n"
             .'۱) درگاه را انتخاب کنید  ۲) '.$credLabel.' را وارد کنید';
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $row = [];
         foreach ($drivers as $key => $meta) {
             $mark = $key === $cur ? '✅ ' : '';
-            $row[] = InlineKeyboardButton::make($mark.$meta['label'], callback_data: "agwdrv:{$key}");
+            $row[] = new InlineKeyboardButton($mark.$meta['label'], callback_data: "agwdrv:{$key}");
             if (count($row) === 2) {
                 $kb->addRow(...$row);
                 $row = [];
@@ -75,7 +75,7 @@ class GatewayScreen extends BotScreen
         if ($row) {
             $kb->addRow(...$row);
         }
-        $kb->addRow(InlineKeyboardButton::make("🔑 تنظیم {$credLabel}", callback_data: 'admin:gwcred'));
+        $kb->addRow(new InlineKeyboardButton("🔑 تنظیم {$credLabel}", callback_data: 'admin:gwcred'));
         $kb->addRow(SettingsScreen::railBack($context->tenant, 'gateway'));
 
         $context->bot->editMessageText(text: $text, reply_markup: $kb, parse_mode: 'HTML');
@@ -139,9 +139,9 @@ class GatewayScreen extends BotScreen
 
         $drivers = $this->drivers();
         $label = $drivers[$pc['gateway']['driver'] ?? 'zarinpal']['label'] ?? 'درگاه';
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('🏦 درگاه پرداخت', callback_data: 'admin:gateway'))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:menu'));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('🏦 درگاه پرداخت', callback_data: 'admin:gateway'))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:menu'));
         $context->bot->sendMessage(text: "✅ اطلاعات درگاه «{$label}» ذخیره شد.\nاگر سوییچ «درگاه» روشن باشد، به کاربران نمایش داده می‌شود.", reply_markup: $kb);
     }
 }

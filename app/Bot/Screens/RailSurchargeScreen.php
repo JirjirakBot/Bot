@@ -33,7 +33,7 @@ class RailSurchargeScreen extends BotScreen
         }
 
         $tenant = $context->tenant;
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $lines = [
             'درگاه‌های آنلاین از هر پرداخت کارمزد می‌گیرند. می‌توانید تمام یا بخشی از آن را به مشتری بسپارید؛ روی فاکتور جدا با عنوان «کارمزد درگاه» نوشته می‌شود.',
             '',
@@ -42,7 +42,7 @@ class RailSurchargeScreen extends BotScreen
             $label = Payment::railLabel($rail, $rail);
             $lines[] = '• '.$label.': '.RailSurcharge::describe($tenant, $rail);
             $on = RailSurcharge::for($tenant, $rail)['mode'] !== RailSurcharge::OFF;
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 Ui::label(($on ? '🟢 ' : '🔴 ').$label.' — '.RailSurcharge::describe($tenant, $rail)),
                 callback_data: "rsur:{$rail}",
             ));
@@ -50,7 +50,7 @@ class RailSurchargeScreen extends BotScreen
         $lines[] = '';
         $lines[] = 'تخفیف‌ها پیش از کارمزد اعمال می‌شوند؛ شارژ کیف پول به‌اندازهٔ مبلغ اصلی است، نه با کارمزد. کارت‌به‌کارت و استارز کارمزدی ندارند.';
 
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:payrules'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:payrules'));
 
         $context->bot->editMessageText(text: Ui::screen('🧾 کارمزد درگاه با مشتری', ...$lines), reply_markup: $kb);
         $context->bot->answerCallbackQuery();
@@ -64,18 +64,18 @@ class RailSurchargeScreen extends BotScreen
 
         $tenant = $context->tenant;
         $config = RailSurcharge::for($tenant, $rail);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (RailSurcharge::MODES as $mode => $label) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 ($mode === $config['mode'] ? '🔘 ' : '⚪️ ').$label,
                 callback_data: "rsurmode:{$rail}:{$mode}",
                 style: $mode === $config['mode'] ? Ui::CONFIRM : null,
             ));
         }
         if ($config['mode'] !== RailSurcharge::OFF) {
-            $kb->addRow(InlineKeyboardButton::make('✏️ تغییر درصد: '.RailSurcharge::describe($tenant, $rail), callback_data: "rsurval:{$rail}"));
+            $kb->addRow(new InlineKeyboardButton('✏️ تغییر درصد: '.RailSurcharge::describe($tenant, $rail), callback_data: "rsurval:{$rail}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:railsurcharge'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:railsurcharge'));
 
         $surcharge = RailSurcharge::on($tenant, $rail, self::EXAMPLE);
         $lines = [

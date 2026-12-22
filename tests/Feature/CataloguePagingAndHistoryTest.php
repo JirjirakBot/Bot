@@ -114,8 +114,8 @@ class CataloguePagingAndHistoryTest extends TestCase
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
         $bot->processUpdate($hydrator->hydrate(
-            array_merge(['update_id' => random_int(1000, 99999)], $payload),
             Update::class,
+            array_merge(['update_id' => random_int(1000, 99999)], $payload),
         ));
 
         $out = '';
@@ -334,7 +334,7 @@ class CataloguePagingAndHistoryTest extends TestCase
         $this->assertStringContainsString('🔻', $this->tap($tenant, "planprice:{$plan->id}"));
     }
 
-                    public function test_the_history_states_the_price_it_is_a_history_of(): void
+    public function test_the_history_states_the_price_it_is_a_history_of(): void
     {
         $tenant = $this->shop();
         $plan = $this->plan($tenant, 'یک ماهه', 100000);

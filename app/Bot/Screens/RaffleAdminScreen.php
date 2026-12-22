@@ -76,10 +76,10 @@ class RaffleAdminScreen extends BotScreen
 
         $raffles = Raffle::where('tenant_id', $context->tenant->id)->latest('id')->limit(30)->get();
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('➕ قرعه‌کشی جدید', callback_data: 'arafnew', style: Ui::CONFIRM));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('➕ قرعه‌کشی جدید', callback_data: 'arafnew', style: Ui::CONFIRM));
         foreach ($raffles as $raffle) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 (self::STATUS[$raffle->status] ?? '').' · '.($raffle->repeats() ? '🔁 ' : '').Ui::label((string) $raffle->title, 30)
                     .((int) $raffle->round > 1 ? ' · دور '.Num::persian((string) $raffle->round) : ''),
                 callback_data: "araf:{$raffle->id}",
@@ -147,11 +147,11 @@ class RaffleAdminScreen extends BotScreen
         $wizard['description'] = self::cleanDescription($description);
         $admin->update(['meta' => array_merge($this->wizard->withoutTransient($admin->meta ?? []), [self::WIZARD => $wizard])]);
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (array_chunk(range(1, Raffle::MAX_RANKS), 5) as $row) {
-            $kb->addRow(...array_map(fn (int $n) => InlineKeyboardButton::make(Num::persian((string) $n), callback_data: "arafcnt:{$n}"), $row));
+            $kb->addRow(...array_map(fn (int $n) => new InlineKeyboardButton(Num::persian((string) $n), callback_data: "arafcnt:{$n}"), $row));
         }
-        $kb->addRow(InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel'));
+        $kb->addRow(new InlineKeyboardButton('❌ لغو', callback_data: 'cancel'));
 
         $context->bot->sendMessage(
             text: Ui::screen('🎲 قرعه‌کشی جدید (۳ از ۳)', 'چند برنده دارد؟', 'برای هر رتبه (نفر اول، دوم، …) جدا جایزه تعیین می‌کنید.'),
@@ -201,23 +201,23 @@ class RaffleAdminScreen extends BotScreen
             return;
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($raffle->rankedPrizes() as $prize) {
             $rank = (int) $prize['rank'];
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 RafflePrize::rankLabel($rank).': '.(RafflePrize::isComplete($prize) ? RafflePrize::label($prize) : '⚠️ تعیین نشده'),
                 callback_data: "arafrank:{$raffle->id}:{$rank}",
             ));
         }
         $count = count($raffle->rankedPrizes());
         $row = array_values(array_filter([
-            $count < Raffle::MAX_RANKS ? InlineKeyboardButton::make('➕ افزودن رتبه', callback_data: "arafrankadd:{$raffle->id}") : null,
-            $count > 1 ? InlineKeyboardButton::make('➖ حذف رتبهٔ آخر', callback_data: "arafrankdel:{$raffle->id}") : null,
+            $count < Raffle::MAX_RANKS ? new InlineKeyboardButton('➕ افزودن رتبه', callback_data: "arafrankadd:{$raffle->id}") : null,
+            $count > 1 ? new InlineKeyboardButton('➖ حذف رتبهٔ آخر', callback_data: "arafrankdel:{$raffle->id}") : null,
         ]));
         if ($row !== []) {
             $kb->addRow(...$row);
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "araf:{$raffle->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "araf:{$raffle->id}"));
 
         $context->bot->editMessageText(
             text: Ui::screen('🏆 جایزه‌های «'.Ui::label((string) $raffle->title, 40).'»', 'برای تغییر جایزهٔ هر رتبه روی آن بزنید:'),
@@ -274,13 +274,13 @@ class RaffleAdminScreen extends BotScreen
 
     private function kindPicker(BotContext $context, Raffle $raffle, int $rank): void
     {
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (RafflePrize::KINDS as $kind => $label) {
-            $kb->addRow(InlineKeyboardButton::make($label, callback_data: "arafpk:{$raffle->id}:{$rank}:{$kind}"));
+            $kb->addRow(new InlineKeyboardButton($label, callback_data: "arafpk:{$raffle->id}:{$rank}:{$kind}"));
         }
         // To the card, not «لغو»: the raffle already exists as a draft, and the card is where the
         // rest of it is finished — a cancel would drop the admin at the top of the panel instead.
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "araf:{$raffle->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "araf:{$raffle->id}"));
 
         $context->bot->editMessageText(
             text: Ui::screen('🏆 جایزهٔ '.RafflePrize::rankLabel($rank),
@@ -402,15 +402,15 @@ class RaffleAdminScreen extends BotScreen
 
         $total = $plans->count();
         $page = Pager::clamp($page, $total, self::PLANS_PAGE);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($plans->slice(Pager::offset($page, self::PLANS_PAGE), self::PLANS_PAGE) as $plan) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '📦 '.Ui::label((string) $plan->name, 40).($plan->hasExpiry() ? ' · '.$plan->durationLabel() : ''),
                 callback_data: "arafplan:{$raffle->id}:{$rank}:{$plan->id}",
             ));
         }
         Pager::addNav($kb, $total, $page, fn (int $p) => "arafplp:{$raffle->id}:{$rank}:{$p}", self::PLANS_PAGE);
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "arafrank:{$raffle->id}:{$rank}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "arafrank:{$raffle->id}:{$rank}"));
 
         $context->bot->editMessageText(
             text: Ui::screen('📦 '.RafflePrize::rankLabel($rank),
@@ -503,14 +503,14 @@ class RaffleAdminScreen extends BotScreen
         }
 
         $on = $raffle->conditionKeys();
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make(($on === [] ? '✅ ' : '▫️ ').'👥 همهٔ کاربران ربات', callback_data: "arafcondt:{$raffle->id}:all"));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton(($on === [] ? '✅ ' : '▫️ ').'👥 همهٔ کاربران ربات', callback_data: "arafcondt:{$raffle->id}:all"));
         foreach (RaffleService::RULES as $key => $label) {
-            $kb->addRow(InlineKeyboardButton::make((in_array($key, $on, true) ? '✅ ' : '▫️ ').$label, callback_data: "arafcondt:{$raffle->id}:{$key}"));
+            $kb->addRow(new InlineKeyboardButton((in_array($key, $on, true) ? '✅ ' : '▫️ ').$label, callback_data: "arafcondt:{$raffle->id}:{$key}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('💾 ذخیره و ادامه', callback_data: "arafconddone:{$raffle->id}", style: Ui::CONFIRM));
+        $kb->addRow(new InlineKeyboardButton('💾 ذخیره و ادامه', callback_data: "arafconddone:{$raffle->id}", style: Ui::CONFIRM));
         // A way out without saving: opened from the raffle's own card to look, an admin had to save to leave.
-        $kb->addRow(InlineKeyboardButton::make('🔙 قرعه‌کشی', callback_data: "araf:{$raffle->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 قرعه‌کشی', callback_data: "araf:{$raffle->id}"));
 
         $context->bot->editMessageText(
             text: Ui::screen('👥 چه کسی شرکت کند؟',
@@ -567,14 +567,14 @@ class RaffleAdminScreen extends BotScreen
             return;
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ([[1, 3, 7], [14, 30]] as $row) {
-            $kb->addRow(...array_map(fn (int $d) => InlineKeyboardButton::make(Num::persian((string) $d).' روز دیگر', callback_data: "arafendset:{$raffle->id}:{$d}"), $row));
+            $kb->addRow(...array_map(fn (int $d) => new InlineKeyboardButton(Num::persian((string) $d).' روز دیگر', callback_data: "arafendset:{$raffle->id}:{$d}"), $row));
         }
-        $kb->addRow(InlineKeyboardButton::make('⌨️ تعداد روز دلخواه', callback_data: "arafendtype:{$raffle->id}"))
-            ->addRow(InlineKeyboardButton::make('🔁 تکراری: هر شب یا هر هفته', callback_data: "arafrep:{$raffle->id}"))
-            ->addRow(InlineKeyboardButton::make('♾ بدون زمان — خودم قرعه می‌کشم', callback_data: "arafendset:{$raffle->id}:0"))
-            ->addRow(InlineKeyboardButton::make('🔙 قرعه‌کشی', callback_data: "araf:{$raffle->id}"));
+        $kb->addRow(new InlineKeyboardButton('⌨️ تعداد روز دلخواه', callback_data: "arafendtype:{$raffle->id}"))
+            ->addRow(new InlineKeyboardButton('🔁 تکراری: هر شب یا هر هفته', callback_data: "arafrep:{$raffle->id}"))
+            ->addRow(new InlineKeyboardButton('♾ بدون زمان — خودم قرعه می‌کشم', callback_data: "arafendset:{$raffle->id}:0"))
+            ->addRow(new InlineKeyboardButton('🔙 قرعه‌کشی', callback_data: "araf:{$raffle->id}"));
 
         $context->bot->editMessageText(
             text: Ui::screen('⏰ پایان ثبت‌نام',
@@ -641,11 +641,11 @@ class RaffleAdminScreen extends BotScreen
             return;
         }
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('🌙 هر روز (قرعه‌کشی شبانه)', callback_data: "arafrepset:{$raffle->id}:daily"))
-            ->addRow(InlineKeyboardButton::make('📅 هر هفته', callback_data: "arafrepset:{$raffle->id}:weekly"))
-            ->addRow(InlineKeyboardButton::make('⏹ بدون تکرار', callback_data: "arafrepset:{$raffle->id}:none"))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "araf:{$raffle->id}"));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('🌙 هر روز (قرعه‌کشی شبانه)', callback_data: "arafrepset:{$raffle->id}:daily"))
+            ->addRow(new InlineKeyboardButton('📅 هر هفته', callback_data: "arafrepset:{$raffle->id}:weekly"))
+            ->addRow(new InlineKeyboardButton('⏹ بدون تکرار', callback_data: "arafrepset:{$raffle->id}:none"))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "araf:{$raffle->id}"));
 
         $context->bot->editMessageText(
             text: Ui::screen('🔁 تکرار قرعه‌کشی',
@@ -673,14 +673,14 @@ class RaffleAdminScreen extends BotScreen
             return;
         }
         if ($mode === RaffleRepeat::WEEKLY) {
-            $kb = InlineKeyboardMarkup::make();
+            $kb = new InlineKeyboardMarkup;
             foreach (array_chunk(RaffleRepeat::WEEKDAYS, 4, true) as $row) {
                 $kb->addRow(...array_map(
-                    fn (int $day, string $name) => InlineKeyboardButton::make($name, callback_data: "arafrepd:{$raffle->id}:{$day}"),
+                    fn (int $day, string $name) => new InlineKeyboardButton($name, callback_data: "arafrepd:{$raffle->id}:{$day}"),
                     array_keys($row), $row,
                 ));
             }
-            $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "arafrep:{$raffle->id}"));
+            $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "arafrep:{$raffle->id}"));
 
             $context->bot->editMessageText(text: Ui::screen('📅 تکرار هفتگی', 'قرعه‌کشی کدام روز هفته کشیده شود؟'), reply_markup: $kb);
             $context->bot->answerCallbackQuery();
@@ -713,14 +713,14 @@ class RaffleAdminScreen extends BotScreen
     /** The hour, in six rows of four — `$day` is the weekday, or -1 for every day. */
     private function hourPicker(BotContext $context, Raffle $raffle, int $day): void
     {
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (array_chunk(range(0, 23), 4) as $row) {
             $kb->addRow(...array_map(
-                fn (int $h) => InlineKeyboardButton::make(Num::persian(sprintf('%02d', $h)), callback_data: "arafreph:{$raffle->id}:{$day}:{$h}"),
+                fn (int $h) => new InlineKeyboardButton(Num::persian(sprintf('%02d', $h)), callback_data: "arafreph:{$raffle->id}:{$day}:{$h}"),
                 $row,
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "arafrep:{$raffle->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "arafrep:{$raffle->id}"));
 
         $context->bot->editMessageText(
             text: Ui::screen('🕰 ساعت قرعه‌کشی',
@@ -743,11 +743,11 @@ class RaffleAdminScreen extends BotScreen
             return;
         }
 
-        $kb = InlineKeyboardMarkup::make()->addRow(...array_map(
-            fn (int $m) => InlineKeyboardButton::make(RaffleRepeat::clock($hour * 60 + $m), callback_data: "arafrepm:{$raffle->id}:{$day}:{$hour}:{$m}"),
+        $kb = new InlineKeyboardMarkup()->addRow(...array_map(
+            fn (int $m) => new InlineKeyboardButton(RaffleRepeat::clock($hour * 60 + $m), callback_data: "arafrepm:{$raffle->id}:{$day}:{$hour}:{$m}"),
             RaffleRepeat::MINUTES,
         ));
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: $day < 0 ? "arafrepset:{$raffle->id}:daily" : "arafrepd:{$raffle->id}:{$day}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: $day < 0 ? "arafrepset:{$raffle->id}:daily" : "arafrepd:{$raffle->id}:{$day}"));
 
         $context->bot->editMessageText(text: Ui::screen('🕰 دقیقه', 'کدام؟'), reply_markup: $kb);
         $context->bot->answerCallbackQuery();
@@ -871,45 +871,45 @@ class RaffleAdminScreen extends BotScreen
         }
 
         $entries = $raffle->entries()->count();
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
 
         if ($raffle->isEditable()) {
             $kb->addRow(
-                InlineKeyboardButton::make('✏️ عنوان', callback_data: "araftitle:{$raffle->id}"),
-                InlineKeyboardButton::make('📝 توضیح', callback_data: "arafdesc:{$raffle->id}"),
+                new InlineKeyboardButton('✏️ عنوان', callback_data: "araftitle:{$raffle->id}"),
+                new InlineKeyboardButton('📝 توضیح', callback_data: "arafdesc:{$raffle->id}"),
             )->addRow(
-                InlineKeyboardButton::make('🏆 جایزه‌ها', callback_data: "arafprizes:{$raffle->id}"),
-                InlineKeyboardButton::make('👥 شرط شرکت', callback_data: "arafcond:{$raffle->id}"),
+                new InlineKeyboardButton('🏆 جایزه‌ها', callback_data: "arafprizes:{$raffle->id}"),
+                new InlineKeyboardButton('👥 شرط شرکت', callback_data: "arafcond:{$raffle->id}"),
             )->addRow(
-                InlineKeyboardButton::make('⏰ زمان پایان', callback_data: "arafend:{$raffle->id}"),
-                InlineKeyboardButton::make('🔁 تکرار', callback_data: "arafrep:{$raffle->id}"),
+                new InlineKeyboardButton('⏰ زمان پایان', callback_data: "arafend:{$raffle->id}"),
+                new InlineKeyboardButton('🔁 تکرار', callback_data: "arafrep:{$raffle->id}"),
             );
             // «قرعه‌کشی شبانه» stops with this round: it is drawn, and no next one is opened.
             if ($raffle->repeats()) {
-                $kb->addRow(InlineKeyboardButton::make('⏹ توقف تکرار (این دور آخرین است)', callback_data: "arafrepset:{$raffle->id}:none"));
+                $kb->addRow(new InlineKeyboardButton('⏹ توقف تکرار (این دور آخرین است)', callback_data: "arafrepset:{$raffle->id}:none"));
             }
         }
         // Only while that round still exists: an admin who deleted tonight's round (which ends the
         // series) was left a button on last night's card that answered «پیدا نشد».
         if ($raffle->next_round_id !== null
             && Raffle::where('tenant_id', $context->tenant->id)->whereKey($raffle->next_round_id)->exists()) {
-            $kb->addRow(InlineKeyboardButton::make('🔁 دور بعد', callback_data: "araf:{$raffle->next_round_id}"));
+            $kb->addRow(new InlineKeyboardButton('🔁 دور بعد', callback_data: "araf:{$raffle->next_round_id}"));
         }
 
-        $kb->addRow(InlineKeyboardButton::make('👥 شرکت‌کننده‌ها ('.Num::persian((string) $entries).')', callback_data: "arafent:{$raffle->id}:0"));
+        $kb->addRow(new InlineKeyboardButton('👥 شرکت‌کننده‌ها ('.Num::persian((string) $entries).')', callback_data: "arafent:{$raffle->id}:0"));
 
         match ($raffle->status) {
-            Raffle::DRAFT => $kb->addRow(InlineKeyboardButton::make('🟢 شروع ثبت‌نام', callback_data: "arafopen:{$raffle->id}", style: Ui::CONFIRM)),
+            Raffle::DRAFT => $kb->addRow(new InlineKeyboardButton('🟢 شروع ثبت‌نام', callback_data: "arafopen:{$raffle->id}", style: Ui::CONFIRM)),
             Raffle::OPEN => $kb->addRow(
-                InlineKeyboardButton::make('📣 اعلام به کاربران', callback_data: "arafann:{$raffle->id}"),
-                InlineKeyboardButton::make('📢 انتشار در کانال', callback_data: "arafch:{$raffle->id}"),
+                new InlineKeyboardButton('📣 اعلام به کاربران', callback_data: "arafann:{$raffle->id}"),
+                new InlineKeyboardButton('📢 انتشار در کانال', callback_data: "arafch:{$raffle->id}"),
             )
-                ->addRow(InlineKeyboardButton::make('⛔️ بستن ثبت‌نام', callback_data: "arafclose:{$raffle->id}")),
-            Raffle::CLOSED => $kb->addRow(InlineKeyboardButton::make('🟢 باز کردن دوباره', callback_data: "arafopen:{$raffle->id}")),
+                ->addRow(new InlineKeyboardButton('⛔️ بستن ثبت‌نام', callback_data: "arafclose:{$raffle->id}")),
+            Raffle::CLOSED => $kb->addRow(new InlineKeyboardButton('🟢 باز کردن دوباره', callback_data: "arafopen:{$raffle->id}")),
             default => null,
         };
         if (in_array($raffle->status, [Raffle::OPEN, Raffle::CLOSED], true)) {
-            $kb->addRow(InlineKeyboardButton::make('🎲 قرعه‌کشی', callback_data: "arafdraw:{$raffle->id}", style: Ui::PRIMARY));
+            $kb->addRow(new InlineKeyboardButton('🎲 قرعه‌کشی', callback_data: "arafdraw:{$raffle->id}", style: Ui::PRIMARY));
         }
 
         $winnersText = '';
@@ -919,16 +919,16 @@ class RaffleAdminScreen extends BotScreen
                 $lines[] = RafflePrize::rankLabel((int) $winner->rank).': '.self::who($winner->botUser).' — '.self::winnerStatus($winner);
                 if ($winner->status !== RaffleWinner::DELIVERED) {
                     $kb->addRow(
-                        InlineKeyboardButton::make('🔄 ارسال دوباره · '.RafflePrize::rankLabel((int) $winner->rank), callback_data: "arafresend:{$winner->id}"),
-                        InlineKeyboardButton::make('🎲 جایگزین', callback_data: "arafrepl:{$winner->id}"),
+                        new InlineKeyboardButton('🔄 ارسال دوباره · '.RafflePrize::rankLabel((int) $winner->rank), callback_data: "arafresend:{$winner->id}"),
+                        new InlineKeyboardButton('🎲 جایگزین', callback_data: "arafrepl:{$winner->id}"),
                     );
                 }
             }
             $winnersText = "\n🏆 برنده‌ها:\n".($lines === [] ? 'کسی برای قرعه‌کشی نبود.' : implode("\n", $lines));
         }
 
-        $kb->addRow(InlineKeyboardButton::make('🗑 حذف', callback_data: "arafdelask:{$raffle->id}", style: Ui::DESTRUCTIVE))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:raffles'));
+        $kb->addRow(new InlineKeyboardButton('🗑 حذف', callback_data: "arafdelask:{$raffle->id}", style: Ui::DESTRUCTIVE))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:raffles'));
 
         $prizeLines = array_map(
             fn (array $p) => RafflePrize::rankLabel((int) $p['rank']).': '.(RafflePrize::isComplete($p) ? RafflePrize::label($p) : '⚠️ تعیین نشده'),
@@ -971,9 +971,9 @@ class RaffleAdminScreen extends BotScreen
                 .' — '.Jalali::dateTime($entry->created_at);
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         Pager::addNav($kb, $total, $page, fn (int $p) => "arafent:{$raffle->id}:{$p}", self::ENTRIES_PAGE);
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "araf:{$raffle->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "araf:{$raffle->id}"));
 
         $context->bot->editMessageText(
             text: Ui::screen('👥 شرکت‌کننده‌های «'.Ui::label((string) $raffle->title, 40).'»',
@@ -1030,9 +1030,9 @@ class RaffleAdminScreen extends BotScreen
 
         $context->bot->editMessageText(
             text: Ui::screen('📣 اعلام به کاربران', 'این پیام برای '.self::audienceLabel($raffle).' فرستاده می‌شود:', '', self::announcement($raffle)),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ ارسال کن', callback_data: "arafannok:{$raffle->id}", style: Ui::CONFIRM))
-                ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "araf:{$raffle->id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ ارسال کن', callback_data: "arafannok:{$raffle->id}", style: Ui::CONFIRM))
+                ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: "araf:{$raffle->id}")),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -1080,12 +1080,12 @@ class RaffleAdminScreen extends BotScreen
         }
 
         $targets = PostChannels::targets($context->tenant);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($targets as $t) {
-            $kb->addRow(InlineKeyboardButton::make('📢 '.Ui::label((string) $t['title'], 40), callback_data: "arafchpick:{$raffle->id}:{$t['key']}"));
+            $kb->addRow(new InlineKeyboardButton('📢 '.Ui::label((string) $t['title'], 40), callback_data: "arafchpick:{$raffle->id}:{$t['key']}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('➕ افزودن کانال', callback_data: "arafchadd:{$raffle->id}", style: Ui::CONFIRM))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "araf:{$raffle->id}"));
+        $kb->addRow(new InlineKeyboardButton('➕ افزودن کانال', callback_data: "arafchadd:{$raffle->id}", style: Ui::CONFIRM))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "araf:{$raffle->id}"));
 
         $context->bot->editMessageText(
             text: Ui::screen('📢 انتشار قرعه‌کشی در کانال',
@@ -1125,9 +1125,9 @@ class RaffleAdminScreen extends BotScreen
                 '',
                 self::announcement($raffle),
             ),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ انتشار در کانال', callback_data: "arafchok:{$raffle->id}:{$key}", style: Ui::CONFIRM))
-                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "arafch:{$raffle->id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ انتشار در کانال', callback_data: "arafchok:{$raffle->id}:{$key}", style: Ui::CONFIRM))
+                ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "arafch:{$raffle->id}")),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -1161,9 +1161,9 @@ class RaffleAdminScreen extends BotScreen
         }
 
         $title = Ui::label((string) $target['title'], 40);
-        $back = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('🔄 دوباره امتحان کن', callback_data: "arafchok:{$raffle->id}:{$key}"))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "arafch:{$raffle->id}"));
+        $back = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('🔄 دوباره امتحان کن', callback_data: "arafchok:{$raffle->id}:{$key}"))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "arafch:{$raffle->id}"));
 
         if (($error = app(ChannelPostScreen::class)->postingError($context, $target['id'])) !== null) {
             Cache::forget("raffle-chpost:{$context->tenant->id}:{$raffle->id}:{$key}");
@@ -1203,9 +1203,9 @@ class RaffleAdminScreen extends BotScreen
             text: Ui::screen('✅ پست قرعه‌کشی منتشر شد',
                 'در کانال «'.$title.'»'.ChannelPostJob::link($target['id'], $sent?->message_id),
             ),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('📢 انتشار در کانال دیگر', callback_data: "arafch:{$raffle->id}"))
-                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "araf:{$raffle->id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('📢 انتشار در کانال دیگر', callback_data: "arafch:{$raffle->id}"))
+                ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "araf:{$raffle->id}")),
             disable_web_page_preview: true,
         );
         $context->bot->answerCallbackQuery(text: '✅ منتشر شد');
@@ -1274,9 +1274,9 @@ class RaffleAdminScreen extends BotScreen
                 'ثبت‌نام بسته می‌شود، برنده‌ها به‌صورت تصادفی انتخاب می‌شوند، جایزه‌ها ارسال می‌شود و نتیجه به همهٔ شرکت‌کننده‌ها اعلام می‌شود. این کار برگشت‌پذیر نیست.',
                 $entries < $ranks ? "\n⚠️ شرکت‌کننده‌ها کمتر از برنده‌هاست؛ رتبه‌های آخر بدون برنده می‌مانند." : '',
             ),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، قرعه بکش', callback_data: "arafdrawok:{$raffle->id}", style: Ui::CONFIRM))
-                ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "araf:{$raffle->id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، قرعه بکش', callback_data: "arafdrawok:{$raffle->id}", style: Ui::CONFIRM))
+                ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: "araf:{$raffle->id}")),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -1339,9 +1339,9 @@ class RaffleAdminScreen extends BotScreen
                 'از بین شرکت‌کننده‌هایی که هنوز برنده نشده‌اند، یک نفر به‌صورت تصادفی انتخاب می‌شود و جایزه برای او ارسال می‌شود.',
                 $given ? '⚠️ آنچه به برندهٔ فعلی داده شده (شارژ کیف پول یا سرویس) پس گرفته نمی‌شود؛ کد تخفیفی که به دستش نرسیده باطل می‌شود.' : '',
             ),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، جایگزین کن', callback_data: "arafreplok:{$winner->id}", style: Ui::CONFIRM))
-                ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "araf:{$winner->raffle_id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، جایگزین کن', callback_data: "arafreplok:{$winner->id}", style: Ui::CONFIRM))
+                ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: "araf:{$winner->raffle_id}")),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -1374,9 +1374,9 @@ class RaffleAdminScreen extends BotScreen
             text: Ui::screen('🗑 حذف قرعه‌کشی «'.Ui::label((string) $raffle->title, 40).'»',
                 'شرکت‌کننده‌ها و سابقهٔ برنده‌ها هم پاک می‌شوند. جایزه‌هایی که قبلاً داده شده پس گرفته نمی‌شود.',
             ),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، حذف کن', callback_data: "arafdel:{$raffle->id}", style: Ui::DESTRUCTIVE))
-                ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "araf:{$raffle->id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، حذف کن', callback_data: "arafdel:{$raffle->id}", style: Ui::DESTRUCTIVE))
+                ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: "araf:{$raffle->id}")),
         );
         $context->bot->answerCallbackQuery();
     }

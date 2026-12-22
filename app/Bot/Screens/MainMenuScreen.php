@@ -43,10 +43,10 @@ class MainMenuScreen extends BotScreen
         // Built-ins plus this shop's own, so a custom button reads as its label here too rather than
         // as «c_1» — which is what a raw BUTTONS lookup would have drawn.
         $labels = MainMenuLayout::buttonsFor($context->tenant);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($layout['rows'] as $row) {
             $buttons = array_map(
-                fn (string $id): InlineKeyboardButton => InlineKeyboardButton::make(
+                fn (string $id): InlineKeyboardButton => new InlineKeyboardButton(
                     (MainMenuLayout::isVisible($layout, $id) ? '🟢 ' : '🔴 ').($labels[$id] ?? $id),
                     callback_data: "mlbtn:{$id}",
                     style: MainMenuLayout::isVisible($layout, $id) ? MainMenuLayout::style($layout, $id) : 'danger',
@@ -60,12 +60,12 @@ class MainMenuScreen extends BotScreen
         // pass through the compact bar first, pushing a keyboard to the seller that they never asked
         // for on the way to having none. Each switch here is exactly one tap to where it says.
         $mode = ReplyMenu::mode($context->tenant);
-        $kb->addRow(InlineKeyboardButton::make(
+        $kb->addRow(new InlineKeyboardButton(
             ($mode === ReplyMenu::MODE_FULL ? '🟢' : '🔴').' منوی دکمه‌ای پایین صفحه',
             callback_data: 'mlreply',
             style: $mode === ReplyMenu::MODE_FULL ? Ui::CONFIRM : null,
         ));
-        $kb->addRow(InlineKeyboardButton::make(
+        $kb->addRow(new InlineKeyboardButton(
             ($mode === ReplyMenu::MODE_COMPACT ? '🟢' : '🔴').' فقط «منوی اصلی» و «شروع مجدد» پایین صفحه',
             callback_data: 'mlreplycompact',
             style: $mode === ReplyMenu::MODE_COMPACT ? Ui::CONFIRM : null,
@@ -80,7 +80,7 @@ class MainMenuScreen extends BotScreen
         // not consult that switch), because arranging the customer menu is exactly what a shop with
         // no customer web app still needs to do.
         if ($editor = MiniApp::adminUrl($context->tenant)) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '📐 چیدمان با کشیدن و رها کردن',
                 web_app: new WebAppInfo($editor),
                 style: Ui::CONFIRM,
@@ -88,12 +88,12 @@ class MainMenuScreen extends BotScreen
         }
         // Naming and arranging are separate screens for the same reason: this one is a preview you
         // nudge, and typing a label into it would mean a keyboard that is half editor, half form.
-        $kb->addRow(InlineKeyboardButton::make('🔤 نام دکمه‌ها', callback_data: 'admin:menunames'));
+        $kb->addRow(new InlineKeyboardButton('🔤 نام دکمه‌ها', callback_data: 'admin:menunames'));
         // The shop's own buttons live behind their own screen: making one is three questions, and
         // arranging it is this screen — two different jobs that used to be one impossible one.
-        $kb->addRow(InlineKeyboardButton::make('🧩 دکمه‌های دلخواه', callback_data: 'admin:custombtns'));
-        $kb->addRow(InlineKeyboardButton::make('🔗 لینک‌های میان‌بر', callback_data: 'mlshortcuts'));
-        $kb->addRow(InlineKeyboardButton::make('♻️ بازنشانی همه تنظیمات دکمه‌ها', callback_data: 'mlresetask', style: Ui::DESTRUCTIVE));
+        $kb->addRow(new InlineKeyboardButton('🧩 دکمه‌های دلخواه', callback_data: 'admin:custombtns'));
+        $kb->addRow(new InlineKeyboardButton('🔗 لینک‌های میان‌بر', callback_data: 'mlshortcuts'));
+        $kb->addRow(new InlineKeyboardButton('♻️ بازنشانی همه تنظیمات دکمه‌ها', callback_data: 'mlresetask', style: Ui::DESTRUCTIVE));
         $kb->addRow(AdminNav::botSettingsBack($context->tenant));
 
         $context->bot->editMessageText(
@@ -162,9 +162,9 @@ class MainMenuScreen extends BotScreen
                 ."🔴 یعنی دکمه خاموش است و لینکش مشتری را به منوی اصلی می‌برد.\n\n"
                 .$body,
             parse_mode: 'HTML',
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('➕ افزودن دکمهٔ دلخواه', callback_data: 'cbtnadd'))
-                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:menulayout')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('➕ افزودن دکمهٔ دلخواه', callback_data: 'cbtnadd'))
+                ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:menulayout')),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -245,17 +245,17 @@ class MainMenuScreen extends BotScreen
         // and a bare MenuLabels::label() falls back to the raw id — so this heading read «c_1».
         $title = MainMenuLayout::buttonsFor($context->tenant)[$id] ?? $id;
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make(
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton(
                 $visible ? '🟢 روشن — برای خاموش‌کردن بزنید' : '🔴 خاموش — برای روشن‌کردن بزنید',
                 callback_data: "mltoggle:{$id}",
                 style: $visible ? Ui::CONFIRM : Ui::DESTRUCTIVE,
             ))
             ->addRow(
-                InlineKeyboardButton::make('⬆️ جایگاه قبلی', callback_data: "mlmove:{$id}:previous"),
-                InlineKeyboardButton::make('⬇️ جایگاه بعدی', callback_data: "mlmove:{$id}:next"),
+                new InlineKeyboardButton('⬆️ جایگاه قبلی', callback_data: "mlmove:{$id}:previous"),
+                new InlineKeyboardButton('⬇️ جایگاه بعدی', callback_data: "mlmove:{$id}:next"),
             )
-            ->addRow(InlineKeyboardButton::make(
+            ->addRow(new InlineKeyboardButton(
                 $ownRow ? '↔️ قرار دادن کنار ردیف مجاور' : '↩️ انتقال به ردیف جدا',
                 callback_data: "mlrow:{$id}",
             ))
@@ -268,13 +268,13 @@ class MainMenuScreen extends BotScreen
             // the row points at that button's own editor instead of at a wizard that would accept the
             // name and drop it.
             ->addRow($custom
-                ? InlineKeyboardButton::make('✏️ ویرایش دکمه دلخواه', callback_data: "cbtnedit:{$id}")
-                : InlineKeyboardButton::make('✏️ تغییر نام دکمه', callback_data: "mlname:{$id}"));
+                ? new InlineKeyboardButton('✏️ ویرایش دکمه دلخواه', callback_data: "cbtnedit:{$id}")
+                : new InlineKeyboardButton('✏️ تغییر نام دکمه', callback_data: "mlname:{$id}"));
 
         foreach (array_chunk(MainMenuLayout::STYLE_LABELS, 2, true) as $styles) {
             $styleButtons = [];
             foreach ($styles as $key => $label) {
-                $styleButtons[] = InlineKeyboardButton::make(
+                $styleButtons[] = new InlineKeyboardButton(
                     ($key === $styleKey ? '✓ ' : '').$label,
                     callback_data: "mlstyle:{$id}:{$key}",
                     style: $key === 'default' ? null : $key,
@@ -295,9 +295,9 @@ class MainMenuScreen extends BotScreen
         if ($id === 'store') {
             // The products themselves are not set here, and a seller who came looking for «can my
             // customer buy it?» on this screen needs the door to where that IS set.
-            $kb->addRow(InlineKeyboardButton::make('🛍 سرویس‌های آماده', callback_data: 'admin:manual'));
+            $kb->addRow(new InlineKeyboardButton('🛍 سرویس‌های آماده', callback_data: 'admin:manual'));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:menulayout'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:menulayout'));
 
         // A button that is «روشن» here and still invisible to every customer reads as a broken
         // switch, so say why: the reseller programme is a tier feature, and on a plan without it a
@@ -473,9 +473,9 @@ class MainMenuScreen extends BotScreen
             return;
         }
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('✅ بله، بازنشانی شود', callback_data: 'mlresetok', style: Ui::DESTRUCTIVE))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:menulayout'));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('✅ بله، بازنشانی شود', callback_data: 'mlresetok', style: Ui::DESTRUCTIVE))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:menulayout'));
         $context->bot->editMessageText(
             text: "♻️ بازنشانی منوی کاربر\n━━━━━━━━━━━━━━\nوضعیت روشن/خاموش، ترتیب، ردیف‌بندی و رنگ همه دکمه‌ها به حالت پیش‌فرض برگردد؟",
             reply_markup: $kb,

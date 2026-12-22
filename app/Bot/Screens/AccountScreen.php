@@ -12,8 +12,8 @@ use App\Support\Jalali;
 use App\Support\JoinGift;
 use App\Support\MainMenuLayout;
 use App\Support\Num;
-use App\Support\ResellerApplications;
 use App\Support\PremiumEmoji;
+use App\Support\ResellerApplications;
 use App\Support\Ui;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
@@ -68,9 +68,9 @@ class AccountScreen extends BotScreen
         // What this card is FOR: the history behind the customer's id, and the doors that have no
         // main-menu button of their own. The wallet, «سرویس‌های من» and the mini app are one tap from
         // the main menu already — repeating them here made the screen a second, worse menu.
-        $kb = InlineKeyboardMarkup::make()->addRow(
-            InlineKeyboardButton::make('🧾 سوابق خرید', callback_data: 'menu:orders'),
-            InlineKeyboardButton::make('📜 تراکنش‌های کیف پول', callback_data: 'wallet:history'),
+        $kb = new InlineKeyboardMarkup()->addRow(
+            new InlineKeyboardButton('🧾 سوابق خرید', callback_data: 'menu:orders'),
+            new InlineKeyboardButton('📜 تراکنش‌های کیف پول', callback_data: 'wallet:history'),
         );
         if ($referral !== null) {
             CopyButton::addTo($kb, CopyButton::for('📋 کپی لینک دعوت', $referral));
@@ -78,7 +78,7 @@ class AccountScreen extends BotScreen
         // A raffle that is taking entries right now — entered with one tap, like the button under its
         // announcement.
         if (($raffle = self::openRaffle((int) $tenant->id)) !== null) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '🎟 شرکت در قرعه‌کشی: '.Ui::label((string) $raffle->title, 30),
                 callback_data: 'rafjoin:'.$raffle->id,
             ));
@@ -90,9 +90,9 @@ class AccountScreen extends BotScreen
         // The shop's OFFER of a reseller programme: for an ordinary customer of a top-level shop who
         // has not applied (an approved reseller has their own entry on the main menu).
         if (self::resellerOffered($context, $user)) {
-            $kb->addRow(InlineKeyboardButton::make('🤝 درخواست نمایندگی', callback_data: 'reseller:menu'));
+            $kb->addRow(new InlineKeyboardButton('🤝 درخواست نمایندگی', callback_data: 'reseller:menu'));
         }
-        $kb->addRow(InlineKeyboardButton::make('🏠 منوی اصلی', callback_data: 'menu:main'));
+        $kb->addRow(new InlineKeyboardButton('🏠 منوی اصلی', callback_data: 'menu:main'));
 
         $context->bot->editMessageText(
             // The shop's own name for the button, escaped for the HTML this card is (premium tags kept).

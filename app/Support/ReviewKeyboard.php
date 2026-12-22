@@ -23,13 +23,13 @@ final class ReviewKeyboard
      */
     public static function forPayment(int $paymentId, ?int $customerId = null, bool $reseller = false): InlineKeyboardMarkup
     {
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
 
         $kb->addRow(
-            InlineKeyboardButton::make('✅ تأیید', callback_data: "approve:{$paymentId}", style: Ui::CONFIRM),
-            InlineKeyboardButton::make('❌ رد با علت', callback_data: "reject:{$paymentId}", style: Ui::DESTRUCTIVE),
+            new InlineKeyboardButton('✅ تأیید', callback_data: "approve:{$paymentId}", style: Ui::CONFIRM),
+            new InlineKeyboardButton('❌ رد با علت', callback_data: "reject:{$paymentId}", style: Ui::DESTRUCTIVE),
         )
-            ->addRow(InlineKeyboardButton::make('⛔ رسید جعلی: رد و مسدودسازی فوری', callback_data: "prejban:{$paymentId}:fake", style: Ui::DESTRUCTIVE));
+            ->addRow(new InlineKeyboardButton('⛔ رسید جعلی: رد و مسدودسازی فوری', callback_data: "prejban:{$paymentId}:fake", style: Ui::DESTRUCTIVE));
 
         return self::withCustomer($kb, $customerId, $reseller);
     }
@@ -53,7 +53,7 @@ final class ReviewKeyboard
     {
         [$customerId, $reseller] = self::customerOf($payment);
 
-        return self::withCustomer(InlineKeyboardMarkup::make(), $customerId, $reseller);
+        return self::withCustomer(new InlineKeyboardMarkup, $customerId, $reseller);
     }
 
     /**

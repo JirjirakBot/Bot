@@ -58,11 +58,11 @@ class RegisterWgPanelWebhookJob implements ShouldQueue
 
         $hint = WgPanelWebhooks::hint($status);
         $text = "🔔 اعلان لحظه‌ای پنل «{$panel->name}»\n━━━━━━━━━━━━━━\n".$hint;
-        $keyboard = InlineKeyboardMarkup::make();
+        $keyboard = new InlineKeyboardMarkup;
         if ($status !== WgPanelWebhooks::OK) {
-            $keyboard->addRow(InlineKeyboardButton::make('🔄 تلاش مجدد', callback_data: "pwhgo:{$panel->id}"));
+            $keyboard->addRow(new InlineKeyboardButton('🔄 تلاش مجدد', callback_data: "pwhgo:{$panel->id}"));
         }
-        $keyboard->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "apanel:{$panel->id}"));
+        $keyboard->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "apanel:{$panel->id}"));
 
         if ($this->requestedBy !== null) {
             AdminNotifier::sendTo($panel->tenant, $this->requestedBy, $text, $keyboard);

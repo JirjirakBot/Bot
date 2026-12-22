@@ -91,7 +91,7 @@ class PanelDeleteKeepsResellerServicesTest extends TestCase
         BotHandlers::register($this->bot, $this->parent);
 
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($this->bot);
-        $this->bot->processUpdate($hydrator->hydrate([
+        $this->bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => self::$updateId++,
             'callback_query' => [
                 'id' => (string) self::$updateId, 'chat_instance' => '1',
@@ -104,7 +104,7 @@ class PanelDeleteKeepsResellerServicesTest extends TestCase
                     'text' => 'x',
                 ],
             ],
-        ], Update::class));
+        ]));
     }
 
     private function sent(string $method): string

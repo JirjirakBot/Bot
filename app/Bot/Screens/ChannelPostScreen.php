@@ -94,10 +94,10 @@ class ChannelPostScreen extends BotScreen
         $selected = $this->selected($admin, $targets);
         $draft = $admin->meta['pending_post'] ?? null;
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($targets as $t) {
             $on = in_array($t['key'], $selected, true);
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 ($on ? '✅ ' : '⬜️ ').mb_substr($t['title'], 0, 40),
                 callback_data: 'cptg:'.$t['key'],
             ));
@@ -105,20 +105,20 @@ class ChannelPostScreen extends BotScreen
 
         if ($targets !== []) {
             $kb->addRow(
-                InlineKeyboardButton::make('✅ انتخاب همه', callback_data: 'cpall'),
-                InlineKeyboardButton::make('⬜️ لغو انتخاب', callback_data: 'cpnone'),
+                new InlineKeyboardButton('✅ انتخاب همه', callback_data: 'cpall'),
+                new InlineKeyboardButton('⬜️ لغو انتخاب', callback_data: 'cpnone'),
             );
         }
 
-        $kb->addRow(InlineKeyboardButton::make('➕ افزودن کانال', callback_data: 'cpadd'));
+        $kb->addRow(new InlineKeyboardButton('➕ افزودن کانال', callback_data: 'cpadd'));
         if (($queued = $this->pendingSchedules($context)->count()) > 0) {
-            $kb->addRow(InlineKeyboardButton::make('🗓 پست‌های زمان‌بندی‌شده ('.Num::persian((string) $queued).')', callback_data: 'cpschlist'));
+            $kb->addRow(new InlineKeyboardButton('🗓 پست‌های زمان‌بندی‌شده ('.Num::persian((string) $queued).')', callback_data: 'cpschlist'));
         }
         if (PostChannels::saved($context->tenant) !== []) {
-            $kb->addRow(InlineKeyboardButton::make('📡 مدیریت کانال‌های وصل‌شده', callback_data: 'cpmanage'));
+            $kb->addRow(new InlineKeyboardButton('📡 مدیریت کانال‌های وصل‌شده', callback_data: 'cpmanage'));
         }
         if ($selected !== []) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 $draft ? '👁 بازگشت به پیش‌نمایش پست' : '✍️ نوشتن پست',
                 callback_data: $draft ? 'cppreview' : 'cpwrite',
                 style: Ui::PRIMARY,
@@ -312,9 +312,9 @@ class ChannelPostScreen extends BotScreen
                 text: ($isNew ? "✅ کانال «{$title}» وصل شد." : "✅ کانال «{$title}» از قبل وصل بود.")
                     ."\nپست قرعه‌کشی در همین کانال منتشر شود؟",
                 chat_id: (int) $admin->telegram_id,
-                reply_markup: InlineKeyboardMarkup::make()
-                    ->addRow(InlineKeyboardButton::make('📢 انتشار در همین کانال', callback_data: "arafchpick:{$payload}:c_{$chatId}", style: Ui::PRIMARY))
-                    ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "arafch:{$payload}")),
+                reply_markup: new InlineKeyboardMarkup()
+                    ->addRow(new InlineKeyboardButton('📢 انتشار در همین کانال', callback_data: "arafchpick:{$payload}:c_{$chatId}", style: Ui::PRIMARY))
+                    ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "arafch:{$payload}")),
             );
 
             return;
@@ -332,8 +332,8 @@ class ChannelPostScreen extends BotScreen
 
         $context->bot->sendMessage(
             text: ($isNew ? "✅ کانال «{$title}» وصل شد" : "✅ کانال «{$title}» از قبل وصل بود").' و برای این پست انتخاب شد.',
-            reply_markup: InlineKeyboardMarkup::make()->addRow(
-                InlineKeyboardButton::make('📮 پست در کانال', callback_data: 'admin:chanpost'),
+            reply_markup: new InlineKeyboardMarkup()->addRow(
+                new InlineKeyboardButton('📮 پست در کانال', callback_data: 'admin:chanpost'),
             ),
         );
     }
@@ -371,16 +371,16 @@ class ChannelPostScreen extends BotScreen
         if (! $this->requireAdmin($context, 'marketing')) {
             return;
         }
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (PostChannels::saved($context->tenant) as $c) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '🗑 '.mb_substr($c['title'] !== '' ? $c['title'] : 'کانال '.$c['chat_id'], 0, 40),
                 callback_data: 'cpdelask:'.$c['chat_id'],
                 style: Ui::DESTRUCTIVE,
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('➕ افزودن کانال', callback_data: 'cpadd'))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:chanpost'));
+        $kb->addRow(new InlineKeyboardButton('➕ افزودن کانال', callback_data: 'cpadd'))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:chanpost'));
 
         $context->bot->editMessageText(
             text: "🗑 حذف کانال\n".Ui::RULE."\n"
@@ -423,9 +423,9 @@ class ChannelPostScreen extends BotScreen
 
 '
                 .'مطمئنید؟',
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، حذف کن', callback_data: 'cpdel:'.$chatId, style: Ui::DESTRUCTIVE))
-                ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: 'cpmanage')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، حذف کن', callback_data: 'cpdel:'.$chatId, style: Ui::DESTRUCTIVE))
+                ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: 'cpmanage')),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -645,36 +645,36 @@ class ChannelPostScreen extends BotScreen
         $pin = (bool) ($p['pin'] ?? false);
         $hasPhoto = ! empty($p['photo']);
 
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(
-                InlineKeyboardButton::make("✅ انتشار در {$count} کانال", callback_data: 'cpsend', style: Ui::CONFIRM),
-                InlineKeyboardButton::make('❌ لغو', callback_data: 'cpcancel', style: Ui::DESTRUCTIVE),
+                new InlineKeyboardButton("✅ انتشار در {$count} کانال", callback_data: 'cpsend', style: Ui::CONFIRM),
+                new InlineKeyboardButton('❌ لغو', callback_data: 'cpcancel', style: Ui::DESTRUCTIVE),
             )
             // A toggle rather than a second «send + pin» button, because a post can also be
             // SCHEDULED: a choice that lives on the send button is a choice a scheduled post cannot
             // carry, and «انتشار + سنجاق» would have quietly become a plain post an hour later.
-            ->addRow(InlineKeyboardButton::make(
+            ->addRow(new InlineKeyboardButton(
                 $pin ? '📌 سنجاق در کانال: روشن' : '📌 سنجاق در کانال: خاموش',
                 callback_data: 'cppin',
             ))
-            ->addRow(InlineKeyboardButton::make(
+            ->addRow(new InlineKeyboardButton(
                 '🔘 دکمه‌های زیر پست: '.BroadcastButton::summary($p['button'] ?? null),
                 callback_data: 'cpbutton',
             ))
-            ->addRow(InlineKeyboardButton::make(
+            ->addRow(new InlineKeyboardButton(
                 $noPreview ? '🔗 پیش‌نمایش لینک: خاموش' : '🔗 پیش‌نمایش لینک: روشن',
                 callback_data: 'cplink',
             ))
             ->addRow($hasPhoto
-                ? InlineKeyboardButton::make('🖼 تغییر عکس', callback_data: 'cpphoto')
-                : InlineKeyboardButton::make('🖼 افزودن عکس', callback_data: 'cpphoto'))
-            ->addRow(InlineKeyboardButton::make('🧪 ارسال آزمایشی (فقط برای خودم)', callback_data: 'cptest'))
-            ->addRow(InlineKeyboardButton::make('🕒 زمان‌بندی انتشار', callback_data: 'cpsched'))
-            ->addRow(InlineKeyboardButton::make('📡 تغییر کانال‌ها', callback_data: 'admin:chanpost'))
-            ->addRow(InlineKeyboardButton::make('✍️ نوشتن دوباره', callback_data: 'cpwrite'));
+                ? new InlineKeyboardButton('🖼 تغییر عکس', callback_data: 'cpphoto')
+                : new InlineKeyboardButton('🖼 افزودن عکس', callback_data: 'cpphoto'))
+            ->addRow(new InlineKeyboardButton('🧪 ارسال آزمایشی (فقط برای خودم)', callback_data: 'cptest'))
+            ->addRow(new InlineKeyboardButton('🕒 زمان‌بندی انتشار', callback_data: 'cpsched'))
+            ->addRow(new InlineKeyboardButton('📡 تغییر کانال‌ها', callback_data: 'admin:chanpost'))
+            ->addRow(new InlineKeyboardButton('✍️ نوشتن دوباره', callback_data: 'cpwrite'));
 
         if ($hasPhoto) {
-            $kb->addRow(InlineKeyboardButton::make('🚫 حذف عکس', callback_data: 'cpnophoto'));
+            $kb->addRow(new InlineKeyboardButton('🚫 حذف عکس', callback_data: 'cpnophoto'));
         }
 
         $names = implode("\n", array_map(fn (array $t) => '• '.mb_substr($t['title'], 0, 40), $targets));
@@ -872,17 +872,17 @@ class ChannelPostScreen extends BotScreen
 
             return;
         }
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(
-                InlineKeyboardButton::make('۱ ساعت دیگر', callback_data: 'cpschedgo:1'),
-                InlineKeyboardButton::make('۶ ساعت دیگر', callback_data: 'cpschedgo:6'),
+                new InlineKeyboardButton('۱ ساعت دیگر', callback_data: 'cpschedgo:1'),
+                new InlineKeyboardButton('۶ ساعت دیگر', callback_data: 'cpschedgo:6'),
             )
             ->addRow(
-                InlineKeyboardButton::make('۱۲ ساعت دیگر', callback_data: 'cpschedgo:12'),
-                InlineKeyboardButton::make('۲۴ ساعت دیگر', callback_data: 'cpschedgo:24'),
+                new InlineKeyboardButton('۱۲ ساعت دیگر', callback_data: 'cpschedgo:12'),
+                new InlineKeyboardButton('۲۴ ساعت دیگر', callback_data: 'cpschedgo:24'),
             )
-            ->addRow(InlineKeyboardButton::make('⏱ زمان دلخواه (ساعت)', callback_data: 'cpschedcustom'))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'cppreview'));
+            ->addRow(new InlineKeyboardButton('⏱ زمان دلخواه (ساعت)', callback_data: 'cpschedcustom'))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'cppreview'));
         $context->bot->editMessageText(text: '🕒 پست چه زمانی منتشر شود؟', reply_markup: $kb);
         $context->bot->answerCallbackQuery();
     }
@@ -1007,9 +1007,9 @@ class ChannelPostScreen extends BotScreen
             text: '🕒 پست زمان‌بندی شد'."\n".Ui::RULE."\n"
                 .'🗓 زمان انتشار: '.Jalali::dateTime($at)."\n"
                 .'📡 کانال‌ها: '.Num::persian((string) count($keys)),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('🗓 پست‌های زمان‌بندی‌شده', callback_data: 'cpschlist'))
-                ->addRow(InlineKeyboardButton::make('📮 پست در کانال', callback_data: 'admin:chanpost')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('🗓 پست‌های زمان‌بندی‌شده', callback_data: 'cpschlist'))
+                ->addRow(new InlineKeyboardButton('📮 پست در کانال', callback_data: 'admin:chanpost')),
         );
     }
 
@@ -1037,16 +1037,16 @@ class ChannelPostScreen extends BotScreen
             ->skip(Pager::offset($page, self::SCHEDULE_PER_PAGE))->take(self::SCHEDULE_PER_PAGE)
             ->get();
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($rows as $row) {
             $kb->addRow(
-                InlineKeyboardButton::make('🕒 '.Jalali::dateTime($row->send_at).' · '.self::excerpt($row->message, 22, $row->parse_mode), callback_data: "cpschview:{$row->id}"),
-                InlineKeyboardButton::make('🗑', callback_data: "cpschcxask:{$row->id}", style: Ui::DESTRUCTIVE),
+                new InlineKeyboardButton('🕒 '.Jalali::dateTime($row->send_at).' · '.self::excerpt($row->message, 22, $row->parse_mode), callback_data: "cpschview:{$row->id}"),
+                new InlineKeyboardButton('🗑', callback_data: "cpschcxask:{$row->id}", style: Ui::DESTRUCTIVE),
             );
         }
         Pager::addNav($kb, $total, $page, fn (int $pg) => "cpschpg:{$pg}", self::SCHEDULE_PER_PAGE);
-        $kb->addRow(InlineKeyboardButton::make('✍️ نوشتن پست تازه', callback_data: 'cpwrite'))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:chanpost'));
+        $kb->addRow(new InlineKeyboardButton('✍️ نوشتن پست تازه', callback_data: 'cpwrite'))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:chanpost'));
 
         $pageLine = Pager::label($total, $page, self::SCHEDULE_PER_PAGE);
         $context->bot->editMessageText(
@@ -1141,11 +1141,11 @@ class ChannelPostScreen extends BotScreen
                 .($row->photo ? "🖼 دارای عکس\n" : '')
                 .'📌 سنجاق: '.($row->pin ? 'روشن' : 'خاموش')."\n\n"
                 .'📝 '.self::excerpt($row->message, 300, $row->parse_mode),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('👁 پیش‌نمایش برای خودم', callback_data: "cpschpv:{$row->id}"))
-                ->addRow(InlineKeyboardButton::make('✏️ ویرایش (برگرداندن به پیش‌نویس)', callback_data: "cpschedit:{$row->id}"))
-                ->addRow(InlineKeyboardButton::make('🗑 لغو این زمان‌بندی', callback_data: "cpschcxask:{$row->id}", style: Ui::DESTRUCTIVE))
-                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'cpschlist')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('👁 پیش‌نمایش برای خودم', callback_data: "cpschpv:{$row->id}"))
+                ->addRow(new InlineKeyboardButton('✏️ ویرایش (برگرداندن به پیش‌نویس)', callback_data: "cpschedit:{$row->id}"))
+                ->addRow(new InlineKeyboardButton('🗑 لغو این زمان‌بندی', callback_data: "cpschcxask:{$row->id}", style: Ui::DESTRUCTIVE))
+                ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'cpschlist')),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -1199,9 +1199,9 @@ class ChannelPostScreen extends BotScreen
                 .'پستی که برای '.Jalali::dateTime($row->send_at).' زمان‌بندی شده منتشر نمی‌شود.'."\n\n"
                 .'📝 '.self::excerpt($row->message, 120, $row->parse_mode)."\n\n"
                 .'مطمئنید؟',
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، لغو کن', callback_data: "cpschcx:{$row->id}", style: Ui::DESTRUCTIVE))
-                ->addRow(InlineKeyboardButton::make('❌ نه، بماند', callback_data: "cpschview:{$row->id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، لغو کن', callback_data: "cpschcx:{$row->id}", style: Ui::DESTRUCTIVE))
+                ->addRow(new InlineKeyboardButton('❌ نه، بماند', callback_data: "cpschview:{$row->id}")),
         );
         $context->bot->answerCallbackQuery();
     }

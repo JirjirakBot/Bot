@@ -63,19 +63,19 @@ class NodeScreen extends BotScreen
         $page = max(1, min($page, $lastPage));
         $locations = $query->withCount('plans')->orderBy('sort_order')->orderBy('id')
             ->offset(($page - 1) * $perPage)->limit($perPage)->get();
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(
-                InlineKeyboardButton::make('➕ افزودن لوکیشن دستی', callback_data: "nodenew:{$panelId}", style: Ui::CONFIRM),
-                InlineKeyboardButton::make('🔄 همگام‌سازی', callback_data: "paneldisc:{$panelId}"),
+                new InlineKeyboardButton('➕ افزودن لوکیشن دستی', callback_data: "nodenew:{$panelId}", style: Ui::CONFIRM),
+                new InlineKeyboardButton('🔄 همگام‌سازی', callback_data: "paneldisc:{$panelId}"),
             );
         if ($locations->isNotEmpty()) {
             $kb->addRow(
-                InlineKeyboardButton::make('🟢 فروش همهٔ سالم‌ها', callback_data: "nodesale:{$panelId}:1"),
-                InlineKeyboardButton::make('🔴 توقف فروش همه', callback_data: "nodesale:{$panelId}:0"),
+                new InlineKeyboardButton('🟢 فروش همهٔ سالم‌ها', callback_data: "nodesale:{$panelId}:1"),
+                new InlineKeyboardButton('🔴 توقف فروش همه', callback_data: "nodesale:{$panelId}:0"),
             );
         }
         if (PanelServiceSync::available($panel)) {
-            $kb->addRow(InlineKeyboardButton::make('🔗 همگام‌سازی سرویس‌های فعلی با پنل', callback_data: "svcsync:{$panelId}"));
+            $kb->addRow(new InlineKeyboardButton('🔗 همگام‌سازی سرویس‌های فعلی با پنل', callback_data: "svcsync:{$panelId}"));
         }
         $showVision = VisionFlow::supported($panel);
         foreach ($locations as $loc) {
@@ -92,7 +92,7 @@ class NodeScreen extends BotScreen
             // Which inbounds can carry Vision at all — the panel's rule, not something to guess from
             // the name. See VisionFlow.
             $vision = $showVision && VisionFlow::eligible($loc) ? ' 🔐' : '';
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 "{$mark} ".trim(($loc->flag ?? '').' '.$loc->name).$proto.$vision.' · '.$loc->plans_count.' پلن'
                     .($orphan ? ' ⚠️ بدون پلن' : ''),
                 callback_data: "aloc:{$loc->id}",
@@ -102,15 +102,15 @@ class NodeScreen extends BotScreen
             $nav = [];
             // `panellocp:` — `panelloc:{id}` would read «7:2» as panel 7 and draw page 1 again.
             if ($page > 1) {
-                $nav[] = InlineKeyboardButton::make('◀️ قبلی', callback_data: sprintf('panellocp:%d:%d', $panelId, $page - 1));
+                $nav[] = new InlineKeyboardButton('◀️ قبلی', callback_data: sprintf('panellocp:%d:%d', $panelId, $page - 1));
             }
-            $nav[] = InlineKeyboardButton::make("{$page}/{$lastPage}", callback_data: "panellocp:{$panelId}:{$page}");
+            $nav[] = new InlineKeyboardButton("{$page}/{$lastPage}", callback_data: "panellocp:{$panelId}:{$page}");
             if ($page < $lastPage) {
-                $nav[] = InlineKeyboardButton::make('بعدی ▶️', callback_data: sprintf('panellocp:%d:%d', $panelId, $page + 1));
+                $nav[] = new InlineKeyboardButton('بعدی ▶️', callback_data: sprintf('panellocp:%d:%d', $panelId, $page + 1));
             }
             $kb->addRow(...$nav);
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "apanel:{$panelId}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "apanel:{$panelId}"));
         // Two screens in this bot list «لوکیشن‌ها» and they are not the same question. Nothing said
         // so, and a seller who ticked three locations on a PLAN and got one config had no way to
         // learn the difference from either screen — so each now names the other.
@@ -187,7 +187,7 @@ class NodeScreen extends BotScreen
         $context->bot->editMessageText(
             text: "⏳ همگام‌سازی سرویس‌های «{$panel->name}» در صف اجراست.\n"
                 .'پنل از نو خوانده می‌شود و نتیجه همین‌جا فرستاده می‌شود.',
-            reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🧩 لوکیشن‌های این پنل', callback_data: "panelloc:{$panel->id}")),
+            reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🧩 لوکیشن‌های این پنل', callback_data: "panelloc:{$panel->id}")),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -211,10 +211,10 @@ class NodeScreen extends BotScreen
                 ."• لوکیشنی که فقط فروشش را خاموش کرده‌اید ولی هنوز تیک دارد، برداشته نمی‌شود.\n"
                 ."• هیچ سرویسی بی‌لوکیشن نمی‌ماند.\n"
                 .'• لوکیشن‌های جاافتاده و گروه کاربری هم در همین اجرا اعمال می‌شوند.',
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، اضافه و حذف کن', callback_data: "svcsyncgo:{$panel->id}:full", style: Ui::DESTRUCTIVE))
-                ->addRow(InlineKeyboardButton::make('➕ فقط افزودن', callback_data: "svcsyncgo:{$panel->id}:add"))
-                ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "panelloc:{$panel->id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، اضافه و حذف کن', callback_data: "svcsyncgo:{$panel->id}:full", style: Ui::DESTRUCTIVE))
+                ->addRow(new InlineKeyboardButton('➕ فقط افزودن', callback_data: "svcsyncgo:{$panel->id}:add"))
+                ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: "panelloc:{$panel->id}")),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -252,31 +252,31 @@ class NodeScreen extends BotScreen
             .'📊 ظرفیت: '.($loc->capacity ? number_format((int) $loc->capacity).' سرویس فعال' : 'نامحدود')."\n"
             ."↕️ اولویت نمایش/تخصیص: {$loc->sort_order}\n"
             .'🕒 آخرین مشاهده: '.($loc->last_seen_at ? Jalali::dateTime($loc->last_seen_at) : 'ثبت دستی');
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(
-                InlineKeyboardButton::make($loc->sale_enabled ? '🔴 توقف فروش' : '🟢 شروع فروش', callback_data: "loctoggle:{$loc->id}"),
-                InlineKeyboardButton::make('✏️ نام', callback_data: "locname:{$loc->id}"),
+                new InlineKeyboardButton($loc->sale_enabled ? '🔴 توقف فروش' : '🟢 شروع فروش', callback_data: "loctoggle:{$loc->id}"),
+                new InlineKeyboardButton('✏️ نام', callback_data: "locname:{$loc->id}"),
             )
             ->addRow(
-                InlineKeyboardButton::make('🏳 پرچم/ایموجی', callback_data: "nodefield:flag:{$loc->id}"),
-                InlineKeyboardButton::make('📡 پروتکل', callback_data: "nodeeditproto:{$loc->id}"),
+                new InlineKeyboardButton('🏳 پرچم/ایموجی', callback_data: "nodefield:flag:{$loc->id}"),
+                new InlineKeyboardButton('📡 پروتکل', callback_data: "nodeeditproto:{$loc->id}"),
             )
             ->addRow(
-                InlineKeyboardButton::make('📊 ظرفیت', callback_data: "nodefield:capacity:{$loc->id}"),
-                InlineKeyboardButton::make('↕️ اولویت', callback_data: "nodefield:sort:{$loc->id}"),
+                new InlineKeyboardButton('📊 ظرفیت', callback_data: "nodefield:capacity:{$loc->id}"),
+                new InlineKeyboardButton('↕️ اولویت', callback_data: "nodefield:sort:{$loc->id}"),
             )
             ->addRow(
-                InlineKeyboardButton::make('📦 اتصال به پلن‌ها', callback_data: "nodeplans:{$loc->id}"),
-                InlineKeyboardButton::make('🩺 تست لوکیشن', callback_data: "nodetest:{$loc->id}"),
+                new InlineKeyboardButton('📦 اتصال به پلن‌ها', callback_data: "nodeplans:{$loc->id}"),
+                new InlineKeyboardButton('🩺 تست لوکیشن', callback_data: "nodetest:{$loc->id}"),
             );
         if (VisionFlow::supported($loc->panel)) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '🔐 Vision: '.(VisionFlow::eligible($loc) ? VisionFlow::label(VisionFlow::of($loc)) : 'نمی‌گیرد'),
                 callback_data: "locvision:{$loc->id}",
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('🗑 حذف لوکیشن', callback_data: "nodedelask:{$loc->id}", style: Ui::DESTRUCTIVE))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "panelloc:{$loc->panel_id}"));
+        $kb->addRow(new InlineKeyboardButton('🗑 حذف لوکیشن', callback_data: "nodedelask:{$loc->id}", style: Ui::DESTRUCTIVE))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "panelloc:{$loc->panel_id}"));
         $context->bot->editMessageText(text: $text, reply_markup: $kb);
         $context->bot->answerCallbackQuery();
     }
@@ -355,24 +355,24 @@ class NodeScreen extends BotScreen
         }
 
         $mark = fn (?string $mode, string $label) => ($setting === $mode ? '• ' : '').$label;
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         if ($eligible) {
             $kb->addRow(
-                InlineKeyboardButton::make($mark(null, '🔄 خودکار'), callback_data: "locvisset:{$loc->id}:auto"),
-                InlineKeyboardButton::make($mark(VisionFlow::ON, '✅ روشن'), callback_data: "locvisset:{$loc->id}:on"),
-                InlineKeyboardButton::make($mark(VisionFlow::OFF, '⛔️ خاموش'), callback_data: "locvisset:{$loc->id}:off"),
+                new InlineKeyboardButton($mark(null, '🔄 خودکار'), callback_data: "locvisset:{$loc->id}:auto"),
+                new InlineKeyboardButton($mark(VisionFlow::ON, '✅ روشن'), callback_data: "locvisset:{$loc->id}:on"),
+                new InlineKeyboardButton($mark(VisionFlow::OFF, '⛔️ خاموش'), callback_data: "locvisset:{$loc->id}:off"),
             );
-            $kb->addRow(InlineKeyboardButton::make($mark(VisionFlow::UDP443, '✅ روشن + udp443'), callback_data: "locvisset:{$loc->id}:udp443"));
+            $kb->addRow(new InlineKeyboardButton($mark(VisionFlow::UDP443, '✅ روشن + udp443'), callback_data: "locvisset:{$loc->id}:udp443"));
             if (VisionFlow::requests($setting)) {
-                $kb->addRow(InlineKeyboardButton::make('🔁 Vision برای کلاینت‌های فعلی هم…', callback_data: "locvisold:{$loc->id}:1"));
+                $kb->addRow(new InlineKeyboardButton('🔁 Vision برای کلاینت‌های فعلی هم…', callback_data: "locvisold:{$loc->id}:1"));
             }
         } elseif ($setting !== null) {
-            $kb->addRow(InlineKeyboardButton::make('🔄 برگرداندن به خودکار', callback_data: "locvisset:{$loc->id}:auto"));
+            $kb->addRow(new InlineKeyboardButton('🔄 برگرداندن به خودکار', callback_data: "locvisset:{$loc->id}:auto"));
         }
         if ($setting === VisionFlow::OFF) {
-            $kb->addRow(InlineKeyboardButton::make('🧹 برداشتن Vision از کلاینت‌های فعلی…', callback_data: "locvisold:{$loc->id}:0"));
+            $kb->addRow(new InlineKeyboardButton('🧹 برداشتن Vision از کلاینت‌های فعلی…', callback_data: "locvisold:{$loc->id}:0"));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "aloc:{$loc->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "aloc:{$loc->id}"));
 
         $context->bot->editMessageText(text: $text, reply_markup: $kb);
         $context->bot->answerCallbackQuery();
@@ -447,9 +447,9 @@ class NodeScreen extends BotScreen
                 ."• مشتری‌ای که کانفیگ تکی (vless://) را دستی وارد کرده، تا کانفیگ تازه را وارد نکند روی این اینباند وصل نمی‌شود.\n"
                 ."• کانفیگ‌های ذخیره‌شدهٔ این سرویس‌ها در ربات هم تازه می‌شود.\n"
                 .'• شناسه، لینک اشتراک، حجم و تاریخ کلاینت‌ها عوض نمی‌شود. به 3x-ui نسخهٔ '.VisionFlow::BULK_SINCE.' یا بالاتر نیاز دارد.',
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، اعمال کن', callback_data: "locvisoldok:{$loc->id}:".($on ? 1 : 0), style: Ui::DESTRUCTIVE))
-                ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "locvision:{$loc->id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، اعمال کن', callback_data: "locvisoldok:{$loc->id}:".($on ? 1 : 0), style: Ui::DESTRUCTIVE))
+                ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: "locvision:{$loc->id}")),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -478,7 +478,7 @@ class NodeScreen extends BotScreen
         $context->bot->editMessageText(
             text: '⏳ '.($on ? 'اعمال Vision روی' : 'برداشتن Vision از')." کلاینت‌های فعلیِ «{$loc->name}» در صف اجراست.\n"
                 .'نتیجه همین‌جا فرستاده می‌شود.',
-            reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🔐 Vision همین اینباند', callback_data: "locvision:{$loc->id}")),
+            reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🔐 Vision همین اینباند', callback_data: "locvision:{$loc->id}")),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -523,8 +523,8 @@ class NodeScreen extends BotScreen
         $loc->update(['name' => $name]);
         $context->bot->sendMessage(
             text: '✅ نام نمایشی لوکیشن به‌روزرسانی شد.',
-            reply_markup: InlineKeyboardMarkup::make()->addRow(
-                InlineKeyboardButton::make('🔙 بازگشت', callback_data: "aloc:{$loc->id}"),
+            reply_markup: new InlineKeyboardMarkup()->addRow(
+                new InlineKeyboardButton('🔙 بازگشت', callback_data: "aloc:{$loc->id}"),
             ),
         );
     }
@@ -763,9 +763,9 @@ class NodeScreen extends BotScreen
         $plans = $context->tenant->plans()->orderBy('sort_order')->orderBy('id')
             ->offset(($page - 1) * $perPage)->limit($perPage)->get();
         $attached = $node->plans()->pluck('plans.id')->map(fn ($id) => (int) $id)->all();
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($plans as $plan) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 (in_array($plan->id, $attached, true) ? '✅ ' : '⬜️ ').$plan->name,
                 callback_data: "nodeplantogp:{$node->id}:{$plan->id}:{$page}",
             ));
@@ -775,11 +775,11 @@ class NodeScreen extends BotScreen
             // `nodeplansp:` — the paged route. `nodeplans:{id}` would take «5:2» as the id, cast it to
             // 5 and draw page 1 again: «بعدی» did nothing.
             if ($page > 1) {
-                $nav[] = InlineKeyboardButton::make('◀️ قبلی', callback_data: sprintf('nodeplansp:%d:%d', $node->id, $page - 1));
+                $nav[] = new InlineKeyboardButton('◀️ قبلی', callback_data: sprintf('nodeplansp:%d:%d', $node->id, $page - 1));
             }
-            $nav[] = InlineKeyboardButton::make("{$page}/{$lastPage}", callback_data: "nodeplansp:{$node->id}:{$page}");
+            $nav[] = new InlineKeyboardButton("{$page}/{$lastPage}", callback_data: "nodeplansp:{$node->id}:{$page}");
             if ($page < $lastPage) {
-                $nav[] = InlineKeyboardButton::make('بعدی ▶️', callback_data: sprintf('nodeplansp:%d:%d', $node->id, $page + 1));
+                $nav[] = new InlineKeyboardButton('بعدی ▶️', callback_data: sprintf('nodeplansp:%d:%d', $node->id, $page + 1));
             }
             $kb->addRow(...$nav);
         }
@@ -790,7 +790,7 @@ class NodeScreen extends BotScreen
         $ofServer = $this->serverPlanIds($context, $node);
         $serverMissing = array_values(array_diff($ofServer, $attached));
         if ($serverMissing !== [] && count($serverMissing) < $total - count($attached)) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '✅ پلن‌های همین سرور ('.Num::persian((string) count($serverMissing)).')',
                 callback_data: "nodeplansrv:{$node->id}:{$page}",
                 style: Ui::CONFIRM,
@@ -799,15 +799,15 @@ class NodeScreen extends BotScreen
         // Every plan in one tap, either way — twenty plans were twenty taps, across pages.
         $bulk = [];
         if (count($attached) < $total) {
-            $bulk[] = InlineKeyboardButton::make('✅ همهٔ پلن‌ها', callback_data: "nodeplanall:{$node->id}:{$page}");
+            $bulk[] = new InlineKeyboardButton('✅ همهٔ پلن‌ها', callback_data: "nodeplanall:{$node->id}:{$page}");
         }
         if ($attached !== []) {
-            $bulk[] = InlineKeyboardButton::make('⬜️ هیچ‌کدام', callback_data: "nodeplannoneask:{$node->id}:{$page}");
+            $bulk[] = new InlineKeyboardButton('⬜️ هیچ‌کدام', callback_data: "nodeplannoneask:{$node->id}:{$page}");
         }
         if ($bulk !== []) {
             $kb->addRow(...$bulk);
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "aloc:{$node->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "aloc:{$node->id}"));
         $context->bot->editMessageText(
             text: "📦 پلن‌های لوکیشن «{$node->name}»\n━━━━━━━━━━━━━━\nپلن‌هایی که باید روی این لوکیشن قابل فروش باشند را روشن کنید:"
                 .($serverMissing !== []
@@ -860,13 +860,13 @@ class NodeScreen extends BotScreen
                 ...($serverOnly ? ['', 'فقط پلن‌هایی که همین حالا روی لوکیشن‌های دیگرِ این سرور فروخته می‌شوند:', '• '.implode('، ', $names).(count($missing) > count($names) ? ' و …' : '')] : []),
                 ...($plan ? ['', '⚠️ این پنل روی «📦 همهٔ تیک‌های پلن» است: هر مشتریِ این پلن‌ها یک کانفیگ بیشتر (روی همین لوکیشن) می‌گیرد — خریدهای تازه، و سرویس‌های فعلی هم بعد از همگام‌سازی.'] : [])
             ),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make(
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton(
                     $serverOnly ? '✅ بله، وصل شوند' : '✅ بله، همه وصل شوند',
                     callback_data: ($serverOnly ? 'nodeplansrvok' : 'nodeplanallok').":{$node->id}:{$page}",
                     style: Ui::CONFIRM,
                 ))
-                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "nodeplansp:{$node->id}:{$page}")),
+                ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "nodeplansp:{$node->id}:{$page}")),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -956,9 +956,9 @@ class NodeScreen extends BotScreen
                     : 'سرویس‌های فروخته‌شده دست نمی‌خورند؛ فقط فروش تازهٔ این پلن‌ها روی این لوکیشن قطع می‌شود.',
                 ...($stranded > 0 ? ['', '⚠️ '.Num::persian((string) $stranded).' پلن جز همین لوکیشن جایی ندارند و بعد از این دیگر فروخته نمی‌شوند.'] : []),
             ),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، همه جدا شوند', callback_data: "nodeplannone:{$node->id}:{$page}", style: Ui::DESTRUCTIVE))
-                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "nodeplansp:{$node->id}:{$page}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، همه جدا شوند', callback_data: "nodeplannone:{$node->id}:{$page}", style: Ui::DESTRUCTIVE))
+                ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "nodeplansp:{$node->id}:{$page}")),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -1083,9 +1083,9 @@ class NodeScreen extends BotScreen
 
             return;
         }
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('✅ حذف لوکیشن', callback_data: "nodedel:{$locId}", style: Ui::DESTRUCTIVE))
-            ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "aloc:{$locId}"));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('✅ حذف لوکیشن', callback_data: "nodedel:{$locId}", style: Ui::DESTRUCTIVE))
+            ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: "aloc:{$locId}"));
         $note = $node->is_manual ? '' : "\nاین لوکیشن در همگام‌سازی بعدی، اگر هنوز در پنل باشد دوباره ساخته می‌شود.";
         $context->bot->editMessageText(text: "⚠️ لوکیشن «{$node->name}» و اتصال آن به پلن‌ها حذف شود؟{$note}", reply_markup: $kb);
         $context->bot->answerCallbackQuery();
@@ -1140,11 +1140,11 @@ class NodeScreen extends BotScreen
 
     private function protocolKeyboard(string $prefix): InlineKeyboardMarkup
     {
-        return InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('🔄 خودکار/ترکیبی', callback_data: $prefix.':auto'))
-            ->addRow(InlineKeyboardButton::make('VLESS', callback_data: $prefix.':vless'), InlineKeyboardButton::make('VMess', callback_data: $prefix.':vmess'))
-            ->addRow(InlineKeyboardButton::make('Trojan', callback_data: $prefix.':trojan'), InlineKeyboardButton::make('Shadowsocks', callback_data: $prefix.':shadowsocks'))
-            ->addRow(InlineKeyboardButton::make('WireGuard', callback_data: $prefix.':wireguard'), InlineKeyboardButton::make('چندپروتکلی', callback_data: $prefix.':mixed'))
-            ->addRow(InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel'));
+        return new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('🔄 خودکار/ترکیبی', callback_data: $prefix.':auto'))
+            ->addRow(new InlineKeyboardButton('VLESS', callback_data: $prefix.':vless'), new InlineKeyboardButton('VMess', callback_data: $prefix.':vmess'))
+            ->addRow(new InlineKeyboardButton('Trojan', callback_data: $prefix.':trojan'), new InlineKeyboardButton('Shadowsocks', callback_data: $prefix.':shadowsocks'))
+            ->addRow(new InlineKeyboardButton('WireGuard', callback_data: $prefix.':wireguard'), new InlineKeyboardButton('چندپروتکلی', callback_data: $prefix.':mixed'))
+            ->addRow(new InlineKeyboardButton('❌ لغو', callback_data: 'cancel'));
     }
 }

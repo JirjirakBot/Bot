@@ -41,11 +41,11 @@ class CategoryScreen extends BotScreen
         // Drawn as the tree it now is: a group, then the groups inside it indented under it. A flat
         // list of twenty rows cannot say which «نت‌فلیکس» belongs to which shelf, and «جابه‌جایی» is
         // unusable without being able to see where things currently are.
-        $keyboard = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('➕ دسته جدید', callback_data: 'catnew'));
+        $keyboard = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('➕ دسته جدید', callback_data: 'catnew'));
 
         foreach (CategoryTree::rows($categories) as [$category, $nested]) {
-            $keyboard->addRow(InlineKeyboardButton::make(
+            $keyboard->addRow(new InlineKeyboardButton(
                 ($nested ? '↳ ' : '').($category->is_visible ? '🟢' : '🔴').' '
                     .trim(($category->icon ?? '').' '.$category->name)
                     ." · {$category->default_duration_days}روز",
@@ -200,8 +200,8 @@ class CategoryScreen extends BotScreen
             // The optional line beside the name is offered HERE, one tap away, rather than as another
             // question in the wizard — so it is found by the sellers who want it without lengthening
             // the flow for everyone who does not.
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('📝 افزودن توضیح کوتاه', callback_data: "catsubask:{$category->id}"))
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('📝 افزودن توضیح کوتاه', callback_data: "catsubask:{$category->id}"))
                 ->addRow(AdminNav::catalogBack($context->tenant)),
         );
     }
@@ -221,42 +221,42 @@ class CategoryScreen extends BotScreen
             return;
         }
 
-        $keyboard = InlineKeyboardMarkup::make()
+        $keyboard = new InlineKeyboardMarkup()
             ->addRow(
-                InlineKeyboardButton::make(
+                new InlineKeyboardButton(
                     $category->is_visible ? '🔴 مخفی کردن' : '🟢 نمایش',
                     callback_data: "cattoggle:{$category->id}",
                 ),
                 // Red like every other destructive button on a card (Ui::DESTRUCTIVE).
-                InlineKeyboardButton::make('🗑 حذف', callback_data: "catdelask:{$category->id}", style: Ui::DESTRUCTIVE),
+                new InlineKeyboardButton('🗑 حذف', callback_data: "catdelask:{$category->id}", style: Ui::DESTRUCTIVE),
             );
 
         // «دکمه‌ای برای ویرایش دسته‌بندی وجود نداره» — the three things the create wizard asks were
         // asked ONCE, and a typo in a category's name could only be fixed by deleting it, plans and
         // all. Each is its own one-question edit, like the subtitle below.
         $keyboard->addRow(
-            InlineKeyboardButton::make('✏️ ویرایش نام', callback_data: "catnameask:{$category->id}"),
-            InlineKeyboardButton::make('🎨 آیکون', callback_data: "caticonask:{$category->id}"),
+            new InlineKeyboardButton('✏️ ویرایش نام', callback_data: "catnameask:{$category->id}"),
+            new InlineKeyboardButton('🎨 آیکون', callback_data: "caticonask:{$category->id}"),
         );
         // The customer's button colour for this category — drawn in it, as a preview.
         $keyboard->addRow(
-            InlineKeyboardButton::make('🖌 رنگ دکمه', callback_data: "catcolor:{$category->id}", style: ButtonColor::ofCategory($category)),
-            InlineKeyboardButton::make('🗂 بلوک‌های اطلاعات', callback_data: "ibc:{$category->id}"),
+            new InlineKeyboardButton('🖌 رنگ دکمه', callback_data: "catcolor:{$category->id}", style: ButtonColor::ofCategory($category)),
+            new InlineKeyboardButton('🗂 بلوک‌های اطلاعات', callback_data: "ibc:{$category->id}"),
         );
-        $keyboard->addRow(InlineKeyboardButton::make('📅 مدت پیش‌فرض', callback_data: "catdurask:{$category->id}"));
+        $keyboard->addRow(new InlineKeyboardButton('📅 مدت پیش‌فرض', callback_data: "catdurask:{$category->id}"));
 
         // Where it sits among the categories shown beside it, and a tap to move it — the plan card's
         // own «⬆️ بالاتر / ⬇️ پایین‌تر», offered only in the directions it can actually go.
         [$pos, $total] = CategoryOrder::position($category);
         $moves = array_values(array_filter([
-            $pos > 1 ? InlineKeyboardButton::make('⬆️ بالاتر', callback_data: "catord:up:{$category->id}") : null,
-            $pos < $total ? InlineKeyboardButton::make('⬇️ پایین‌تر', callback_data: "catord:down:{$category->id}") : null,
+            $pos > 1 ? new InlineKeyboardButton('⬆️ بالاتر', callback_data: "catord:up:{$category->id}") : null,
+            $pos < $total ? new InlineKeyboardButton('⬇️ پایین‌تر', callback_data: "catord:down:{$category->id}") : null,
         ]));
         if ($moves !== []) {
             $keyboard->addRow(...$moves);
         }
 
-        $keyboard->addRow(InlineKeyboardButton::make(
+        $keyboard->addRow(new InlineKeyboardButton(
             CategoryLabel::subtitle($category) === '' ? '📝 افزودن توضیح کوتاه' : '📝 ویرایش توضیح کوتاه',
             callback_data: "catsubask:{$category->id}",
         ));
@@ -266,8 +266,8 @@ class CategoryScreen extends BotScreen
         $hasIntro = CategoryLabel::intro($category) !== '';
         $listNoun = 'پلن‌ها';
         $keyboard->addRow(...array_filter([
-            InlineKeyboardButton::make(($hasIntro ? '📄 ویرایش متن بالای ' : '📄 افزودن متن بالای ').$listNoun, callback_data: "catintroask:{$category->id}"),
-            $hasIntro ? InlineKeyboardButton::make('🗑 حذف متن', callback_data: "catintrodelask:{$category->id}", style: Ui::DESTRUCTIVE) : null,
+            new InlineKeyboardButton(($hasIntro ? '📄 ویرایش متن بالای ' : '📄 افزودن متن بالای ').$listNoun, callback_data: "catintroask:{$category->id}"),
+            $hasIntro ? new InlineKeyboardButton('🗑 حذف متن', callback_data: "catintrodelask:{$category->id}", style: Ui::DESTRUCTIVE) : null,
         ]));
 
         // One description for every plan on the shelf, instead of «📝 ویرایش توضیح» on each card in
@@ -278,13 +278,13 @@ class CategoryScreen extends BotScreen
             $described = $category->plans()->where('tenant_id', $context->tenant->id)
                 ->whereNotNull('description')->where('description', '!=', '')->exists();
             $keyboard->addRow(...array_filter([
-                InlineKeyboardButton::make('📝 توضیح همهٔ پلن‌ها', callback_data: "catdescask:{$category->id}"),
-                $described ? InlineKeyboardButton::make('🗑 حذف توضیح همه', callback_data: "catdescclrask:{$category->id}") : null,
+                new InlineKeyboardButton('📝 توضیح همهٔ پلن‌ها', callback_data: "catdescask:{$category->id}"),
+                $described ? new InlineKeyboardButton('🗑 حذف توضیح همه', callback_data: "catdescclrask:{$category->id}") : null,
             ]));
         }
 
-        $keyboard->addRow(InlineKeyboardButton::make('📋 کپی این دسته', callback_data: "catclone:{$category->id}"))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:cats'));
+        $keyboard->addRow(new InlineKeyboardButton('📋 کپی این دسته', callback_data: "catclone:{$category->id}"))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:cats'));
 
         $context->bot->editMessageText(
             text: '📂 دسته: '.trim(($category->icon ?? '').' '.$category->name)."\n".Ui::RULE."\n"
@@ -376,9 +376,9 @@ class CategoryScreen extends BotScreen
                 '',
                 '🔴 دسته مخفی است و همهٔ پلن‌هایش غیرفعال‌اند تا مدت و قیمتشان را تنظیم کنید.',
             ),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('📦 فهرست پلن‌ها', callback_data: 'admin:plans'))
-                ->addRow(InlineKeyboardButton::make('📂 مدیریت دستهٔ تازه', callback_data: "acat:{$copy->id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('📦 فهرست پلن‌ها', callback_data: 'admin:plans'))
+                ->addRow(new InlineKeyboardButton('📂 مدیریت دستهٔ تازه', callback_data: "acat:{$copy->id}")),
         );
     }
 
@@ -632,10 +632,10 @@ class CategoryScreen extends BotScreen
 
         $context->bot->editMessageText(
             text: "🗑 متن بالای لیست «{$category->name}» پاک شود؟\n\n".CategoryLabel::intro($category),
-            reply_markup: InlineKeyboardMarkup::make()
+            reply_markup: new InlineKeyboardMarkup()
                 ->addRow(
-                    InlineKeyboardButton::make('✅ بله، پاک شود', callback_data: "catintrodelok:{$category->id}", style: Ui::DESTRUCTIVE),
-                    InlineKeyboardButton::make('🔙 بازگشت', callback_data: "acat:{$category->id}"),
+                    new InlineKeyboardButton('✅ بله، پاک شود', callback_data: "catintrodelok:{$category->id}", style: Ui::DESTRUCTIVE),
+                    new InlineKeyboardButton('🔙 بازگشت', callback_data: "acat:{$category->id}"),
                 ),
         );
         $context->bot->answerCallbackQuery();
@@ -734,9 +734,9 @@ class CategoryScreen extends BotScreen
                     ? "\n\n".Num::persian((string) $children).' دستهٔ داخلی آن حذف نمی‌شود و به سطح اول می‌آید؛ محصولاتشان دست‌نخورده می‌ماند.'
                     : '')
                 ."\n\nمطمئنید؟",
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، حذف کن', callback_data: "catdel:{$categoryId}"))
-                ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "acat:{$categoryId}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، حذف کن', callback_data: "catdel:{$categoryId}"))
+                ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: "acat:{$categoryId}")),
         );
         $context->bot->answerCallbackQuery();
     }

@@ -149,20 +149,20 @@ class AdminServiceScreen extends BotScreen
             ...(($note = ServicePersonalNote::plain($account)) === null ? [] : ['', "📝 یادداشت مشتری:\n{$note}"]),
         );
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         CopyButton::addTo($kb, CopyButton::for('📋 کپی لینک اشتراک', $account->subscription_url));
         // «کانفیگم نیومد» / «پاکش کردم» is a weekly message in every shop, and the answer to it was
         // to copy the link above and paste it into a chat by hand — losing the QR, the install
         // buttons and the picker that a real delivery carries. This sends the customer exactly what
         // the purchase sent them, to THEM, and says whether it arrived.
-        $kb->addRow(InlineKeyboardButton::make('📤 ارسال دوبارهٔ کانفیگ به مشتری', callback_data: "asvcsend:{$account->id}"));
+        $kb->addRow(new InlineKeyboardButton('📤 ارسال دوبارهٔ کانفیگ به مشتری', callback_data: "asvcsend:{$account->id}"));
         $kb->addRow(
-            InlineKeyboardButton::make('📊 تغییر حجم', callback_data: "asvcvol:{$account->id}"),
-            InlineKeyboardButton::make('📅 تغییر زمان', callback_data: "asvctime:{$account->id}"),
+            new InlineKeyboardButton('📊 تغییر حجم', callback_data: "asvcvol:{$account->id}"),
+            new InlineKeyboardButton('📅 تغییر زمان', callback_data: "asvctime:{$account->id}"),
         );
         // The device count, set outright — only where the panel enforces one (UserCountScreen).
         if ($account->panel?->supportsIpLimit()) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '👥 تعداد کاربر: '.((int) ($account->ip_limit ?? 0) > 0 ? Num::persian((string) $account->ip_limit) : 'نامحدود'),
                 callback_data: "asvcusers:{$account->id}",
             ));
@@ -170,19 +170,19 @@ class AdminServiceScreen extends BotScreen
         // Only where a renewal means something: it runs the plan the service was sold on, so a
         // pool-sold config or a custom build has nothing to renew FROM.
         if ($account->panel && $account->currentPlan()) {
-            $kb->addRow(InlineKeyboardButton::make('🔁 تمدید سرویس', callback_data: "asvcrenew:{$account->id}"));
+            $kb->addRow(new InlineKeyboardButton('🔁 تمدید سرویس', callback_data: "asvcrenew:{$account->id}"));
         }
         // A renewal queued as the user's next plan (PasarGuard): visible and cancellable here.
         if (NextPlanRenewal::reserved($account) !== null) {
-            $kb->addRow(InlineKeyboardButton::make('🗓 لغو تمدید رزروی…', callback_data: "asvcnpask:{$account->id}"));
+            $kb->addRow(new InlineKeyboardButton('🗓 لغو تمدید رزروی…', callback_data: "asvcnpask:{$account->id}"));
         }
         // Ending the service, from the screen the operator is already looking at. Both open a
         // confirmation, and they sit on their own row above «بازگشت» — never beside it.
         if ($this->refundableOrder($account)) {
-            $kb->addRow(InlineKeyboardButton::make('♻️ حذف سرویس + بازگشت مبلغ', callback_data: "asvcref:{$account->id}"));
+            $kb->addRow(new InlineKeyboardButton('♻️ حذف سرویس + بازگشت مبلغ', callback_data: "asvcref:{$account->id}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('🗑 حذف سرویس', callback_data: "asvcdelask:{$account->id}"));
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "aussvc:{$account->bot_user_id}"));
+        $kb->addRow(new InlineKeyboardButton('🗑 حذف سرویس', callback_data: "asvcdelask:{$account->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "aussvc:{$account->bot_user_id}"));
 
         $context->bot->editMessageText(text: $text, reply_markup: $kb);
         $context->bot->answerCallbackQuery();
@@ -269,26 +269,26 @@ class AdminServiceScreen extends BotScreen
         // «حجم نمیشه تغییر داد ولی زمانش میشه».
         $unlimited = (float) ($account->data_limit_gb ?? 0) <= 0;
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         if (! $unlimited) {
             foreach (self::VOLUME_STEPS as $gb) {
                 $kb->addRow(
-                    InlineKeyboardButton::make("➕ {$gb} گیگ", callback_data: "asvcvolset:{$account->id}:add:{$gb}"),
-                    InlineKeyboardButton::make("➖ {$gb} گیگ", callback_data: "asvcvolset:{$account->id}:sub:{$gb}"),
+                    new InlineKeyboardButton("➕ {$gb} گیگ", callback_data: "asvcvolset:{$account->id}:add:{$gb}"),
+                    new InlineKeyboardButton("➖ {$gb} گیگ", callback_data: "asvcvolset:{$account->id}:sub:{$gb}"),
                 );
             }
             $kb->addRow(
-                InlineKeyboardButton::make('✏️ افزودن دلخواه', callback_data: "asvcvolask:{$account->id}:add"),
-                InlineKeyboardButton::make('✏️ کاهش دلخواه', callback_data: "asvcvolask:{$account->id}:sub"),
+                new InlineKeyboardButton('✏️ افزودن دلخواه', callback_data: "asvcvolask:{$account->id}:add"),
+                new InlineKeyboardButton('✏️ کاهش دلخواه', callback_data: "asvcvolask:{$account->id}:sub"),
             );
         }
         // Absolute, and offered both ways round: a service sold without a limit can be given one,
         // and one sold with a limit can be opened up. Neither was expressible before.
-        $kb->addRow(InlineKeyboardButton::make('📊 تعیین حجم دقیق', callback_data: "asvcvolask:{$account->id}:set"));
+        $kb->addRow(new InlineKeyboardButton('📊 تعیین حجم دقیق', callback_data: "asvcvolask:{$account->id}:set"));
         if (! $unlimited) {
-            $kb->addRow(InlineKeyboardButton::make('♾ نامحدود کردن', callback_data: "asvcvolset:{$account->id}:set:0"));
+            $kb->addRow(new InlineKeyboardButton('♾ نامحدود کردن', callback_data: "asvcvolset:{$account->id}:set:0"));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "asvc:{$account->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "asvc:{$account->id}"));
 
         $context->bot->editMessageText(
             text: Ui::screen('📊 تغییر حجم سرویس '.Ui::label($account->displayName(), 40),
@@ -470,18 +470,18 @@ class AdminServiceScreen extends BotScreen
             return;
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (self::DAY_STEPS as $days) {
             $kb->addRow(
-                InlineKeyboardButton::make("➕ {$days} روز", callback_data: "asvctimeset:{$account->id}:add:{$days}"),
-                InlineKeyboardButton::make("➖ {$days} روز", callback_data: "asvctimeset:{$account->id}:sub:{$days}"),
+                new InlineKeyboardButton("➕ {$days} روز", callback_data: "asvctimeset:{$account->id}:add:{$days}"),
+                new InlineKeyboardButton("➖ {$days} روز", callback_data: "asvctimeset:{$account->id}:sub:{$days}"),
             );
         }
         $kb->addRow(
-            InlineKeyboardButton::make('✏️ افزودن دلخواه', callback_data: "asvctimeask:{$account->id}:add"),
-            InlineKeyboardButton::make('✏️ کاهش دلخواه', callback_data: "asvctimeask:{$account->id}:sub"),
+            new InlineKeyboardButton('✏️ افزودن دلخواه', callback_data: "asvctimeask:{$account->id}:add"),
+            new InlineKeyboardButton('✏️ کاهش دلخواه', callback_data: "asvctimeask:{$account->id}:sub"),
         )
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "asvc:{$account->id}"));
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "asvc:{$account->id}"));
 
         $context->bot->editMessageText(
             text: Ui::screen('📅 تغییر زمان سرویس '.Ui::label($account->displayName(), 40),
@@ -748,8 +748,8 @@ class AdminServiceScreen extends BotScreen
         // separate, explicit tap that says what it overrides.
         $inFlight = MoneyInFlight::orderFor($account);
         $confirm = $inFlight !== null
-            ? InlineKeyboardButton::make('⚠️ با وجود سفارش باز، حذف کن', callback_data: "asvcdelforce:{$account->id}", style: Ui::DESTRUCTIVE)
-            : InlineKeyboardButton::make('✅ بله، حذف کن', callback_data: "asvcdelok:{$account->id}", style: Ui::DESTRUCTIVE);
+            ? new InlineKeyboardButton('⚠️ با وجود سفارش باز، حذف کن', callback_data: "asvcdelforce:{$account->id}", style: Ui::DESTRUCTIVE)
+            : new InlineKeyboardButton('✅ بله، حذف کن', callback_data: "asvcdelok:{$account->id}", style: Ui::DESTRUCTIVE);
 
         $context->bot->editMessageText(
             text: Ui::screen('🗑 حذف سرویس',
@@ -771,9 +771,9 @@ class AdminServiceScreen extends BotScreen
                         .'بهتر است اول تکلیف آن سفارش را روشن کنید (رد رسید یا بازپرداخت).',
                 ] : []),
             ),
-            reply_markup: InlineKeyboardMarkup::make()
+            reply_markup: new InlineKeyboardMarkup()
                 ->addRow($confirm)
-                ->addRow(InlineKeyboardButton::make('↩️ انصراف', callback_data: "asvc:{$account->id}")),
+                ->addRow(new InlineKeyboardButton('↩️ انصراف', callback_data: "asvc:{$account->id}")),
             parse_mode: 'HTML',
         );
         $context->bot->answerCallbackQuery();
@@ -866,18 +866,18 @@ class AdminServiceScreen extends BotScreen
 
         // With money in flight there is nothing to confirm yet — see refundAndDelete(). The figure is
         // still shown, so the operator can come back once the open order is settled.
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         if ($inFlight === null && ! $blocked && $split['refund'] > 0 && $split['refund'] < $paid) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '♻️ بازگشت '.Ui::toman($split['refund']),
                 callback_data: "asvcrefok:{$account->id}",
                 style: Ui::CONFIRM,
             ));
         }
         if ($inFlight === null) {
-            $kb->addRow(InlineKeyboardButton::make('💰 بازگشت کل مبلغ ('.Ui::toman($paid).')', callback_data: "asvcreffull:{$account->id}"));
+            $kb->addRow(new InlineKeyboardButton('💰 بازگشت کل مبلغ ('.Ui::toman($paid).')', callback_data: "asvcreffull:{$account->id}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('↩️ انصراف', callback_data: "asvc:{$account->id}"));
+        $kb->addRow(new InlineKeyboardButton('↩️ انصراف', callback_data: "asvc:{$account->id}"));
 
         $note = match (true) {
             $blocked => '⚠️ این سفارش از اعتبار نمایندگی عبور کرده است، پس فقط بازگشت کل مبلغ '
@@ -1056,9 +1056,9 @@ class AdminServiceScreen extends BotScreen
                 '💰 این تمدید رایگان است و از مشتری چیزی کسر نمی‌شود؛ در سوابق به‌عنوان سفارش صفر تومانی ثبت می‌شود '
                     .'و در درآمد فروشگاه حساب نمی‌گردد.',
             ),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، تمدید کن', callback_data: "asvcrenewgo:{$account->id}", style: Ui::CONFIRM))
-                ->addRow(InlineKeyboardButton::make('↩️ انصراف', callback_data: "asvc:{$account->id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، تمدید کن', callback_data: "asvcrenewgo:{$account->id}", style: Ui::CONFIRM))
+                ->addRow(new InlineKeyboardButton('↩️ انصراف', callback_data: "asvc:{$account->id}")),
             parse_mode: 'HTML',
         );
         $context->bot->answerCallbackQuery();
@@ -1097,9 +1097,9 @@ class AdminServiceScreen extends BotScreen
                 '',
                 'تمدید در صف انجام است. پس از اعمال روی پنل، نتیجه برای مشتری ارسال می‌شود.',
             ),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('📦 سرویس', callback_data: "asvc:{$account->id}"))
-                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "aussvc:{$account->bot_user_id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('📦 سرویس', callback_data: "asvc:{$account->id}"))
+                ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "aussvc:{$account->bot_user_id}")),
             parse_mode: 'HTML',
         );
     }

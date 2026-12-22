@@ -64,12 +64,12 @@ class StoreConsoleScreen extends BotScreen
             ->first();
 
         $url = $base.'/store';
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         CopyButton::addTo($kb, CopyButton::for('📋 کپی آدرس پنل', $url));
 
         if ($admin === null) {
-            $kb->addRow(InlineKeyboardButton::make('🔑 ساخت دسترسی وب', callback_data: 'storekey', style: Ui::CONFIRM))
-                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:config'));
+            $kb->addRow(new InlineKeyboardButton('🔑 ساخت دسترسی وب', callback_data: 'storekey', style: Ui::CONFIRM))
+                ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:config'));
 
             $context->bot->editMessageText(
                 text: Ui::screen('🌐 پنل وب فروشگاه',
@@ -87,8 +87,8 @@ class StoreConsoleScreen extends BotScreen
         }
 
         CopyButton::addTo($kb, CopyButton::for('📋 کپی نام کاربری', (string) $admin->username));
-        $kb->addRow(InlineKeyboardButton::make('🔑 ساخت رمز جدید', callback_data: 'storekey'))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:config'));
+        $kb->addRow(new InlineKeyboardButton('🔑 ساخت رمز جدید', callback_data: 'storekey'))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:config'));
 
         $context->bot->editMessageText(
             text: Ui::screen('🌐 پنل وب فروشگاه',
@@ -145,10 +145,10 @@ class StoreConsoleScreen extends BotScreen
         );
 
         $url = $base.'/store';
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         CopyButton::addTo($kb, CopyButton::for('📋 کپی رمز', $password));
         CopyButton::addTo($kb, CopyButton::for('📋 کپی نام کاربری', (string) $admin->username));
-        $kb->addRow(InlineKeyboardButton::make('🌐 پنل وب', callback_data: 'admin:storeconsole'));
+        $kb->addRow(new InlineKeyboardButton('🌐 پنل وب', callback_data: 'admin:storeconsole'));
 
         $context->bot->answerCallbackQuery(text: $rotated ? 'رمز جدید ساخته شد ✅' : 'دسترسی وب ساخته شد ✅');
         $context->bot->sendMessage(

@@ -88,7 +88,7 @@ class SendOpsAlertsCommand extends Command
                             // replaced the SLA alert with the ticket screen — and the alert is the only
                             // record that this ticket breached, which is what the sla_alerted_at stamp
                             // below then stops from ever being sent again.
-                            $kb = InlineKeyboardMarkup::make()->addRow(NoticeAction::button('💬 مشاهده و پاسخ', "aticket:{$ticket->id}"));
+                            $kb = new InlineKeyboardMarkup()->addRow(NoticeAction::button('💬 مشاهده و پاسخ', "aticket:{$ticket->id}"));
                             // Sent to «tickets», not «ops». It was filed under ops only because no ticket
                             // stream existed; the people who answer support are not the people who watch
                             // for panel outages, and an unanswered ticket is actionable by the former.
@@ -128,7 +128,7 @@ class SendOpsAlertsCommand extends Command
                             $reached = AdminNotifier::send(
                                 $tenant,
                                 "🚨 هشدار تحویل سرویس\n━━━━━━━━━━━━━━\nدر یک ساعت گذشته {$failCount} سفارش با خطای تحویل مواجه شده‌اند.",
-                                InlineKeyboardMarkup::make()->addRow(
+                                new InlineKeyboardMarkup()->addRow(
                                     NoticeAction::button('🖥 سرورها', 'admin:panels'),
                                 ),
                                 'ops',
@@ -209,7 +209,7 @@ class SendOpsAlertsCommand extends Command
             'از سرویسی است که سفارش‌ها را پردازش می‌کند. مشتری‌ها منتظرند و چیزی در حال ساخت نیست.',
             '',
             'اگر ربات را خودتان میزبانی می‌کنید، وضعیت صف (Horizon و Redis) را ببینید؛ وگرنه همین پیام را به پشتیبانی بدهید.',
-        ), InlineKeyboardMarkup::make()->addRow(
+        ), new InlineKeyboardMarkup()->addRow(
             NoticeAction::button('📥 رسیدها', 'admin:requests'),
         ), stream: 'ops');
         // Like the other two alerts: held by quiet hours, or no admin reachable, is not «told» — the

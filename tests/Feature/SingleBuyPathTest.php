@@ -6,6 +6,7 @@ use App\Bot\BotHandlers;
 use App\Models\BotUser;
 use App\Models\Category;
 use App\Models\Location;
+use App\Models\Order;
 use App\Models\Panel;
 use App\Models\Plan;
 use App\Models\Tenant;
@@ -72,11 +73,11 @@ class SingleBuyPathTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(['update_id' => random_int(1000, 99999), 'callback_query' => [
+        $bot->processUpdate($hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 99999), 'callback_query' => [
             'id' => '1', 'chat_instance' => '1', 'data' => $data,
             'from' => ['id' => self::CUSTOMER, 'is_bot' => false, 'first_name' => 'C'],
             'message' => ['message_id' => 1, 'date' => 1000, 'chat' => ['id' => self::CUSTOMER, 'type' => 'private'], 'from' => ['id' => self::CUSTOMER, 'is_bot' => false, 'first_name' => 'C']],
-        ]], Update::class));
+        ]]));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {
@@ -112,7 +113,7 @@ class SingleBuyPathTest extends TestCase
 
         // The last step: the order exists (and the shop asks for the subscription's name before the invoice).
         $this->tap($tenant, "buypp:{$panel->id}:{$plan->id}");
-        $this->assertSame(1, \App\Models\Order::where('plan_id', $plan->id)->count());
+        $this->assertSame(1, Order::where('plan_id', $plan->id)->count());
     }
 
     public function test_a_stale_category_first_button_is_answered_and_sent_to_the_buy_menu(): void

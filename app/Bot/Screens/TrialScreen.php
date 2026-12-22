@@ -92,16 +92,16 @@ class TrialScreen extends BotScreen
             .'📍 لوکیشن تست: '.TrialPolicy::LOCATION_MODES[$settings['locations']]."\n\n"
             .'کاربر با زدن «تست رایگان» یکی از سرورهای باز را انتخاب می‌کند و تست روی همان ساخته می‌شود.';
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make($on ? '🟢 تست رایگان: روشن' : '🔴 تست رایگان: خاموش', callback_data: 'admin:toggle:trial'))
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton($on ? '🟢 تست رایگان: روشن' : '🔴 تست رایگان: خاموش', callback_data: 'admin:toggle:trial'))
             ->addRow(
-                InlineKeyboardButton::make('📦 حجم تست', callback_data: 'attvol'),
-                InlineKeyboardButton::make('⏱ مدت تست', callback_data: 'atttime'),
+                new InlineKeyboardButton('📦 حجم تست', callback_data: 'attvol'),
+                new InlineKeyboardButton('⏱ مدت تست', callback_data: 'atttime'),
             )
-            ->addRow(InlineKeyboardButton::make('🎟 سهمیهٔ هر کاربر', callback_data: 'attquota'))
-            ->addRow(InlineKeyboardButton::make('🖥 سرورهای تست و سهمیهٔ هرکدام', callback_data: 'attrialsrv'))
-            ->addRow(InlineKeyboardButton::make('📍 لوکیشن تست', callback_data: 'attlocs'))
-            ->addRow(InlineKeyboardButton::make('♻️ ریست سابقهٔ تست کاربران', callback_data: 'admin:trialreset'))
+            ->addRow(new InlineKeyboardButton('🎟 سهمیهٔ هر کاربر', callback_data: 'attquota'))
+            ->addRow(new InlineKeyboardButton('🖥 سرورهای تست و سهمیهٔ هرکدام', callback_data: 'attrialsrv'))
+            ->addRow(new InlineKeyboardButton('📍 لوکیشن تست', callback_data: 'attlocs'))
+            ->addRow(new InlineKeyboardButton('♻️ ریست سابقهٔ تست کاربران', callback_data: 'admin:trialreset'))
             ->addRow(AdminNav::sectionBack($context->tenant, 'admin:vpn'));
 
         $context->bot->editMessageText(text: $text, reply_markup: $kb);
@@ -118,20 +118,20 @@ class TrialScreen extends BotScreen
         $gb = TrialPolicy::settings($context->tenant)['gb'];
         $tick = fn (float $v) => abs($gb - $v) < 0.0001 ? '✅ ' : '';
 
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(
-                InlineKeyboardButton::make($tick(0.1).'۰.۱ گیگ', callback_data: 'atgb:0.1'),
-                InlineKeyboardButton::make($tick(0.2).'۰.۲ گیگ', callback_data: 'atgb:0.2'),
-                InlineKeyboardButton::make($tick(0.5).'۰.۵ گیگ', callback_data: 'atgb:0.5'),
-                InlineKeyboardButton::make($tick(1).'۱ گیگ', callback_data: 'atgb:1'),
+                new InlineKeyboardButton($tick(0.1).'۰.۱ گیگ', callback_data: 'atgb:0.1'),
+                new InlineKeyboardButton($tick(0.2).'۰.۲ گیگ', callback_data: 'atgb:0.2'),
+                new InlineKeyboardButton($tick(0.5).'۰.۵ گیگ', callback_data: 'atgb:0.5'),
+                new InlineKeyboardButton($tick(1).'۱ گیگ', callback_data: 'atgb:1'),
             )
             ->addRow(
-                InlineKeyboardButton::make($tick(2).'۲ گیگ', callback_data: 'atgb:2'),
-                InlineKeyboardButton::make($tick(5).'۵ گیگ', callback_data: 'atgb:5'),
-                InlineKeyboardButton::make($tick(10).'۱۰ گیگ', callback_data: 'atgb:10'),
+                new InlineKeyboardButton($tick(2).'۲ گیگ', callback_data: 'atgb:2'),
+                new InlineKeyboardButton($tick(5).'۵ گیگ', callback_data: 'atgb:5'),
+                new InlineKeyboardButton($tick(10).'۱۰ گیگ', callback_data: 'atgb:10'),
             )
-            ->addRow(InlineKeyboardButton::make('✏️ حجم دلخواه', callback_data: 'atgbcustom'))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:trial'));
+            ->addRow(new InlineKeyboardButton('✏️ حجم دلخواه', callback_data: 'atgbcustom'))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:trial'));
 
         $context->bot->editMessageText(
             text: "📦 حجم هر تست\n━━━━━━━━━━━━━━\n"
@@ -160,22 +160,22 @@ class TrialScreen extends BotScreen
         $floored = $rawDays === 0 && $rawHours === 0;
         $tick = fn (int $d, int $h) => $rawDays === $d && $rawHours === $h ? '✅ ' : '';
 
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(
-                InlineKeyboardButton::make($tick(0, 1).'۱ ساعت', callback_data: 'attdur:0:1'),
-                InlineKeyboardButton::make($tick(0, 6).'۶ ساعت', callback_data: 'attdur:0:6'),
-                InlineKeyboardButton::make($tick(0, 12).'۱۲ ساعت', callback_data: 'attdur:0:12'),
+                new InlineKeyboardButton($tick(0, 1).'۱ ساعت', callback_data: 'attdur:0:1'),
+                new InlineKeyboardButton($tick(0, 6).'۶ ساعت', callback_data: 'attdur:0:6'),
+                new InlineKeyboardButton($tick(0, 12).'۱۲ ساعت', callback_data: 'attdur:0:12'),
             )
             ->addRow(
-                InlineKeyboardButton::make($tick(1, 0).'۱ روز', callback_data: 'attdur:1:0'),
-                InlineKeyboardButton::make($tick(3, 0).'۳ روز', callback_data: 'attdur:3:0'),
-                InlineKeyboardButton::make($tick(7, 0).'۷ روز', callback_data: 'attdur:7:0'),
+                new InlineKeyboardButton($tick(1, 0).'۱ روز', callback_data: 'attdur:1:0'),
+                new InlineKeyboardButton($tick(3, 0).'۳ روز', callback_data: 'attdur:3:0'),
+                new InlineKeyboardButton($tick(7, 0).'۷ روز', callback_data: 'attdur:7:0'),
             )
             ->addRow(
-                InlineKeyboardButton::make('✏️ روز دلخواه', callback_data: 'atdayscustom'),
-                InlineKeyboardButton::make('✏️ ساعت دلخواه', callback_data: 'athourscustom'),
+                new InlineKeyboardButton('✏️ روز دلخواه', callback_data: 'atdayscustom'),
+                new InlineKeyboardButton('✏️ ساعت دلخواه', callback_data: 'athourscustom'),
             )
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:trial'));
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:trial'));
 
         $context->bot->editMessageText(
             text: "⏱ مدت هر تست\n━━━━━━━━━━━━━━\n"
@@ -199,24 +199,24 @@ class TrialScreen extends BotScreen
         $window = $settings['window'];
         $tick = fn (bool $on) => $on ? '✅ ' : '';
 
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(
-                InlineKeyboardButton::make($tick($max === 1).'۱ تست', callback_data: 'attmax:1'),
-                InlineKeyboardButton::make($tick($max === 2).'۲ تست', callback_data: 'attmax:2'),
-                InlineKeyboardButton::make($tick($max === 3).'۳ تست', callback_data: 'attmax:3'),
-                InlineKeyboardButton::make($tick($max === 5).'۵ تست', callback_data: 'attmax:5'),
+                new InlineKeyboardButton($tick($max === 1).'۱ تست', callback_data: 'attmax:1'),
+                new InlineKeyboardButton($tick($max === 2).'۲ تست', callback_data: 'attmax:2'),
+                new InlineKeyboardButton($tick($max === 3).'۳ تست', callback_data: 'attmax:3'),
+                new InlineKeyboardButton($tick($max === 5).'۵ تست', callback_data: 'attmax:5'),
             )
             ->addRow(
-                InlineKeyboardButton::make($tick($max === TrialPolicy::UNLIMITED).'♾ هر سرور یک تست', callback_data: 'attmax:0'),
-                InlineKeyboardButton::make('✏️ سقف دلخواه', callback_data: 'attmaxcustom'),
+                new InlineKeyboardButton($tick($max === TrialPolicy::UNLIMITED).'♾ هر سرور یک تست', callback_data: 'attmax:0'),
+                new InlineKeyboardButton('✏️ سقف دلخواه', callback_data: 'attmaxcustom'),
             )
             ->addRow(
-                InlineKeyboardButton::make($tick($window === 0).'🚫 خاموش', callback_data: 'attwindow:0'),
-                InlineKeyboardButton::make($tick($window === 7).'هر ۷ روز', callback_data: 'attwindow:7'),
-                InlineKeyboardButton::make($tick($window === 30).'هر ۳۰ روز', callback_data: 'attwindow:30'),
+                new InlineKeyboardButton($tick($window === 0).'🚫 خاموش', callback_data: 'attwindow:0'),
+                new InlineKeyboardButton($tick($window === 7).'هر ۷ روز', callback_data: 'attwindow:7'),
+                new InlineKeyboardButton($tick($window === 30).'هر ۳۰ روز', callback_data: 'attwindow:30'),
             )
-            ->addRow(InlineKeyboardButton::make('✏️ دورهٔ بازنشانی دلخواه', callback_data: 'attwindowcustom'))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:trial'));
+            ->addRow(new InlineKeyboardButton('✏️ دورهٔ بازنشانی دلخواه', callback_data: 'attwindowcustom'))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:trial'));
 
         $context->bot->editMessageText(
             text: "🎟 سهمیهٔ هر کاربر\n━━━━━━━━━━━━━━\n"
@@ -255,9 +255,9 @@ class TrialScreen extends BotScreen
                 }
             });
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('✅ بله، ریست کن', callback_data: 'admin:trialresetok'))
-            ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: 'admin:trial'));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('✅ بله، ریست کن', callback_data: 'admin:trialresetok'))
+            ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: 'admin:trial'));
 
         $context->bot->editMessageText(
             text: "♻️ ریست تست همهٔ کاربران\n━━━━━━━━━━━━━━\n"
@@ -291,8 +291,8 @@ class TrialScreen extends BotScreen
 
         $context->bot->editMessageText(
             text: "✅ تست همهٔ کاربران ریست شد.\n{$affected} کاربر اکنون می‌توانند دوباره تست رایگان دریافت کنند.",
-            reply_markup: InlineKeyboardMarkup::make()->addRow(
-                InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:trial'),
+            reply_markup: new InlineKeyboardMarkup()->addRow(
+                new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:trial'),
             ),
         );
         $context->bot->answerCallbackQuery(text: 'ریست شد ✅');
@@ -444,7 +444,7 @@ class TrialScreen extends BotScreen
             'days', 'hours' => ['⏱ مدت تست', 'atttime'],
             default => ['🎟 سهمیهٔ هر کاربر', 'attquota'],
         };
-        $context->bot->sendMessage(text: "✅ تست روی {$shown} تنظیم شد.", reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make($back[0], callback_data: $back[1])));
+        $context->bot->sendMessage(text: "✅ تست روی {$shown} تنظیم شد.", reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton($back[0], callback_data: $back[1])));
     }
 
     /**
@@ -467,7 +467,7 @@ class TrialScreen extends BotScreen
         $pinned = TrialPolicy::settings($context->tenant)['panels'];
         $shop = TrialPolicy::settings($context->tenant);
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($panels as $panel) {
             $on = $pinned === [] || in_array((int) $panel->id, $pinned, true);
             $own = TrialPolicy::forPanel($context->tenant, $panel);
@@ -477,18 +477,18 @@ class TrialScreen extends BotScreen
                 ? Ui::gb($own['gb']).' گیگ'
                 : 'پیش‌فرض';
             $kb->addRow(
-                InlineKeyboardButton::make(
+                new InlineKeyboardButton(
                     ($on ? '✅ ' : '⬜️ ').Ui::label((string) $panel->name, 18),
                     callback_data: "attpanel:{$panel->id}",
                 ),
-                InlineKeyboardButton::make("📦 {$quota}", callback_data: "attpq:{$panel->id}"),
+                new InlineKeyboardButton("📦 {$quota}", callback_data: "attpq:{$panel->id}"),
             );
         }
-        $kb->addRow(InlineKeyboardButton::make(
+        $kb->addRow(new InlineKeyboardButton(
             ($pinned === [] ? '✅ ' : '').'🔀 همهٔ سرورها باز باشند',
             callback_data: 'attpanelall',
         ));
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:trial'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:trial'));
 
         $hint = $panels->filter(fn (Panel $p) => TrialPolicy::allowsPanel($context->tenant, (int) $p->id))
             ->map(fn (Panel $p) => FixedTerms::trialHint($p))->filter()->first();
@@ -537,32 +537,32 @@ class TrialScreen extends BotScreen
         $isGb = fn (float $v) => $own['gb'] !== null && abs($own['gb'] - $v) < 0.0001;
         $isDur = fn (int $d, int $h) => $own['has_duration'] && (int) $own['days'] === $d && (int) $own['hours'] === $h;
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make(
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton(
                 $open ? '🟢 تست از این سرور: باز' : '🔴 تست از این سرور: بسته',
                 callback_data: "attpt:{$panel->id}",
             ))
             ->addRow(
-                InlineKeyboardButton::make($tick($isGb(0.1)).'۰.۱ گیگ', callback_data: "attpgb:{$panel->id}:0.1"),
-                InlineKeyboardButton::make($tick($isGb(0.2)).'۰.۲ گیگ', callback_data: "attpgb:{$panel->id}:0.2"),
-                InlineKeyboardButton::make($tick($isGb(0.5)).'۰.۵ گیگ', callback_data: "attpgb:{$panel->id}:0.5"),
-                InlineKeyboardButton::make($tick($isGb(1)).'۱ گیگ', callback_data: "attpgb:{$panel->id}:1"),
+                new InlineKeyboardButton($tick($isGb(0.1)).'۰.۱ گیگ', callback_data: "attpgb:{$panel->id}:0.1"),
+                new InlineKeyboardButton($tick($isGb(0.2)).'۰.۲ گیگ', callback_data: "attpgb:{$panel->id}:0.2"),
+                new InlineKeyboardButton($tick($isGb(0.5)).'۰.۵ گیگ', callback_data: "attpgb:{$panel->id}:0.5"),
+                new InlineKeyboardButton($tick($isGb(1)).'۱ گیگ', callback_data: "attpgb:{$panel->id}:1"),
             )
             ->addRow(
-                InlineKeyboardButton::make('✏️ حجم دلخواه', callback_data: "attpgbcustom:{$panel->id}"),
-                InlineKeyboardButton::make($tick($own['gb'] === null).'🔄 حجم پیش‌فرض', callback_data: "attpgbclear:{$panel->id}"),
+                new InlineKeyboardButton('✏️ حجم دلخواه', callback_data: "attpgbcustom:{$panel->id}"),
+                new InlineKeyboardButton($tick($own['gb'] === null).'🔄 حجم پیش‌فرض', callback_data: "attpgbclear:{$panel->id}"),
             )
             ->addRow(
-                InlineKeyboardButton::make($tick($isDur(0, 6)).'۶ ساعت', callback_data: "attpdur:{$panel->id}:0:6"),
-                InlineKeyboardButton::make($tick($isDur(0, 12)).'۱۲ ساعت', callback_data: "attpdur:{$panel->id}:0:12"),
-                InlineKeyboardButton::make($tick($isDur(1, 0)).'۱ روز', callback_data: "attpdur:{$panel->id}:1:0"),
-                InlineKeyboardButton::make($tick($isDur(3, 0)).'۳ روز', callback_data: "attpdur:{$panel->id}:3:0"),
+                new InlineKeyboardButton($tick($isDur(0, 6)).'۶ ساعت', callback_data: "attpdur:{$panel->id}:0:6"),
+                new InlineKeyboardButton($tick($isDur(0, 12)).'۱۲ ساعت', callback_data: "attpdur:{$panel->id}:0:12"),
+                new InlineKeyboardButton($tick($isDur(1, 0)).'۱ روز', callback_data: "attpdur:{$panel->id}:1:0"),
+                new InlineKeyboardButton($tick($isDur(3, 0)).'۳ روز', callback_data: "attpdur:{$panel->id}:3:0"),
             )
             ->addRow(
-                InlineKeyboardButton::make('✏️ مدت دلخواه', callback_data: "attpdurcustom:{$panel->id}"),
-                InlineKeyboardButton::make($tick(! $own['has_duration']).'🔄 مدت پیش‌فرض', callback_data: "attpdurclear:{$panel->id}"),
+                new InlineKeyboardButton('✏️ مدت دلخواه', callback_data: "attpdurcustom:{$panel->id}"),
+                new InlineKeyboardButton($tick(! $own['has_duration']).'🔄 مدت پیش‌فرض', callback_data: "attpdurclear:{$panel->id}"),
             )
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'attrialsrv'));
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'attrialsrv'));
 
         $context->bot->editMessageText(
             text: '🖥 سهمیهٔ تست — '.Ui::label((string) $panel->name, 32)."\n━━━━━━━━━━━━━━\n"
@@ -815,11 +815,11 @@ class TrialScreen extends BotScreen
         }
 
         $mode = TrialPolicy::settings($context->tenant)['locations'];
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (TrialPolicy::LOCATION_MODES as $key => $label) {
-            $kb->addRow(InlineKeyboardButton::make(($key === $mode ? '✅ ' : '').$label, callback_data: "attlocmode:{$key}"));
+            $kb->addRow(new InlineKeyboardButton(($key === $mode ? '✅ ' : '').$label, callback_data: "attlocmode:{$key}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:trial'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:trial'));
 
         $help = match ($mode) {
             TrialPolicy::LOC_FIRST => 'تست فقط روی اولین لوکیشن فعال هر سرور (به ترتیب لوکیشن‌ها) ساخته می‌شود.',

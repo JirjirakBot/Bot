@@ -59,7 +59,7 @@ class TutorialButtonScreen extends BotScreen
 
         $picks = [];
         foreach ($this->channels($context) as $i => $channel) {
-            $picks[] = [InlineKeyboardButton::make('📢 '.Ui::label($channel['title'], 30), callback_data: "tutbtnpick:{$i}")];
+            $picks[] = [new InlineKeyboardButton('📢 '.Ui::label($channel['title'], 30), callback_data: "tutbtnpick:{$i}")];
         }
 
         $this->ask(
@@ -175,8 +175,8 @@ class TutorialButtonScreen extends BotScreen
                     ? 'دکمهٔ زیر، زیر هر سرویسی که تحویل می‌شود دیده می‌شود.'
                     : '⚠️ دکمه الان خاموش است و برای مشتری نمایش داده نمی‌شود.'),
             chat_id: $context->telegramId(),
-            reply_markup: InlineKeyboardMarkup::make()->addRow(
-                InlineKeyboardButton::make(TutorialButton::label($context->tenant), url: $url),
+            reply_markup: new InlineKeyboardMarkup()->addRow(
+                new InlineKeyboardButton(TutorialButton::label($context->tenant), url: $url),
             ),
         ));
     }
@@ -190,9 +190,9 @@ class TutorialButtonScreen extends BotScreen
             text: Ui::screen('🗑 حذف لینک کانال آموزش',
                 'لینک و متن دکمه حذف شوند؟ از این پس زیر سرویس‌های تحویلی هیچ دکمهٔ آموزشی نمایش داده نمی‌شود.',
             ),
-            reply_markup: InlineKeyboardMarkup::make()->addRow(
-                InlineKeyboardButton::make('✅ بله، حذف شود', callback_data: 'tutbtndelok', style: Ui::DESTRUCTIVE),
-                InlineKeyboardButton::make('❌ انصراف', callback_data: 'admin:tutbtn'),
+            reply_markup: new InlineKeyboardMarkup()->addRow(
+                new InlineKeyboardButton('✅ بله، حذف شود', callback_data: 'tutbtndelok', style: Ui::DESTRUCTIVE),
+                new InlineKeyboardButton('❌ انصراف', callback_data: 'admin:tutbtn'),
             ),
         );
         $context->bot->answerCallbackQuery();
@@ -269,7 +269,7 @@ class TutorialButtonScreen extends BotScreen
             $step,
             $total,
             edit: $edit,
-            extraRows: [[InlineKeyboardButton::make('✅ همان «'.TutorialButton::DEFAULT_LABEL.'»', callback_data: 'tutbtnlblok')]],
+            extraRows: [[new InlineKeyboardButton('✅ همان «'.TutorialButton::DEFAULT_LABEL.'»', callback_data: 'tutbtnlblok')]],
         );
     }
 
@@ -326,17 +326,17 @@ class TutorialButtonScreen extends BotScreen
         $url = TutorialButton::url($tenant);
         $on = Switches::enabled($tenant, TutorialButton::SWITCH);
 
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(Switches::button($tenant, TutorialButton::SWITCH, 'دکمهٔ کانال آموزش'));
         if ($url === null) {
-            $kb->addRow(InlineKeyboardButton::make('➕ تنظیم لینک کانال آموزش', callback_data: 'tutbtnurl', style: Ui::CONFIRM));
+            $kb->addRow(new InlineKeyboardButton('➕ تنظیم لینک کانال آموزش', callback_data: 'tutbtnurl', style: Ui::CONFIRM));
         } else {
-            $kb->addRow(InlineKeyboardButton::make('✏️ تغییر لینک', callback_data: 'tutbtnurl'));
-            $kb->addRow(InlineKeyboardButton::make('🏷 متن دکمه: '.Ui::label(TutorialButton::label($tenant), 24), callback_data: 'tutbtnlbl'));
-            $kb->addRow(InlineKeyboardButton::make('👁 پیش‌نمایش', callback_data: 'tutbtnprev'));
-            $kb->addRow(InlineKeyboardButton::make('🗑 حذف لینک', callback_data: 'tutbtndelask', style: Ui::DESTRUCTIVE));
+            $kb->addRow(new InlineKeyboardButton('✏️ تغییر لینک', callback_data: 'tutbtnurl'));
+            $kb->addRow(new InlineKeyboardButton('🏷 متن دکمه: '.Ui::label(TutorialButton::label($tenant), 24), callback_data: 'tutbtnlbl'));
+            $kb->addRow(new InlineKeyboardButton('👁 پیش‌نمایش', callback_data: 'tutbtnprev'));
+            $kb->addRow(new InlineKeyboardButton('🗑 حذف لینک', callback_data: 'tutbtndelask', style: Ui::DESTRUCTIVE));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:features'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:features'));
 
         $lines = [
             'دکمه‌ای شیشه‌ای زیر پیام لینک و کانفیگ هر سرویس — خرید، تست، هدیه و «دریافت لینک» دوباره — که مستقیم کانال آموزش شما را باز می‌کند.',

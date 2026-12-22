@@ -95,13 +95,13 @@ class ServiceTopUpScreen extends BotScreen
         }
 
         $perGb = $this->volumeUnitPrice($context->tenant, $context->user(), $account);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (array_chunk(TopUpPresets::get($context->tenant, TopUpPresets::GB), 2) as $chunk) {
-            $kb->addRow(...array_map(fn (int $g) => InlineKeyboardButton::make("{$g} گیگ", callback_data: "svcaddgb:{$account->id}:{$g}"), $chunk));
+            $kb->addRow(...array_map(fn (int $g) => new InlineKeyboardButton("{$g} گیگ", callback_data: "svcaddgb:{$account->id}:{$g}"), $chunk));
         }
-        $kb->addRow(InlineKeyboardButton::make('✏️ مقدار دلخواه', callback_data: "svcaddgbc:{$account->id}"));
+        $kb->addRow(new InlineKeyboardButton('✏️ مقدار دلخواه', callback_data: "svcaddgbc:{$account->id}"));
         $this->presetsShortcut($context, $kb, 'tpgb');
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "svc:{$account->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "svc:{$account->id}"));
 
         $text = '➕ افزایش حجم سرویس '.$account->displayName()."\n"
             .ServiceView::statusLine($account)."\n"
@@ -122,7 +122,7 @@ class ServiceTopUpScreen extends BotScreen
     {
         if ($context->tenant->type !== 'reseller'
             && $this->guards->admin($context->tenant, (int) $context->bot->userId(), TopUpPresetScreen::SCOPE)->allowed) {
-            $kb->addRow(InlineKeyboardButton::make('⚙️ ویرایش این گزینه‌ها (فقط ادمین)', callback_data: $callback));
+            $kb->addRow(new InlineKeyboardButton('⚙️ ویرایش این گزینه‌ها (فقط ادمین)', callback_data: $callback));
         }
     }
 
@@ -212,13 +212,13 @@ class ServiceTopUpScreen extends BotScreen
         }
 
         $perDay = TopUpPrice::perDay($context->tenant, $account);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (array_chunk(TopUpPresets::get($context->tenant, TopUpPresets::DAYS), 2) as $chunk) {
-            $kb->addRow(...array_map(fn (int $d) => InlineKeyboardButton::make("{$d} روز", callback_data: "svcaddtimeset:{$account->id}:{$d}"), $chunk));
+            $kb->addRow(...array_map(fn (int $d) => new InlineKeyboardButton("{$d} روز", callback_data: "svcaddtimeset:{$account->id}:{$d}"), $chunk));
         }
-        $kb->addRow(InlineKeyboardButton::make('✏️ مقدار دلخواه', callback_data: "svcaddtimec:{$account->id}"));
+        $kb->addRow(new InlineKeyboardButton('✏️ مقدار دلخواه', callback_data: "svcaddtimec:{$account->id}"));
         $this->presetsShortcut($context, $kb, 'tpdays');
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "svc:{$account->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "svc:{$account->id}"));
 
         $text = '📅 افزایش زمان سرویس '.$account->displayName()."\n"
             .ServiceView::statusLine($account)."\n"
@@ -309,12 +309,12 @@ class ServiceTopUpScreen extends BotScreen
         }
         $perUser = $this->userUnitPrice($context->tenant);
         $current = (int) $account->ip_limit;
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (array_chunk(self::USER_PRESETS, 2) as $chunk) {
-            $kb->addRow(...array_map(fn (int $n) => InlineKeyboardButton::make("+{$n} کاربر", callback_data: "svcusersset:{$account->id}:{$n}"), $chunk));
+            $kb->addRow(...array_map(fn (int $n) => new InlineKeyboardButton("+{$n} کاربر", callback_data: "svcusersset:{$account->id}:{$n}"), $chunk));
         }
-        $kb->addRow(InlineKeyboardButton::make('✏️ مقدار دلخواه', callback_data: "svcusersc:{$account->id}"));
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "svc:{$account->id}"));
+        $kb->addRow(new InlineKeyboardButton('✏️ مقدار دلخواه', callback_data: "svcusersc:{$account->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "svc:{$account->id}"));
 
         $hwid = DeviceMode::isHwid($account->panel);
         $text = ($hwid ? '📱 افزایش تعداد دستگاه (HWID) — ' : '👥 افزایش اتصال هم‌زمان (کاربر) — ').$account->displayName()."\n"

@@ -55,19 +55,19 @@ class ResellerApplicationScreen extends BotScreen
         $page = Pager::clamp($page, $total);
         $apps = $query->with('botUser')->orderBy('id')->offset(Pager::offset($page))->limit(Pager::PER_PAGE)->get();
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($apps as $app) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '⏳ '.Ui::label((string) ($app->botUser?->first_name ?: $app->botUser?->telegram_id), 22).' · '.$this->age($app),
                 callback_data: "rapp:{$app->id}",
             ));
         }
         Pager::addNav($kb, $total, $page, fn (int $pg) => "rappspg:{$pg}");
         $kb->addRow(
-            InlineKeyboardButton::make('📜 بررسی‌شده‌ها', callback_data: 'rappsh:0'),
-            InlineKeyboardButton::make('⚙️ فرم و تنظیمات', callback_data: 'rappset'),
+            new InlineKeyboardButton('📜 بررسی‌شده‌ها', callback_data: 'rappsh:0'),
+            new InlineKeyboardButton('⚙️ فرم و تنظیمات', callback_data: 'rappset'),
         );
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'rshub'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'rshub'));
 
         $context->bot->editMessageText(
             text: Ui::screen('📥 درخواست‌های نمایندگی',
@@ -93,16 +93,16 @@ class ResellerApplicationScreen extends BotScreen
         $page = Pager::clamp($page, $total);
         $apps = $query->with('botUser')->latest('decided_at')->latest('id')->offset(Pager::offset($page))->limit(Pager::PER_PAGE)->get();
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($apps as $app) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 mb_substr(ResellerApplications::statusLabel($app), 0, 2).' '.Ui::label((string) ($app->botUser?->first_name ?: $app->botUser?->telegram_id), 22)
                     .' · '.Jalali::date($app->decided_at ?? $app->updated_at),
                 callback_data: "rapp:{$app->id}",
             ));
         }
         Pager::addNav($kb, $total, $page, fn (int $pg) => "rappsh:{$pg}");
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'rapps'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'rapps'));
 
         $context->bot->editMessageText(
             text: Ui::screen('📜 درخواست‌های بررسی‌شده',
@@ -157,32 +157,32 @@ class ResellerApplicationScreen extends BotScreen
             array_push($lines, '', ...$auto);
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         if ($app->isPending()) {
             $trial = ResellerProgram::forTenant($context->tenant)['trial_days'];
             $kb->addRow(
-                InlineKeyboardButton::make('✅ تأیید', callback_data: "rappok:{$app->id}", style: Ui::CONFIRM),
-                InlineKeyboardButton::make('❌ رد', callback_data: "rapprej:{$app->id}", style: Ui::DESTRUCTIVE),
+                new InlineKeyboardButton('✅ تأیید', callback_data: "rappok:{$app->id}", style: Ui::CONFIRM),
+                new InlineKeyboardButton('❌ رد', callback_data: "rapprej:{$app->id}", style: Ui::DESTRUCTIVE),
             );
-            $kb->addRow(InlineKeyboardButton::make('🧪 تأیید آزمایشی '.Num::persian((string) $trial).' روزه', callback_data: "rapptr:{$app->id}"));
+            $kb->addRow(new InlineKeyboardButton('🧪 تأیید آزمایشی '.Num::persian((string) $trial).' روزه', callback_data: "rapptr:{$app->id}"));
             if ($app->reseller_id && $app->reseller && ! $app->reseller->trashed()) {
-                $kb->addRow(InlineKeyboardButton::make('⚙️ تنظیم شرایط پیش از تأیید', callback_data: "adminres:{$app->reseller_id}"));
+                $kb->addRow(new InlineKeyboardButton('⚙️ تنظیم شرایط پیش از تأیید', callback_data: "adminres:{$app->reseller_id}"));
             }
         }
         $messages = $app->ticket_id ? (int) $app->ticket()->first()?->messages()->forCustomer()->count() : 0;
         if ($app->isPending() || $app->ticket_id) {
-            $kb->addRow(InlineKeyboardButton::make('💬 گفتگو با متقاضی'.($messages > 0 ? ' ('.Num::persian((string) $messages).')' : ''), callback_data: "rapptalk:{$app->id}"));
+            $kb->addRow(new InlineKeyboardButton('💬 گفتگو با متقاضی'.($messages > 0 ? ' ('.Num::persian((string) $messages).')' : ''), callback_data: "rapptalk:{$app->id}"));
         }
         if ($user) {
-            $kb->addRow(InlineKeyboardButton::make('👤 پروندهٔ کاربر', callback_data: "auser:{$user->id}"));
+            $kb->addRow(new InlineKeyboardButton('👤 پروندهٔ کاربر', callback_data: "auser:{$user->id}"));
         }
         if ($app->blocksReapply()) {
-            $kb->addRow(InlineKeyboardButton::make('🔓 اجازهٔ درخواست دوباره', callback_data: "rapprel:{$app->id}"));
+            $kb->addRow(new InlineKeyboardButton('🔓 اجازهٔ درخواست دوباره', callback_data: "rapprel:{$app->id}"));
         }
         if (! $app->isPending()) {
-            $kb->addRow(InlineKeyboardButton::make('🗑 حذف از سابقه', callback_data: "rappdelask:{$app->id}", style: Ui::DESTRUCTIVE));
+            $kb->addRow(new InlineKeyboardButton('🗑 حذف از سابقه', callback_data: "rappdelask:{$app->id}", style: Ui::DESTRUCTIVE));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: $app->isPending() ? 'rapps' : 'rappsh:0'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: $app->isPending() ? 'rapps' : 'rappsh:0'));
 
         $context->bot->editMessageText(text: Ui::clip(Ui::screen('🤝 درخواست نمایندگی #'.$app->id, ...$lines), 4000), reply_markup: $kb);
         $context->bot->answerCallbackQuery();
@@ -249,16 +249,16 @@ class ResellerApplicationScreen extends BotScreen
         }
 
         $reasons = ResellerProgram::forTenant($context->tenant)['reject_reasons'];
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($reasons as $i => $reason) {
-            $kb->addRow(InlineKeyboardButton::make('📋 '.Ui::label($reason, 40), callback_data: "rapprr:{$app->id}:{$i}"));
+            $kb->addRow(new InlineKeyboardButton('📋 '.Ui::label($reason, 40), callback_data: "rapprr:{$app->id}:{$i}"));
         }
         // A typed reason is a private-chat step: a channel post has no author to arm it on.
         if (! app(ChannelReplyScreen::class)->inChannelChat($context)) {
-            $kb->addRow(InlineKeyboardButton::make('✍️ نوشتن دلیل', callback_data: "rapprt:{$app->id}"));
+            $kb->addRow(new InlineKeyboardButton('✍️ نوشتن دلیل', callback_data: "rapprt:{$app->id}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('➖ بدون دلیل', callback_data: "rapprn:{$app->id}"));
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "rapp:{$app->id}"));
+        $kb->addRow(new InlineKeyboardButton('➖ بدون دلیل', callback_data: "rapprn:{$app->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "rapp:{$app->id}"));
 
         $context->bot->editMessageText(
             text: Ui::screen('❌ رد درخواست #'.$app->id,
@@ -341,15 +341,15 @@ class ResellerApplicationScreen extends BotScreen
         }
 
         $reason = $this->heldReason($context->user()->fresh() ?? $context->user(), $id);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (self::COOLDOWNS as $days) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 $days === 0 ? '🔓 هر وقت خواست دوباره درخواست بدهد' : '⏳ درخواست دوباره بعد از '.Num::persian((string) $days).' روز',
                 callback_data: "rapprd:{$app->id}:{$days}",
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('⛔ رد قطعی — دیگر نتواند درخواست بدهد', callback_data: "rapprp:{$app->id}", style: Ui::DESTRUCTIVE));
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "rapprej:{$app->id}"));
+        $kb->addRow(new InlineKeyboardButton('⛔ رد قطعی — دیگر نتواند درخواست بدهد', callback_data: "rapprp:{$app->id}", style: Ui::DESTRUCTIVE));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "rapprej:{$app->id}"));
 
         $text = Ui::screen('❌ رد درخواست #'.$app->id,
             ResellerApplications::whoLine($app->botUser),
@@ -458,9 +458,9 @@ class ResellerApplicationScreen extends BotScreen
                 '',
                 'گفتگوی آن در تیکت‌ها می‌ماند.'.($app->blocksReapply() ? ' این کار محدودیت درخواست دوبارهٔ او را هم برمی‌دارد.' : ''),
             ),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، حذف شود', callback_data: "rappdelok:{$app->id}", style: Ui::DESTRUCTIVE))
-                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "rapp:{$app->id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، حذف شود', callback_data: "rappdelok:{$app->id}", style: Ui::DESTRUCTIVE))
+                ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "rapp:{$app->id}")),
         );
         $context->bot->answerCallbackQuery();
     }

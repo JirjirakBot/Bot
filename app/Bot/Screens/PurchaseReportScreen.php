@@ -47,7 +47,7 @@ class PurchaseReportScreen extends BotScreen
             reply_markup: $this->menuKeyboard(
                 fn (string $preset) => "ausrepp:{$user->id}:{$preset}",
                 "ausrepc:{$user->id}",
-                InlineKeyboardButton::make('🔙 بازگشت', callback_data: "auser:{$user->id}"),
+                new InlineKeyboardButton('🔙 بازگشت', callback_data: "auser:{$user->id}"),
             ),
             parse_mode: 'HTML',
         );
@@ -142,7 +142,7 @@ class PurchaseReportScreen extends BotScreen
             reply_markup: $this->menuKeyboard(
                 fn (string $preset) => "ordrepp:{$preset}",
                 'ordrepc',
-                InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'menu:orders'),
+                new InlineKeyboardButton('🔙 بازگشت', callback_data: 'menu:orders'),
             ),
         );
         $context->bot->answerCallbackQuery();
@@ -206,10 +206,10 @@ class PurchaseReportScreen extends BotScreen
     /** @param callable(string):string $preset */
     private function menuKeyboard(callable $preset, string $custom, InlineKeyboardButton $back): InlineKeyboardMarkup
     {
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $row = [];
         foreach (PurchaseReport::PRESETS as $key => $label) {
-            $row[] = InlineKeyboardButton::make('🗓 '.$label, callback_data: $preset($key));
+            $row[] = new InlineKeyboardButton('🗓 '.$label, callback_data: $preset($key));
             if (count($row) === 2) {
                 $kb->addRow(...$row);
                 $row = [];
@@ -219,7 +219,7 @@ class PurchaseReportScreen extends BotScreen
             $kb->addRow(...$row);
         }
 
-        return $kb->addRow(InlineKeyboardButton::make('📅 بازهٔ دلخواه', callback_data: $custom, style: Ui::PRIMARY))
+        return $kb->addRow(new InlineKeyboardButton('📅 بازهٔ دلخواه', callback_data: $custom, style: Ui::PRIMARY))
             ->addRow($back);
     }
 
@@ -255,7 +255,7 @@ class PurchaseReportScreen extends BotScreen
             'purchase_report_wizard' => ['from' => PurchaseReport::key($from)],
         ])]);
 
-        $kb = InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('📅 تا امروز', callback_data: $today));
+        $kb = new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('📅 تا امروز', callback_data: $today));
         foreach ($this->cancelRow(false)->inline_keyboard as $row) {
             $kb->addRow(...$row);
         }
@@ -346,16 +346,16 @@ class PurchaseReportScreen extends BotScreen
             array_unshift($lines, Ui::field('👤', 'مشتری', e($this->nameOf($user))));
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         Pager::addNav($kb, $total, $page, fn (int $p) => $admin ? "ausrepv:{$user->id}:{$f}:{$t}:{$p}" : "ordrepv:{$f}:{$t}:{$p}", PurchaseReport::PER_PAGE);
         if ($total > 0) {
-            $kb->addRow(InlineKeyboardButton::make('📥 دریافت فایل (CSV)', callback_data: $admin ? "ausrepd:{$user->id}:{$f}:{$t}" : "ordrepd:{$f}:{$t}"));
+            $kb->addRow(new InlineKeyboardButton('📥 دریافت فایل (CSV)', callback_data: $admin ? "ausrepd:{$user->id}:{$f}:{$t}" : "ordrepd:{$f}:{$t}"));
         }
         $kb->addRow(
-            InlineKeyboardButton::make('🔙 بازگشت', callback_data: $admin ? "ausrep:{$user->id}" : 'ordrep'),
+            new InlineKeyboardButton('🔙 بازگشت', callback_data: $admin ? "ausrep:{$user->id}" : 'ordrep'),
             $admin
-                ? InlineKeyboardButton::make('👤 کاربر', callback_data: "auser:{$user->id}")
-                : InlineKeyboardButton::make('🏠 منوی اصلی', callback_data: 'menu:main'),
+                ? new InlineKeyboardButton('👤 کاربر', callback_data: "auser:{$user->id}")
+                : new InlineKeyboardButton('🏠 منوی اصلی', callback_data: 'menu:main'),
         );
 
         $text = Ui::screen('🧾 گزارش خرید', ...$lines);

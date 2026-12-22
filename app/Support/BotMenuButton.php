@@ -102,7 +102,7 @@ final class BotMenuButton
             // most Nutgram types have, and ::make() on them is a fatal error at runtime.
             $bot->setChatMenuButton(menu_button: $url === null
                 ? new MenuButtonCommands
-                : new MenuButtonWebApp(text: self::LABEL, web_app: WebAppInfo::make(url: $url)));
+                : new MenuButtonWebApp(text: self::LABEL, web_app: new WebAppInfo(url: $url)));
 
             return true;
         } catch (Throwable $e) {

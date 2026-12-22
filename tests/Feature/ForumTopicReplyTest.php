@@ -86,7 +86,7 @@ class ForumTopicReplyTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => random_int(1000, 99999),
             'message' => [
                 'message_id' => 9, 'date' => 1000,
@@ -96,7 +96,7 @@ class ForumTopicReplyTest extends TestCase
                 'from' => ['id' => self::ADMIN, 'is_bot' => false, 'first_name' => 'A'],
                 'text' => $text,
             ],
-        ], Update::class));
+        ]));
 
         $bodies = [];
         foreach ($bot->getRequestHistory() as $r) {
@@ -158,7 +158,7 @@ class ForumTopicReplyTest extends TestCase
     {
         $bot = Nutgram::fake();
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => 1,
             'message' => [
                 // `is_topic_message` is what makes this an inherited thread rather than a chosen one:
@@ -169,7 +169,7 @@ class ForumTopicReplyTest extends TestCase
                 'from' => ['id' => self::ADMIN, 'is_bot' => false, 'first_name' => 'A'],
                 'text' => 'x',
             ],
-        ], Update::class));
+        ]));
 
         $same = ChatScope::normalizeRequest(
             ['json' => ['chat_id' => self::GROUP, 'message_thread_id' => self::TOPIC, 'text' => 'x']],
@@ -217,7 +217,7 @@ class ForumTopicReplyTest extends TestCase
         // every sale alert and every receipt in the group's General topic.
         $bot = Nutgram::fake();
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => 1,
             'message' => [
                 'message_id' => 1, 'date' => 1000,
@@ -225,7 +225,7 @@ class ForumTopicReplyTest extends TestCase
                 'from' => ['id' => self::CUSTOMER, 'is_bot' => false, 'first_name' => 'C'],
                 'text' => 'خرید',
             ],
-        ], Update::class));
+        ]));
 
         $out = ChatScope::normalizeRequest(
             ['json' => ['chat_id' => self::GROUP, 'message_thread_id' => 7, 'text' => 'sale alert']],
@@ -241,7 +241,7 @@ class ForumTopicReplyTest extends TestCase
         // fires still belongs in the sales topic, not in whichever one they happened to be reading.
         $bot = Nutgram::fake();
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => 1,
             'message' => [
                 'message_id' => 1, 'date' => 1000, 'message_thread_id' => 10, 'is_topic_message' => true,
@@ -249,7 +249,7 @@ class ForumTopicReplyTest extends TestCase
                 'from' => ['id' => self::ADMIN, 'is_bot' => false, 'first_name' => 'A'],
                 'text' => 'x',
             ],
-        ], Update::class));
+        ]));
 
         $out = ChatScope::normalizeRequest(
             ['json' => ['chat_id' => -1009999999999, 'message_thread_id' => 7, 'text' => 'sale']],
@@ -264,7 +264,7 @@ class ForumTopicReplyTest extends TestCase
         // The multipart path: a receipt photo is delivered into the review topic by file upload.
         $bot = Nutgram::fake();
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => 1,
             'message' => [
                 'message_id' => 1, 'date' => 1000,
@@ -272,7 +272,7 @@ class ForumTopicReplyTest extends TestCase
                 'from' => ['id' => self::CUSTOMER, 'is_bot' => false, 'first_name' => 'C'],
                 'text' => 'x',
             ],
-        ], Update::class));
+        ]));
 
         $out = ChatScope::normalizeRequest(['multipart' => [
             ['name' => 'chat_id', 'contents' => (string) self::GROUP],

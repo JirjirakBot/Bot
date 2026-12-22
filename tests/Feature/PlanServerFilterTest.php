@@ -224,7 +224,7 @@ class PlanServerFilterTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $this->tenant->fresh());
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => random_int(1000, 999999),
             'callback_query' => [
                 'id' => '1', 'chat_instance' => '1', 'data' => $data,
@@ -235,7 +235,7 @@ class PlanServerFilterTest extends TestCase
                     'from' => ['id' => self::ADMIN, 'is_bot' => false, 'first_name' => 'A'],
                 ],
             ],
-        ], Update::class));
+        ]));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {

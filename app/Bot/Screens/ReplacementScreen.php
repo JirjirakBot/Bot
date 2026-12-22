@@ -78,9 +78,9 @@ class ReplacementScreen extends BotScreen
                 '',
                 'پس از تأیید فروشنده، کانفیگ تازه همین‌جا برایتان فرستاده می‌شود.',
             ),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✍️ ثبت درخواست', callback_data: "repgo:{$account->id}", style: Ui::CONFIRM))
-                ->addRow(InlineKeyboardButton::make('↩️ انصراف', callback_data: "svcmore:{$account->id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✍️ ثبت درخواست', callback_data: "repgo:{$account->id}", style: Ui::CONFIRM))
+                ->addRow(new InlineKeyboardButton('↩️ انصراف', callback_data: "svcmore:{$account->id}")),
             parse_mode: 'HTML',
         );
         $context->bot->answerCallbackQuery();
@@ -157,7 +157,7 @@ class ReplacementScreen extends BotScreen
             Ui::field('📦', 'سرویس', Ui::accountName($request->account)),
             '',
             Ui::label((string) $request->reason, 200),
-        ), InlineKeyboardMarkup::make()->addRow(
+        ), new InlineKeyboardMarkup()->addRow(
             NoticeAction::button('🔁 بررسی درخواست', "rep:{$request->id}"),
         ), stream: 'tickets', scope: ['catalog', 'tickets']);
     }
@@ -176,9 +176,9 @@ class ReplacementScreen extends BotScreen
         $rows = $query->with(['botUser', 'account'])->oldest('id')
             ->offset(Pager::offset($page))->limit(Pager::PER_PAGE)->get();
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($rows as $row) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '🔁 '.Ui::label((string) ($row->botUser?->first_name ?? '—'), 16)
                     .' — '.Ui::label((string) $row->reason, 24),
                 callback_data: "rep:{$row->id}",
@@ -228,12 +228,12 @@ class ReplacementScreen extends BotScreen
                 : '⛔️ در انبار این محصول کانفیگی که تا تاریخ انقضای این سرویس اعتبار داشته باشد نیست.',
         ];
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         if ($request->isPending()) {
             if ($spare) {
-                $kb->addRow(InlineKeyboardButton::make('✅ تأیید و تعویض', callback_data: "repok:{$request->id}", style: Ui::CONFIRM));
+                $kb->addRow(new InlineKeyboardButton('✅ تأیید و تعویض', callback_data: "repok:{$request->id}", style: Ui::CONFIRM));
             }
-            $kb->addRow(InlineKeyboardButton::make('❌ رد درخواست', callback_data: "repnoask:{$request->id}", style: Ui::DESTRUCTIVE));
+            $kb->addRow(new InlineKeyboardButton('❌ رد درخواست', callback_data: "repnoask:{$request->id}", style: Ui::DESTRUCTIVE));
         } else {
             $lines[] = '';
             $lines[] = 'وضعیت: '.($request->status === 'approved' ? '✅ تعویض شد' : '❌ رد شد');
@@ -241,7 +241,7 @@ class ReplacementScreen extends BotScreen
                 $lines[] = '📝 '.e((string) $request->note);
             }
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:replacements'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:replacements'));
 
         $context->bot->editMessageText(text: Ui::screen('🔁 درخواست تعویض', ...$lines), reply_markup: $kb, parse_mode: 'HTML');
         $context->bot->answerCallbackQuery();
@@ -342,8 +342,8 @@ class ReplacementScreen extends BotScreen
                 '',
                 $swapped->config,
             ),
-            InlineKeyboardMarkup::make()->addRow(
-                InlineKeyboardButton::make('📦 مشاهده سرویس', callback_data: "svc:{$account->id}"),
+            new InlineKeyboardMarkup()->addRow(
+                new InlineKeyboardButton('📦 مشاهده سرویس', callback_data: "svc:{$account->id}"),
             ),
         );
         if ($swapped->file_id && $request->botUser?->telegram_id) {
@@ -423,8 +423,8 @@ class ReplacementScreen extends BotScreen
             $context->bot,
             $request->botUser,
             Ui::screen('🔁 درخواست تعویض شما پذیرفته نشد', $note),
-            InlineKeyboardMarkup::make()->addRow(
-                InlineKeyboardButton::make('🆘 پشتیبانی', callback_data: 'menu:support'),
+            new InlineKeyboardMarkup()->addRow(
+                new InlineKeyboardButton('🆘 پشتیبانی', callback_data: 'menu:support'),
             ),
         );
 
@@ -432,8 +432,8 @@ class ReplacementScreen extends BotScreen
             text: $failure === null
                 ? '✅ درخواست رد شد و دلیلش برای مشتری فرستاده شد.'
                 : "⚠️ درخواست رد شد، اما دلیلش به مشتری نرسید.\n❗️ {$failure}\nاگر لازم است، از پروندهٔ مشتری برایش پیام بفرستید.",
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('🔁 درخواست‌ها', callback_data: 'admin:replacements')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('🔁 درخواست‌ها', callback_data: 'admin:replacements')),
         );
     }
 

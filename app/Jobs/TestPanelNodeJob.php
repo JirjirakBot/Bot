@@ -54,8 +54,8 @@ class TestPanelNodeJob implements ShouldQueue
             return;
         }
 
-        $back = InlineKeyboardMarkup::make()->addRow(
-            InlineKeyboardButton::make('🧩 لوکیشن‌های این پنل', callback_data: "panelloc:{$node->panel->id}"),
+        $back = new InlineKeyboardMarkup()->addRow(
+            new InlineKeyboardButton('🧩 لوکیشن‌های این پنل', callback_data: "panelloc:{$node->panel->id}"),
         );
         $say = fn (string $text) => AdminNotifier::sendTo($tenant, $this->requestedBy, $text, $back);
 

@@ -78,13 +78,13 @@ class ResellerBuyScreen extends BotScreen
         $plans = (clone $all)->orderBy('sort_order')->orderBy('id')
             ->offset(Pager::offset($page, self::PLANS_PER_PAGE))->limit(self::PLANS_PER_PAGE)->get();
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($plans as $p) {
             $cost = app(PricingService::class)->planPrice($p, null, $reseller);
-            $kb->addRow(InlineKeyboardButton::make(PlanLabel::button($p, (int) $cost, wholesale: true), callback_data: "rbuyplan:{$p->id}", style: PlanLabel::style($p)));
+            $kb->addRow(new InlineKeyboardButton(PlanLabel::button($p, (int) $cost, wholesale: true), callback_data: "rbuyplan:{$p->id}", style: PlanLabel::style($p)));
         }
         Pager::addNav($kb, $total, $page, fn (int $pg) => "rbuycatpg:{$category->id}:{$pg}", self::PLANS_PER_PAGE);
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'rbuy'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'rbuy'));
         $label = $total > self::PLANS_PER_PAGE ? "\n📄 ".Pager::label($total, $page, self::PLANS_PER_PAGE) : '';
         $context->bot->editMessageText(text: "🛒 پلن‌های «{$category->name}» (قیمت = هزینه شما):".$label, reply_markup: $kb);
         $context->bot->answerCallbackQuery();
@@ -115,12 +115,12 @@ class ResellerBuyScreen extends BotScreen
         $user = $context->user();
         $user->update(['meta' => array_merge($user->meta ?? [], [self::PICK => (string) $plan->id])]);
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($locations as $l) {
-            $kb->addRow(InlineKeyboardButton::make($labels[$l->id], callback_data: "rbuyloc:{$plan->id}:{$l->id}"));
+            $kb->addRow(new InlineKeyboardButton($labels[$l->id], callback_data: "rbuyloc:{$plan->id}:{$l->id}"));
         }
         // Back to the page this plan is on, not the category's first.
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "rbuycatpg:{$plan->category_id}:{$this->pageOf($plan)}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "rbuycatpg:{$plan->category_id}:{$this->pageOf($plan)}"));
         $context->bot->editMessageText(text: '🧩 لوکیشن را انتخاب کنید:', reply_markup: $kb);
         $context->bot->answerCallbackQuery();
     }
@@ -145,11 +145,11 @@ class ResellerBuyScreen extends BotScreen
 
             return;
         }
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($cats as $c) {
-            $kb->addRow(InlineKeyboardButton::make(trim(($c->icon ?? '').' '.$c->name), callback_data: "rbuycat:{$c->id}", style: CategoryLabel::style($c)));
+            $kb->addRow(new InlineKeyboardButton(trim(($c->icon ?? '').' '.$c->name), callback_data: "rbuycat:{$c->id}", style: CategoryLabel::style($c)));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'rgrp:sales'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'rgrp:sales'));
         $context->bot->editMessageText(text: "🛒 خرید سرویس از اعتبار\n💳 اعتبار: ".number_format($reseller->credit)." تومان\n\nدسته را انتخاب کنید:", reply_markup: $kb);
         $context->bot->answerCallbackQuery();
     }
@@ -185,10 +185,10 @@ class ResellerBuyScreen extends BotScreen
                 '',
                 '🆓 فروشندهٔ اصلی شما را از پرداخت خرید معاف کرده است؛ می‌توانید رایگان دریافت کنید یا از اعتبار بپردازید.',
             ),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ دریافت رایگان (معاف)', callback_data: "rbuyfree:{$plan->id}:{$location->id}", style: Ui::CONFIRM))
-                ->addRow(InlineKeyboardButton::make('🤝 پرداخت از اعتبار نمایندگی', callback_data: "rbuypay:{$plan->id}:{$location->id}"))
-                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "rbuyplan:{$plan->id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ دریافت رایگان (معاف)', callback_data: "rbuyfree:{$plan->id}:{$location->id}", style: Ui::CONFIRM))
+                ->addRow(new InlineKeyboardButton('🤝 پرداخت از اعتبار نمایندگی', callback_data: "rbuypay:{$plan->id}:{$location->id}"))
+                ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "rbuyplan:{$plan->id}")),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -238,7 +238,7 @@ class ResellerBuyScreen extends BotScreen
                 '',
                 'کانفیگ به‌زودی همین‌جا ارسال می‌شود.',
             ),
-            reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'rgrp:sales')),
+            reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'rgrp:sales')),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -369,12 +369,12 @@ class ResellerBuyScreen extends BotScreen
             // shop's gateway: the link opens the shop's invoice for this plan and server.
             $direct = ResellerCredit::directPayUrl($context->tenant, $plan, $location, $reseller);
             if ($url || $direct) {
-                $kb = InlineKeyboardMarkup::make();
+                $kb = new InlineKeyboardMarkup;
                 if ($direct) {
-                    $kb->addRow(InlineKeyboardButton::make('💳 پرداخت مستقیم با درگاه', url: $direct, style: Ui::PRIMARY));
+                    $kb->addRow(new InlineKeyboardButton('💳 پرداخت مستقیم با درگاه', url: $direct, style: Ui::PRIMARY));
                 }
                 if ($url) {
-                    $kb->addRow(InlineKeyboardButton::make('💳 شارژ اعتبار', url: $url, style: $direct ? null : Ui::PRIMARY));
+                    $kb->addRow(new InlineKeyboardButton('💳 شارژ اعتبار', url: $url, style: $direct ? null : Ui::PRIMARY));
                 }
                 $context->bot->sendMessage(
                     text: Ui::screen(
@@ -424,7 +424,7 @@ class ResellerBuyScreen extends BotScreen
 
         $context->bot->editMessageText(
             text: '✅ سفارش ثبت شد و '.number_format($cost)." تومان از اعتبار شما کسر شد.\nکانفیگ به‌زودی همین‌جا ارسال می‌شود.\n💳 اعتبار باقی‌مانده: ".number_format($reseller->fresh()->credit).' تومان',
-            reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'rgrp:sales')),
+            reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'rgrp:sales')),
         );
         $context->bot->answerCallbackQuery();
     }

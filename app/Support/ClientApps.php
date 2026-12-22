@@ -213,7 +213,7 @@ final class ClientApps
     public static function buttons(Account $account): array
     {
         return array_map(
-            fn (array $link) => InlineKeyboardButton::make("📲 {$link['label']} ({$link['platforms']})", url: $link['url']),
+            fn (array $link) => new InlineKeyboardButton("📲 {$link['label']} ({$link['platforms']})", url: $link['url']),
             self::links($account),
         );
     }

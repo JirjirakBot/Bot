@@ -69,22 +69,22 @@ class ResellerLevelScreen extends BotScreen
             ->whereIn('price_level_id', $levels->pluck('id')->all() ?: [0])
             ->selectRaw('price_level_id, count(*) as n')->groupBy('price_level_id')->pluck('n', 'price_level_id');
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($levels as $level) {
             $kb->addRow(
-                InlineKeyboardButton::make(
+                new InlineKeyboardButton(
                     '💲 '.Ui::label((string) $level->name, self::NAME_MAX).' · هر گیگ '.number_format($level->price_per_gb)
                         .' · '.Num::persian((string) (int) ($counts[$level->id] ?? 0)).' نماینده',
                     callback_data: "rlvl:{$level->id}",
                 ),
-                InlineKeyboardButton::make('🗑', callback_data: "rlvldelask:{$level->id}"),
+                new InlineKeyboardButton('🗑', callback_data: "rlvldelask:{$level->id}"),
             );
         }
         if ($levels->count() < ResellerLevel::MAX) {
-            $kb->addRow(InlineKeyboardButton::make('➕ افزودن سطح', callback_data: 'rlvlnew', style: Ui::PRIMARY));
+            $kb->addRow(new InlineKeyboardButton('➕ افزودن سطح', callback_data: 'rlvlnew', style: Ui::PRIMARY));
         }
-        $kb->addRow(InlineKeyboardButton::make('📦 پلن‌های نمایندگی', callback_data: 'rlvlplans'));
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'rshub'));
+        $kb->addRow(new InlineKeyboardButton('📦 پلن‌های نمایندگی', callback_data: 'rlvlplans'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'rshub'));
 
         $lines = [
             'هر سطح یک قیمت برای هر گیگ دارد. نماینده‌ای که روی یک سطح است:',
@@ -139,14 +139,14 @@ class ResellerLevelScreen extends BotScreen
         $lines[] = '';
         $lines[] = 'مثال: پلن ۵۰ گیگ برای این سطح '.Ui::toman(50 * $level->price_per_gb).' است.';
 
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(
-                InlineKeyboardButton::make('✏️ نام', callback_data: "rlvlname:{$level->id}"),
-                InlineKeyboardButton::make('💵 قیمت هر گیگ', callback_data: "rlvlprice:{$level->id}"),
+                new InlineKeyboardButton('✏️ نام', callback_data: "rlvlname:{$level->id}"),
+                new InlineKeyboardButton('💵 قیمت هر گیگ', callback_data: "rlvlprice:{$level->id}"),
             )
-            ->addRow(InlineKeyboardButton::make('🎖 حداقل امتیاز', callback_data: "rtrustmin:{$level->id}"))
-            ->addRow(InlineKeyboardButton::make('🗑 حذف سطح', callback_data: "rlvldelask:{$level->id}", style: Ui::DESTRUCTIVE))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'rlvls'));
+            ->addRow(new InlineKeyboardButton('🎖 حداقل امتیاز', callback_data: "rtrustmin:{$level->id}"))
+            ->addRow(new InlineKeyboardButton('🗑 حذف سطح', callback_data: "rlvldelask:{$level->id}", style: Ui::DESTRUCTIVE))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'rlvls'));
 
         $context->bot->editMessageText(
             text: Ui::screen('💲 سطح قیمت', ...$lines),
@@ -222,9 +222,9 @@ class ResellerLevelScreen extends BotScreen
 
         $context->bot->sendMessage(
             text: "✅ سطح «{$name}» ساخته شد: هر گیگ ".number_format($price)." تومان.\nاز کارت هر نماینده («💲 سطح قیمت») او را روی این سطح بگذارید.",
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('💲 سطح‌ها', callback_data: 'rlvls'))
-                ->addRow(InlineKeyboardButton::make('📋 فهرست نمایندگان', callback_data: 'admin:resellers')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('💲 سطح‌ها', callback_data: 'rlvls'))
+                ->addRow(new InlineKeyboardButton('📋 فهرست نمایندگان', callback_data: 'admin:resellers')),
         );
     }
 
@@ -327,9 +327,9 @@ class ResellerLevelScreen extends BotScreen
                     ? 'این نماینده‌ها بی‌سطح می‌شوند و از خرید بعدی با شرایط خودشان خرید می‌کنند: درصد تخفیف خودشان (یا «🤝 قیمت نماینده»ی پلن)؛ نماینده‌ای که درصد تخفیف ندارد، قیمت کامل می‌پردازد.'
                     : 'هیچ نماینده‌ای روی این سطح نیست.',
             ]),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، حذف کن', callback_data: "rlvldel:{$level->id}", style: Ui::DESTRUCTIVE))
-                ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "rlvl:{$level->id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، حذف کن', callback_data: "rlvldel:{$level->id}", style: Ui::DESTRUCTIVE))
+                ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: "rlvl:{$level->id}")),
             parse_mode: 'HTML',
         );
         $context->bot->answerCallbackQuery();
@@ -386,11 +386,11 @@ class ResellerLevelScreen extends BotScreen
         $plans = $query->orderBy('sort_order')->orderBy('id')
             ->offset(Pager::offset($page, $perPage))->limit($perPage)->get();
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $lines = [];
         $capped = false;
         foreach ($plans as $plan) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 ($plan->is_active ? '' : '⏸ ').Ui::label((string) $plan->name, self::LIST_PLAN_NAME),
                 callback_data: "aplan:{$plan->id}",
             ));
@@ -412,8 +412,8 @@ class ResellerLevelScreen extends BotScreen
             }
         }
         Pager::addNav($kb, $total, $page, fn (int $pg) => "rlvlplanpg:{$pg}", $perPage);
-        $kb->addRow(InlineKeyboardButton::make('➕ پلن نمایندگی تازه', callback_data: 'rlvlplannew', style: Ui::PRIMARY));
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'rlvls'));
+        $kb->addRow(new InlineKeyboardButton('➕ پلن نمایندگی تازه', callback_data: 'rlvlplannew', style: Ui::PRIMARY));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'rlvls'));
 
         $head = [
             'پلن‌هایی که فقط نماینده‌ها می‌بینند («🤝 فقط نماینده»). مشتری عادی نه این پلن‌ها را می‌بیند، نه دسته‌ای که فقط از این پلن‌ها پر شده.',

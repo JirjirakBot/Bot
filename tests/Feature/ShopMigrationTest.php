@@ -1220,7 +1220,7 @@ class ShopMigrationTest extends TestCase
     private function uploadContext(Tenant $tenant, int $telegramId = 900): Nutgram
     {
         $bot = Nutgram::fake();
-        $bot->processUpdate((new \ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot)->hydrate([
+        $bot->processUpdate((new \ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot)->hydrate(Update::class, [
             'update_id' => 1,
             'message' => [
                 'message_id' => 77, 'date' => 1000,
@@ -1228,7 +1228,7 @@ class ShopMigrationTest extends TestCase
                 'from' => ['id' => $telegramId, 'is_bot' => false, 'first_name' => 'A'],
                 'document' => ['file_id' => 'f1', 'file_unique_id' => 'u1', 'file_name' => 'backup.sql', 'file_size' => 1024],
             ],
-        ], Update::class));
+        ]));
 
         return $bot;
     }

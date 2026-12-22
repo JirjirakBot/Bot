@@ -87,7 +87,7 @@ class PlanLocationPickerTest extends TestCase
         BotHandlers::register($this->bot, $this->tenant);
 
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($this->bot);
-        $this->bot->processUpdate($hydrator->hydrate([
+        $this->bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => self::$updateId++,
             'callback_query' => [
                 'id' => (string) self::$updateId,
@@ -101,7 +101,7 @@ class PlanLocationPickerTest extends TestCase
                     'text' => 'x',
                 ],
             ],
-        ], Update::class));
+        ]));
     }
 
     /** Send a text message as the shop admin. */
@@ -111,7 +111,7 @@ class PlanLocationPickerTest extends TestCase
         BotHandlers::register($this->bot, $this->tenant);
 
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($this->bot);
-        $this->bot->processUpdate($hydrator->hydrate([
+        $this->bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => self::$updateId++,
             'message' => [
                 'message_id' => (int) self::$updateId, 'date' => time(),
@@ -119,7 +119,7 @@ class PlanLocationPickerTest extends TestCase
                 'from' => ['id' => self::ADMIN, 'is_bot' => false, 'first_name' => 'Admin'],
                 'text' => $text,
             ],
-        ], Update::class));
+        ]));
     }
 
     /**

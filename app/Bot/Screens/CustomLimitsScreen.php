@@ -28,24 +28,24 @@ class CustomLimitsScreen extends BotScreen
         }
 
         $limits = CustomServiceLimits::forTenant($context->tenant);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (CustomServiceLimits::LABELS as $field => $label) {
             $custom = CustomServiceLimits::isCustom($context->tenant, $field);
-            $row = [InlineKeyboardButton::make(
+            $row = [new InlineKeyboardButton(
                 '✏️ '.$label.': '.CustomServiceLimits::figure($field, $limits[$field]),
                 callback_data: "cslimset:{$field}",
             )];
             if ($custom) {
-                $row[] = InlineKeyboardButton::make('🔄 پیش‌فرض', callback_data: "cslimreset:{$field}");
+                $row[] = new InlineKeyboardButton('🔄 پیش‌فرض', callback_data: "cslimreset:{$field}");
             }
             $kb->addRow(...$row);
         }
         $anyCustom = collect(array_keys(CustomServiceLimits::DEFAULTS))
             ->contains(fn (string $f) => CustomServiceLimits::isCustom($context->tenant, $f));
         if ($anyCustom) {
-            $kb->addRow(InlineKeyboardButton::make('♻️ بازگشت همه به پیش‌فرض', callback_data: 'cslimresetall', style: Ui::DESTRUCTIVE));
+            $kb->addRow(new InlineKeyboardButton('♻️ بازگشت همه به پیش‌فرض', callback_data: 'cslimresetall', style: Ui::DESTRUCTIVE));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:tiers'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:tiers'));
 
         $context->bot->editMessageText(
             text: Ui::screen('📏 محدودهٔ سرویس دلخواه',
@@ -178,9 +178,9 @@ class CustomLimitsScreen extends BotScreen
                 '',
                 'همهٔ اعداد به پیش‌فرض برمی‌گردند: حجم ۰ تا ۱۰۰٬۰۰۰ گیگ · مدت ۱ تا ۳٬۶۵۰ روز · کاربر ۱ تا ۱۰. مطمئنید؟',
             ),
-            reply_markup: InlineKeyboardMarkup::make()->addRow(
-                InlineKeyboardButton::make('✅ بله، برگردان', callback_data: 'cslimresetallok', style: Ui::DESTRUCTIVE),
-                InlineKeyboardButton::make('❌ نه', callback_data: 'cslimits'),
+            reply_markup: new InlineKeyboardMarkup()->addRow(
+                new InlineKeyboardButton('✅ بله، برگردان', callback_data: 'cslimresetallok', style: Ui::DESTRUCTIVE),
+                new InlineKeyboardButton('❌ نه', callback_data: 'cslimits'),
             ),
         );
         $context->bot->answerCallbackQuery();

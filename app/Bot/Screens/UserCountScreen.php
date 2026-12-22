@@ -52,24 +52,24 @@ class UserCountScreen extends BotScreen
         $per = UserCount::perUser($context->tenant);
         $name = CustomServiceName::of($context->tenant);
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make(
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton(
                 ($s['custom'] ? '🟢' : '🔴').' پرسیدن در «'.Ui::label($name, 24).'»',
                 callback_data: 'ucntcustom',
                 style: $s['custom'] ? Ui::CONFIRM : Ui::DESTRUCTIVE,
             ))
-            ->addRow(InlineKeyboardButton::make(
+            ->addRow(new InlineKeyboardButton(
                 ($s['buy'] ? '🟢' : '🔴').' روی فاکتور همهٔ پلن‌ها',
                 callback_data: 'ucntbuy',
                 style: $s['buy'] ? Ui::CONFIRM : Ui::DESTRUCTIVE,
             ))
-            ->addRow(InlineKeyboardButton::make(
+            ->addRow(new InlineKeyboardButton(
                 '📦 پلن‌های انتخابی ('.Num::persian((string) count($s['plans'])).')',
                 callback_data: 'ucntplans:0',
             ))
-            ->addRow(InlineKeyboardButton::make('📏 محدودهٔ تعداد کاربر', callback_data: 'cslimits'))
-            ->addRow(InlineKeyboardButton::make('👤 قیمت هر کاربر اضافه: '.Ui::toman($per), callback_data: 'setval:price_per_user'))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:tiers'));
+            ->addRow(new InlineKeyboardButton('📏 محدودهٔ تعداد کاربر', callback_data: 'cslimits'))
+            ->addRow(new InlineKeyboardButton('👤 قیمت هر کاربر اضافه: '.Ui::toman($per), callback_data: 'setval:price_per_user'))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:tiers'));
 
         $context->bot->editMessageText(
             text: Ui::screen('👥 تعداد کاربر هنگام خرید',
@@ -120,16 +120,16 @@ class UserCountScreen extends BotScreen
         $page = Pager::clamp($page, $total, self::PLANS_PER_PAGE);
         $on = UserCount::settings($context->tenant);
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($query->skip(Pager::offset($page, self::PLANS_PER_PAGE))->take(self::PLANS_PER_PAGE)->get() as $plan) {
             $enabled = $on['buy'] || in_array((int) $plan->id, $on['plans'], true);
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 ($enabled ? '🟢 ' : '🔴 ').Ui::label($plan->name, 30).' · '.Num::persian((string) (int) $plan->ip_limit).' کاربر',
                 callback_data: "ucntplan:{$plan->id}:{$page}",
             ));
         }
         Pager::addNav($kb, $total, $page, fn (int $p) => "ucntplans:{$p}", self::PLANS_PER_PAGE);
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:usercount'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:usercount'));
 
         $context->bot->editMessageText(
             text: Ui::screen('📦 پلن‌های انتخاب تعداد کاربر',
@@ -184,16 +184,16 @@ class UserCountScreen extends BotScreen
         $buttons = [];
         foreach (UserCount::choices($choice['base'], $choice['max']) as $n) {
             $add = ($n - $choice['base']) * $choice['per'];
-            $buttons[] = InlineKeyboardButton::make(
+            $buttons[] = new InlineKeyboardButton(
                 ($n === $current ? '✅ ' : '').Num::persian((string) $n).($add > 0 ? ' (+'.number_format($add).')' : ''),
                 callback_data: "ouset:{$order->id}:{$n}",
             );
         }
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (array_chunk($buttons, 3) as $row) {
             $kb->addRow(...$row);
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "orderback:{$order->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "orderback:{$order->id}"));
 
         $context->bot->editMessageText(
             text: Ui::screen('👥 تعداد کاربر',

@@ -242,8 +242,8 @@ abstract class BotScreen implements Screen
     /** A single «back to X» row, the most common keyboard in the bot. */
     protected function backTo(string $callback, string $label = '🔙 بازگشت'): InlineKeyboardMarkup
     {
-        return InlineKeyboardMarkup::make()->addRow(
-            InlineKeyboardButton::make($label, callback_data: $callback),
+        return new InlineKeyboardMarkup()->addRow(
+            new InlineKeyboardButton($label, callback_data: $callback),
         );
     }
 

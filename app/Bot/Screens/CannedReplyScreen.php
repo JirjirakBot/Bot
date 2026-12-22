@@ -95,16 +95,16 @@ class CannedReplyScreen extends BotScreen
 
         $replies = self::all($context->tenant);
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($replies as $i => $reply) {
             $kb->addRow(
-                InlineKeyboardButton::make('📋 '.Ui::label($reply['title'], 28), callback_data: "cannedv:{$i}"),
-                InlineKeyboardButton::make('🗑', callback_data: "canneddelask:{$i}", style: Ui::DESTRUCTIVE),
+                new InlineKeyboardButton('📋 '.Ui::label($reply['title'], 28), callback_data: "cannedv:{$i}"),
+                new InlineKeyboardButton('🗑', callback_data: "canneddelask:{$i}", style: Ui::DESTRUCTIVE),
             );
         }
 
         if (count($replies) < self::MAX) {
-            $kb->addRow(InlineKeyboardButton::make('➕ پاسخ آماده جدید', callback_data: 'cannednew', style: Ui::PRIMARY));
+            $kb->addRow(new InlineKeyboardButton('➕ پاسخ آماده جدید', callback_data: 'cannednew', style: Ui::PRIMARY));
         }
         $kb->addRow(AdminNav::sectionBack($context->tenant, 'admin:people'));
 
@@ -136,13 +136,13 @@ class CannedReplyScreen extends BotScreen
 
         $context->bot->editMessageText(
             text: Ui::screen('📋 '.$reply['title'], $reply['body']),
-            reply_markup: InlineKeyboardMarkup::make()
+            reply_markup: new InlineKeyboardMarkup()
                 ->addRow(
-                    InlineKeyboardButton::make('✏️ عنوان', callback_data: "cannededit:{$index}:title"),
-                    InlineKeyboardButton::make('✏️ متن', callback_data: "cannededit:{$index}:body"),
+                    new InlineKeyboardButton('✏️ عنوان', callback_data: "cannededit:{$index}:title"),
+                    new InlineKeyboardButton('✏️ متن', callback_data: "cannededit:{$index}:body"),
                 )
-                ->addRow(InlineKeyboardButton::make('🗑 حذف', callback_data: "canneddelask:{$index}", style: Ui::DESTRUCTIVE))
-                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:canned')),
+                ->addRow(new InlineKeyboardButton('🗑 حذف', callback_data: "canneddelask:{$index}", style: Ui::DESTRUCTIVE))
+                ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:canned')),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -214,9 +214,9 @@ class CannedReplyScreen extends BotScreen
 
         $context->bot->sendMessage(
             text: Ui::screen('✅ پاسخ آماده به‌روز شد', Ui::field('📋', 'عنوان', $replies[$index]['title'])),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('📋 مشاهده', callback_data: "cannedv:{$index}"))
-                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:canned')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('📋 مشاهده', callback_data: "cannedv:{$index}"))
+                ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:canned')),
         );
     }
 
@@ -301,8 +301,8 @@ class CannedReplyScreen extends BotScreen
 
         $context->bot->sendMessage(
             text: Ui::screen('✅ پاسخ آماده ذخیره شد', Ui::field('📋', 'عنوان', $title)),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('📋 پاسخ‌های آماده', callback_data: 'admin:canned')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('📋 پاسخ‌های آماده', callback_data: 'admin:canned')),
         );
     }
 
@@ -333,10 +333,10 @@ class CannedReplyScreen extends BotScreen
                 '',
                 'این متن حذف می‌شود و برگشتی ندارد. مطمئنید؟',
             ),
-            reply_markup: InlineKeyboardMarkup::make()
+            reply_markup: new InlineKeyboardMarkup()
                 ->addRow(
-                    InlineKeyboardButton::make('✅ بله، حذف کن', callback_data: "canneddel:{$index}", style: Ui::DESTRUCTIVE),
-                    InlineKeyboardButton::make('❌ انصراف', callback_data: 'admin:canned'),
+                    new InlineKeyboardButton('✅ بله، حذف کن', callback_data: "canneddel:{$index}", style: Ui::DESTRUCTIVE),
+                    new InlineKeyboardButton('❌ انصراف', callback_data: 'admin:canned'),
                 ),
         );
         $context->bot->answerCallbackQuery();
@@ -372,12 +372,12 @@ class CannedReplyScreen extends BotScreen
         }
 
         $replies = self::all($context->tenant);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($replies as $i => $reply) {
-            $kb->addRow(InlineKeyboardButton::make('📋 '.Ui::label($reply['title'], 30), callback_data: "tcanned:{$ticketId}:{$i}"));
+            $kb->addRow(new InlineKeyboardButton('📋 '.Ui::label($reply['title'], 30), callback_data: "tcanned:{$ticketId}:{$i}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('✍️ خودم می‌نویسم', callback_data: "treply:{$ticketId}"));
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "aticket:{$ticketId}"));
+        $kb->addRow(new InlineKeyboardButton('✍️ خودم می‌نویسم', callback_data: "treply:{$ticketId}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "aticket:{$ticketId}"));
 
         $context->bot->editMessageText(
             text: Ui::screen("📋 پاسخ آماده برای تیکت #{$ticketId}",

@@ -41,28 +41,28 @@ class JoinGiftScreen extends BotScreen
         $isCode = $config['type'] !== JoinGift::CREDIT;
         $valid = JoinGift::valid($config['type'], $config['amount']);
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make(
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton(
                 ($config['enabled'] ? '🟢' : '🔴').' هدیه عضویت',
                 callback_data: 'jgtoggle',
                 style: $config['enabled'] ? Ui::CONFIRM : Ui::DESTRUCTIVE,
             ))
-            ->addRow(InlineKeyboardButton::make('🎁 نوع: '.JoinGift::TYPES[$config['type']], callback_data: 'jgtype'))
-            ->addRow(InlineKeyboardButton::make(
+            ->addRow(new InlineKeyboardButton('🎁 نوع: '.JoinGift::TYPES[$config['type']], callback_data: 'jgtype'))
+            ->addRow(new InlineKeyboardButton(
                 ($config['type'] === JoinGift::PERCENT ? '٪ درصد: ' : '💵 مبلغ: ')
                     .($config['amount'] > 0 ? ($config['type'] === JoinGift::PERCENT ? Num::persian((string) $config['amount']).'٪' : Ui::toman($config['amount'])) : 'تعیین نشده'),
                 callback_data: 'jgamount',
                 style: $valid ? null : Ui::PRIMARY,
             ));
         if ($isCode) {
-            $kb->addRow(InlineKeyboardButton::make('⏳ اعتبار کد: '.Num::persian((string) $config['days']).' روز', callback_data: 'jgdays'));
+            $kb->addRow(new InlineKeyboardButton('⏳ اعتبار کد: '.Num::persian((string) $config['days']).' روز', callback_data: 'jgdays'));
         }
-        $kb->addRow(InlineKeyboardButton::make(
+        $kb->addRow(new InlineKeyboardButton(
             ($config['new_only'] ? '🟢' : '🔴').' فقط کاربرانی که بعد از فعال‌سازی عضو شدند',
             callback_data: 'jgnew',
         ));
         if ($config['amount'] > 0 || $config['enabled']) {
-            $kb->addRow(InlineKeyboardButton::make('🗑 حذف تنظیمات هدیه', callback_data: 'jgresetask'));
+            $kb->addRow(new InlineKeyboardButton('🗑 حذف تنظیمات هدیه', callback_data: 'jgresetask'));
         }
         $kb->addRow(AdminNav::sectionBack($context->tenant, 'admin:growth'));
 
@@ -112,11 +112,11 @@ class JoinGiftScreen extends BotScreen
             return;
         }
         $current = JoinGift::config($context->tenant)['type'];
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (JoinGift::TYPES as $type => $label) {
-            $kb->addRow(InlineKeyboardButton::make(($type === $current ? '✅ ' : '').$label, callback_data: "jgtypeset:{$type}"));
+            $kb->addRow(new InlineKeyboardButton(($type === $current ? '✅ ' : '').$label, callback_data: "jgtypeset:{$type}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:joingift'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:joingift'));
 
         $context->bot->editMessageText(
             text: Ui::screen('🎁 نوع هدیهٔ عضویت',
@@ -224,9 +224,9 @@ class JoinGiftScreen extends BotScreen
         }
         $context->bot->editMessageText(
             text: Ui::screen('🗑 حذف تنظیمات هدیه', 'هدیه خاموش و تنظیماتش پاک می‌شود. سابقهٔ دریافت‌ها می‌ماند. مطمئنید؟'),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، حذف کن', callback_data: 'jgresetok', style: Ui::DESTRUCTIVE))
-                ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: 'admin:joingift')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، حذف کن', callback_data: 'jgresetok', style: Ui::DESTRUCTIVE))
+                ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: 'admin:joingift')),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -290,14 +290,14 @@ class JoinGiftScreen extends BotScreen
                 '',
                 'با یک لمس دریافتش کنید. این هدیه فقط یک‌بار داده می‌شود.',
             ),
-            reply_markup: InlineKeyboardMarkup::make()->addRow(self::claimButton()),
+            reply_markup: new InlineKeyboardMarkup()->addRow(self::claimButton()),
         );
     }
 
     /** «🎁 دریافت هدیه عضویت» — the one button every surface (the offer, the account card) draws. */
     public static function claimButton(): InlineKeyboardButton
     {
-        return InlineKeyboardButton::make('🎁 دریافت هدیه عضویت', callback_data: 'menu:joingift', style: Ui::PRIMARY);
+        return new InlineKeyboardButton('🎁 دریافت هدیه عضویت', callback_data: 'menu:joingift', style: Ui::PRIMARY);
     }
 
     /**
@@ -325,7 +325,7 @@ class JoinGiftScreen extends BotScreen
         }
 
         $claim = $result['claim'];
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         if ($claim->code !== null) {
             $code = $claim->discountCode;
             $text = Ui::screen('🎁 هدیهٔ عضویت شما',
@@ -344,8 +344,8 @@ class JoinGiftScreen extends BotScreen
                 Ui::field('👛', 'موجودی فعلی', Ui::toman((int) $user->fresh()->wallet_balance)),
             );
         }
-        $kb->addRow(InlineKeyboardButton::make('🛒 خرید سرویس', callback_data: 'menu:buy'))
-            ->addRow(InlineKeyboardButton::make('🔙 منوی اصلی', callback_data: 'menu:main'));
+        $kb->addRow(new InlineKeyboardButton('🛒 خرید سرویس', callback_data: 'menu:buy'))
+            ->addRow(new InlineKeyboardButton('🔙 منوی اصلی', callback_data: 'menu:main'));
 
         // Sent, not edited over the menu: a code has to stay on screen to be copied and used, and the
         // way to use it — «🛒 خرید سرویس» — would otherwise draw over it.

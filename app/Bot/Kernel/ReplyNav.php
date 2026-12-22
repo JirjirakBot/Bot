@@ -104,7 +104,7 @@ final class ReplyNav
         }
 
         $map = [];
-        $keyboard = ReplyKeyboardMarkup::make(resize_keyboard: true);
+        $keyboard = new ReplyKeyboardMarkup(resize_keyboard: true);
         $drawn = false;
 
         foreach ($rows as $row) {
@@ -140,7 +140,7 @@ final class ReplyNav
                 // Both spellings, so a keyboard already on a customer's screen keeps working when the
                 // seller switches their emoji set off — the buttons up there still say «🖥 آلمان».
                 $map[$label] = $callback;
-                $buttons[] = KeyboardButton::make($label, style: $style);
+                $buttons[] = new KeyboardButton($label, style: $style);
             }
             if ($buttons !== []) {
                 $keyboard->addRow(...$buttons);
@@ -159,7 +159,7 @@ final class ReplyNav
             $map[$label] = $callback;
             $map[PremiumEmoji::buttonLabel($context->tenant, $label)] = $callback;
         }
-        $keyboard->addRow(KeyboardButton::make(self::BACK), KeyboardButton::make(self::HOME));
+        $keyboard->addRow(new KeyboardButton(self::BACK), new KeyboardButton(self::HOME));
 
         $user = $context->user();
         $user->update(['meta' => array_merge($user->meta ?? [], [self::MAP => $map, self::AT => $destination])]);

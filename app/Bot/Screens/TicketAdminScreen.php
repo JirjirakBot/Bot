@@ -82,9 +82,9 @@ class TicketAdminScreen extends BotScreen
         // to tap buttons. Not offered in a channel: the picker draws with editMessageText and the
         // channel path is a reply armed against the CHANNEL, not a screen anybody is navigating.
         $canned = ! $inChannel && CannedReplyScreen::all($context->tenant) !== []
-            ? InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('📋 پاسخ آماده', callback_data: "tcanpick:{$ticketId}"))
-                ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: 'cancel'))
+            ? new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('📋 پاسخ آماده', callback_data: "tcanpick:{$ticketId}"))
+                ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: 'cancel'))
             : $this->cancelRow(false);
 
         // «پشتیبانی در حال نوشتن…» in the customer's open thread. See Ticket::TYPING_SECONDS.
@@ -231,9 +231,9 @@ class TicketAdminScreen extends BotScreen
             text: $failure === null
                 ? "✅ پاسخ تیکت #{$ticket->id} ارسال شد."
                 : "⚠️ پاسخ در تیکت #{$ticket->id} ثبت شد، اما به مشتری تحویل نشد.\n❗️ {$failure}\nمتن در تیکت می‌ماند و در «تیکت‌های من» برایش دیده می‌شود.",
-            reply_markup: InlineKeyboardMarkup::make()->addRow(
-                InlineKeyboardButton::make('🎫 مشاهده تیکت', callback_data: "aticket:{$ticket->id}"),
-                InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:tickets'),
+            reply_markup: new InlineKeyboardMarkup()->addRow(
+                new InlineKeyboardButton('🎫 مشاهده تیکت', callback_data: "aticket:{$ticket->id}"),
+                new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:tickets'),
             ),
         );
     }
@@ -284,46 +284,46 @@ class TicketAdminScreen extends BotScreen
         $header .= $this->assigneeLine($context, $ticket);
 
         $notes = $ticket->messages()->where('is_internal', true)->count();
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(
-                InlineKeyboardButton::make('✏️ پاسخ', callback_data: "treply:{$ticket->id}"),
+                new InlineKeyboardButton('✏️ پاسخ', callback_data: "treply:{$ticket->id}"),
                 // Always offered, count or not: the first note is the one most worth leaving.
-                InlineKeyboardButton::make('📝 یادداشت داخلی'.($notes > 0 ? ' ('.Num::persian((string) $notes).')' : ''), callback_data: "tnotes:{$ticket->id}:0"),
+                new InlineKeyboardButton('📝 یادداشت داخلی'.($notes > 0 ? ' ('.Num::persian((string) $notes).')' : ''), callback_data: "tnotes:{$ticket->id}:0"),
             );
         // Only once this admin HAS a reply here to correct.
         $mine = $ticket->messages()->forCustomer()->where('sender', 'admin')->where('author_id', (int) $context->bot->userId())->count();
         if ($mine > 0) {
-            $kb->addRow(InlineKeyboardButton::make('✏️ ویرایش پاسخ‌هایم', callback_data: "tedits:{$ticket->id}:0"));
+            $kb->addRow(new InlineKeyboardButton('✏️ ویرایش پاسخ‌هایم', callback_data: "tedits:{$ticket->id}:0"));
         }
         // Only when there is something to open: the thread names a photo, this is where it is seen.
         $files = $ticket->messages()->whereNotNull('attachment_type')->count();
         if ($files > 0) {
-            $kb->addRow(InlineKeyboardButton::make('📎 پیوست‌ها ('.Num::persian((string) $files).')', callback_data: "tatts:{$ticket->id}:0"));
+            $kb->addRow(new InlineKeyboardButton('📎 پیوست‌ها ('.Num::persian((string) $files).')', callback_data: "tatts:{$ticket->id}:0"));
         }
         if ($ticket->status !== 'closed') {
             $kb->addRow(
-                InlineKeyboardButton::make(
+                new InlineKeyboardButton(
                     $ticket->assigned_to ? '👤 تغییر مسئول' : '👤 واگذاری به یک ادمین',
                     callback_data: "tassign:{$ticket->id}",
                 ),
-                InlineKeyboardButton::make('🔒 بستن تیکت', callback_data: "tclose:{$ticket->id}"),
+                new InlineKeyboardButton('🔒 بستن تیکت', callback_data: "tclose:{$ticket->id}"),
             );
             $kb->addRow($ticket->archived_at
-                ? InlineKeyboardButton::make('♻️ برگرداندن به صف', callback_data: "tunarch:{$ticket->id}")
-                : InlineKeyboardButton::make('🗄 آرشیو', callback_data: "tarch:{$ticket->id}"));
+                ? new InlineKeyboardButton('♻️ برگرداندن به صف', callback_data: "tunarch:{$ticket->id}")
+                : new InlineKeyboardButton('🗄 آرشیو', callback_data: "tarch:{$ticket->id}"));
         }
         // Straight to the reported service's server, and to the customer's file.
         if ($account?->panel_id) {
-            $kb->addRow(InlineKeyboardButton::make('🖥 بررسی پنل', callback_data: "apanel:{$account->panel_id}"));
+            $kb->addRow(new InlineKeyboardButton('🖥 بررسی پنل', callback_data: "apanel:{$account->panel_id}"));
         }
         // A reseller application's conversation: its file — the answers, and ✅ / ❌ — one tap away.
         if ($app = ResellerApplications::ofTicket($ticket)) {
-            $kb->addRow(InlineKeyboardButton::make('🤝 پروندهٔ درخواست نمایندگی', callback_data: "rapp:{$app->id}"));
+            $kb->addRow(new InlineKeyboardButton('🤝 پروندهٔ درخواست نمایندگی', callback_data: "rapp:{$app->id}"));
         }
         if ($u) {
-            $kb->addRow(InlineKeyboardButton::make('👤 پروندهٔ کاربر', callback_data: "auser:{$u->id}"));
+            $kb->addRow(new InlineKeyboardButton('👤 پروندهٔ کاربر', callback_data: "auser:{$u->id}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:tickets'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:tickets'));
         $context->bot->editMessageText(text: $header.app(SupportScreen::class)->threadText($ticket, 'admin', fn (int $id) => $this->adminLabel($context, $id)), reply_markup: $kb);
         $context->bot->answerCallbackQuery();
     }
@@ -355,16 +355,16 @@ class TicketAdminScreen extends BotScreen
         $page = Pager::clamp($page, $total);
         $rows = $query->offset(Pager::offset($page))->limit(Pager::PER_PAGE)->get();
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($rows as $m) {
             $label = trim((string) $m->body) !== '' ? (string) $m->body : $m->attachmentLabel();
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '✏️ '.Ui::label($label, 30).' · '.Jalali::dateTime($m->created_at).($m->edited_at ? ' (ویرایش‌شده)' : ''),
                 callback_data: "tedit:{$m->id}",
             ));
         }
         Pager::addNav($kb, $total, $page, fn (int $p) => "tedits:{$ticket->id}:{$p}");
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "aticket:{$ticket->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "aticket:{$ticket->id}"));
 
         $context->bot->editMessageText(
             text: Ui::screen(
@@ -440,9 +440,9 @@ class TicketAdminScreen extends BotScreen
 
         $context->bot->sendMessage(
             text: $result,
-            reply_markup: InlineKeyboardMarkup::make()->addRow(
-                InlineKeyboardButton::make('🎫 مشاهده تیکت', callback_data: "aticket:{$message->ticket_id}"),
-                InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:tickets'),
+            reply_markup: new InlineKeyboardMarkup()->addRow(
+                new InlineKeyboardButton('🎫 مشاهده تیکت', callback_data: "aticket:{$message->ticket_id}"),
+                new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:tickets'),
             ),
         );
     }
@@ -488,16 +488,16 @@ class TicketAdminScreen extends BotScreen
         $page = Pager::clamp($page, $total);
         $rows = $query->offset(Pager::offset($page))->limit(Pager::PER_PAGE)->get();
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('➕ افزودن یادداشت', callback_data: "tnoteadd:{$ticket->id}", style: Ui::PRIMARY));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('➕ افزودن یادداشت', callback_data: "tnoteadd:{$ticket->id}", style: Ui::PRIMARY));
         foreach ($rows as $n) {
             $kb->addRow(
-                InlineKeyboardButton::make('📝 '.Ui::label((string) $n->body, 30).' · '.$this->adminLabel($context, (int) $n->author_id), callback_data: "tnote:{$n->id}"),
-                ...($this->mayChangeNote($context, $n) ? [InlineKeyboardButton::make('🗑', callback_data: "tnotedelask:{$n->id}")] : []),
+                new InlineKeyboardButton('📝 '.Ui::label((string) $n->body, 30).' · '.$this->adminLabel($context, (int) $n->author_id), callback_data: "tnote:{$n->id}"),
+                ...($this->mayChangeNote($context, $n) ? [new InlineKeyboardButton('🗑', callback_data: "tnotedelask:{$n->id}")] : []),
             );
         }
         Pager::addNav($kb, $total, $page, fn (int $p) => "tnotes:{$ticket->id}:{$p}");
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "aticket:{$ticket->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "aticket:{$ticket->id}"));
 
         $context->bot->editMessageText(
             text: Ui::screen(
@@ -524,14 +524,14 @@ class TicketAdminScreen extends BotScreen
             return;
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         if ($this->mayChangeNote($context, $note)) {
             $kb->addRow(
-                InlineKeyboardButton::make('✏️ ویرایش', callback_data: "tnoteedit:{$note->id}"),
-                InlineKeyboardButton::make('🗑 حذف', callback_data: "tnotedelask:{$note->id}", style: Ui::DESTRUCTIVE),
+                new InlineKeyboardButton('✏️ ویرایش', callback_data: "tnoteedit:{$note->id}"),
+                new InlineKeyboardButton('🗑 حذف', callback_data: "tnotedelask:{$note->id}", style: Ui::DESTRUCTIVE),
             );
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "tnotes:{$note->ticket_id}:0"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "tnotes:{$note->ticket_id}:0"));
 
         $context->bot->editMessageText(
             text: Ui::screen(
@@ -593,9 +593,9 @@ class TicketAdminScreen extends BotScreen
         $context->bot->sendMessage(
             text: "✅ یادداشت داخلی روی تیکت #{$ticket->id} ثبت شد.
 🔒 برای مشتری ارسال نشد.",
-            reply_markup: InlineKeyboardMarkup::make()->addRow(
-                InlineKeyboardButton::make('📝 یادداشت‌ها', callback_data: "tnotes:{$ticket->id}:0"),
-                InlineKeyboardButton::make('🎫 مشاهده تیکت', callback_data: "aticket:{$ticket->id}"),
+            reply_markup: new InlineKeyboardMarkup()->addRow(
+                new InlineKeyboardButton('📝 یادداشت‌ها', callback_data: "tnotes:{$ticket->id}:0"),
+                new InlineKeyboardButton('🎫 مشاهده تیکت', callback_data: "aticket:{$ticket->id}"),
             ),
         );
     }
@@ -643,9 +643,9 @@ class TicketAdminScreen extends BotScreen
 
         $context->bot->sendMessage(
             text: '✅ یادداشت ویرایش شد.',
-            reply_markup: InlineKeyboardMarkup::make()->addRow(
-                InlineKeyboardButton::make('📝 یادداشت‌ها', callback_data: "tnotes:{$note->ticket_id}:0"),
-                InlineKeyboardButton::make('🎫 مشاهده تیکت', callback_data: "aticket:{$note->ticket_id}"),
+            reply_markup: new InlineKeyboardMarkup()->addRow(
+                new InlineKeyboardButton('📝 یادداشت‌ها', callback_data: "tnotes:{$note->ticket_id}:0"),
+                new InlineKeyboardButton('🎫 مشاهده تیکت', callback_data: "aticket:{$note->ticket_id}"),
             ),
         );
     }
@@ -664,9 +664,9 @@ class TicketAdminScreen extends BotScreen
         }
         $context->bot->editMessageText(
             text: Ui::screen('🗑 حذف یادداشت داخلی؟', Ui::label((string) $note->body, 200), '', 'این کار برگشت‌پذیر نیست.'),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، حذف کن', callback_data: "tnotedelok:{$note->id}", style: Ui::DESTRUCTIVE))
-                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "tnote:{$note->id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، حذف کن', callback_data: "tnotedelok:{$note->id}", style: Ui::DESTRUCTIVE))
+                ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "tnote:{$note->id}")),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -757,16 +757,16 @@ class TicketAdminScreen extends BotScreen
         $page = Pager::clamp($page, $total);
         $rows = $query->offset(Pager::offset($page))->limit(Pager::PER_PAGE)->get();
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($rows as $m) {
             $who = $m->sender === 'admin' ? '👨‍💻' : '👤';
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 "{$who} ".Ui::label($m->attachmentLabel(), 28).' · '.Jalali::dateTime($m->created_at),
                 callback_data: "tatt:{$m->id}",
             ));
         }
         Pager::addNav($kb, $total, $page, fn (int $p) => "tatts:{$ticket->id}:{$p}");
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "aticket:{$ticket->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "aticket:{$ticket->id}"));
 
         $context->bot->editMessageText(
             text: Ui::screen(
@@ -804,7 +804,7 @@ class TicketAdminScreen extends BotScreen
                 "📎 تیکت #{$message->ticket_id} — ".($message->sender === 'admin' ? 'پشتیبانی' : 'مشتری')
                     .' — '.Jalali::dateTime($message->created_at)
                     .(trim((string) $message->body) !== '' ? "\n".$message->body : ''),
-                InlineKeyboardMarkup::make()->addRow(NoticeAction::button('🎫 مشاهده تیکت', "aticket:{$message->ticket_id}")),
+                new InlineKeyboardMarkup()->addRow(NoticeAction::button('🎫 مشاهده تیکت', "aticket:{$message->ticket_id}")),
             );
             $context->bot->answerCallbackQuery(text: 'ارسال شد ✅');
         } catch (Throwable $e) {
@@ -903,8 +903,8 @@ class TicketAdminScreen extends BotScreen
         $me = (int) $context->bot->userId();
         $current = (int) ($ticket->assigned_to ?? 0);
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make(
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton(
                 ($current === $me ? '✅ ' : '').'🙋 خودم',
                 callback_data: "tassignto:{$ticket->id}:{$me}",
             ));
@@ -917,17 +917,17 @@ class TicketAdminScreen extends BotScreen
             if ($id === $me) {
                 continue;
             }
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 ($current === $id ? '✅ ' : '').'👤 '.$this->adminLabel($context, $id),
                 callback_data: "tassignto:{$ticket->id}:{$id}",
             ));
         }
 
         if ($current > 0) {
-            $kb->addRow(InlineKeyboardButton::make('🚫 بدون مسئول', callback_data: "tassignto:{$ticket->id}:0"));
+            $kb->addRow(new InlineKeyboardButton('🚫 بدون مسئول', callback_data: "tassignto:{$ticket->id}:0"));
         }
 
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "aticket:{$ticket->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "aticket:{$ticket->id}"));
 
         $context->bot->editMessageText(
             text: Ui::screen(
@@ -1009,8 +1009,8 @@ class TicketAdminScreen extends BotScreen
                     Ui::field('📌', 'موضوع', Ui::label((string) $ticket->subject, 40)),
                     Ui::field('👤', 'واگذارکننده', $this->adminLabel($context, $me)),
                 ),
-                InlineKeyboardMarkup::make()->addRow(
-                    InlineKeyboardButton::make('🎫 مشاهده تیکت', callback_data: "aticket:{$ticket->id}"),
+                new InlineKeyboardMarkup()->addRow(
+                    new InlineKeyboardButton('🎫 مشاهده تیکت', callback_data: "aticket:{$ticket->id}"),
                 ),
             );
         }
@@ -1135,16 +1135,16 @@ class TicketAdminScreen extends BotScreen
         // Offered on BOTH paths. A shop with no open ticket is exactly the shop whose operator is
         // about to message somebody directly, and hanging the button off the list would have hidden
         // it from them.
-        $direct = InlineKeyboardButton::make('✉️ پیام مستقیم به کاربر', callback_data: 'audm:tickets');
+        $direct = new InlineKeyboardButton('✉️ پیام مستقیم به کاربر', callback_data: 'audm:tickets');
         // How this shop wants to be contacted at all — the ticket queue, a direct id, or both.
-        $settings = InlineKeyboardButton::make('🆘 تنظیمات پشتیبانی', callback_data: 'admin:supportcfg');
+        $settings = new InlineKeyboardButton('🆘 تنظیمات پشتیبانی', callback_data: 'admin:supportcfg');
         // Offered whether or not the shop gives its customers the web app (MiniApp::ticketsUrl).
         $url = $context->bot->chat()?->type === ChatType::PRIVATE
             ? MiniApp::ticketsUrl($context->tenant)
             : null;
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         if ($url !== null) {
-            $kb->addRow(InlineKeyboardButton::make('💬 پاسخ به تیکت‌ها در مینی‌اپ', web_app: WebAppInfo::make(url: $url)));
+            $kb->addRow(new InlineKeyboardButton('💬 پاسخ به تیکت‌ها در مینی‌اپ', web_app: new WebAppInfo(url: $url)));
         }
 
         if ($tickets->isEmpty()) {
@@ -1180,7 +1180,7 @@ class TicketAdminScreen extends BotScreen
                 $owner === $me => ' 🙋',
                 default => ' 👤',
             };
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 "{$flag} #{$t->id}{$mark} — ".($t->botUser?->first_name ?? '-')
                     .' · '.mb_substr((string) $t->subject, 0, 18).($filter === 'arch' ? '' : $this->waitLabel($t, $slaHours)),
                 callback_data: "aticket:{$t->id}",
@@ -1189,7 +1189,7 @@ class TicketAdminScreen extends BotScreen
         Pager::addNav($kb, $total, $page, fn (int $p) => "atq:{$filter}:{$p}");
         $this->addFilterRow($kb, $filter);
         if ($filter !== 'arch') {
-            $kb->addRow(InlineKeyboardButton::make('🧹 آرشیو گروهی', callback_data: 'tarchmenu'));
+            $kb->addRow(new InlineKeyboardButton('🧹 آرشیو گروهی', callback_data: 'tarchmenu'));
         }
         $kb->addRow($direct);
         $kb->addRow($settings);
@@ -1211,7 +1211,7 @@ class TicketAdminScreen extends BotScreen
     {
         $row = [];
         foreach (self::FILTERS as $key => $label) {
-            $row[] = InlineKeyboardButton::make(
+            $row[] = new InlineKeyboardButton(
                 ($key === $current ? '✅ ' : '').$label,
                 callback_data: "atq:{$key}:0",
             );
@@ -1241,7 +1241,7 @@ class TicketAdminScreen extends BotScreen
     {
         // Reply is the main action, but the customer's file is what an admin usually needs next
         // (their services, wallet, ban state) — so it is one tap away rather than a search.
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             // NoticeAction, not raw callbacks: both of these screens draw with editMessageText, so
             // wired directly they replaced the ticket alert itself — and the alert is what carries
             // the customer's message. Now they open beneath it.

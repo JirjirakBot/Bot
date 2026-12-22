@@ -73,17 +73,17 @@ class SupportScreen extends BotScreen
                 ->whereIn('status', ['open', 'pending'])->count();
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($open as $t) {
             $flag = $t->status === 'pending' ? '💬' : '🟢';
-            $kb->addRow(InlineKeyboardButton::make("{$flag} تیکت #{$t->id} — ".mb_substr((string) $t->subject, 0, 30), callback_data: "uticket:{$t->id}"));
+            $kb->addRow(new InlineKeyboardButton("{$flag} تیکت #{$t->id} — ".mb_substr((string) $t->subject, 0, 30), callback_data: "uticket:{$t->id}"));
         }
 
         // A URL button when the id is a username, and nothing when it is a numeric id — that cannot
         // be a working link for somebody who has never met the account, so it goes in the text
         // instead. See SupportContact.
         if ($direct && ($url = SupportContact::url($context->tenant)) !== null) {
-            $kb->addRow(InlineKeyboardButton::make('💬 گفتگو با پشتیبانی', url: $url));
+            $kb->addRow(new InlineKeyboardButton('💬 گفتگو با پشتیبانی', url: $url));
         }
 
         // The status page is a shop's choice: a seller running one server has nothing to report on
@@ -92,9 +92,9 @@ class SupportScreen extends BotScreen
         // a ticket, so it belongs to the ticket half and goes when that goes.
         $secondRow = array_filter([
             Switches::enabled($context->tenant, 'service_status')
-                ? InlineKeyboardButton::make('📡 وضعیت سرویس‌ها', callback_data: 'menu:serverstatus')
+                ? new InlineKeyboardButton('📡 وضعیت سرویس‌ها', callback_data: 'menu:serverstatus')
                 : null,
-            $tickets ? InlineKeyboardButton::make('🐞 گزارش مشکل', callback_data: 'reportproblem') : null,
+            $tickets ? new InlineKeyboardButton('🐞 گزارش مشکل', callback_data: 'reportproblem') : null,
         ]);
         if ($secondRow !== []) {
             $kb->addRow(...$secondRow);
@@ -102,14 +102,14 @@ class SupportScreen extends BotScreen
 
         if ($tickets) {
             Pager::addNav($kb, $ticketTotal, $page, fn (int $pg) => "utpage:{$pg}");
-            $kb->addRow(InlineKeyboardButton::make('➕ تیکت جدید', callback_data: 'ticketnew'));
+            $kb->addRow(new InlineKeyboardButton('➕ تیکت جدید', callback_data: 'ticketnew'));
             // Only when there is an archive to open. A shop's first customer has no closed tickets,
             // and a button onto an empty screen is a button that teaches people not to tap buttons.
             if ($this->closedCount($context) > 0) {
-                $kb->addRow(InlineKeyboardButton::make('🗂 تیکت‌های بسته', callback_data: 'utclosed:0'));
+                $kb->addRow(new InlineKeyboardButton('🗂 تیکت‌های بسته', callback_data: 'utclosed:0'));
             }
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'menu:main'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'menu:main'));
 
         // The contact is repeated in the text whenever it is offered: a copyable line is the only
         // form that works for a numeric id, and it is the form somebody forwards to a friend.
@@ -178,14 +178,14 @@ class SupportScreen extends BotScreen
             $lines[] = 'ℹ️ این صفحه در دسترس بودن سرورها را نشان می‌دهد، نه سرعت. اگر سرویس‌تان کند است یا وصل نمی‌شود، «🐞 گزارش مشکل» را بزنید.';
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         if (EmergencyConfig::policyFor($context->tenant)['enabled']) {
-            $kb->addRow(InlineKeyboardButton::make('🆘 کانفیگ اضطراری', callback_data: 'emgreq'));
+            $kb->addRow(new InlineKeyboardButton('🆘 کانفیگ اضطراری', callback_data: 'emgreq'));
         }
         if (Switches::enabled($context->tenant, 'support_tickets')) {
-            $kb->addRow(InlineKeyboardButton::make('🐞 گزارش مشکل', callback_data: 'reportproblem'));
+            $kb->addRow(new InlineKeyboardButton('🐞 گزارش مشکل', callback_data: 'reportproblem'));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'menu:support'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'menu:support'));
         $context->bot->editMessageText(text: Ui::screen('📡 وضعیت سرویس‌ها', ...$lines), reply_markup: $kb, parse_mode: 'HTML');
         $context->bot->answerCallbackQuery();
     }
@@ -300,7 +300,7 @@ class SupportScreen extends BotScreen
 
         $context->bot->sendMessage(
             text: "✅ گزارش شما ثبت شد (کد #{$ticket->id}). پاسخ پشتیبانی از همین‌جا برایتان ارسال می‌شود.",
-            reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'menu:support')),
+            reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'menu:support')),
         );
 
         return $ticket;
@@ -343,15 +343,15 @@ class SupportScreen extends BotScreen
         $rows = $query->latest('last_message_at')
             ->offset(Pager::offset($page))->limit(Pager::PER_PAGE)->get();
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($rows as $t) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '🔒 تیکت #'.$t->id.' — '.mb_substr((string) $t->subject, 0, 30),
                 callback_data: "uticket:{$t->id}",
             ));
         }
         Pager::addNav($kb, $total, $page, fn (int $p) => "utclosed:{$p}");
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'menu:support'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'menu:support'));
 
         $lines = ['🗂 تیکت‌های بسته', '━━━━━━━━━━━━━━'];
         $lines[] = $rows->isEmpty()
@@ -434,7 +434,7 @@ class SupportScreen extends BotScreen
 
         $context->bot->sendMessage(
             text: "✅ تیکت #{$ticket->id} ثبت شد. پاسخ همینجا ارسال می‌شود؛ می‌توانید همین تیکت را ادامه دهید.",
-            reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🎫 مشاهده تیکت', callback_data: "uticket:{$ticket->id}")),
+            reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🎫 مشاهده تیکت', callback_data: "uticket:{$ticket->id}")),
         );
         app(TicketAdminScreen::class)->announce($context, $ticket, $user, $message, $posted);
 
@@ -699,7 +699,7 @@ class SupportScreen extends BotScreen
 
         $context->bot->sendMessage(
             text: "✅ پاسخ شما ثبت شد و تیکت #{$ticket->id} برایش باز شد. جواب پشتیبانی همینجا می‌رسد.",
-            reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🎫 مشاهده تیکت', callback_data: "uticket:{$ticket->id}")),
+            reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🎫 مشاهده تیکت', callback_data: "uticket:{$ticket->id}")),
         );
         app(TicketAdminScreen::class)->announce(
             $context, $ticket, $user, $reply, $posted,
@@ -793,14 +793,14 @@ class SupportScreen extends BotScreen
             return;
         }
         $ticket->markReadBy('user');
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         if ($ticket->status !== 'closed' || $application) {
-            $kb->addRow(InlineKeyboardButton::make('✏️ پاسخ', callback_data: "utreply:{$ticket->id}"));
+            $kb->addRow(new InlineKeyboardButton('✏️ پاسخ', callback_data: "utreply:{$ticket->id}"));
         }
         // A reseller application's conversation goes back to the application, not the ticket list.
         $kb->addRow($application
-            ? InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'rapphome')
-            : InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'menu:support'));
+            ? new InlineKeyboardButton('🔙 بازگشت', callback_data: 'rapphome')
+            : new InlineKeyboardButton('🔙 بازگشت', callback_data: 'menu:support'));
         $context->bot->editMessageText(text: $this->threadText($ticket), reply_markup: $kb);
         $context->bot->answerCallbackQuery();
     }
@@ -840,7 +840,7 @@ class SupportScreen extends BotScreen
         if ($confirm) {
             $context->bot->sendMessage(
                 text: '✅ پاسخ شما ثبت شد.',
-                reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🎫 مشاهده تیکت', callback_data: "uticket:{$ticket->id}")),
+                reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🎫 مشاهده تیکت', callback_data: "uticket:{$ticket->id}")),
             );
         }
         app(TicketAdminScreen::class)->announce($context, $ticket, $user, $reply, $posted);

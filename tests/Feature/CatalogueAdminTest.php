@@ -130,8 +130,8 @@ class CatalogueAdminTest extends TestCase
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
         $bot->processUpdate($hydrator->hydrate(
-            array_merge(['update_id' => random_int(1000, 99999)], $payload),
             Update::class,
+            array_merge(['update_id' => random_int(1000, 99999)], $payload),
         ));
 
         $out = '';
@@ -144,7 +144,7 @@ class CatalogueAdminTest extends TestCase
         return $out;
     }
 
-                            /**
+    /**
      * «۲٫۵» was read as 25% and «۱۰ هزار» as ten toman: every digit in the message, glued together.
      *
      * @return array<string, array{0:string, 1:string, 2:?int}>
@@ -169,7 +169,7 @@ class CatalogueAdminTest extends TestCase
         ];
     }
 
-                                                                                    // ── 🔴 stopping the whole catalogue at once ─────────────────────────
+    // ── 🔴 stopping the whole catalogue at once ─────────────────────────
 
     public function test_every_plan_can_be_switched_off_in_one_confirmed_step(): void
     {

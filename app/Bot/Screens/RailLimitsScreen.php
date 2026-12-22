@@ -34,17 +34,17 @@ final class RailLimitsScreen extends BotScreen
         }
         $tenant = $context->tenant;
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (RailLimits::rails() as $rail) {
             $default = RailLimits::stored($tenant, $rail, RailLimits::DEFAULT);
             $groups = count(RailLimits::overrides($tenant, $rail));
             $mark = ($default !== null || $groups > 0) ? '📏' : '▫️';
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 $mark.' '.(PaymentKeyboard::RAIL_LABELS[$rail] ?? $rail).($groups > 0 ? ' · '.Num::persian((string) $groups).' گروه' : ''),
                 callback_data: "rlimview:{$rail}",
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:payrules'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:payrules'));
 
         $context->bot->editMessageText(
             text: Ui::screen('📏 حداقل و حداکثر مبلغ',
@@ -69,12 +69,12 @@ final class RailLimitsScreen extends BotScreen
         $names = UserGroup::where('tenant_id', $tenant->id)->pluck('name', 'id');
 
         $default = RailLimits::stored($tenant, $rail, RailLimits::DEFAULT);
-        $kb = InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make(
+        $kb = new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton(
             '✏️ پیش‌فرض (همه): '.($default ? RailLimits::describe($default['min'], $default['max']) : 'بدون محدودیت'),
             callback_data: "rlimset:{$rail}:*",
         ));
         if ($default !== null) {
-            $kb->addRow(InlineKeyboardButton::make('🗑 برداشتن محدودیت پیش‌فرض', callback_data: "rlimdelask:{$rail}:*"));
+            $kb->addRow(new InlineKeyboardButton('🗑 برداشتن محدودیت پیش‌فرض', callback_data: "rlimdelask:{$rail}:*"));
         }
 
         $lines = [];
@@ -82,12 +82,12 @@ final class RailLimitsScreen extends BotScreen
             $name = $names[$gid] ?? 'گروه حذف‌شده';
             $lines[] = '👥 '.e($name).' — '.RailLimits::describe($rule['min'], $rule['max']);
             $kb->addRow(
-                InlineKeyboardButton::make('✏️ '.Ui::clip($name, 24), callback_data: "rlimset:{$rail}:{$gid}"),
-                InlineKeyboardButton::make('🗑', callback_data: "rlimdelask:{$rail}:{$gid}"),
+                new InlineKeyboardButton('✏️ '.Ui::clip($name, 24), callback_data: "rlimset:{$rail}:{$gid}"),
+                new InlineKeyboardButton('🗑', callback_data: "rlimdelask:{$rail}:{$gid}"),
             );
         }
-        $kb->addRow(InlineKeyboardButton::make('➕ قانون برای یک گروه', callback_data: "rlimadd:{$rail}", style: Ui::PRIMARY));
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:raillimits'));
+        $kb->addRow(new InlineKeyboardButton('➕ قانون برای یک گروه', callback_data: "rlimadd:{$rail}", style: Ui::PRIMARY));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:raillimits'));
 
         $floor = RailLimits::hardMin($rail);
         $context->bot->editMessageText(
@@ -119,11 +119,11 @@ final class RailLimitsScreen extends BotScreen
         $taken = array_keys(RailLimits::overrides($context->tenant, $rail));
         $groups = UserGroup::where('tenant_id', $context->tenant->id)->whereNotIn('id', $taken)->orderBy('name')->take(30)->get();
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($groups as $group) {
-            $kb->addRow(InlineKeyboardButton::make('👥 '.Ui::clip($group->name, 40), callback_data: "rlimset:{$rail}:{$group->id}"));
+            $kb->addRow(new InlineKeyboardButton('👥 '.Ui::clip($group->name, 40), callback_data: "rlimset:{$rail}:{$group->id}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "rlimview:{$rail}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "rlimview:{$rail}"));
 
         $context->bot->editMessageText(
             text: $groups->isEmpty()
@@ -307,9 +307,9 @@ final class RailLimitsScreen extends BotScreen
                     ? 'محدودیت پیش‌فرض برداشته می‌شود و این روش برای همه بدون محدودیت می‌شود (به‌جز کف خود درگاه).'
                     : 'اعضای این گروه به قانون پیش‌فرض برمی‌گردند.',
             ),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، حذف کن', callback_data: "rlimdelok:{$rail}:{$key}", style: Ui::DESTRUCTIVE))
-                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "rlimview:{$rail}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، حذف کن', callback_data: "rlimdelok:{$rail}:{$key}", style: Ui::DESTRUCTIVE))
+                ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "rlimview:{$rail}")),
             parse_mode: 'HTML',
         );
         $context->bot->answerCallbackQuery();
@@ -397,7 +397,7 @@ final class RailLimitsScreen extends BotScreen
 
     private function withSkip(string $callback): InlineKeyboardMarkup
     {
-        $kb = InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('♾ بدون محدودیت', callback_data: $callback));
+        $kb = new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('♾ بدون محدودیت', callback_data: $callback));
         foreach ($this->cancelRow(false)->inline_keyboard as $row) {
             $kb->addRow(...$row);
         }

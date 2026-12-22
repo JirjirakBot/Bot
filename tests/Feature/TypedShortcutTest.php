@@ -147,7 +147,7 @@ class TypedShortcutTest extends TestCase
         $request = ['json' => [
             'chat_id' => self::ADMIN,
             'text' => 'یادداشت را بفرستید («-» برای حذف):',
-            'reply_markup' => InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel')),
+            'reply_markup' => new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('❌ لغو', callback_data: 'cancel')),
         ]];
 
         foreach ([[TypedShortcut::class, PromptReply::class], [PromptReply::class, TypedShortcut::class]] as $order) {
@@ -205,7 +205,7 @@ class TypedShortcutTest extends TestCase
 
     /**
      * A reply keyboard sent as an OBJECT (the «✅ شماره شما ثبت شد» answer to a shared contact uses
-     * ReplyKeyboardRemove::make(true)) has no inline rows: the request goes out untouched, and
+     * new ReplyKeyboardRemove(true)) has no inline rows: the request goes out untouched, and
      * nothing is reported. It used to be read as an array, throw, and be reported on every shared
      * contact — the message still went out, but every one left an error behind.
      */
@@ -215,7 +215,7 @@ class TypedShortcutTest extends TestCase
         $request = ['json' => [
             'chat_id' => self::ADMIN,
             'text' => '✅ شماره شما ثبت شد. متشکریم!',
-            'reply_markup' => ReplyKeyboardRemove::make(true),
+            'reply_markup' => new ReplyKeyboardRemove(true),
         ]];
 
         $out = TypedShortcut::normalizeRequest($request, 'sendMessage', Nutgram::fake(), $this->tenant);

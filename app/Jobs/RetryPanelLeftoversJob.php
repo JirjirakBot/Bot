@@ -66,6 +66,6 @@ class RetryPanelLeftoversJob implements ShouldQueue
             $lines[] = PanelLeftovers::hint($reason);
         }
         AdminNotifier::sendTo($panel->tenant, $this->requestedBy, Ui::screen('🧹 مانده روی پنل «'.$panel->name.'»', ...$lines),
-            InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🧹 مانده روی پنل', callback_data: "plo:{$panel->id}")));
+            new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🧹 مانده روی پنل', callback_data: "plo:{$panel->id}")));
     }
 }

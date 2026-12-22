@@ -81,9 +81,9 @@ class PlanBatchScreen extends BotScreen
         // Every suggestion stays on the grid — a volume already on the shelf is marked «📌», not
         // removed, so the grid is the same for every duration and a missing number never looks like
         // a bug. Tapping one says why it cannot be ticked.
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (array_chunk($offer, 4) as $row) {
-            $kb->addRow(...array_map(fn ($gb) => InlineKeyboardButton::make(
+            $kb->addRow(...array_map(fn ($gb) => new InlineKeyboardButton(
                 match (true) {
                     isset($taken[self::key($gb)]) => '📌 ',
                     isset($selected[self::key($gb)]) => '✅ ',
@@ -94,11 +94,11 @@ class PlanBatchScreen extends BotScreen
         }
         $n = count($w['vols']);
         if ($n > 0) {
-            $kb->addRow(InlineKeyboardButton::make('▶️ ادامه — '.Num::persian((string) $n).' پلن', callback_data: 'pbvok', style: Ui::CONFIRM));
+            $kb->addRow(new InlineKeyboardButton('▶️ ادامه — '.Num::persian((string) $n).' پلن', callback_data: 'pbvok', style: Ui::CONFIRM));
         }
         $kb->addRow(
-            InlineKeyboardButton::make('◀️ مرحله قبل', callback_data: 'wizback'),
-            InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel'),
+            new InlineKeyboardButton('◀️ مرحله قبل', callback_data: 'wizback'),
+            new InlineKeyboardButton('❌ لغو', callback_data: 'cancel'),
         );
 
         $lines = [
@@ -307,14 +307,14 @@ class PlanBatchScreen extends BotScreen
             '✍️ برای قیمت دیگر، عدد تازهٔ هر گیگ را بفرستید.',
         );
 
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             // The rate and rounding ride on the button: an older preview still on screen, tapped after
             // a new rate was typed, must not build at a price it never showed.
-            ->addRow(InlineKeyboardButton::make('✅ ساخت '.Num::persian((string) count($vols)).' پلن', callback_data: "pbgo:{$rate}:{$rounding}", style: Ui::CONFIRM))
-            ->addRow(InlineKeyboardButton::make('🔢 گرد کردن: '.GbPricing::roundingLabel($rounding), callback_data: 'pbround'))
+            ->addRow(new InlineKeyboardButton('✅ ساخت '.Num::persian((string) count($vols)).' پلن', callback_data: "pbgo:{$rate}:{$rounding}", style: Ui::CONFIRM))
+            ->addRow(new InlineKeyboardButton('🔢 گرد کردن: '.GbPricing::roundingLabel($rounding), callback_data: 'pbround'))
             ->addRow(
-                InlineKeyboardButton::make('◀️ مرحله قبل', callback_data: 'wizback'),
-                InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel'),
+                new InlineKeyboardButton('◀️ مرحله قبل', callback_data: 'wizback'),
+                new InlineKeyboardButton('❌ لغو', callback_data: 'cancel'),
             );
         $text = Ui::screen('👁 پیش‌نمایش — '.self::TITLE, ...$lines);
         if ($edit) {
@@ -423,7 +423,7 @@ class PlanBatchScreen extends BotScreen
         $context->bot->answerCallbackQuery(text: 'ساخته شد ✅');
         $context->bot->editMessageText(
             text: Ui::screen('✅ '.Num::persian((string) count($made)).' پلن ساخته شد', ...$lines),
-            reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:plans')),
+            reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:plans')),
         );
     }
 
@@ -441,7 +441,7 @@ class PlanBatchScreen extends BotScreen
 
     private function stale(BotContext $context, bool $callback): void
     {
-        $back = InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:plans'));
+        $back = new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:plans'));
         if ($callback) {
             $context->bot->answerCallbackQuery(text: self::STALE, show_alert: true);
 

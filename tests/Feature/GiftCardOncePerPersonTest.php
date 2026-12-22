@@ -94,7 +94,7 @@ class GiftCardOncePerPersonTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => random_int(1000, 99999),
             'message' => [
                 'message_id' => 2, 'date' => 1000,
@@ -102,7 +102,7 @@ class GiftCardOncePerPersonTest extends TestCase
                 'from' => ['id' => $from, 'is_bot' => false, 'first_name' => 'C'],
                 'text' => $text,
             ],
-        ], Update::class));
+        ]));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {

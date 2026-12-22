@@ -107,9 +107,9 @@ class RemindPausedServicesCommand extends Command
             $lines[] = '';
             $lines[] = 'اگر دیگر به آن نیاز ندارید همین‌طور بماند؛ وگرنه با یک تپ فعالش کنید.';
 
-            $kb = InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('▶️ فعال‌سازی سرویس', callback_data: "svcstatus:{$account->id}", style: Ui::PRIMARY))
-                ->addRow(InlineKeyboardButton::make('📦 مشاهده سرویس', callback_data: "svc:{$account->id}"));
+            $kb = new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('▶️ فعال‌سازی سرویس', callback_data: "svcstatus:{$account->id}", style: Ui::PRIMARY))
+                ->addRow(new InlineKeyboardButton('📦 مشاهده سرویس', callback_data: "svc:{$account->id}"));
 
             try {
                 $outcome = TelegramSender::toTenantChat($tenant, $chatId, fn ($bot) => $bot->sendMessage(

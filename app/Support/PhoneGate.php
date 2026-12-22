@@ -144,8 +144,8 @@ final class PhoneGate
         $text = $tenant ? BotText::get($tenant, 'phone_request') : 'برای ادامه، لطفاً شماره تلفن خود را با دکمهٔ زیر تأیید کنید:';
         $bot->sendMessage(
             text: $text,
-            reply_markup: ReplyKeyboardMarkup::make(resize_keyboard: true, one_time_keyboard: true)
-                ->addRow(KeyboardButton::make('📱 اشتراک‌گذاری شماره من', request_contact: true)),
+            reply_markup: new ReplyKeyboardMarkup(resize_keyboard: true, one_time_keyboard: true)
+                ->addRow(new KeyboardButton('📱 اشتراک‌گذاری شماره من', request_contact: true)),
         );
 
         // A callback left unanswered spins on the customer's screen until Telegram times it out.

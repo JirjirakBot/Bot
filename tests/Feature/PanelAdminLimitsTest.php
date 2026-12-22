@@ -315,7 +315,7 @@ class PanelAdminLimitsTest extends TestCase
         $this->assertTrue($panel->fresh()->acceptsWrites(), 'a block nothing will ever re-read');
     }
 
-        // ── helpers ──────────────────────────────────────────────────────────
+    // ── helpers ──────────────────────────────────────────────────────────
 
     /** @return array{0: Tenant, 1: Panel} */
     private function shop(array $switches = [], string $type = 'pasarguard'): array
@@ -384,7 +384,7 @@ class PanelAdminLimitsTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant->fresh());
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(['update_id' => random_int(1000, 999999), 'callback_query' => [
+        $bot->processUpdate($hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 999999), 'callback_query' => [
             'id' => '1', 'chat_instance' => '1', 'data' => $data,
             'from' => ['id' => $from, 'is_bot' => false, 'first_name' => 'A'],
             'message' => [
@@ -392,7 +392,7 @@ class PanelAdminLimitsTest extends TestCase
                 'chat' => ['id' => $from, 'type' => 'private'],
                 'from' => ['id' => $from, 'is_bot' => false, 'first_name' => 'A'],
             ],
-        ]], Update::class));
+        ]]));
 
         return self::decode($bot);
     }

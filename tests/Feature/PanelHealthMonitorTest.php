@@ -72,7 +72,7 @@ class PanelHealthMonitorTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => 1,
             'callback_query' => [
                 'id' => '1', 'chat_instance' => '1', 'data' => $data,
@@ -83,7 +83,7 @@ class PanelHealthMonitorTest extends TestCase
                     'from' => ['id' => self::ADMIN, 'is_bot' => false, 'first_name' => 'A'],
                 ],
             ],
-        ], Update::class));
+        ]));
     }
 
     /** Run one tick of the monitor against a panel that answers (or does not). */

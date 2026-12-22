@@ -35,24 +35,24 @@ class CustomButtonScreen extends BotScreen
         }
 
         $buttons = CustomMenuButtons::of($context->tenant);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
 
         foreach ($buttons as $id => $b) {
             $kb->addRow(
-                InlineKeyboardButton::make(
+                new InlineKeyboardButton(
                     ($b['kind'] === 'url' ? '🔗 ' : '💬 ').$b['label'],
                     callback_data: "cbtnedit:{$id}",
                 ),
-                InlineKeyboardButton::make('🗑', callback_data: "cbtndelask:{$id}", style: Ui::DESTRUCTIVE),
+                new InlineKeyboardButton('🗑', callback_data: "cbtndelask:{$id}", style: Ui::DESTRUCTIVE),
             );
         }
 
         if (! CustomMenuButtons::full($context->tenant)) {
-            $kb->addRow(InlineKeyboardButton::make('➕ افزودن دکمه دلخواه', callback_data: 'cbtnadd', style: Ui::PRIMARY));
+            $kb->addRow(new InlineKeyboardButton('➕ افزودن دکمه دلخواه', callback_data: 'cbtnadd', style: Ui::PRIMARY));
         }
         // One row, not two: this screen used to offer «🎨 جای دکمه‌ها در منو» and «🔙 چیدمان منوی
         // کاربر» one above the other, both pointing at the same screen under two different names.
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:menulayout'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:menulayout'));
 
         $lines = [
             'دکمه‌هایی که خودتان می‌سازید، در منوی مشتری کنار بقیهٔ دکمه‌ها نمایش داده می‌شوند.',
@@ -128,11 +128,11 @@ class CustomButtonScreen extends BotScreen
 
         $admin->update(['meta' => array_merge($admin->meta ?? [], ['cbtn_wizard' => ['label' => $label]])]);
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (CustomMenuButtons::KINDS as $kind => $title) {
-            $kb->addRow(InlineKeyboardButton::make($title, callback_data: "cbtnkind:{$kind}"));
+            $kb->addRow(new InlineKeyboardButton($title, callback_data: "cbtnkind:{$kind}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel'));
+        $kb->addRow(new InlineKeyboardButton('❌ لغو', callback_data: 'cancel'));
 
         $context->bot->sendMessage(
             text: Ui::screen(
@@ -238,9 +238,9 @@ class CustomButtonScreen extends BotScreen
                 '',
                 'این دکمه به <b>آخر</b> منوی مشتری اضافه شد. برای جابه‌جایی و رنگ، «چیدمان منوی کاربر» را باز کنید.',
             ),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('📐 چیدمان منوی کاربر', callback_data: 'admin:menulayout'))
-                ->addRow(InlineKeyboardButton::make('🧩 دکمه‌های دلخواه', callback_data: 'admin:custombtns')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('📐 چیدمان منوی کاربر', callback_data: 'admin:menulayout'))
+                ->addRow(new InlineKeyboardButton('🧩 دکمه‌های دلخواه', callback_data: 'admin:custombtns')),
             parse_mode: 'HTML',
         );
     }
@@ -277,13 +277,13 @@ class CustomButtonScreen extends BotScreen
                     ? Ui::field('🔗', 'لینک', '<code>'.e(mb_substr($button['value'], 0, 300)).'</code>')
                     : Ui::field('💬', 'متن', PremiumEmoji::escapeAround(PremiumEmoji::truncate($button['value'], 300))),
             ),
-            reply_markup: InlineKeyboardMarkup::make()
+            reply_markup: new InlineKeyboardMarkup()
                 ->addRow(
-                    InlineKeyboardButton::make('✏️ متن دکمه', callback_data: "cbtnfield:label:{$id}"),
-                    InlineKeyboardButton::make($button['kind'] === 'url' ? '✏️ لینک' : '✏️ متن پیام', callback_data: "cbtnfield:value:{$id}"),
+                    new InlineKeyboardButton('✏️ متن دکمه', callback_data: "cbtnfield:label:{$id}"),
+                    new InlineKeyboardButton($button['kind'] === 'url' ? '✏️ لینک' : '✏️ متن پیام', callback_data: "cbtnfield:value:{$id}"),
                 )
-                ->addRow(InlineKeyboardButton::make('🗑 حذف دکمه', callback_data: "cbtndelask:{$id}", style: Ui::DESTRUCTIVE))
-                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:custombtns')),
+                ->addRow(new InlineKeyboardButton('🗑 حذف دکمه', callback_data: "cbtndelask:{$id}", style: Ui::DESTRUCTIVE))
+                ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:custombtns')),
             parse_mode: 'HTML',
         );
         $context->bot->answerCallbackQuery();
@@ -343,8 +343,8 @@ class CustomButtonScreen extends BotScreen
 
         $context->bot->sendMessage(
             text: '✅ ذخیره شد.',
-            reply_markup: InlineKeyboardMarkup::make()->addRow(
-                InlineKeyboardButton::make('🧩 دکمه‌های دلخواه', callback_data: 'admin:custombtns'),
+            reply_markup: new InlineKeyboardMarkup()->addRow(
+                new InlineKeyboardButton('🧩 دکمه‌های دلخواه', callback_data: 'admin:custombtns'),
             ),
         );
     }
@@ -371,9 +371,9 @@ class CustomButtonScreen extends BotScreen
                 '',
                 'این دکمه از منوی همهٔ مشتریان برداشته می‌شود.',
             ),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، حذف کن', callback_data: "cbtndel:{$id}", style: Ui::DESTRUCTIVE))
-                ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: 'admin:custombtns')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، حذف کن', callback_data: "cbtndel:{$id}", style: Ui::DESTRUCTIVE))
+                ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: 'admin:custombtns')),
             parse_mode: 'HTML',
         );
         $context->bot->answerCallbackQuery();

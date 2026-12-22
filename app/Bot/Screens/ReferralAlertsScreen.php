@@ -46,24 +46,24 @@ class ReferralAlertsScreen extends BotScreen
             ->with('referrer')->latest('id')->limit(self::LIST)->get();
         $total = ReferralAlert::where('tenant_id', $tenant->id)->where('status', ReferralAlert::OPEN)->count();
 
-        $kb = InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make(
+        $kb = new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton(
             $s['enabled'] ? '🟢 تشخیص دعوت مشکوک روشن' : '🔴 تشخیص دعوت مشکوک خاموش',
             callback_data: 'refalerttoggle',
             style: $s['enabled'] ? Ui::CONFIRM : Ui::DESTRUCTIVE,
         ));
         foreach ($open as $a) {
             $kb->addRow(
-                InlineKeyboardButton::make('👤 '.Ui::label(ShopAnalytics::personLabel($a->referrer), 24), callback_data: 'auser:'.$a->referrer_id),
-                InlineKeyboardButton::make('✅ بررسی شد', callback_data: 'refalertok:'.$a->id),
+                new InlineKeyboardButton('👤 '.Ui::label(ShopAnalytics::personLabel($a->referrer), 24), callback_data: 'auser:'.$a->referrer_id),
+                new InlineKeyboardButton('✅ بررسی شد', callback_data: 'refalertok:'.$a->id),
             );
         }
         $kb->addRow(
-            InlineKeyboardButton::make(self::FIELDS['burst_count'][0].': '.Num::persian((string) $s['burst_count']), callback_data: 'refalertset:burst_count'),
-            InlineKeyboardButton::make(self::FIELDS['burst_minutes'][0].': '.Num::persian((string) $s['burst_minutes']), callback_data: 'refalertset:burst_minutes'),
+            new InlineKeyboardButton(self::FIELDS['burst_count'][0].': '.Num::persian((string) $s['burst_count']), callback_data: 'refalertset:burst_count'),
+            new InlineKeyboardButton(self::FIELDS['burst_minutes'][0].': '.Num::persian((string) $s['burst_minutes']), callback_data: 'refalertset:burst_minutes'),
         )->addRow(
-            InlineKeyboardButton::make(self::FIELDS['idle_count'][0].': '.Num::persian((string) $s['idle_count']), callback_data: 'refalertset:idle_count'),
-            InlineKeyboardButton::make(self::FIELDS['idle_days'][0].': '.Num::persian((string) $s['idle_days']), callback_data: 'refalertset:idle_days'),
-        )->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:referral'));
+            new InlineKeyboardButton(self::FIELDS['idle_count'][0].': '.Num::persian((string) $s['idle_count']), callback_data: 'refalertset:idle_count'),
+            new InlineKeyboardButton(self::FIELDS['idle_days'][0].': '.Num::persian((string) $s['idle_days']), callback_data: 'refalertset:idle_days'),
+        )->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:referral'));
 
         $lines = $open->isEmpty()
             ? ['✅ هشدار بازی نیست.']

@@ -80,7 +80,7 @@ class NotifyChannelScreen extends BotScreen
         }
 
         $configured = NotificationChannels::all($context->tenant);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (NotificationChannels::STREAMS as $stream => $meta) {
             // A row that only ever answers «شما دسترسی ندارید» is not a row.
             if (! $this->managesQuietly($context, $stream)) {
@@ -88,12 +88,12 @@ class NotifyChannelScreen extends BotScreen
             }
             $c = $configured[$stream] ?? null;
             $mark = $c ? '🟢' : '⚪️';
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 $mark.' '.$meta['label'].($c ? ' · '.mb_substr($c['title'] ?: 'کانال', 0, 20) : ''),
                 callback_data: "ncstream:{$stream}",
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('🧵 گروه با تاپیک (همه در یک گروه)', callback_data: 'admin:notifyforum'));
+        $kb->addRow(new InlineKeyboardButton('🧵 گروه با تاپیک (همه در یک گروه)', callback_data: 'admin:notifyforum'));
         $kb->addRow(AdminNav::sectionBack($context->tenant, 'admin:config'));
 
         $context->bot->editMessageText(
@@ -124,7 +124,7 @@ class NotifyChannelScreen extends BotScreen
 
         $meta = NotificationChannels::STREAMS[$stream];
         $c = NotificationChannels::for($context->tenant, $stream);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
 
         if ($c) {
             $topic = $c['thread_id']
@@ -140,7 +140,7 @@ class NotifyChannelScreen extends BotScreen
                 $text .= "\n\n👥 تأیید توسط ادمین‌های کانال: ".($c['staff_review'] ? 'فعال' : 'غیرفعال')
                     ."\nبا فعال‌کردن آن، هرکسی که در این کانال ادمین است می‌تواند رسیدها را تأیید یا رد کند "
                     .'— بدون آنکه به بقیهٔ بخش‌های مدیریت ربات دسترسی پیدا کند.';
-                $kb->addRow(InlineKeyboardButton::make(
+                $kb->addRow(new InlineKeyboardButton(
                     $c['staff_review'] ? '👥 تأیید توسط ادمین‌های کانال: 🟢' : '👥 تأیید توسط ادمین‌های کانال: 🔴',
                     callback_data: "ncstaff:{$stream}",
                     style: $c['staff_review'] ? Ui::CONFIRM : Ui::DESTRUCTIVE,
@@ -148,28 +148,28 @@ class NotifyChannelScreen extends BotScreen
             }
 
             if ($c['is_forum']) {
-                $kb->addRow(InlineKeyboardButton::make(
+                $kb->addRow(new InlineKeyboardButton(
                     $c['thread_id'] ? '🧵 تغییر تاپیک' : '🧵 ساخت تاپیک اختصاصی',
                     callback_data: "nctopic:{$stream}",
                 ));
                 if ($c['thread_id']) {
-                    $kb->addRow(InlineKeyboardButton::make('↩️ ارسال در تاپیک عمومی', callback_data: "nctopicoff:{$stream}"));
+                    $kb->addRow(new InlineKeyboardButton('↩️ ارسال در تاپیک عمومی', callback_data: "nctopicoff:{$stream}"));
                 }
             }
 
-            $kb->addRow(InlineKeyboardButton::make('🔄 تغییر کانال', callback_data: "ncarm:{$stream}"))
-                ->addRow(InlineKeyboardButton::make('🧪 ارسال پیام آزمایشی', callback_data: "nctest:{$stream}"))
+            $kb->addRow(new InlineKeyboardButton('🔄 تغییر کانال', callback_data: "ncarm:{$stream}"))
+                ->addRow(new InlineKeyboardButton('🧪 ارسال پیام آزمایشی', callback_data: "nctest:{$stream}"))
                 // A disconnect, not a deletion: nothing is destroyed and re-connecting is one tap,
                 // so it needs neither a 🗑 nor a confirmation screen. «حذف کانال» would also read
                 // as though the bot deletes the Telegram channel itself.
-                ->addRow(InlineKeyboardButton::make('🔌 قطع اتصال کانال', callback_data: "ncdel:{$stream}"));
+                ->addRow(new InlineKeyboardButton('🔌 قطع اتصال کانال', callback_data: "ncdel:{$stream}"));
         } else {
             $text = "{$meta['label']}\n━━━━━━━━━━━━━━\n"
                 ."{$meta['hint']}\n\n"
                 .(NotificationChannels::ownerOnly($stream)
                     ? '⚪️ هنوز کانالی تنظیم نشده؛ بکاپ‌ها فقط به پیوی مالک و ادمین‌های کامل ارسال می‌شوند.'
                     : '⚪️ هنوز کانالی تنظیم نشده؛ این اعلان‌ها به پیوی ادمین‌ها ارسال می‌شوند.');
-            $kb->addRow(InlineKeyboardButton::make('➕ اتصال کانال', callback_data: "ncarm:{$stream}"));
+            $kb->addRow(new InlineKeyboardButton('➕ اتصال کانال', callback_data: "ncarm:{$stream}"));
         }
 
         // Where a receipt goes is a property of THIS stream, and it has an answer with or without a
@@ -177,10 +177,10 @@ class NotifyChannelScreen extends BotScreen
         if ($stream === 'orders') {
             $mode = ReceiptReview::mode($context->tenant);
             $text .= "\n\n📍 مقصد رسیدها: ".ReceiptReview::MODES[$mode];
-            $kb->addRow(InlineKeyboardButton::make('📍 مقصد رسیدها: '.ReceiptReview::MODES[$mode], callback_data: 'ncrcpt'));
+            $kb->addRow(new InlineKeyboardButton('📍 مقصد رسیدها: '.ReceiptReview::MODES[$mode], callback_data: 'ncrcpt'));
         }
 
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:notifychannels'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:notifychannels'));
         $context->bot->editMessageText(text: $text, reply_markup: $kb, parse_mode: 'HTML');
         $context->bot->answerCallbackQuery();
     }
@@ -200,9 +200,9 @@ class NotifyChannelScreen extends BotScreen
         $tenant = $context->tenant;
         $mode = ReceiptReview::mode($tenant);
         $channel = NotificationChannels::for($tenant, 'orders');
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (ReceiptReview::MODES as $key => $label) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 ($key === $mode ? '🔘 ' : '⚪️ ').$label,
                 callback_data: "ncrcptmode:{$key}",
                 style: $key === $mode ? Ui::CONFIRM : null,
@@ -231,7 +231,7 @@ class NotifyChannelScreen extends BotScreen
             foreach ($reviewers as $id) {
                 $on = in_array($id, $chosen, true);
                 $name = trim((string) ($names[$id] ?? ''));
-                $kb->addRow(InlineKeyboardButton::make(
+                $kb->addRow(new InlineKeyboardButton(
                     ($on ? '🟢 ' : '🔴 ').($name !== '' ? mb_substr($name, 0, 20)." ({$id})" : (string) $id),
                     callback_data: "ncrcptadm:{$id}",
                     style: $on ? Ui::CONFIRM : Ui::DESTRUCTIVE,
@@ -246,7 +246,7 @@ class NotifyChannelScreen extends BotScreen
             };
         }
 
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'ncstream:orders'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'ncstream:orders'));
         $context->bot->editMessageText(text: Ui::screen('📍 مقصد رسیدها', ...$lines), reply_markup: $kb);
         $context->bot->answerCallbackQuery();
     }
@@ -307,7 +307,7 @@ class NotifyChannelScreen extends BotScreen
         // at the same channel would mean demoting and re-promoting the bot — `my_chat_member`
         // only fires when the status actually changes, so a bot that is already an admin
         // produces no update to capture.
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $seen = [];
         foreach (NotificationChannels::all($context->tenant) as $other => $config) {
             // One button per distinct CHANNEL, not per stream — two streams already sharing a
@@ -316,13 +316,13 @@ class NotifyChannelScreen extends BotScreen
                 continue;
             }
             $seen[] = $config['chat_id'];
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '📡 همان کانال «'.mb_substr($config['title'] ?: 'کانال', 0, 22).'»',
                 callback_data: "ncuse:{$stream}:{$other}",
             ));
         }
         $reuse = $seen !== [];
-        $kb->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "ncstream:{$stream}"));
+        $kb->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: "ncstream:{$stream}"));
 
         $context->bot->editMessageText(
             text: '📡 اتصال کانال برای «'.NotificationChannels::label($stream)."»\n━━━━━━━━━━━━━━\n"
@@ -472,8 +472,8 @@ class NotifyChannelScreen extends BotScreen
             $context->bot,
             $actor,
             "✅ کانال «{$title}» برای «{$label}» تنظیم شد.",
-            InlineKeyboardMarkup::make()->addRow(
-                InlineKeyboardButton::make('📡 مقصد اعلان‌ها', callback_data: 'admin:notifychannels'),
+            new InlineKeyboardMarkup()->addRow(
+                new InlineKeyboardButton('📡 مقصد اعلان‌ها', callback_data: 'admin:notifychannels'),
             ),
         );
     }
@@ -528,7 +528,7 @@ class NotifyChannelScreen extends BotScreen
         $text .= 'برای وصل‌شدن دوباره، کافی است ربات را دوباره در همان کانال ادمین کنید.';
 
         // Deliberately NOT AdminNotifier::send with a stream — that stream is the broken one.
-        AdminNotifier::send($tenant, $text, InlineKeyboardMarkup::make()->addRow(
+        AdminNotifier::send($tenant, $text, new InlineKeyboardMarkup()->addRow(
             NoticeAction::button('📡 مقصد اعلان‌ها', 'admin:notifychannels'),
         ));
     }
@@ -613,8 +613,8 @@ class NotifyChannelScreen extends BotScreen
             $context->bot,
             $admin,
             "✅ «{$title}» برای «{$label}» تنظیم شد.",
-            InlineKeyboardMarkup::make()->addRow(
-                InlineKeyboardButton::make('📡 مقصد اعلان‌ها', callback_data: 'admin:notifychannels'),
+            new InlineKeyboardMarkup()->addRow(
+                new InlineKeyboardButton('📡 مقصد اعلان‌ها', callback_data: 'admin:notifychannels'),
             ),
         );
 
@@ -639,7 +639,7 @@ class NotifyChannelScreen extends BotScreen
         }
 
         $forum = NotificationChannels::forum($context->tenant);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
 
         if ($forum) {
             $bound = [];
@@ -654,7 +654,7 @@ class NotifyChannelScreen extends BotScreen
                 .'👥 گروه: '.($forum['title'] ?: '—')."\n\n"
                 .($bound ? implode("\n", $bound)."\n\n" : '')
                 .'با دکمهٔ زیر، برای هر دسته یک تاپیک ساخته و همان دسته به آن وصل می‌شود.';
-            $kb->addRow(InlineKeyboardButton::make('🪄 ساخت تاپیک برای همهٔ دسته‌ها', callback_data: 'ncforumbuild', style: Ui::CONFIRM));
+            $kb->addRow(new InlineKeyboardButton('🪄 ساخت تاپیک برای همهٔ دسته‌ها', callback_data: 'ncforumbuild', style: Ui::CONFIRM));
         } else {
             $text = "🧵 گروه با تاپیک\n━━━━━━━━━━━━━━\n"
                 ."به‌جای پنج کانال جدا، یک گروه بسازید و هر دسته را در تاپیک خودش بگذارید:\n\n"
@@ -665,7 +665,7 @@ class NotifyChannelScreen extends BotScreen
                 .'پس از آن، دکمهٔ «ساخت تاپیک برای همهٔ دسته‌ها» اینجا ظاهر می‌شود.';
         }
 
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:notifychannels'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:notifychannels'));
         $context->bot->editMessageText(text: $text, reply_markup: $kb, parse_mode: 'HTML');
         $context->bot->answerCallbackQuery();
     }
@@ -763,9 +763,9 @@ class NotifyChannelScreen extends BotScreen
             'nc_topic' => ['stream' => $stream, 'chat_id' => $c['chat_id'], 'at' => now()->toIso8601String()],
         ])]);
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('🪄 ساخت تاپیک تازه', callback_data: "nctopicnew:{$stream}", style: Ui::CONFIRM))
-            ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "ncstream:{$stream}"));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('🪄 ساخت تاپیک تازه', callback_data: "nctopicnew:{$stream}", style: Ui::CONFIRM))
+            ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: "ncstream:{$stream}"));
 
         $context->bot->editMessageText(
             text: '🧵 تاپیک برای «'.NotificationChannels::label($stream)."»\n━━━━━━━━━━━━━━\n"
@@ -892,8 +892,8 @@ class NotifyChannelScreen extends BotScreen
             $context->bot,
             $admin,
             "✅ تاپیک انتخاب‌شده برای «{$label}» ثبت شد.",
-            InlineKeyboardMarkup::make()->addRow(
-                InlineKeyboardButton::make('📡 مقصد اعلان‌ها', callback_data: 'admin:notifychannels'),
+            new InlineKeyboardMarkup()->addRow(
+                new InlineKeyboardButton('📡 مقصد اعلان‌ها', callback_data: 'admin:notifychannels'),
             ),
         );
     }

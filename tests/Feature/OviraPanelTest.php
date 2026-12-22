@@ -14,7 +14,6 @@ use App\Models\Category;
 use App\Models\Location;
 use App\Models\Order;
 use App\Models\Panel;
-use App\Models\PanelNode;
 use App\Models\Plan;
 use App\Models\Tenant;
 use App\Panels\Contracts\ListsNodes;
@@ -33,6 +32,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
@@ -1014,7 +1014,7 @@ class OviraPanelTest extends TestCase
             [500, ['error' => 'internal'], 'http_500', 'خطای داخلی'],
         ];
         foreach ($cases as [$status, $body, $key, $word]) {
-            \Illuminate\Support\Facades\Cache::flush();   // a 401/429 is remembered (see the door tests); each case is its own panel visit
+            Cache::flush();   // a 401/429 is remembered (see the door tests); each case is its own panel visit
             $this->script['GET /clients/'.$id] = [[$status, $body]];
 
             $e = $this->expectFailure(fn () => $adapter->getAccount($id), $key, $status);
@@ -1677,7 +1677,7 @@ class OviraPanelTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant->fresh());
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(['update_id' => random_int(1000, 999999)] + $payload, Update::class));
+        $bot->processUpdate($hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 999999)] + $payload));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {

@@ -9,7 +9,6 @@ use App\Models\BotUser;
 use App\Models\Panel;
 use App\Models\Reseller;
 use App\Models\Tenant;
-use App\Support\MainMenuLayout;
 use App\Support\ResellerApplications;
 use App\Support\ResellerProgram;
 use App\Support\Switches;
@@ -65,7 +64,7 @@ class ResellerSettingsHubTest extends TestCase
         // which processUpdate() alone skips.
         (new ReflectionMethod(Nutgram::class, 'preflight'))->invoke($bot);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(['update_id' => random_int(1000, 99999)] + $payload, Update::class));
+        $bot->processUpdate($hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 99999)] + $payload));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {
@@ -243,11 +242,11 @@ class ResellerSettingsHubTest extends TestCase
             app(ResellerSelfScreen::class)->apply($context);
         });
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(['update_id' => random_int(1000, 99999), 'callback_query' => [
+        $bot->processUpdate($hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 99999), 'callback_query' => [
             'id' => '2', 'chat_instance' => '1', 'data' => 'race',
             'from' => ['id' => self::CUSTOMER, 'is_bot' => false, 'first_name' => 'Cust'],
             'message' => ['message_id' => 1, 'date' => 1000, 'chat' => ['id' => self::CUSTOMER, 'type' => 'private']],
-        ]], Update::class));
+        ]]));
 
         $this->assertSame(1, Reseller::where('bot_user_id', $customer->id)->count(), 'one person, one application');
     }

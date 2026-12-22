@@ -17,9 +17,9 @@ class PromptReplyAndInertButtonsTest extends TestCase
 {
     private function question(): InlineKeyboardMarkup
     {
-        return InlineKeyboardMarkup::make()->addRow(
-            InlineKeyboardButton::make('◀️ مرحله قبل', callback_data: 'wizback'),
-            InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel'),
+        return new InlineKeyboardMarkup()->addRow(
+            new InlineKeyboardButton('◀️ مرحله قبل', callback_data: 'wizback'),
+            new InlineKeyboardButton('❌ لغو', callback_data: 'cancel'),
         );
     }
 
@@ -56,7 +56,7 @@ class PromptReplyAndInertButtonsTest extends TestCase
         $group = ['json' => ['chat_id' => -100777, 'text' => 'x', 'reply_markup' => $this->question()]];
         $this->assertNull(PromptReply::normalizeRequest($group, 'sendMessage')['json']['reply_markup']->force_reply, 'not in a group');
 
-        $menu = InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🛒 خرید', callback_data: 'menu:buy'));
+        $menu = new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🛒 خرید', callback_data: 'menu:buy'));
         $screen = ['json' => ['chat_id' => 4242, 'text' => 'x', 'reply_markup' => $menu]];
         $this->assertNull(PromptReply::normalizeRequest($screen, 'sendMessage')['json']['reply_markup']->force_reply, 'a screen is not a question');
     }

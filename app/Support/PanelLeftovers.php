@@ -205,7 +205,7 @@ final class PanelLeftovers
             'ربات '.Num::persian((string) $count).' سرویس را در پنل «'.$panel->name.'» حذف کرد، ولی پنل آن‌ها را نگه داشت. هنوز روی پنل هستند و از ظرفیتش کم می‌کنند.',
             '',
             self::hint($reason),
-        ), InlineKeyboardMarkup::make()->addRow(
+        ), new InlineKeyboardMarkup()->addRow(
             NoticeAction::button('🧹 مانده روی پنل', "plo:{$panel->id}"),
         ), 'ops');
     }

@@ -40,24 +40,24 @@ class TrustedPaymentScreen extends BotScreen
         $count = BotUser::where('tenant_id', $tenant->id)->where('is_trusted', true)->count();
         $after = TrustedCustomers::autoAfter($tenant);
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (TrustedCustomers::RAILS as $rail => $label) {
             $only = TrustedCustomers::restricts($tenant, $rail);
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 $label.': '.($only ? '⭐ فقط قابل اعتماد' : '🌐 همه'),
                 callback_data: "paytrustrail:{$rail}",
                 style: $only ? Ui::PRIMARY : null,
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make(
+        $kb->addRow(new InlineKeyboardButton(
             '🔢 اعتماد خودکار: '.($after > 0 ? 'پس از '.Num::persian((string) $after).' خرید' : 'خاموش'),
             callback_data: 'paytrustn',
         ));
         $kb->addRow(
-            InlineKeyboardButton::make('👥 فهرست ('.Num::persian((string) $count).')', callback_data: 'paytrustlist'),
-            InlineKeyboardButton::make('➕ افزودن', callback_data: 'ausearch'),
+            new InlineKeyboardButton('👥 فهرست ('.Num::persian((string) $count).')', callback_data: 'paytrustlist'),
+            new InlineKeyboardButton('➕ افزودن', callback_data: 'ausearch'),
         );
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:payrules'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:payrules'));
 
         $context->bot->editMessageText(
             text: Ui::screen('⭐ کاربران قابل اعتماد',
@@ -152,17 +152,17 @@ class TrustedPaymentScreen extends BotScreen
         $page = Pager::clamp($page, $total);
         $users = $query->latest('id')->offset(Pager::offset($page))->limit(Pager::PER_PAGE)->get();
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('➕ افزودن (جستجوی مشتری)', callback_data: 'ausearch', style: Ui::PRIMARY));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('➕ افزودن (جستجوی مشتری)', callback_data: 'ausearch', style: Ui::PRIMARY));
         foreach ($users as $u) {
             $name = trim(($u->first_name ?? '').' '.($u->username ? '@'.$u->username : ''));
             $kb->addRow(
-                InlineKeyboardButton::make('⭐ '.Ui::label($name !== '' ? $name : (string) $u->telegram_id, 28), callback_data: "auser:{$u->id}"),
-                InlineKeyboardButton::make('🗑', callback_data: "paytrustrmask:{$u->id}"),
+                new InlineKeyboardButton('⭐ '.Ui::label($name !== '' ? $name : (string) $u->telegram_id, 28), callback_data: "auser:{$u->id}"),
+                new InlineKeyboardButton('🗑', callback_data: "paytrustrmask:{$u->id}"),
             );
         }
         Pager::addNav($kb, $total, $page, fn (int $p) => "paytrustlistp:{$p}");
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:paytrust'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:paytrust'));
 
         $lines = $users->isEmpty()
             ? ['هنوز کسی را قابل اعتماد نکرده‌اید.', '', '«➕ افزودن» را بزنید، مشتری را پیدا کنید و در صفحهٔ او «☆ قابل اعتماد» را بزنید.']
@@ -198,9 +198,9 @@ class TrustedPaymentScreen extends BotScreen
                 '',
                 'اگر کارت‌به‌کارت یا درگاه سفارشی را فقط برای کاربران قابل اعتماد گذاشته‌اید، این مشتری دیگر آن‌ها را نمی‌بیند.',
             ),
-            reply_markup: InlineKeyboardMarkup::make()->addRow(
-                InlineKeyboardButton::make('✅ بله، بردار', callback_data: "paytrustrmok:{$u->id}", style: Ui::DESTRUCTIVE),
-                InlineKeyboardButton::make('❌ نه', callback_data: 'paytrustlist'),
+            reply_markup: new InlineKeyboardMarkup()->addRow(
+                new InlineKeyboardButton('✅ بله، بردار', callback_data: "paytrustrmok:{$u->id}", style: Ui::DESTRUCTIVE),
+                new InlineKeyboardButton('❌ نه', callback_data: 'paytrustlist'),
             ),
             parse_mode: 'HTML',
         );

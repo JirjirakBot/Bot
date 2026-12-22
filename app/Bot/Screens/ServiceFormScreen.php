@@ -110,33 +110,33 @@ class ServiceFormScreen extends BotScreen
         $lines[] = '';
         $lines[] = $this->hintFor($field);
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         if ($field->wantsChoice()) {
             foreach ($field->choices() as $i => $option) {
-                $kb->addRow(InlineKeyboardButton::make($option, callback_data: "sfpick:{$plan->id}:{$i}"));
+                $kb->addRow(new InlineKeyboardButton($option, callback_data: "sfpick:{$plan->id}:{$i}"));
             }
         }
         // «خودم» — the answer the bot already holds. Most of these questions are about the buyer
         // themselves, and a customer retyping their own @username is the customer most likely to
         // mistype it: a wrong username is the single commonest reason a delivery fails.
         if (($mine = $this->ownAnswer($field, $user)) !== null) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 ($field->type === PlanField::PHONE ? '📱 ' : '👤 ').'خودم ('.$mine.')',
                 callback_data: "sfme:{$plan->id}",
             ));
         }
         if (! $field->is_required) {
-            $kb->addRow(InlineKeyboardButton::make('⏭ رد کردن این سؤال', callback_data: "sfskip:{$plan->id}"));
+            $kb->addRow(new InlineKeyboardButton('⏭ رد کردن این سؤال', callback_data: "sfskip:{$plan->id}"));
         }
 
         $row = [];
         if ($position > 1) {
-            $row[] = InlineKeyboardButton::make('🔙 قبلی', callback_data: "sfback:{$plan->id}");
+            $row[] = new InlineKeyboardButton('🔙 قبلی', callback_data: "sfback:{$plan->id}");
         }
         // Its own cancel, not a bare `buyproducts`: the shelf does not disarm a step, so a customer
         // who gave up and then typed anything at all would have it stored as their next answer and
         // be asked the question after it — a form that follows them around the shop.
-        $row[] = InlineKeyboardButton::make('✖️ انصراف', callback_data: "sfcancel:{$plan->id}");
+        $row[] = new InlineKeyboardButton('✖️ انصراف', callback_data: "sfcancel:{$plan->id}");
         $kb->addRow(...$row);
 
         // The armed state carries the plan, so a typed answer knows which product it belongs to

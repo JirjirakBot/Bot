@@ -16,6 +16,7 @@ use ReflectionProperty;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Exceptions\TelegramException;
 use SergiX44\Nutgram\Telegram\Types\Common\Update;
+use Tests\Support\TelegramAnswers;
 use Tests\Support\TelegramRequests;
 use Tests\TestCase;
 
@@ -88,7 +89,7 @@ class ForcedJoinGateTest extends TestCase
         $preflight->invoke($bot);
 
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(['update_id' => random_int(1000, 99999)] + $payload, Update::class));
+        $bot->processUpdate($hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 99999)] + $payload));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {
@@ -245,9 +246,9 @@ class ForcedJoinGateTest extends TestCase
         $this->assertStringContainsString('chaddpriv', $this->tap($tenant, 'admin:channels', [], self::ADMIN));
         $this->tap($tenant, 'chaddpriv', [], self::ADMIN);
         $step2 = $this->say($tenant, '-1001234567890', [
-            $this->ok(['id' => 777, 'is_bot' => true, 'first_name' => 'Bot', 'username' => 'shopbot']),
+            $this->ok(TelegramAnswers::getMe(['id' => 777, 'is_bot' => true, 'first_name' => 'Bot', 'username' => 'shopbot'])),
             $this->botAdmin(),
-            $this->ok(['id' => self::PRIVATE_ID, 'type' => 'channel', 'title' => 'کانال VIP']),
+            $this->ok(TelegramAnswers::getChat(['id' => self::PRIVATE_ID, 'type' => 'channel', 'title' => 'کانال VIP'])),
         ], self::ADMIN);
         $this->assertStringContainsString('chprivauto', $step2);
 
@@ -266,7 +267,7 @@ class ForcedJoinGateTest extends TestCase
 
         $this->tap($tenant, 'chaddpriv', [], self::ADMIN);
         $out = $this->say($tenant, '-1001234567890', [
-            $this->ok(['id' => 777, 'is_bot' => true, 'first_name' => 'Bot', 'username' => 'shopbot']),
+            $this->ok(TelegramAnswers::getMe(['id' => 777, 'is_bot' => true, 'first_name' => 'Bot', 'username' => 'shopbot'])),
             $this->member('member', 777),
         ], self::ADMIN);
 
@@ -281,7 +282,7 @@ class ForcedJoinGateTest extends TestCase
 
         $this->tap($tenant, 'chaddpriv', [], self::ADMIN);
         $out = $this->say($tenant, 'a post', [
-            $this->ok(['id' => 777, 'is_bot' => true, 'first_name' => 'Bot', 'username' => 'shopbot']),
+            $this->ok(TelegramAnswers::getMe(['id' => 777, 'is_bot' => true, 'first_name' => 'Bot', 'username' => 'shopbot'])),
             $this->botAdmin(),
         ], self::ADMIN, ['forward_origin' => [
             'type' => 'channel', 'date' => 1000, 'message_id' => 5,

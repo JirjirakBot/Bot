@@ -92,7 +92,7 @@ class AutoApproveReceiptsCommand extends Command
                 .'⏳ '.Num::persian((string) $settings['delay'])." دقیقه گذشت و ادمینی تصمیم نگرفت.\n"
                 .'🗓 '.Jalali::dateTime(now())."\n\n"
                 .'اگر درست نبود، از پروندهٔ مشتری یا «↩️ بازپرداخت» اقدام کنید.',
-                InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('👤 پروندهٔ مشتری', callback_data: 'auser:'.(int) $order?->bot_user_id)),
+                new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('👤 پروندهٔ مشتری', callback_data: 'auser:'.(int) $order?->bot_user_id)),
                 stream: 'orders',
                 scope: 'finance',
             );

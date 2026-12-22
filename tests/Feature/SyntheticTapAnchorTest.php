@@ -51,16 +51,16 @@ class SyntheticTapAnchorTest extends TestCase
         $bot->onCommand('zzopen', fn (Nutgram $bot) => SyntheticTap::open(
             $bot,
             'zzbeside',
-            keyboard: $withKeyboard ? ReplyKeyboardMarkup::make(resize_keyboard: true)->addRow(KeyboardButton::make('🛒 خرید')) : null,
+            keyboard: $withKeyboard ? new ReplyKeyboardMarkup(resize_keyboard: true)->addRow(new KeyboardButton('🛒 خرید')) : null,
         ));
 
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(['update_id' => random_int(1000, 99999), 'message' => [
+        $bot->processUpdate($hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 99999), 'message' => [
             'message_id' => 9, 'date' => time(), 'text' => '/zzopen',
             'entities' => [['type' => 'bot_command', 'offset' => 0, 'length' => 7]],
             'chat' => ['id' => self::CUSTOMER, 'type' => 'private'],
             'from' => ['id' => self::CUSTOMER, 'is_bot' => false, 'first_name' => 'Ali'],
-        ]], Update::class));
+        ]]));
 
         $calls = [];
         foreach ($bot->getRequestHistory() as $r) {

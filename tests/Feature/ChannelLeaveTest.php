@@ -79,7 +79,7 @@ class ChannelLeaveTest extends TestCase
         // never sees what a banned member's update does in production.
         (new \ReflectionMethod(Nutgram::class, 'preflight'))->invoke($bot);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(['update_id' => random_int(1000, 999999)] + $payload, Update::class));
+        $bot->processUpdate($hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 999999)] + $payload));
 
         $out = [];
         foreach ($bot->getRequestHistory() as $r) {
@@ -191,11 +191,11 @@ class ChannelLeaveTest extends TestCase
         BotHandlers::register($bot, $tenant->fresh());
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
         $bot->willReceive(['error_code' => 403, 'description' => 'Forbidden: bot was blocked by the user'], false);
-        $bot->processUpdate($hydrator->hydrate(['update_id' => random_int(1000, 999999), 'callback_query' => [
+        $bot->processUpdate($hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 999999), 'callback_query' => [
             'id' => '1', 'chat_instance' => '1', 'data' => "chlback:{$id}:".ChannelLeaveScreen::OFFER_PERCENT.":{$key}",
             'from' => ['id' => self::ADMIN, 'is_bot' => false, 'first_name' => 'A'],
             'message' => ['message_id' => 5, 'date' => 1000, 'chat' => ['id' => self::ADMIN, 'type' => 'private']],
-        ]], Update::class));
+        ]]));
 
         $this->assertSame(0, DiscountCode::where('tenant_id', $tenant->id)->where('is_active', true)->count(), 'no live code nobody received');
         $this->assertArrayNotHasKey('sent_at', $this->customer($tenant)->meta['left_channels'][$key]);

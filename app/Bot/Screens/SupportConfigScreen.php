@@ -46,10 +46,10 @@ class SupportConfigScreen extends BotScreen
         $contact = SupportContact::label($context->tenant);
         $linkable = SupportContact::url($context->tenant) !== null;
 
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(Switches::button($context->tenant, 'support_tickets', 'سیستم تیکت'))
             ->addRow(Switches::button($context->tenant, 'support_direct', 'پشتیبانی مستقیم (نمایش آیدی)'))
-            ->addRow(InlineKeyboardButton::make('✏️ آیدی پشتیبانی: '.Ui::label($contact, 32), callback_data: 'setval:support'))
+            ->addRow(new InlineKeyboardButton('✏️ آیدی پشتیبانی: '.Ui::label($contact, 32), callback_data: 'setval:support'))
             ->addRow(AdminNav::sectionBack($context->tenant, 'admin:people'));
 
         // The two states worth warning about, because in both of them a customer taps «🆘 پشتیبانی»

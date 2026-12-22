@@ -33,7 +33,7 @@ final class ServiceKeyboard
      */
     public static function forAccount(Account $account, array $primary = []): InlineKeyboardMarkup
     {
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
 
         foreach ($primary as $label => $callback) {
             $kb->addRow(NoticeAction::button($label, $callback));

@@ -99,7 +99,7 @@ class BuyFlowBatchTest extends TestCase
         BotHandlers::register($bot, $this->tenant->fresh());
         (new ReflectionMethod(Nutgram::class, 'preflight'))->invoke($bot);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(['update_id' => random_int(1000, 999999)] + $payload, Update::class));
+        $bot->processUpdate($hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 999999)] + $payload));
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {
             if (isset($r['request'])) {
@@ -194,7 +194,7 @@ class BuyFlowBatchTest extends TestCase
         $this->assertStringContainsString("buyp:{$this->panel->id}", $out, 'the extra button means the menu is not a menu of one');
     }
 
-                public function test_a_customer_cannot_use_the_allow_list_screens(): void
+    public function test_a_customer_cannot_use_the_allow_list_screens(): void
     {
         $this->tap("pallow:{$this->panel->id}", self::CUSTOMER);
         $this->tap("pallowadd:{$this->panel->id}", self::CUSTOMER);

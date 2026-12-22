@@ -190,11 +190,11 @@ class PlanScreen extends BotScreen
         $page = Pager::clamp($page, $total, self::PAGE);
         $slice = $plans->slice(Pager::offset($page, self::PAGE), self::PAGE);
 
-        $kb = InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('➕ پلن جدید', callback_data: 'plannew'))
-            ->addRow(InlineKeyboardButton::make('🪄 چند پلن با قیمت هر گیگ', callback_data: 'planbatch'));
+        $kb = new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('➕ پلن جدید', callback_data: 'plannew'))
+            ->addRow(new InlineKeyboardButton('🪄 چند پلن با قیمت هر گیگ', callback_data: 'planbatch'));
         // Only where there is a choice: with one server «همه» and «that server» are the same list.
         if ($server !== null || $context->tenant->panels()->count() > 1) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '🖥 سرور: '.($server ? Ui::label((string) $server->name, 30) : 'همه'),
                 callback_data: 'aplansrvs',
             ));
@@ -219,7 +219,7 @@ class PlanScreen extends BotScreen
             // number takes no suffix. «داخل یک ماهه روز رو مینویسه، دو ماه و سه ماهه نمینویسه …
             // همش یه جور باشه بهتره» — so it is on the row, always, and only there.
             $days = $p->hasExpiry() ? ' · '.$p->durationLabel() : '';
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 ($p->is_active ? '🟢' : '🔴')
                     // 🙈 / 🤝 beside the dot: a plan that is on but out of the buy list (hidden), or
                     // shown only to resellers, must not read as an ordinary on-sale plan here.
@@ -237,7 +237,7 @@ class PlanScreen extends BotScreen
         $active = $plans->where('is_active', true)->count();
 
         if ($plans->isNotEmpty()) {
-            $kb->addRow(InlineKeyboardButton::make('💱 تغییر گروهی قیمت‌ها', callback_data: 'bulkprice'));
+            $kb->addRow(new InlineKeyboardButton('💱 تغییر گروهی قیمت‌ها', callback_data: 'bulkprice'));
             // The other bulk job, and the urgent one: a server went down and thirty plans have to
             // stop selling now. Doing it one plan at a time is thirty taps during an outage.
             //
@@ -245,9 +245,9 @@ class PlanScreen extends BotScreen
             // source scan keeps reading each as the single-button row it actually is — folded into
             // one call it reads as a 2-up row of two labels that can never appear together.
             if ($active > 0) {
-                $kb->addRow(InlineKeyboardButton::make('🔴 توقف فروش همهٔ پلن‌ها', callback_data: 'planbulk:off', style: Ui::DESTRUCTIVE));
+                $kb->addRow(new InlineKeyboardButton('🔴 توقف فروش همهٔ پلن‌ها', callback_data: 'planbulk:off', style: Ui::DESTRUCTIVE));
             } else {
-                $kb->addRow(InlineKeyboardButton::make('🟢 فعال‌کردن همهٔ پلن‌ها', callback_data: 'planbulk:on'));
+                $kb->addRow(new InlineKeyboardButton('🟢 فعال‌کردن همهٔ پلن‌ها', callback_data: 'planbulk:on'));
             }
         }
         $kb->addRow(AdminNav::sectionBack($context->tenant, 'admin:vpn'));
@@ -303,20 +303,20 @@ class PlanScreen extends BotScreen
         }
 
         $current = $this->serverFilter($context);
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make(($current === null ? '✅ ' : '').'همهٔ سرورها', callback_data: 'aplansrv:0'));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton(($current === null ? '✅ ' : '').'همهٔ سرورها', callback_data: 'aplansrv:0'));
 
         foreach ($context->tenant->panels()->orderBy('id')->get() as $panel) {
             $count = $context->tenant->plans()
                 ->whereHas('locations', fn ($l) => $l->where('panel_id', $panel->id))
                 ->count();
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 ($current?->id === $panel->id ? '✅ ' : '').'🖥 '.Ui::label((string) $panel->name, 30)
                     .' · '.Num::persian((string) $count).' پلن',
                 callback_data: "aplansrv:{$panel->id}",
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:plans'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:plans'));
 
         $context->bot->editMessageText(
             text: Ui::screen('🖥 فیلتر سرور', 'پلن‌های کدام سرور نمایش داده شود؟'),
@@ -391,11 +391,11 @@ class PlanScreen extends BotScreen
             $visibility === 'reseller_only' => 'rlvlplannew',
             default => 'plannew',
         }, 1, 7);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($panels as $p) {
-            $kb->addRow(InlineKeyboardButton::make('🖥 '.$p->name, callback_data: "planp:{$p->id}"));
+            $kb->addRow(new InlineKeyboardButton('🖥 '.$p->name, callback_data: "planp:{$p->id}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel'));
+        $kb->addRow(new InlineKeyboardButton('❌ لغو', callback_data: 'cancel'));
         $context->bot->editMessageText(
             text: $this->steps->prompt(match (true) {
                 $batch => "🪄 چند پلن با قیمت هر گیگ\nچند پلن هم‌مدت با حجم‌های مختلف می‌سازید و قیمت هر کدام از «حجم × قیمت هر گیگ» درمی‌آید.\n\nاین پلن‌ها روی کدام پنل ساخته شوند؟",
@@ -486,11 +486,11 @@ class PlanScreen extends BotScreen
                 text: "📦 پلن جدید — پنل «{$panel->name}»\n━━━━━━━━━━━━━━\n"
                     ."⚠️ این پنل هیچ {$term} قابل‌فروشی ندارد، پس پلنی روی آن ساخته نمی‌شود.\n\n"
                     .'ابتدا از «مدیریت ربات ← پنل‌ها» لوکیشن‌های این پنل را همگام‌سازی و فروششان را روشن کنید.',
-                reply_markup: InlineKeyboardMarkup::make()
-                    ->addRow(InlineKeyboardButton::make('🧩 لوکیشن‌های این پنل', callback_data: "panelloc:{$panel->id}"))
+                reply_markup: new InlineKeyboardMarkup()
+                    ->addRow(new InlineKeyboardButton('🧩 لوکیشن‌های این پنل', callback_data: "panelloc:{$panel->id}"))
                     ->addRow(
-                        InlineKeyboardButton::make('◀️ مرحله قبل', callback_data: 'wizback'),
-                        InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel'),
+                        new InlineKeyboardButton('◀️ مرحله قبل', callback_data: 'wizback'),
+                        new InlineKeyboardButton('❌ لغو', callback_data: 'cancel'),
                     ),
             );
             $context->bot->answerCallbackQuery();
@@ -499,26 +499,26 @@ class PlanScreen extends BotScreen
         }
 
         $on = array_map('intval', (array) ($w['location_ids'] ?? []));
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($choices as $loc) {
             $mark = in_array((int) $loc->id, $on, true) ? '✅ ' : '⬜️ ';
             // The panel-side id is on the row on purpose: it is what the admin matches against
             // their own panel when they mean "this plan sells on inbound 2".
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 $mark.trim(($loc->flag ?? '').' '.$loc->name)." · {$term} {$loc->external_ref}",
                 callback_data: "planwloc:{$loc->id}",
             ));
         }
         if ($choices->count() > 1) {
             $kb->addRow(
-                InlineKeyboardButton::make('✅ همه', callback_data: 'planwlocall:1'),
-                InlineKeyboardButton::make('⬜️ هیچ‌کدام', callback_data: 'planwlocall:0'),
+                new InlineKeyboardButton('✅ همه', callback_data: 'planwlocall:1'),
+                new InlineKeyboardButton('⬜️ هیچ‌کدام', callback_data: 'planwlocall:0'),
             );
         }
-        $kb->addRow(InlineKeyboardButton::make('▶️ ادامه', callback_data: 'planwlocok', style: Ui::CONFIRM))
+        $kb->addRow(new InlineKeyboardButton('▶️ ادامه', callback_data: 'planwlocok', style: Ui::CONFIRM))
             ->addRow(
-                InlineKeyboardButton::make('◀️ مرحله قبل', callback_data: 'wizback'),
-                InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel'),
+                new InlineKeyboardButton('◀️ مرحله قبل', callback_data: 'wizback'),
+                new InlineKeyboardButton('❌ لغو', callback_data: 'cancel'),
             );
 
         $count = count($on);
@@ -653,16 +653,16 @@ class PlanScreen extends BotScreen
 
             return;
         }
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($cats as $c) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 trim(($c->icon ?? '').' '.$c->name),
                 callback_data: "plancat:{$c->id}",
             ));
         }
         $kb->addRow(
-            InlineKeyboardButton::make('◀️ مرحله قبل', callback_data: 'wizback'),
-            InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel'),
+            new InlineKeyboardButton('◀️ مرحله قبل', callback_data: 'wizback'),
+            new InlineKeyboardButton('❌ لغو', callback_data: 'cancel'),
         );
         $context->bot->editMessageText(
             text: $this->steps->prompt('📦 پلن جدید — پنل «'.($panel?->name ?? '—')."»\nدسته را انتخاب کنید:", 3, 7),
@@ -740,15 +740,15 @@ class PlanScreen extends BotScreen
     {
         $this->wizard->arm($admin, 'plandurunit');
         $batch = ! empty($w['batch']);
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(
-                InlineKeyboardButton::make('📅 روز', callback_data: 'planunit:d'),
-                InlineKeyboardButton::make('⏱ ساعت', callback_data: 'planunit:h'),
-                InlineKeyboardButton::make('♾ بدون انقضا', callback_data: 'planunit:n'),
+                new InlineKeyboardButton('📅 روز', callback_data: 'planunit:d'),
+                new InlineKeyboardButton('⏱ ساعت', callback_data: 'planunit:h'),
+                new InlineKeyboardButton('♾ بدون انقضا', callback_data: 'planunit:n'),
             );
         $kb->addRow(...($batch
-            ? [InlineKeyboardButton::make('◀️ مرحله قبل', callback_data: 'wizback'), InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel')]
-            : [InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel')]));
+            ? [new InlineKeyboardButton('◀️ مرحله قبل', callback_data: 'wizback'), new InlineKeyboardButton('❌ لغو', callback_data: 'cancel')]
+            : [new InlineKeyboardButton('❌ لغو', callback_data: 'cancel')]));
         $text = ($batch ? "(۴ از ۷)\n🪄 چند پلن با قیمت هر گیگ\n⏳ مدت این پلن‌ها (همه یک مدت دارند) را به «روز» می‌دهید یا به «ساعت»؟ یا «بدون انقضا» است؟\n\n"
                 : "(۵ از ۸)\n📦 پلن جدید\n⏳ مدت این پلن را به «روز» می‌دهید یا به «ساعت»؟ یا «بدون انقضا» است؟\n\n")
             .'ℹ️ می‌توانید همین حالا تعداد روز را هم بفرستید (پیش‌فرض دسته: '
@@ -1062,7 +1062,7 @@ class PlanScreen extends BotScreen
         }
         $w = $admin->meta['plan_wizard'] ?? [];
         if (empty($w['category_id']) || empty($w['name'])) {
-            $context->bot->sendMessage(text: 'اطلاعات پلن ناقص است؛ لطفاً از ابتدا بسازید.', reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:plans')));
+            $context->bot->sendMessage(text: 'اطلاعات پلن ناقص است؛ لطفاً از ابتدا بسازید.', reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:plans')));
 
             return;
         }
@@ -1084,7 +1084,7 @@ class PlanScreen extends BotScreen
             $admin->update(['meta' => array_merge($admin->meta ?? [], ['plan_wizard' => null])]);
             $context->bot->sendMessage(
                 text: 'دسته‌ای که برای این پلن انتخاب کرده بودید در این فاصله حذف شده است؛ پلن ساخته نشد. لطفاً از ابتدا بسازید.',
-                reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:plans')),
+                reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:plans')),
             );
 
             return;
@@ -1101,11 +1101,11 @@ class PlanScreen extends BotScreen
                 .($plan->visibility === 'reseller_only' ? "\n🤝 فقط نماینده‌ها این پلن را می‌بینند؛ قیمتشان از «💲 سطح‌های قیمت» می‌آید." : '')
                 .((int) ($w['ip_limit'] ?? 0) > 0 ? "\n🔌 اتصال هم‌زمان: ".Num::persian((string) (int) $w['ip_limit']).' دستگاه' : '').
                 ($locationIds ? '' : "\n\n⚠️ این پنل هیچ لوکیشنی ندارد؛ ابتدا از مدیریت پنل، لوکیشن‌های آن را همگام یا اضافه و فعال کنید."),
-            reply_markup: InlineKeyboardMarkup::make()->addRow(
-                InlineKeyboardButton::make('🧩 لوکیشن‌های فروش این پلن', callback_data: "planloc:{$plan->id}"),
+            reply_markup: new InlineKeyboardMarkup()->addRow(
+                new InlineKeyboardButton('🧩 لوکیشن‌های فروش این پلن', callback_data: "planloc:{$plan->id}"),
             )->addRow(
-                InlineKeyboardButton::make('🔌 پروتکل‌ها', callback_data: "planproto:{$plan->id}"),
-            )->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:plans')),
+                new InlineKeyboardButton('🔌 پروتکل‌ها', callback_data: "planproto:{$plan->id}"),
+            )->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:plans')),
         );
     }
 
@@ -1314,34 +1314,34 @@ class PlanScreen extends BotScreen
         // The card keeps what a seller changes week to week; everything else is one tap further, on
         // «⚙️ تنظیمات پیشرفته» (advanced()). It was 28 buttons on one screen, and sellers named it
         // when they said the bot was too complicated to find anything in.
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(
-                InlineKeyboardButton::make('💰 قیمت', callback_data: "pset:price:{$p->id}"),
-                InlineKeyboardButton::make('✏️ نام', callback_data: "pset:name:{$p->id}"),
-                InlineKeyboardButton::make('📊 حجم', callback_data: "pset:gb:{$p->id}"),
-                InlineKeyboardButton::make('📅 مدت', callback_data: "pset:dur:{$p->id}"),
+                new InlineKeyboardButton('💰 قیمت', callback_data: "pset:price:{$p->id}"),
+                new InlineKeyboardButton('✏️ نام', callback_data: "pset:name:{$p->id}"),
+                new InlineKeyboardButton('📊 حجم', callback_data: "pset:gb:{$p->id}"),
+                new InlineKeyboardButton('📅 مدت', callback_data: "pset:dur:{$p->id}"),
             )
             ->addRow(
-                InlineKeyboardButton::make('🧩 لوکیشن‌های فروش', callback_data: "planloc:{$p->id}"),
-                InlineKeyboardButton::make('📦 موجودی', callback_data: "pset:stock:{$p->id}"),
+                new InlineKeyboardButton('🧩 لوکیشن‌های فروش', callback_data: "planloc:{$p->id}"),
+                new InlineKeyboardButton('📦 موجودی', callback_data: "pset:stock:{$p->id}"),
             )
-            ->addRow(InlineKeyboardButton::make(
+            ->addRow(new InlineKeyboardButton(
                 ($about !== '' ? '📝 ویرایش توضیح' : '📝 افزودن توضیح'),
                 callback_data: "pset:desc:{$p->id}",
             ))
             // The three most-used advanced settings, one tap from the card: the wholesale price (only on
             // a shop that has resellers), the device cap and the customer's-eye preview.
             ->addRow(...array_values(array_filter([
-                $hasResellers ? InlineKeyboardButton::make('🤝 قیمت نماینده', callback_data: "pset:rprice:{$p->id}") : null,
-                InlineKeyboardButton::make('🔌 اتصال هم‌زمان', callback_data: "pset:iplimit:{$p->id}"),
-                InlineKeyboardButton::make('👁 نمایش به مشتری', callback_data: "planpreview:{$p->id}"),
+                $hasResellers ? new InlineKeyboardButton('🤝 قیمت نماینده', callback_data: "pset:rprice:{$p->id}") : null,
+                new InlineKeyboardButton('🔌 اتصال هم‌زمان', callback_data: "pset:iplimit:{$p->id}"),
+                new InlineKeyboardButton('👁 نمایش به مشتری', callback_data: "planpreview:{$p->id}"),
             ])))
-            ->addRow(InlineKeyboardButton::make('⚙️ تنظیمات پیشرفته', callback_data: "planadv:{$p->id}"))
+            ->addRow(new InlineKeyboardButton('⚙️ تنظیمات پیشرفته', callback_data: "planadv:{$p->id}"))
             ->addRow(
-                InlineKeyboardButton::make($p->is_active ? '⏸ غیرفعال کردن' : '▶️ فعال کردن', callback_data: "plantoggle:{$p->id}"),
-                InlineKeyboardButton::make('🗑 حذف', callback_data: "plandelask:{$p->id}", style: Ui::DESTRUCTIVE),
+                new InlineKeyboardButton($p->is_active ? '⏸ غیرفعال کردن' : '▶️ فعال کردن', callback_data: "plantoggle:{$p->id}"),
+                new InlineKeyboardButton('🗑 حذف', callback_data: "plandelask:{$p->id}", style: Ui::DESTRUCTIVE),
             )
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:plans'));
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:plans'));
         $context->bot->editMessageText(text: $text, reply_markup: $kb);
         $context->bot->answerCallbackQuery();
     }
@@ -1373,18 +1373,18 @@ class PlanScreen extends BotScreen
         [$pos, $total] = PlanOrder::position($p);
         $hasResellers = Reseller::where('parent_tenant_id', $context->tenant->id)->exists();
 
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(
-                InlineKeyboardButton::make('🔌 پروتکل‌ها', callback_data: "planproto:{$p->id}"),
-                InlineKeyboardButton::make('📂 تغییر دسته', callback_data: "plancatmv:{$p->id}"),
+                new InlineKeyboardButton('🔌 پروتکل‌ها', callback_data: "planproto:{$p->id}"),
+                new InlineKeyboardButton('📂 تغییر دسته', callback_data: "plancatmv:{$p->id}"),
             )
             // «توضیح همهٔ پلن‌های این دسته» — the seller asked for it from the plan, one description at
             // a time being exactly the chore. Only for whoever may use it (CategoryDescriptionScreen
             // is owner-only), so nobody is shown a button that refuses them.
             ->addRow(...array_values(array_filter([
-                InlineKeyboardButton::make('🗂 بلوک‌های اطلاعات', callback_data: "ibp:{$p->id}"),
+                new InlineKeyboardButton('🗂 بلوک‌های اطلاعات', callback_data: "ibp:{$p->id}"),
                 $p->category_id !== null && $this->guards->owner($context->tenant, $context->telegramId(), 'catalog')->allowed
-                    ? InlineKeyboardButton::make('📝 توضیح کل دسته', callback_data: "catdescask:{$p->category_id}")
+                    ? new InlineKeyboardButton('📝 توضیح کل دسته', callback_data: "catdescask:{$p->category_id}")
                     : null,
             ])))
             // The wholesale price sits beside the device cap, and only on a shop that has resellers —
@@ -1393,51 +1393,51 @@ class PlanScreen extends BotScreen
             // born at 0, the shop sorts ascending, and the setter clamped negatives away — so the
             // smallest number an admin could send was already the biggest one in the category.
             ->addRow(...array_filter([
-                $pos > 1 ? InlineKeyboardButton::make('⬆️ بالاتر', callback_data: "pmove:up:{$p->id}") : null,
-                $pos < $total ? InlineKeyboardButton::make('⬇️ پایین‌تر', callback_data: "pmove:down:{$p->id}") : null,
-                InlineKeyboardButton::make('🎨 نشان', callback_data: "pset:badge:{$p->id}"),
+                $pos > 1 ? new InlineKeyboardButton('⬆️ بالاتر', callback_data: "pmove:up:{$p->id}") : null,
+                $pos < $total ? new InlineKeyboardButton('⬇️ پایین‌تر', callback_data: "pmove:down:{$p->id}") : null,
+                new InlineKeyboardButton('🎨 نشان', callback_data: "pset:badge:{$p->id}"),
                 // Drawn in the colour it is set to, so the page previews what the shop shows.
-                InlineKeyboardButton::make('🖌 رنگ دکمه', callback_data: "pcolor:{$p->id}", style: ButtonColor::ofPlan($p)),
+                new InlineKeyboardButton('🖌 رنگ دکمه', callback_data: "pcolor:{$p->id}", style: ButtonColor::ofPlan($p)),
             ]))
             ->addRow(
-                InlineKeyboardButton::make(
+                new InlineKeyboardButton(
                     ($p->start_on_first_use ? '⏳' : '🕒').' شروع: '.($p->start_on_first_use ? 'اولین اتصال' : 'خرید'),
                     callback_data: "planhold:{$p->id}",
                 ),
-                InlineKeyboardButton::make('🔁 ریست حجم', callback_data: "pdreset:{$p->id}"),
+                new InlineKeyboardButton('🔁 ریست حجم', callback_data: "pdreset:{$p->id}"),
             )
             ->addRow(...array_filter([
-                InlineKeyboardButton::make(
+                new InlineKeyboardButton(
                     ($p->isMetered() ? '💳 مصرف‌محور' : '🧾 قیمت ثابت'),
                     callback_data: "planbilling:{$p->id}",
                 ),
-                $p->isMetered() ? InlineKeyboardButton::make('📈 قیمت هر گیگ', callback_data: "pset:pergb:{$p->id}") : null,
+                $p->isMetered() ? new InlineKeyboardButton('📈 قیمت هر گیگ', callback_data: "pset:pergb:{$p->id}") : null,
             ]))
-            ->addRow(InlineKeyboardButton::make(
+            ->addRow(new InlineKeyboardButton(
                 '♾ نمایش نامحدود (مصرف منصفانه): '.($p->isFairUse() ? 'روشن' : 'خاموش'),
                 callback_data: "planfair:{$p->id}",
             ))
             ->addRow(
-                InlineKeyboardButton::make('📋 کپی این پلن', callback_data: "planclone:{$p->id}"),
+                new InlineKeyboardButton('📋 کپی این پلن', callback_data: "planclone:{$p->id}"),
             )
             ->addRow(
-                InlineKeyboardButton::make('📈 تاریخچهٔ قیمت', callback_data: "planprice:{$p->id}"),
+                new InlineKeyboardButton('📈 تاریخچهٔ قیمت', callback_data: "planprice:{$p->id}"),
                 // public → hidden → reseller-only, one tap per step; wears the state it is in.
-                InlineKeyboardButton::make(self::visibilityLabel($p), callback_data: "planvis:{$p->id}"),
+                new InlineKeyboardButton(self::visibilityLabel($p), callback_data: "planvis:{$p->id}"),
             )
             ->addRow(
                 // ✓ when the plan says its own «سرویس شما فعال شد» instead of the shop's.
-                InlineKeyboardButton::make('📨 متن تحویل'.(DeliveryText::ofPlan($p) !== null ? ' ✓' : ''), callback_data: "pdtext:{$p->id}"),
+                new InlineKeyboardButton('📨 متن تحویل'.(DeliveryText::ofPlan($p) !== null ? ' ✓' : ''), callback_data: "pdtext:{$p->id}"),
             );
         // «👥 انتخاب تعداد کاربر هنگام خرید» — the invoice chooser, on this plan (UserCount). Only
         // where there is a finite count to start from; «همهٔ پلن‌ها» in its settings outranks it.
         if (! $p->is_manual && (int) ($p->ip_limit ?? 0) > 0) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '👥 انتخاب تعداد کاربر هنگام خرید: '.(UserCount::openOnPlan($context->tenant, (int) $p->id) ? 'روشن' : 'خاموش'),
                 callback_data: "planusers:{$p->id}",
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "aplan:{$p->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "aplan:{$p->id}"));
 
         $context->bot->editMessageText(
             text: "⚙️ تنظیمات پیشرفتهٔ پلن «{$p->name}»\n━━━━━━━━━━━━━━\n"
@@ -1569,12 +1569,12 @@ class PlanScreen extends BotScreen
             return;
         }
         $current = $p->protocols ?: [];
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (['vless', 'vmess', 'trojan', 'shadowsocks'] as $proto) {
             $on = in_array($proto, $current, true);
-            $kb->addRow(InlineKeyboardButton::make(($on ? '✅ ' : '⬜️ ').$proto, callback_data: "planprotot:{$id}:{$proto}"));
+            $kb->addRow(new InlineKeyboardButton(($on ? '✅ ' : '⬜️ ').$proto, callback_data: "planprotot:{$id}:{$proto}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "aplan:{$id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "aplan:{$id}"));
         $context->bot->editMessageText(text: "🔌 پروتکل‌های پلن «{$p->name}»\nبرای روشن/خاموش کردن هر پروتکل روی آن بزنید:", reply_markup: $kb);
         $context->bot->answerCallbackQuery();
     }
@@ -1640,7 +1640,7 @@ class PlanScreen extends BotScreen
         if ($locations->isEmpty()) {
             $context->bot->editMessageText(
                 text: 'هیچ لوکیشنی تعریف نشده است. ابتدا از بخش «پنل‌ها»، لوکیشن‌های پنل را همگام‌سازی یا یک لوکیشن دستی اضافه کنید.',
-                reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "aplan:{$id}")),
+                reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "aplan:{$id}")),
             );
             $context->bot->answerCallbackQuery();
 
@@ -1660,14 +1660,14 @@ class PlanScreen extends BotScreen
         $visible = ($showAll || $ownGroups->isEmpty()) ? $groups : $ownGroups;
         $hidden = $groups->count() - $visible->count();
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($visible as $panelId => $rows) {
             $panel = $rows->first()->panel;
             $onHere = $rows->filter(fn ($l) => in_array($l->id, $attached, true))->count();
 
             // A heading, which Telegram has no row type for — so it is a button that just
             // re-renders this same screen in the same view.
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '── '.($panel?->name ?? 'بدون پنل').' · '.PanelNodeSyncService::resourceTerm($panel)." ({$onHere}/".$rows->count().') ──',
                 callback_data: ($showAll ? 'planlocx:' : 'planloc:').$id,
             ));
@@ -1685,7 +1685,7 @@ class PlanScreen extends BotScreen
                 };
                 // The toggle carries the current view, so unticking the last location of a server
                 // does not fold the expanded list up underneath the admin mid-edit.
-                $kb->addRow(InlineKeyboardButton::make(
+                $kb->addRow(new InlineKeyboardButton(
                     ($on ? '✅ ' : '⬜️ ').trim(($l->flag ?? '').' '.$l->name).$state,
                     callback_data: ($showAll ? 'planloctogx:' : 'planloctog:')."{$id}:{$l->id}",
                 ));
@@ -1704,18 +1704,18 @@ class PlanScreen extends BotScreen
                     default => '✅ همهٔ 🟢',
                 };
                 $kb->addRow(
-                    InlineKeyboardButton::make($onLabel, callback_data: "planlocbulk:{$id}:{$panelId}:1"),
-                    InlineKeyboardButton::make('⬜️ هیچ‌کدام', callback_data: "planlocbulk:{$id}:{$panelId}:0"),
+                    new InlineKeyboardButton($onLabel, callback_data: "planlocbulk:{$id}:{$panelId}:1"),
+                    new InlineKeyboardButton('⬜️ هیچ‌کدام', callback_data: "planlocbulk:{$id}:{$panelId}:0"),
                 );
             }
         }
 
         if (! $showAll && $hidden > 0) {
-            $kb->addRow(InlineKeyboardButton::make("➕ نمایش {$hidden} پنل دیگر", callback_data: "planlocx:{$id}"));
+            $kb->addRow(new InlineKeyboardButton("➕ نمایش {$hidden} پنل دیگر", callback_data: "planlocx:{$id}"));
         } elseif ($showAll && $ownGroups->isNotEmpty() && $groups->count() > $ownGroups->count()) {
-            $kb->addRow(InlineKeyboardButton::make('➖ فقط پنل‌های این پلن', callback_data: "planloc:{$id}"));
+            $kb->addRow(new InlineKeyboardButton('➖ فقط پنل‌های این پلن', callback_data: "planloc:{$id}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "aplan:{$id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "aplan:{$id}"));
 
         $onTotal = count($attached);
         // Ticks that are ALSO 🟢 in the warehouse — the only ones a sale can use. Reporting the raw
@@ -1974,14 +1974,14 @@ class PlanScreen extends BotScreen
         if (in_array($key, ['dur', 'durh'], true) && ($plan = $context->tenant->plans()->where('is_manual', false)->find($id))) {
             $context->bot->editMessageText(
                 text: $prompt."\n\nالان: ".$plan->durationLabel(),
-                reply_markup: InlineKeyboardMarkup::make()
+                reply_markup: new InlineKeyboardMarkup()
                     ->addRow(
                         $key === 'dur'
-                            ? InlineKeyboardButton::make('⏱ به ساعت می‌دهم', callback_data: "pdurunit:h:{$id}")
-                            : InlineKeyboardButton::make('📅 به روز می‌دهم', callback_data: "pdurunit:d:{$id}"),
-                        InlineKeyboardButton::make('♾ بدون انقضا', callback_data: "pdurunit:n:{$id}"),
+                            ? new InlineKeyboardButton('⏱ به ساعت می‌دهم', callback_data: "pdurunit:h:{$id}")
+                            : new InlineKeyboardButton('📅 به روز می‌دهم', callback_data: "pdurunit:d:{$id}"),
+                        new InlineKeyboardButton('♾ بدون انقضا', callback_data: "pdurunit:n:{$id}"),
                     )
-                    ->addRow(InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel')),
+                    ->addRow(new InlineKeyboardButton('❌ لغو', callback_data: 'cancel')),
             );
             $context->bot->answerCallbackQuery();
 
@@ -2165,13 +2165,13 @@ class PlanScreen extends BotScreen
             // A product's settings live on two screens now; the one most of these fields sit on —
             // name, warranty, deadline, cap, guide, duration — is «⚙️ تنظیمات بیشتر».
             reply_markup: $plan->is_manual
-                ? InlineKeyboardMarkup::make()->addRow(
-                    InlineKeyboardButton::make('🔙 بازگشت', callback_data: "manualp:{$plan->id}"),
-                    InlineKeyboardButton::make('⚙️ تنظیمات بیشتر', callback_data: "manualmore:{$plan->id}"),
+                ? new InlineKeyboardMarkup()->addRow(
+                    new InlineKeyboardButton('🔙 بازگشت', callback_data: "manualp:{$plan->id}"),
+                    new InlineKeyboardButton('⚙️ تنظیمات بیشتر', callback_data: "manualmore:{$plan->id}"),
                 )
-                : InlineKeyboardMarkup::make()->addRow(in_array($key, self::ADVANCED_FIELDS, true)
-                    ? InlineKeyboardButton::make('🔙 بازگشت', callback_data: "planadv:{$plan->id}")
-                    : InlineKeyboardButton::make('🔙 بازگشت', callback_data: "aplan:{$plan->id}")),
+                : new InlineKeyboardMarkup()->addRow(in_array($key, self::ADVANCED_FIELDS, true)
+                    ? new InlineKeyboardButton('🔙 بازگشت', callback_data: "planadv:{$plan->id}")
+                    : new InlineKeyboardButton('🔙 بازگشت', callback_data: "aplan:{$plan->id}")),
         );
     }
 
@@ -2489,10 +2489,10 @@ class PlanScreen extends BotScreen
                     ? 'همهٔ پلن‌های غیرفعال به منوی خرید برمی‌گردند.'
                     : 'هیچ پلنی در منوی خرید دیده نمی‌شود. سرویس‌های فروخته‌شده دست‌نخورده می‌مانند و تمدید بسته نمی‌شود.',
             ),
-            reply_markup: InlineKeyboardMarkup::make()
+            reply_markup: new InlineKeyboardMarkup()
                 ->addRow(
-                    InlineKeyboardButton::make('✅ بله', callback_data: "planbulkok:{$mode}", style: $on ? Ui::CONFIRM : Ui::DESTRUCTIVE),
-                    InlineKeyboardButton::make('❌ انصراف', callback_data: 'admin:plans'),
+                    new InlineKeyboardButton('✅ بله', callback_data: "planbulkok:{$mode}", style: $on ? Ui::CONFIRM : Ui::DESTRUCTIVE),
+                    new InlineKeyboardButton('❌ انصراف', callback_data: 'admin:plans'),
                 ),
         );
         $context->bot->answerCallbackQuery();
@@ -2567,8 +2567,8 @@ class PlanScreen extends BotScreen
                             ? '⚠️ دستهٔ «'.$plan->category->name.'» مخفی است، پس این پلن به مشتری نشان داده نمی‌شود.'
                             : '🟢 مشتری این پلن را در منوی خرید می‌بیند.')),
             ),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "aplan:{$plan->id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "aplan:{$plan->id}")),
         );
     }
 
@@ -2652,9 +2652,9 @@ class PlanScreen extends BotScreen
 
         $context->bot->editMessageText(
             text: Ui::screen('📈 تاریخچهٔ قیمت', ...$lines),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('💰 تغییر قیمت', callback_data: "pset:price:{$plan->id}"))
-                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "aplan:{$plan->id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('💰 تغییر قیمت', callback_data: "pset:price:{$plan->id}"))
+                ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "aplan:{$plan->id}")),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -2768,21 +2768,21 @@ class PlanScreen extends BotScreen
         // off — said here so the seller is not surprised by a campaign code that went quiet.
         $codes = DiscountCode::where('tenant_id', $context->tenant->id)->where('plan_id', $id)->where('is_active', true)->count();
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         if ($plan->is_active) {
-            $kb->addRow(InlineKeyboardButton::make('🔴 فقط غیرفعال کن (پیشنهادی)', callback_data: "plantoggle:{$id}"));
+            $kb->addRow(new InlineKeyboardButton('🔴 فقط غیرفعال کن (پیشنهادی)', callback_data: "plantoggle:{$id}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('✅ بله، حذف کن', callback_data: "plandel:{$id}", style: Ui::DESTRUCTIVE));
+        $kb->addRow(new InlineKeyboardButton('✅ بله، حذف کن', callback_data: "plandel:{$id}", style: Ui::DESTRUCTIVE));
         // Only offered when there is money to hand back: a plan nobody bought has nothing to refund,
         // and drawing the button anyway invites an admin to look for a step that does nothing.
         if ($refundable > 0) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '♻️ حذف + بازگشت وجه به '.Num::persian((string) $refundable).' مشتری',
                 callback_data: "plandelrefundask:{$id}",
                 style: Ui::DESTRUCTIVE,
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "aplan:{$id}"));
+        $kb->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: "aplan:{$id}"));
 
         $context->bot->editMessageText(
             text: "⚠️ حذف پلن «{$plan->name}»؟\n━━━━━━━━━━━━━━\n"
@@ -2864,13 +2864,13 @@ class PlanScreen extends BotScreen
             return;
         }
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make(
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton(
                 '✅ بله، '.Ui::toman($total).' برگردان',
                 callback_data: "plandelrefund:{$id}",
                 style: Ui::DESTRUCTIVE,
             ))
-            ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "aplan:{$id}"));
+            ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: "aplan:{$id}"));
 
         $context->bot->editMessageText(
             text: Ui::screen(
@@ -2972,9 +2972,9 @@ class PlanScreen extends BotScreen
                     '❌ '.Num::persian((string) $failed).' سفارش بازپرداخت نشد، پس پلن حذف نشد.',
                     'دوباره «حذف + بازگشت وجه» را بزنید؛ سفارش‌های بازپرداخت‌شده دوباره پرداخت نمی‌شوند.',
                 ).$panelNotes,
-                reply_markup: InlineKeyboardMarkup::make()
-                    ->addRow(InlineKeyboardButton::make('♻️ تلاش دوباره', callback_data: "plandelrefundask:{$id}"))
-                    ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "aplan:{$id}")),
+                reply_markup: new InlineKeyboardMarkup()
+                    ->addRow(new InlineKeyboardButton('♻️ تلاش دوباره', callback_data: "plandelrefundask:{$id}"))
+                    ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "aplan:{$id}")),
             );
 
             return;
@@ -2993,7 +2993,7 @@ class PlanScreen extends BotScreen
                 Ui::field('👥', 'بازپرداخت‌شده', Num::persian((string) $refunds).' سفارش'),
                 Ui::field('💰', 'مجموع', Ui::toman($total)),
             ).$panelNotes,
-            reply_markup: InlineKeyboardMarkup::make()->addRow(AdminNav::sectionBack($context->tenant, 'admin:vpn')),
+            reply_markup: new InlineKeyboardMarkup()->addRow(AdminNav::sectionBack($context->tenant, 'admin:vpn')),
         );
     }
 }

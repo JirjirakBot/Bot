@@ -60,11 +60,11 @@ class MiniAppBiometricAdminResetTest extends TestCase
         $preflight->setAccessible(true);
         $preflight->invoke($bot);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $update = $hydrator->hydrate(['update_id' => random_int(1000, 999999), 'callback_query' => [
+        $update = $hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 999999), 'callback_query' => [
             'id' => '1', 'chat_instance' => '1', 'data' => $data,
             'from' => ['id' => $from, 'is_bot' => false, 'first_name' => 'X'],
             'message' => ['message_id' => 77, 'date' => 1000, 'text' => 'screen', 'chat' => ['id' => $from, 'type' => 'private'], 'from' => ['id' => $from, 'is_bot' => false, 'first_name' => 'X']],
-        ]], Update::class);
+        ]]);
         TenantContext::for($tenant, fn () => $bot->processUpdate($update));
 
         $out = '';

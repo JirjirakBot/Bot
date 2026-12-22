@@ -32,22 +32,22 @@ class CustomServersScreen extends BotScreen
         $name = CustomServiceName::of($context->tenant);
         $panels = $context->tenant->panels()->orderBy('id')->take(40)->get();
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($panels as $p) {
             $price = ($p->customPerGb() !== null || $p->customPerDay() !== null)
                 ? ' · '.($p->customPerGb() !== null ? number_format($p->customPerGb()).'/گیگ' : 'پله')
                     .' '.($p->customPerDay() !== null ? number_format($p->customPerDay()).'/روز' : 'پله')
                 : '';
             $kb->addRow(
-                InlineKeyboardButton::make(
+                new InlineKeyboardButton(
                     ($p->sellsCustom() ? '🟢 ' : '🔴 ').Ui::label($p->name, 24).$price,
                     callback_data: "cspanel:{$p->id}",
                     style: $p->sellsCustom() ? Ui::CONFIRM : Ui::DESTRUCTIVE,
                 ),
-                InlineKeyboardButton::make('✏️ قیمت', callback_data: "apanel:{$p->id}"),
+                new InlineKeyboardButton('✏️ قیمت', callback_data: "apanel:{$p->id}"),
             );
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:tiers'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:tiers'));
 
         $context->bot->editMessageText(
             text: Ui::screen('🖥 سرورهای «'.$name.'»',

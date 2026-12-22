@@ -481,8 +481,8 @@ final class ResellerApplications
         }
         self::noteOnTicket($app, '❌ درخواست رد شد.'.($reason ? "\n📝 دلیل: {$reason}" : ''), $adminId);
 
-        CustomerNotice::tell($bot, $app->botUser, self::rejectionNotice($app), InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('🏠 منوی اصلی', callback_data: 'menu:main')));
+        CustomerNotice::tell($bot, $app->botUser, self::rejectionNotice($app), new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('🏠 منوی اصلی', callback_data: 'menu:main')));
 
         return null;
     }
@@ -695,12 +695,12 @@ final class ResellerApplications
     public static function alertKeyboard(Tenant $tenant, ResellerApplication $app): InlineKeyboardMarkup
     {
         $trial = ResellerProgram::forTenant($tenant)['trial_days'];
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(
-                InlineKeyboardButton::make('✅ تأیید', callback_data: "rappok:{$app->id}", style: Ui::CONFIRM),
-                InlineKeyboardButton::make('❌ رد', callback_data: "rapprej:{$app->id}", style: Ui::DESTRUCTIVE),
+                new InlineKeyboardButton('✅ تأیید', callback_data: "rappok:{$app->id}", style: Ui::CONFIRM),
+                new InlineKeyboardButton('❌ رد', callback_data: "rapprej:{$app->id}", style: Ui::DESTRUCTIVE),
             )
-            ->addRow(InlineKeyboardButton::make('🧪 تأیید آزمایشی '.Num::persian((string) $trial).' روزه', callback_data: "rapptr:{$app->id}"));
+            ->addRow(new InlineKeyboardButton('🧪 تأیید آزمایشی '.Num::persian((string) $trial).' روزه', callback_data: "rapptr:{$app->id}"));
         if ($app->ticket_id) {
             $kb->addRow(NoticeAction::button('💬 گفتگو با متقاضی', "aticket:{$app->ticket_id}"));
         }

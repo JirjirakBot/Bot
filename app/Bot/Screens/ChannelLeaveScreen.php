@@ -101,11 +101,11 @@ final class ChannelLeaveScreen extends BotScreen
                 + array_intersect_key((array) ($left[$key] ?? []), ['sent_at' => true]);
             $customer->update(['meta' => array_merge($customer->meta ?? [], [self::META => $left])]);
             $offer = self::OFFER_PERCENT;
-            $kb = InlineKeyboardMarkup::make()
+            $kb = new InlineKeyboardMarkup()
                 ->addRow(NoticeAction::button('👤 پروندهٔ مشتری', "auser:{$customer->id}"))
                 ->addRow(
-                    InlineKeyboardButton::make('💌 پیام برگشت', callback_data: "chlback:{$customer->id}:0:{$key}"),
-                    InlineKeyboardButton::make('🎁 پیام + کد '.Num::persian((string) self::OFFER_PERCENT).'٪', callback_data: "chlback:{$customer->id}:{$offer}:{$key}"),
+                    new InlineKeyboardButton('💌 پیام برگشت', callback_data: "chlback:{$customer->id}:0:{$key}"),
+                    new InlineKeyboardButton('🎁 پیام + کد '.Num::persian((string) self::OFFER_PERCENT).'٪', callback_data: "chlback:{$customer->id}:{$offer}:{$key}"),
                 );
         } else {
             $lines[] = 'این کاربر هنوز ربات را استارت نکرده است.';
@@ -172,7 +172,7 @@ final class ChannelLeaveScreen extends BotScreen
                 .'تا '.Num::persian((string) self::OFFER_DAYS).' روز هنگام خرید وارد کن.' : '');
 
         $kb = filled($left['url'] ?? null)
-            ? InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('📢 برگشت به کانال', url: (string) $left['url']))
+            ? new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('📢 برگشت به کانال', url: (string) $left['url']))
             : null;
 
         try {

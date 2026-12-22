@@ -35,11 +35,9 @@ use App\Models\UserGroup;
 use App\Support\ShopAnalytics;
 use App\Support\TenantContext;
 use Filament\Facades\Filament;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
 use ReflectionProperty;
 use SergiX44\Nutgram\Nutgram;
@@ -940,14 +938,14 @@ class ShopAnalyticsEdgeCasesTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(['update_id' => random_int(1000, 999999), 'callback_query' => [
+        $bot->processUpdate($hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 999999), 'callback_query' => [
             'id' => '1', 'chat_instance' => '1', 'data' => $callback,
             'from' => ['id' => 900, 'is_bot' => false, 'first_name' => 'A'],
             'message' => [
                 'message_id' => 1, 'date' => 1000, 'chat' => ['id' => 900, 'type' => 'private'],
                 'from' => ['id' => 900, 'is_bot' => false, 'first_name' => 'A'],
             ],
-        ]], Update::class));
+        ]]));
 
         foreach ($bot->getRequestHistory() as $r) {
             $sent = TelegramRequests::decode($r['request'] ?? null);

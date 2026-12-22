@@ -380,7 +380,7 @@ if [[ -n $NEW_KEYS ]]; then
   ok "$(printf '%s\n' "$NEW_KEYS" | grep -cv '^$') new key(s) appended to .env, commented out"
 fi
 
-# The base images are floating tags — dunglas/frankenphp:php8.5, composer:2, node:22-alpine — and a
+# The base images are floating tags — dunglas/frankenphp:php8.6, composer:2, node:22-alpine — and a
 # plain build reuses whatever copy this server downloaded first: PHP never received a patch release
 # however often the bot was deployed. So they are pulled first, each with a time limit (from here the
 # registry is sometimes unreachable, and a blackholed connection hangs rather than fails). A base

@@ -563,7 +563,7 @@ class WizSkyMigrationTest extends TestCase
     private function callbackContext(int $telegramId = 900): Nutgram
     {
         $bot = Nutgram::fake();
-        $bot->processUpdate((new \ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot)->hydrate([
+        $bot->processUpdate((new \ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot)->hydrate(Update::class, [
             'update_id' => random_int(1, 99999),
             'callback_query' => [
                 'id' => '1', 'chat_instance' => '1', 'data' => 'wzstart',
@@ -574,7 +574,7 @@ class WizSkyMigrationTest extends TestCase
                     'from' => ['id' => $telegramId, 'is_bot' => true, 'first_name' => 'Bot'],
                 ],
             ],
-        ], Update::class));
+        ]));
 
         return $bot;
     }
@@ -615,7 +615,7 @@ class WizSkyMigrationTest extends TestCase
     private function uploadContext(Tenant $tenant, int $telegramId = 900): Nutgram
     {
         $bot = Nutgram::fake();
-        $bot->processUpdate((new \ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot)->hydrate([
+        $bot->processUpdate((new \ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot)->hydrate(Update::class, [
             'update_id' => 1,
             'message' => [
                 'message_id' => 77, 'date' => 1000,
@@ -623,7 +623,7 @@ class WizSkyMigrationTest extends TestCase
                 'from' => ['id' => $telegramId, 'is_bot' => false, 'first_name' => 'A'],
                 'document' => ['file_id' => 'f1', 'file_unique_id' => 'u1', 'file_name' => 'backup.json', 'file_size' => 1024],
             ],
-        ], Update::class));
+        ]));
 
         return $bot;
     }

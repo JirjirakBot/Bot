@@ -6,6 +6,7 @@ use App\Bot\BotFactory;
 use App\Bot\BotHandlers;
 use App\Models\Account;
 use App\Models\BotUser;
+use App\Models\Category;
 use App\Models\ManualConfig;
 use App\Models\Order;
 use App\Models\Plan;
@@ -18,7 +19,6 @@ use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Common\Update;
 use Tests\Support\TelegramRequests;
 use Tests\TestCase;
-use App\Models\Category;
 
 /**
  * «فرم سفارش» — the seller's own questions, asked before the money.
@@ -581,7 +581,7 @@ class PlanFormTest extends TestCase
         $this->assertSame('عکس', $order->meta['answers'][0]['file_name']);
     }
 
-            public function test_answers_are_normalised_the_way_the_seller_reads_them(): void
+    public function test_answers_are_normalised_the_way_the_seller_reads_them(): void
     {
         $tenant = $this->shop();
         $plan = $this->product($tenant);
@@ -621,7 +621,7 @@ class PlanFormTest extends TestCase
         $this->assertSame(0, PlanField::where('plan_id', $plan->id)->count());
     }
 
-            public function test_a_typed_answer_to_a_file_question_is_refused(): void
+    public function test_a_typed_answer_to_a_file_question_is_refused(): void
     {
         $tenant = $this->shop();
         $plan = $this->product($tenant);
@@ -692,7 +692,7 @@ class PlanFormTest extends TestCase
         return $tenant;
     }
 
-        /** @param array<string,mixed> $attrs */
+    /** @param array<string,mixed> $attrs */
     private function field(Plan $plan, array $attrs = []): PlanField
     {
         return PlanField::create(array_merge([
@@ -770,12 +770,12 @@ class PlanFormTest extends TestCase
         // BelongsToTenant scope filters nothing, and a read that only works because of that (a
         // reseller's bot reading its parent's scoped rows) passes here and fails in production.
         TenantContext::for($tenant, fn () => $bot->processUpdate($hydrator->hydrate(
+            Update::class,
             // A counter, not a random number. BotHandlers memoises one BotContext per update id, so two
             // consecutive updates that drew the same id shared the first one's stale `awaiting` — and
             // the second answer of a three-step form was read as the first. Rare enough to pass for
             // months and still fail a full run (reproduced by pinning the id).
             array_merge(['update_id' => ++self::$updateId], $payload),
-            Update::class,
         )));
 
         $out = '';
@@ -798,4 +798,5 @@ class PlanFormTest extends TestCase
             'duration_days' => 30, 'price_retail' => 500_000,
             'is_active' => true, 'is_manual' => true, 'visibility' => 'public', 'kind' => 'product',
         ], $attrs));
-    }}
+    }
+}

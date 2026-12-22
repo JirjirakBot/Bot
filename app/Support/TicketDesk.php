@@ -73,8 +73,8 @@ final class TicketDesk
 
     public static function replyKeyboard(Ticket $ticket): InlineKeyboardMarkup
     {
-        return InlineKeyboardMarkup::make()->addRow(
-            InlineKeyboardButton::make('✏️ ادامه گفتگو', callback_data: "uticket:{$ticket->id}"),
+        return new InlineKeyboardMarkup()->addRow(
+            new InlineKeyboardButton('✏️ ادامه گفتگو', callback_data: "uticket:{$ticket->id}"),
         );
     }
 }

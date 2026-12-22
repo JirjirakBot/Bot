@@ -82,9 +82,9 @@ class LotteryScreen extends BotScreen
                     : '⏱ هر '.Num::persian((string) $hours).' ساعت یک‌بار می‌توانید بچرخانید.',
                 ...($lastLine !== null ? [$lastLine] : []),
             ),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('🎰 بچرخان!', callback_data: 'lotteryspin', style: Ui::PRIMARY))
-                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'menu:main')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('🎰 بچرخان!', callback_data: 'lotteryspin', style: Ui::PRIMARY))
+                ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'menu:main')),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -268,14 +268,14 @@ class LotteryScreen extends BotScreen
      */
     public static function resultKeyboard(?string $code): InlineKeyboardMarkup
     {
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         if ($code !== null) {
             CopyButton::addTo($kb, CopyButton::code($code));
         }
 
         return $kb->addRow($code !== null
             ? NoticeAction::button('🔙 بازگشت', 'menu:main')
-            : InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'menu:main'));
+            : new InlineKeyboardButton('🔙 بازگشت', callback_data: 'menu:main'));
     }
 
     /**

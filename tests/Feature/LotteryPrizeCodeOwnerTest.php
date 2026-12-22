@@ -102,13 +102,12 @@ class LotteryPrizeCodeOwnerTest extends TestCase
             'chat' => ['id' => $from, 'type' => 'private'],
             'from' => ['id' => $from, 'is_bot' => false, 'first_name' => 'U'],
         ];
-        $bot->processUpdate($hydrator->hydrate(isset($payload['data'])
+        $bot->processUpdate($hydrator->hydrate(Update::class, isset($payload['data'])
             ? ['update_id' => random_int(1000, 99999), 'callback_query' => [
                 'id' => '1', 'chat_instance' => '1', 'data' => $payload['data'],
                 'from' => $message['from'], 'message' => $message,
             ]]
-            : ['update_id' => random_int(1000, 99999), 'message' => $message + ['text' => $payload['text']]],
-            Update::class));
+            : ['update_id' => random_int(1000, 99999), 'message' => $message + ['text' => $payload['text']]]));
 
         $said = '';
         foreach ($bot->getRequestHistory() as $call) {

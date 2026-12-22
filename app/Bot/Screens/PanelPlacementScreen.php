@@ -48,9 +48,9 @@ class PanelPlacementScreen extends BotScreen
         $picked = InboundMode::fixedIds($panel);
         $active = InboundMode::of($panel) === InboundMode::FIXED;
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($all->slice(($page - 1) * self::PER_PAGE, self::PER_PAGE) as $loc) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 (in_array((int) $loc->id, $picked, true) ? '✅ ' : '⬜️ ').Ui::label((string) $loc->name, 40)
                     .($loc->sale_enabled ? '' : ' 🔴'),
                 callback_data: "panelpint:{$panel->id}:{$loc->id}:{$page}",
@@ -59,19 +59,19 @@ class PanelPlacementScreen extends BotScreen
         if ($lastPage > 1) {
             $nav = [];
             if ($page > 1) {
-                $nav[] = InlineKeyboardButton::make('◀️ قبلی', callback_data: sprintf('panelpinp:%d:%d', $panel->id, $page - 1));
+                $nav[] = new InlineKeyboardButton('◀️ قبلی', callback_data: sprintf('panelpinp:%d:%d', $panel->id, $page - 1));
             }
-            $nav[] = InlineKeyboardButton::make("{$page}/{$lastPage}", callback_data: "panelpinp:{$panel->id}:{$page}");
+            $nav[] = new InlineKeyboardButton("{$page}/{$lastPage}", callback_data: "panelpinp:{$panel->id}:{$page}");
             if ($page < $lastPage) {
-                $nav[] = InlineKeyboardButton::make('بعدی ▶️', callback_data: sprintf('panelpinp:%d:%d', $panel->id, $page + 1));
+                $nav[] = new InlineKeyboardButton('بعدی ▶️', callback_data: sprintf('panelpinp:%d:%d', $panel->id, $page + 1));
             }
             $kb->addRow(...$nav);
         }
         $names = InboundMode::fixedNames($panel);
         if (! $active && $names !== []) {
-            $kb->addRow(InlineKeyboardButton::make('✅ فعال شود: همهٔ سرویس‌ها روی همین‌ها', callback_data: "panelpinon:{$panel->id}", style: Ui::PRIMARY));
+            $kb->addRow(new InlineKeyboardButton('✅ فعال شود: همهٔ سرویس‌ها روی همین‌ها', callback_data: "panelpinon:{$panel->id}", style: Ui::PRIMARY));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "panelallib:{$panel->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "panelallib:{$panel->id}"));
 
         $context->bot->editMessageText(
             text: Ui::screen(
@@ -249,9 +249,9 @@ class PanelPlacementScreen extends BotScreen
                 'کاربر الگوی «'.(InboundMode::template($panel) ?? '—').'» از تنظیمات ربات حذف شود؟ خودِ کاربر در پنل دست نمی‌خورد.',
                 ...($live ? ['', '⚠️ این حالتِ فعلی پنل است؛ با حذفش، پنل به «'.InboundMode::label(InboundMode::ONE).'» برمی‌گردد.'] : []),
             ),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، حذف شود', callback_data: "paneltplclear:{$panel->id}", style: Ui::DESTRUCTIVE))
-                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "paneltpl:{$panel->id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، حذف شود', callback_data: "paneltplclear:{$panel->id}", style: Ui::DESTRUCTIVE))
+                ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "paneltpl:{$panel->id}")),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -316,16 +316,16 @@ class PanelPlacementScreen extends BotScreen
 
     private function templateKeyboard(Panel $panel): InlineKeyboardMarkup
     {
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $set = InboundMode::template($panel) !== null;
         if ($set && InboundMode::of($panel) !== InboundMode::TEMPLATE) {
-            $kb->addRow(InlineKeyboardButton::make('✅ فعال شود: سرویس‌ها مثل همین کاربر', callback_data: "paneltplon:{$panel->id}", style: Ui::PRIMARY));
+            $kb->addRow(new InlineKeyboardButton('✅ فعال شود: سرویس‌ها مثل همین کاربر', callback_data: "paneltplon:{$panel->id}", style: Ui::PRIMARY));
         }
-        $kb->addRow(InlineKeyboardButton::make($set ? '✏️ تغییر کاربر الگو' : '➕ تعیین کاربر الگو', callback_data: "paneltplset:{$panel->id}"));
+        $kb->addRow(new InlineKeyboardButton($set ? '✏️ تغییر کاربر الگو' : '➕ تعیین کاربر الگو', callback_data: "paneltplset:{$panel->id}"));
         if ($set) {
-            $kb->addRow(InlineKeyboardButton::make('🗑 حذف کاربر الگو', callback_data: "paneltplclearask:{$panel->id}"));
+            $kb->addRow(new InlineKeyboardButton('🗑 حذف کاربر الگو', callback_data: "paneltplclearask:{$panel->id}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "panelallib:{$panel->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "panelallib:{$panel->id}"));
 
         return $kb;
     }

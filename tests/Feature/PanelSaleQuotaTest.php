@@ -150,8 +150,8 @@ class PanelSaleQuotaTest extends TestCase
         // request history comes back empty, which makes assertions pass or fail for reasons that have
         // nothing to do with the code.
         $bot->processUpdate($hydrator->hydrate(
-            array_merge(['update_id' => random_int(1000, 99999)], $payload),
             Update::class,
+            array_merge(['update_id' => random_int(1000, 99999)], $payload),
         ));
 
         $out = '';

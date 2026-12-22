@@ -10,13 +10,13 @@ use App\Models\BotUser;
 use App\Models\Reseller;
 use App\Models\Tenant;
 use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Schema;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use ReflectionMethod;
 use ReflectionProperty;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Common\Update;
+use Tests\Support\TelegramAnswers;
 use Tests\Support\TelegramRequests;
 use Tests\TestCase;
 
@@ -49,7 +49,7 @@ class DeployUpgradeSafetyTest extends TestCase
     public function test_both_plan_forms_accept_the_volumes_the_bot_stores(): void
     {
         foreach ([PlanForm::class, \App\Filament\Store\Resources\Plans\Schemas\PlanForm::class] as $form) {
-            $field = $this->findField($form::configure(\Filament\Schemas\Schema::make())->getComponents(withHidden: true), 'data_limit_gb');
+            $field = $this->findField($form::configure(Schema::make())->getComponents(withHidden: true), 'data_limit_gb');
             $this->assertNotNull($field, $form);
 
             // `numeric()` sets «any»; a numeric step chained after it would replace that.
@@ -102,7 +102,7 @@ class DeployUpgradeSafetyTest extends TestCase
     private function addBot(Tenant $parent, BotUser $user, string $token, string $username): Tenant
     {
         $bot = Nutgram::fake();
-        $bot->willReceive(['id' => crc32($username), 'is_bot' => true, 'first_name' => 'Child', 'username' => $username]);
+        $bot->willReceive(TelegramAnswers::getMe(['id' => crc32($username), 'is_bot' => true, 'first_name' => 'Child', 'username' => $username]));
         BotFactory::fakeUsing(fn () => $bot);
         try {
             $this->onScreen(ResellerSelfScreen::class, 'saveNewBot', $bot, $parent, $user->fresh(), $token);
@@ -120,7 +120,7 @@ class DeployUpgradeSafetyTest extends TestCase
         $preflight = new ReflectionMethod(Nutgram::class, 'preflight');
         $preflight->invoke($bot);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(['update_id' => random_int(1000, 99999), 'callback_query' => [
+        $bot->processUpdate($hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 99999), 'callback_query' => [
             'id' => (string) random_int(1, 99999), 'chat_instance' => '1', 'data' => $data,
             'from' => ['id' => $from, 'is_bot' => false, 'first_name' => 'A'],
             'message' => [
@@ -128,7 +128,7 @@ class DeployUpgradeSafetyTest extends TestCase
                 'chat' => ['id' => $from, 'type' => 'private'],
                 'from' => ['id' => $from, 'is_bot' => false, 'first_name' => 'A'],
             ],
-        ]], Update::class));
+        ]]));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {

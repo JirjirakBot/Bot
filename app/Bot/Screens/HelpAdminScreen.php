@@ -69,22 +69,22 @@ class HelpAdminScreen extends BotScreen
         $total = count($items);
         $page = Pager::clamp($page, $total, self::PER_PAGE);
 
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(
-                InlineKeyboardButton::make('➕ افزودن سؤال', callback_data: 'hfaqadd'),
-                InlineKeyboardButton::make('➕ افزودن اپلیکیشن', callback_data: 'happadd'),
+                new InlineKeyboardButton('➕ افزودن سؤال', callback_data: 'hfaqadd'),
+                new InlineKeyboardButton('➕ افزودن اپلیکیشن', callback_data: 'happadd'),
             )
-            ->addRow(InlineKeyboardButton::make('🗂 دسته‌بندی سؤال‌ها ('.Num::persian((string) count($categories)).')', callback_data: 'hcats'));
+            ->addRow(new InlineKeyboardButton('🗂 دسته‌بندی سؤال‌ها ('.Num::persian((string) count($categories)).')', callback_data: 'hcats'));
         foreach (array_slice($items, Pager::offset($page, self::PER_PAGE), self::PER_PAGE) as [$kind, $entry]) {
             $kb->addRow(...($kind === HelpEntries::FAQS
                 ? [
-                    InlineKeyboardButton::make('✏️ '.$this->faqMark($entry, $categories).PremiumEmoji::truncate((string) ($entry['q'] ?? ''), 30), callback_data: "faqedit:{$entry['id']}"),
-                    InlineKeyboardButton::make('🗑', callback_data: "faqdelask:{$entry['id']}"),
+                    new InlineKeyboardButton('✏️ '.$this->faqMark($entry, $categories).PremiumEmoji::truncate((string) ($entry['q'] ?? ''), 30), callback_data: "faqedit:{$entry['id']}"),
+                    new InlineKeyboardButton('🗑', callback_data: "faqdelask:{$entry['id']}"),
                 ]
                 : [
                     // The app's CARD: name and link, platform, button colour, order.
-                    InlineKeyboardButton::make('📱 '.($entry['name'] ?? ''), callback_data: "appcard:{$entry['id']}"),
-                    InlineKeyboardButton::make('🗑', callback_data: "appdelask:{$entry['id']}"),
+                    new InlineKeyboardButton('📱 '.($entry['name'] ?? ''), callback_data: "appcard:{$entry['id']}"),
+                    new InlineKeyboardButton('🗑', callback_data: "appdelask:{$entry['id']}"),
                 ]));
         }
         Pager::addNav($kb, $total, $page, fn (int $pg) => "hadmpg:{$pg}", self::PER_PAGE);
@@ -115,17 +115,17 @@ class HelpAdminScreen extends BotScreen
         if ($categories !== []) {
             $total = count($categories);
             $page = Pager::clamp($page, $total, self::PER_PAGE);
-            $kb = InlineKeyboardMarkup::make();
+            $kb = new InlineKeyboardMarkup;
             foreach (array_slice($categories, Pager::offset($page, self::PER_PAGE), self::PER_PAGE) as $category) {
-                $kb->addRow(InlineKeyboardButton::make(
+                $kb->addRow(new InlineKeyboardButton(
                     PremiumEmoji::truncate(HelpEntries::categoryLabel($category), 40),
                     callback_data: "faqnewcat:{$category['id']}",
                     style: HelpEntries::style($category),
                 ));
             }
             Pager::addNav($kb, $total, $page, fn (int $pg) => "faqnewpg:{$pg}", self::PER_PAGE);
-            $kb->addRow(InlineKeyboardButton::make('📂 بدون دسته', callback_data: 'faqnewcat:'.HelpEntries::NONE))
-                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:help'));
+            $kb->addRow(new InlineKeyboardButton('📂 بدون دسته', callback_data: 'faqnewcat:'.HelpEntries::NONE))
+                ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:help'));
 
             $context->bot->editMessageText(text: Ui::screen('📝 سؤال متداول', 'این سؤال در کدام دسته باشد؟'), reply_markup: $kb);
             $context->bot->answerCallbackQuery();
@@ -228,7 +228,7 @@ class HelpAdminScreen extends BotScreen
         $admin->update(['meta' => $this->wizard->withoutTransient($admin->meta ?? [])]);
         $context->bot->sendMessage(
             text: $result['lost'] ? '✅ ذخیره شد — سؤالی که ویرایشش می‌کردید در این فاصله حذف شده بود، پس به‌عنوان سؤال تازه اضافه شد.' : '✅ ذخیره شد.',
-            reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:help')),
+            reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:help')),
         );
     }
 
@@ -288,16 +288,16 @@ class HelpAdminScreen extends BotScreen
 
         // A NEW app is saved already, and asked one more thing on the same message: its platform, which
         // is what the customer's help groups it by. A tap, and skippable — the card can set it later.
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         if (! $editing && $result['id'] !== null) {
             foreach (array_chunk(array_keys(HelpEntries::PLATFORMS), 3) as $row) {
                 $kb->addRow(...array_map(
-                    fn (string $p) => InlineKeyboardButton::make(HelpEntries::platformLabel($p), callback_data: "appplatset:{$result['id']}:{$p}"),
+                    fn (string $p) => new InlineKeyboardButton(HelpEntries::platformLabel($p), callback_data: "appplatset:{$result['id']}:{$p}"),
                     $row,
                 ));
             }
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:help'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:help'));
 
         $context->bot->sendMessage(
             text: ($result['lost'] ? '✅ ذخیره شد — اپلیکیشنی که ویرایشش می‌کردید در این فاصله حذف شده بود، پس به‌عنوان مورد تازه اضافه شد.' : '✅ ذخیره شد.')
@@ -319,18 +319,18 @@ class HelpAdminScreen extends BotScreen
         $app = $this->entry($context, HelpEntries::APPS, $id);
         $color = (string) ($app['color'] ?? '');
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('✏️ نام و لینک', callback_data: "appedit:{$id}"))
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('✏️ نام و لینک', callback_data: "appedit:{$id}"))
             ->addRow(
-                InlineKeyboardButton::make('📱 پلتفرم', callback_data: "appplat:{$id}"),
-                InlineKeyboardButton::make('🎨 رنگ دکمه', callback_data: "appcolor:{$id}"),
+                new InlineKeyboardButton('📱 پلتفرم', callback_data: "appplat:{$id}"),
+                new InlineKeyboardButton('🎨 رنگ دکمه', callback_data: "appcolor:{$id}"),
             )
             ->addRow(
-                InlineKeyboardButton::make('⬆️ بالاتر', callback_data: "appmv:{$id}:up"),
-                InlineKeyboardButton::make('⬇️ پایین‌تر', callback_data: "appmv:{$id}:down"),
+                new InlineKeyboardButton('⬆️ بالاتر', callback_data: "appmv:{$id}:up"),
+                new InlineKeyboardButton('⬇️ پایین‌تر', callback_data: "appmv:{$id}:down"),
             )
-            ->addRow(InlineKeyboardButton::make('🗑 حذف', callback_data: "appdelask:{$id}", style: Ui::DESTRUCTIVE))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: $this->listAt($context, HelpEntries::APPS, $id)));
+            ->addRow(new InlineKeyboardButton('🗑 حذف', callback_data: "appdelask:{$id}", style: Ui::DESTRUCTIVE))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: $this->listAt($context, HelpEntries::APPS, $id)));
 
         $context->bot->editMessageText(
             text: Ui::screen('📱 '.($app['name'] ?? ''),
@@ -355,14 +355,14 @@ class HelpAdminScreen extends BotScreen
         }
         $current = HelpEntries::platformOf($this->entry($context, HelpEntries::APPS, $id) ?? []);
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (array_keys(HelpEntries::PLATFORMS) as $platform) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 ($platform === $current ? '✅ ' : '').HelpEntries::platformLabel($platform),
                 callback_data: "appplatset:{$id}:{$platform}",
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "appcard:{$id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "appcard:{$id}"));
 
         $context->bot->editMessageText(text: Ui::screen('📱 پلتفرم', 'این اپ برای کدام سیستم‌عامل است؟'), reply_markup: $kb);
         $context->bot->answerCallbackQuery();
@@ -444,21 +444,21 @@ class HelpAdminScreen extends BotScreen
         $total = count($categories);
         $page = Pager::clamp($page, $total, self::PER_PAGE);
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('➕ دستهٔ تازه', callback_data: 'hcatadd'));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('➕ دستهٔ تازه', callback_data: 'hcatadd'));
         foreach (array_slice($categories, Pager::offset($page, self::PER_PAGE), self::PER_PAGE) as $category) {
             $kb->addRow(
-                InlineKeyboardButton::make(
+                new InlineKeyboardButton(
                     PremiumEmoji::truncate(HelpEntries::categoryLabel($category), 28).' ('.Num::persian((string) ($counts[$category['id']] ?? 0)).')',
                     callback_data: "hcat:{$category['id']}",
                     style: HelpEntries::style($category),
                 ),
-                InlineKeyboardButton::make('🗑', callback_data: "hcatdelask:{$category['id']}"),
+                new InlineKeyboardButton('🗑', callback_data: "hcatdelask:{$category['id']}"),
             );
         }
         Pager::addNav($kb, $total, $page, fn (int $pg) => "hcatlist:{$pg}", self::PER_PAGE);
-        $kb->addRow(InlineKeyboardButton::make('📂 بدون دسته ('.Num::persian((string) ($counts[HelpEntries::NONE] ?? 0)).')', callback_data: 'hcat:'.HelpEntries::NONE))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:help'));
+        $kb->addRow(new InlineKeyboardButton('📂 بدون دسته ('.Num::persian((string) ($counts[HelpEntries::NONE] ?? 0)).')', callback_data: 'hcat:'.HelpEntries::NONE))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:help'));
 
         $context->bot->editMessageText(
             text: Ui::screen('🗂 دسته‌بندی سؤال‌ها',
@@ -492,18 +492,18 @@ class HelpAdminScreen extends BotScreen
         }
         $category = $isNone ? ['name' => 'بدون دسته', 'emoji' => '📂', 'color' => ''] : $categories[$i];
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         if (! $isNone) {
             $kb->addRow(
-                InlineKeyboardButton::make('✏️ نام', callback_data: "hcatname:{$ref}"),
-                InlineKeyboardButton::make('😀 ایموجی', callback_data: "hcatemoji:{$ref}"),
-                InlineKeyboardButton::make('🎨 رنگ', callback_data: "hcatcolor:{$ref}"),
+                new InlineKeyboardButton('✏️ نام', callback_data: "hcatname:{$ref}"),
+                new InlineKeyboardButton('😀 ایموجی', callback_data: "hcatemoji:{$ref}"),
+                new InlineKeyboardButton('🎨 رنگ', callback_data: "hcatcolor:{$ref}"),
             )->addRow(
-                InlineKeyboardButton::make('⬆️ بالاتر', callback_data: "hcatmv:{$ref}:up"),
-                InlineKeyboardButton::make('⬇️ پایین‌تر', callback_data: "hcatmv:{$ref}:down"),
+                new InlineKeyboardButton('⬆️ بالاتر', callback_data: "hcatmv:{$ref}:up"),
+                new InlineKeyboardButton('⬇️ پایین‌تر', callback_data: "hcatmv:{$ref}:down"),
             );
         }
-        $kb->addRow(InlineKeyboardButton::make('➕ سؤال در این دسته', callback_data: "faqnewcat:{$ref}"));
+        $kb->addRow(new InlineKeyboardButton('➕ سؤال در این دسته', callback_data: "faqnewcat:{$ref}"));
 
         $questions = array_values(array_filter(
             HelpEntries::withIds($context->tenant, HelpEntries::FAQS),
@@ -513,15 +513,15 @@ class HelpAdminScreen extends BotScreen
         $count = count($questions);
         $page = Pager::clamp($page, $count, self::PER_PAGE);
         foreach (array_slice($questions, Pager::offset($page, self::PER_PAGE), self::PER_PAGE) as $faq) {
-            $kb->addRow(InlineKeyboardButton::make('🔀 '.PremiumEmoji::truncate((string) ($faq['q'] ?? ''), 40), callback_data: "faqmv:{$faq['id']}"));
+            $kb->addRow(new InlineKeyboardButton('🔀 '.PremiumEmoji::truncate((string) ($faq['q'] ?? ''), 40), callback_data: "faqmv:{$faq['id']}"));
         }
         Pager::addNav($kb, $count, $page, fn (int $pg) => "hcatq:{$ref}:{$pg}", self::PER_PAGE);
         if (! $isNone) {
-            $kb->addRow(InlineKeyboardButton::make('🗑 حذف دسته', callback_data: "hcatdelask:{$ref}", style: Ui::DESTRUCTIVE));
+            $kb->addRow(new InlineKeyboardButton('🗑 حذف دسته', callback_data: "hcatdelask:{$ref}", style: Ui::DESTRUCTIVE));
         }
         // Back to the page of the list this category sits on.
         $listPage = $i === null ? 0 : intdiv($i, self::PER_PAGE);
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: $listPage > 0 ? "hcatlist:{$listPage}" : 'hcats'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: $listPage > 0 ? "hcatlist:{$listPage}" : 'hcats'));
 
         $color = (string) ($category['color'] ?? '');
         $context->bot->editMessageText(
@@ -712,9 +712,9 @@ class HelpAdminScreen extends BotScreen
                 '',
                 'حذف شود؟',
             ),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، حذف کن', callback_data: "hcatdel:{$ref}", style: Ui::DESTRUCTIVE))
-                ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "hcat:{$ref}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، حذف کن', callback_data: "hcatdel:{$ref}", style: Ui::DESTRUCTIVE))
+                ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: "hcat:{$ref}")),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -765,16 +765,16 @@ class HelpAdminScreen extends BotScreen
         $total = count($categories);
         $page = Pager::clamp($page, $total, self::PER_PAGE);
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (array_slice($categories, Pager::offset($page, self::PER_PAGE), self::PER_PAGE) as $category) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 ($category['id'] === $current ? '✅ ' : '').PremiumEmoji::truncate(HelpEntries::categoryLabel($category), 40),
                 callback_data: "faqmvto:{$id}:{$category['id']}",
             ));
         }
         Pager::addNav($kb, $total, $page, fn (int $pg) => "faqmvpg:{$id}:{$pg}", self::PER_PAGE);
-        $kb->addRow(InlineKeyboardButton::make(($current === HelpEntries::NONE ? '✅ ' : '').'📂 بدون دسته', callback_data: "faqmvto:{$id}:".HelpEntries::NONE))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "hcat:{$current}"));
+        $kb->addRow(new InlineKeyboardButton(($current === HelpEntries::NONE ? '✅ ' : '').'📂 بدون دسته', callback_data: "faqmvto:{$id}:".HelpEntries::NONE))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "hcat:{$current}"));
 
         $context->bot->editMessageText(
             text: Ui::screen('🔀 انتقال سؤال', PremiumEmoji::truncate((string) ($faq['q'] ?? ''), 120), '', 'به کدام دسته برود؟'),
@@ -827,9 +827,9 @@ class HelpAdminScreen extends BotScreen
         $faq = $this->entry($context, HelpEntries::FAQS, $id);
         $context->bot->editMessageText(
             text: "🗑 حذف سؤال متداول\n━━━━━━━━━━━━━━\n".PremiumEmoji::truncate((string) ($faq['q'] ?? ''), 120)."\n\nحذف شود؟",
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، حذف کن', callback_data: "faqdel:{$id}"))
-                ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: $this->listAt($context, HelpEntries::FAQS, $id))),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، حذف کن', callback_data: "faqdel:{$id}"))
+                ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: $this->listAt($context, HelpEntries::FAQS, $id))),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -845,9 +845,9 @@ class HelpAdminScreen extends BotScreen
         $app = $this->entry($context, HelpEntries::APPS, $id);
         $context->bot->editMessageText(
             text: "🗑 حذف اپلیکیشن\n━━━━━━━━━━━━━━\n".($app['name'] ?? '')."\n\nحذف شود؟",
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، حذف کن', callback_data: "appdel:{$id}"))
-                ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: $this->listAt($context, HelpEntries::APPS, $id))),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، حذف کن', callback_data: "appdel:{$id}"))
+                ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: $this->listAt($context, HelpEntries::APPS, $id))),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -1024,18 +1024,18 @@ class HelpAdminScreen extends BotScreen
     /** The four colours as buttons — CustomGateways' vocabulary, «none» for the unstyled one. */
     private function colorKeyboard(string $current, callable $callback, string $back, string $backLabel): InlineKeyboardMarkup
     {
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (CustomGateways::COLORS as $value => $label) {
             // «none» rather than an empty segment: an empty callback parameter reaches the handler as
             // null, and a route with a missing field matches nothing.
             $choice = $value === '' ? 'none' : $value;
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 ($current === (string) $value ? '✅ ' : '').$label,
                 callback_data: $callback($choice),
                 style: $value === '' ? null : $value,
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make($backLabel, callback_data: $back));
+        $kb->addRow(new InlineKeyboardButton($backLabel, callback_data: $back));
 
         return $kb;
     }

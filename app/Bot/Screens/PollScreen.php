@@ -70,13 +70,13 @@ class PollScreen extends BotScreen
         $page = Pager::clamp($page, $total);
         $polls = Poll::orderByDesc('id')->skip(Pager::offset($page))->take(Pager::PER_PAGE)->get();
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('➕ نظرسنجی تازه', callback_data: 'pollnew', style: Ui::PRIMARY));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('➕ نظرسنجی تازه', callback_data: 'pollnew', style: Ui::PRIMARY));
         if ($this->draftOf($context->user()) !== null) {
-            $kb->addRow(InlineKeyboardButton::make('📝 ادامهٔ پیش‌نویس', callback_data: 'polldraft'));
+            $kb->addRow(new InlineKeyboardButton('📝 ادامهٔ پیش‌نویس', callback_data: 'polldraft'));
         }
         foreach ($polls as $poll) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 ($poll->isClosed() ? '🔒 ' : '🟢 ').Ui::label(PremiumEmoji::strip($poll->question), 40)
                     .' · '.Num::persian((string) $poll->total_voters).' رأی',
                 callback_data: 'pollv:'.$poll->id,
@@ -306,35 +306,35 @@ class PollScreen extends BotScreen
             Ui::field('👥', 'مشتری‌ها', $seg === null ? 'ارسال نمی‌شود' : Segment::label($seg, $context->tenant)),
         ]);
 
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(
-                InlineKeyboardButton::make('✏️ سؤال', callback_data: 'polleq'),
-                InlineKeyboardButton::make('✏️ توضیح', callback_data: 'polled'),
+                new InlineKeyboardButton('✏️ سؤال', callback_data: 'polleq'),
+                new InlineKeyboardButton('✏️ توضیح', callback_data: 'polled'),
             );
         if ($draft['description'] !== null) {
-            $kb->addRow(InlineKeyboardButton::make('🗑 حذف توضیح', callback_data: 'polldescclear'));
+            $kb->addRow(new InlineKeyboardButton('🗑 حذف توضیح', callback_data: 'polldescclear'));
         }
         foreach ($draft['options'] as $i => $option) {
-            $kb->addRow(InlineKeyboardButton::make('🗑 '.Ui::label(PremiumEmoji::strip($option), 40), callback_data: 'pollrm:'.$i));
+            $kb->addRow(new InlineKeyboardButton('🗑 '.Ui::label(PremiumEmoji::strip($option), 40), callback_data: 'pollrm:'.$i));
         }
         if (count($draft['options']) < self::MAX_OPTIONS) {
-            $kb->addRow(InlineKeyboardButton::make('➕ افزودن گزینه', callback_data: 'polladd'));
+            $kb->addRow(new InlineKeyboardButton('➕ افزودن گزینه', callback_data: 'polladd'));
         }
-        $kb->addRow(InlineKeyboardButton::make(($draft['multiple'] ? '✅' : '⬜️').' چند گزینه‌ای', callback_data: 'pollmulti'));
+        $kb->addRow(new InlineKeyboardButton(($draft['multiple'] ? '✅' : '⬜️').' چند گزینه‌ای', callback_data: 'pollmulti'));
 
         foreach (PostChannels::targets($context->tenant) as $key => $target) {
             $on = in_array($key, $draft['channels'], true);
-            $kb->addRow(InlineKeyboardButton::make(($on ? '✅ ' : '⬜️ ').'📣 '.Ui::label($target['title'], 40), callback_data: 'pollch:'.$key));
+            $kb->addRow(new InlineKeyboardButton(($on ? '✅ ' : '⬜️ ').'📣 '.Ui::label($target['title'], 40), callback_data: 'pollch:'.$key));
         }
         if ($channels !== []) {
-            $kb->addRow(InlineKeyboardButton::make(($draft['pin'] ? '✅' : '⬜️').' سنجاق در کانال', callback_data: 'pollpin'));
+            $kb->addRow(new InlineKeyboardButton(($draft['pin'] ? '✅' : '⬜️').' سنجاق در کانال', callback_data: 'pollpin'));
         }
-        $kb->addRow(InlineKeyboardButton::make('👥 مشتری‌ها: '.($seg === null ? 'ارسال نمی‌شود' : Segment::label($seg, $context->tenant)), callback_data: 'pollaud'))
+        $kb->addRow(new InlineKeyboardButton('👥 مشتری‌ها: '.($seg === null ? 'ارسال نمی‌شود' : Segment::label($seg, $context->tenant)), callback_data: 'pollaud'))
             ->addRow(
-                InlineKeyboardButton::make('🧪 پیش‌نمایش', callback_data: 'polltest'),
-                InlineKeyboardButton::make('🚀 انتشار', callback_data: 'pollsend', style: Ui::PRIMARY),
+                new InlineKeyboardButton('🧪 پیش‌نمایش', callback_data: 'polltest'),
+                new InlineKeyboardButton('🚀 انتشار', callback_data: 'pollsend', style: Ui::PRIMARY),
             )
-            ->addRow(InlineKeyboardButton::make('❌ دور انداختن پیش‌نویس', callback_data: 'pollcancel'));
+            ->addRow(new InlineKeyboardButton('❌ دور انداختن پیش‌نویس', callback_data: 'pollcancel'));
 
         $this->show($context, $text, $kb, $edit);
     }
@@ -371,19 +371,19 @@ class PollScreen extends BotScreen
             return;
         }
         $current = $this->draftOf($context->user())['seg'];
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (self::SEGMENTS as $seg) {
             if (! Segment::availableIn($context->tenant, $seg)) {
                 continue;
             }
             $count = Segment::reachable($context->tenant, $seg)->count();
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 ($seg === $current ? '✔️ ' : '').Segment::label($seg, $context->tenant).' ('.Num::persian((string) $count).' نفر)',
                 callback_data: 'pollaudset:'.$seg,
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make(($current === null ? '✔️ ' : '').'🚫 برای مشتری‌ها ارسال نشود', callback_data: 'pollaudset:none'))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'polldraft'));
+        $kb->addRow(new InlineKeyboardButton(($current === null ? '✔️ ' : '').'🚫 برای مشتری‌ها ارسال نشود', callback_data: 'pollaudset:none'))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'polldraft'));
 
         $this->show($context, Ui::screen('👥 مشتری‌ها',
             'نظرسنجی برای کدام مشتری‌ها فوروارد شود؟',
@@ -462,17 +462,17 @@ class PollScreen extends BotScreen
             'نظرسنجی منتشرشده پس گرفته نمی‌شود؛ فقط می‌شود بستش.',
         ];
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         if ($channels !== [] && $this->degradesInChannel($context, $draft)) {
             $lines[] = '';
             $lines[] = '⚠️ این ربات نمی‌تواند ایموجی پریمیوم را مستقیم در کانال بگذارد؛ تلگرام آن‌ها را ساده می‌کند. '
                 .'اگر از چت خودتان در کانال فوروارد شود، ایموجی‌های سؤال و گزینه‌ها پریمیوم می‌مانند، اما بالای پست «فورواردشده از ربات» نوشته می‌شود.';
-            $kb->addRow(InlineKeyboardButton::make('↪️ فوروارد در کانال (ایموجی پریمیوم)', callback_data: 'pollgo:forward', style: Ui::PRIMARY))
-                ->addRow(InlineKeyboardButton::make('📮 ارسال مستقیم (ایموجی ساده)', callback_data: 'pollgo:direct'));
+            $kb->addRow(new InlineKeyboardButton('↪️ فوروارد در کانال (ایموجی پریمیوم)', callback_data: 'pollgo:forward', style: Ui::PRIMARY))
+                ->addRow(new InlineKeyboardButton('📮 ارسال مستقیم (ایموجی ساده)', callback_data: 'pollgo:direct'));
         } else {
-            $kb->addRow(InlineKeyboardButton::make('✅ انتشار', callback_data: 'pollgo:direct', style: Ui::CONFIRM));
+            $kb->addRow(new InlineKeyboardButton('✅ انتشار', callback_data: 'pollgo:direct', style: Ui::CONFIRM));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'polldraft'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'polldraft'));
 
         $this->show($context, Ui::screen('🚀 انتشار نظرسنجی', ...$lines), $kb);
     }
@@ -598,9 +598,9 @@ class PollScreen extends BotScreen
         }
         $context->bot->sendMessage(
             text: Ui::screen('📊 نظرسنجی منتشر شد', ...$lines),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('📊 دیدن نتیجه', callback_data: 'pollv:'.$poll->id))
-                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:polls')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('📊 دیدن نتیجه', callback_data: 'pollv:'.$poll->id))
+                ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:polls')),
         );
     }
 
@@ -635,15 +635,15 @@ class PollScreen extends BotScreen
             $lines[] = Ui::field('📤', 'فوروارد به', Segment::label($poll->segment, $context->tenant).' — '.Num::persian((string) $poll->recipients).' نفر');
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         if (! $poll->isClosed()) {
             $kb->addRow(
-                InlineKeyboardButton::make('🔄 به‌روزرسانی', callback_data: 'pollv:'.$poll->id),
-                InlineKeyboardButton::make('🔒 بستن نظرسنجی', callback_data: 'pollcloseask:'.$poll->id),
+                new InlineKeyboardButton('🔄 به‌روزرسانی', callback_data: 'pollv:'.$poll->id),
+                new InlineKeyboardButton('🔒 بستن نظرسنجی', callback_data: 'pollcloseask:'.$poll->id),
             );
         }
-        $kb->addRow(InlineKeyboardButton::make('🗑 حذف از فهرست', callback_data: 'polldelask:'.$poll->id))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:polls'));
+        $kb->addRow(new InlineKeyboardButton('🗑 حذف از فهرست', callback_data: 'polldelask:'.$poll->id))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:polls'));
 
         $this->show($context, Ui::screen('📊 نتیجهٔ نظرسنجی', ...$lines), $kb);
     }
@@ -661,9 +661,9 @@ class PollScreen extends BotScreen
         $this->show($context, Ui::screen('🔒 بستن نظرسنجی',
             'بعد از بستن، هیچ‌کس — در کانال یا در چت خودش — دیگر نمی‌تواند رأی بدهد و نتیجهٔ نهایی برای همه نمایش داده می‌شود.',
             'این کار برگشت ندارد.',
-        ), InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('🔒 بله، ببند', callback_data: 'pollclose:'.$poll->id, style: Ui::DESTRUCTIVE))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'pollv:'.$poll->id)));
+        ), new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('🔒 بله، ببند', callback_data: 'pollclose:'.$poll->id, style: Ui::DESTRUCTIVE))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'pollv:'.$poll->id)));
     }
 
     public function close(BotContext $context, int $id): void
@@ -709,9 +709,9 @@ class PollScreen extends BotScreen
         $this->show($context, Ui::screen('🗑 حذف از فهرست',
             'فقط از فهرست این‌جا حذف می‌شود؛ پست کانال و پیام‌هایی که برای مشتری‌ها رفته سر جایشان می‌مانند.',
             'بعد از حذف، نتیجهٔ رأی‌های تازه دیگر این‌جا ثبت نمی‌شود.',
-        ), InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('✅ بله، حذف کن', callback_data: 'polldel:'.$poll->id, style: Ui::DESTRUCTIVE))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'pollv:'.$poll->id)));
+        ), new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('✅ بله، حذف کن', callback_data: 'polldel:'.$poll->id, style: Ui::DESTRUCTIVE))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'pollv:'.$poll->id)));
     }
 
     public function delete(BotContext $context, int $id): void
@@ -828,7 +828,7 @@ class PollScreen extends BotScreen
         $this->ask($context, $user, 'polld',
             "📝 توضیح زیر سؤال را بفرستید — مثلاً این‌که این نظرسنجی برای چیست.\n\nحداکثر ".Num::persian((string) self::DESCRIPTION_MAX).' کاراکتر. اگر لازم نیست، «⏭ بدون توضیح» را بزنید.',
             $step, $step > 0 ? 3 : 0, edit: $edit,
-            extraRows: [[InlineKeyboardButton::make('⏭ بدون توضیح', callback_data: 'polldescclear')]],
+            extraRows: [[new InlineKeyboardButton('⏭ بدون توضیح', callback_data: 'polldescclear')]],
         );
     }
 
@@ -856,7 +856,7 @@ class PollScreen extends BotScreen
             $written[] = Num::persian((string) ($i + 1)).'. '.$option;
         }
         $rows = $draft['stage'] === 'options' && $n >= 2
-            ? [[InlineKeyboardButton::make('✅ گزینه‌ها کافی است', callback_data: 'polldone')]]
+            ? [[new InlineKeyboardButton('✅ گزینه‌ها کافی است', callback_data: 'polldone')]]
             : [];
 
         $this->ask($context, $user, 'pollopt',

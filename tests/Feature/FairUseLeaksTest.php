@@ -130,7 +130,7 @@ class FairUseLeaksTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => random_int(1000, 99999),
             'callback_query' => [
                 'id' => '1', 'chat_instance' => '1', 'data' => $data,
@@ -141,7 +141,7 @@ class FairUseLeaksTest extends TestCase
                     'from' => ['id' => $from, 'is_bot' => false, 'first_name' => 'X'],
                 ],
             ],
-        ], Update::class));
+        ]));
 
         return $this->bodies($bot);
     }
@@ -244,7 +244,7 @@ class FairUseLeaksTest extends TestCase
         $this->assertTrue($this->plan($w['tenant'], $w['category'], $w['location'], true)->isFairUse());
     }
 
-        public function test_the_plan_card_warns_when_the_name_gives_the_cap_away_and_hints_at_v2ray_apps(): void
+    public function test_the_plan_card_warns_when_the_name_gives_the_cap_away_and_hints_at_v2ray_apps(): void
     {
         $leaky = $this->world(true, 'پلن ۱۰۰ گیگ ویژه');
         $card = $this->tap($leaky['tenant'], "aplan:{$leaky['plan']->id}");
@@ -489,7 +489,7 @@ class FairUseLeaksTest extends TestCase
         $this->assertNull($order, 'the builder refuses it as well — crafted callbacks and the typed amount reach it');
     }
 
-        // ── 4. resellers ────────────────────────────────────────────────────
+    // ── 4. resellers ────────────────────────────────────────────────────
 
     public function test_a_reseller_buying_wholesale_sees_the_real_cap_with_the_marker(): void
     {

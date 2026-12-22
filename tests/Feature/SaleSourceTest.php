@@ -132,7 +132,7 @@ class SaleSourceTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $this->tenant->fresh());
         $h = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($h->hydrate([
+        $bot->processUpdate($h->hydrate(Update::class, [
             'update_id' => random_int(1000, 99999),
             'callback_query' => [
                 'id' => '1', 'chat_instance' => '1', 'data' => $data,
@@ -143,7 +143,7 @@ class SaleSourceTest extends TestCase
                     'from' => ['id' => $from, 'is_bot' => false, 'first_name' => 'A'],
                 ],
             ],
-        ], Update::class));
+        ]));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {

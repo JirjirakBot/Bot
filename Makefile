@@ -118,7 +118,7 @@ webhooks: ## Re-arm EVERY bot's webhook (after the public URL changes)
 coverage: ## Per-file test coverage for the bot layer, e.g. make coverage dir=app/Bot
 	$(COMPOSE) exec -T app sh -c 'DB_CONNECTION=sqlite DB_DATABASE=:memory: DB_HOST= DB_URL= \
 	  QUEUE_CONNECTION=sync CACHE_STORE=array \
-	  php -d pcov.enabled=1 -d pcov.directory=$(or $(dir),app/Bot) -d memory_limit=2G \
+	  php -d extension=pcov -d pcov.enabled=1 -d pcov.directory=$(or $(dir),app/Bot) -d memory_limit=2G \
 	  vendor/bin/phpunit --coverage-text --coverage-clover=/tmp/clover.xml'
 
 health: ## Is the app answering?

@@ -107,7 +107,7 @@ class AbandonedCartScreen extends BotScreen
 
         $context->bot->sendMessage(
             text: '✅ تخفیف پلکانی اضافه شد.'.$warn,
-            reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:abandoned')),
+            reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:abandoned')),
         );
     }
 
@@ -136,9 +136,9 @@ class AbandonedCartScreen extends BotScreen
             text: "⚠️ حذف پلهٔ یادآوری\n━━━━━━━━━━━━━━\n"
                 ."یادآوری {$stage['reminder']} با {$stage['percent']}٪ تخفیف حذف می‌شود.\n\n"
                 .'از این پس سبدهای رهاشده این پله را دریافت نمی‌کنند. مطمئنید؟',
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، حذف کن', callback_data: "abstagedel:{$index}"))
-                ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: 'admin:abandoned')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، حذف کن', callback_data: "abstagedel:{$index}"))
+                ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: 'admin:abandoned')),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -174,24 +174,24 @@ class AbandonedCartScreen extends BotScreen
         $recent = AbandonedCheckout::where('tenant_id', $context->tenant->id)->with(['order', 'botUser'])->latest('id')
             ->offset(Pager::offset($page))->limit(Pager::PER_PAGE)->get();
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make(
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton(
                 $settings['enabled'] ? '🟢 یادآوری روشن' : '🔴 یادآوری خاموش',
                 callback_data: 'abandoned:toggle',
                 style: $settings['enabled'] ? Ui::CONFIRM : Ui::DESTRUCTIVE,
             ))
             ->addRow(
-                InlineKeyboardButton::make('⏱ تأخیر: '.$settings['delay_minutes'].' دقیقه', callback_data: 'abandonset:delay'),
-                InlineKeyboardButton::make('🔁 دفعات: '.$settings['max_reminders'], callback_data: 'abandonset:max'),
+                new InlineKeyboardButton('⏱ تأخیر: '.$settings['delay_minutes'].' دقیقه', callback_data: 'abandonset:delay'),
+                new InlineKeyboardButton('🔁 دفعات: '.$settings['max_reminders'], callback_data: 'abandonset:max'),
             )
-            ->addRow(InlineKeyboardButton::make('✏️ متن یادآوری', callback_data: 'abandonset:message'))
+            ->addRow(new InlineKeyboardButton('✏️ متن یادآوری', callback_data: 'abandonset:message'))
             ->addRow(
-                InlineKeyboardButton::make('➕ افزودن تخفیف پلکانی', callback_data: 'abstageadd'),
-                InlineKeyboardButton::make('⏳ اعتبار کد: '.$settings['code_ttl_days'].' روز', callback_data: 'abandonset:ttl'),
+                new InlineKeyboardButton('➕ افزودن تخفیف پلکانی', callback_data: 'abstageadd'),
+                new InlineKeyboardButton('⏳ اعتبار کد: '.$settings['code_ttl_days'].' روز', callback_data: 'abandonset:ttl'),
             );
         // The escalating incentives, each deletable in place.
         foreach ($settings['stages'] as $i => $stage) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 "🗑 یادآوری {$stage['reminder']} → {$stage['percent']}٪ تخفیف",
                 callback_data: "abstagedelask:{$i}",
             ));
@@ -199,7 +199,7 @@ class AbandonedCartScreen extends BotScreen
         foreach ($recent as $item) {
             $state = $item->recovered_at ? '✅' : ($item->dismissed_at ? '⚪️' : '🟠');
             $name = trim((string) ($item->botUser?->first_name ?? '')) ?: (string) $item->botUser?->telegram_id;
-            $kb->addRow(InlineKeyboardButton::make("{$state} {$name} · سفارش #{$item->order_id}", callback_data: "abandon:{$item->id}"));
+            $kb->addRow(new InlineKeyboardButton("{$state} {$name} · سفارش #{$item->order_id}", callback_data: "abandon:{$item->id}"));
         }
         Pager::addNav($kb, $recentTotal, $page, fn (int $pg) => "abpage:{$pg}");
         $kb->addRow(AdminNav::sectionBack($context->tenant, 'admin:growth'));
@@ -288,7 +288,7 @@ class AbandonedCartScreen extends BotScreen
             } => $number]);
         }
 
-        $context->bot->sendMessage(text: '✅ تنظیمات ذخیره شد.', reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:abandoned')));
+        $context->bot->sendMessage(text: '✅ تنظیمات ذخیره شد.', reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:abandoned')));
     }
 
     public function detail(BotContext $context, int $id): void
@@ -303,12 +303,12 @@ class AbandonedCartScreen extends BotScreen
             return;
         }
         $state = $item->recovered_at ? '✅ بازیابی‌شده' : ($item->dismissed_at ? '⚪️ متوقف‌شده' : '🟠 باز');
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         if (! $item->recovered_at && ! $item->dismissed_at) {
-            $kb->addRow(InlineKeyboardButton::make('⏹ توقف یادآوری', callback_data: "abandondismiss:{$id}"));
+            $kb->addRow(new InlineKeyboardButton('⏹ توقف یادآوری', callback_data: "abandondismiss:{$id}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('🗑 پاک‌کردن سابقه', callback_data: "abdelask:{$id}", style: Ui::DESTRUCTIVE));
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:abandoned'));
+        $kb->addRow(new InlineKeyboardButton('🗑 پاک‌کردن سابقه', callback_data: "abdelask:{$id}", style: Ui::DESTRUCTIVE));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:abandoned'));
         $context->bot->editMessageText(
             text: "🛒 خرید نیمه‌کاره #{$item->order_id}\n━━━━━━━━━━━━━━\n"
                 .'کاربر: '.($item->botUser?->first_name ?: $item->botUser?->telegram_id)."\n"
@@ -351,9 +351,9 @@ class AbandonedCartScreen extends BotScreen
 
             return;
         }
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('✅ بله، پاک شود', callback_data: "abdel:{$id}", style: Ui::DESTRUCTIVE))
-            ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "abandon:{$id}"));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('✅ بله، پاک شود', callback_data: "abdel:{$id}", style: Ui::DESTRUCTIVE))
+            ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: "abandon:{$id}"));
         $context->bot->editMessageText(text: '⚠️ سابقه این خرید نیمه‌کاره پاک شود؟ در صورت واجد شرایط بودن ممکن است دوباره شناسایی شود.', reply_markup: $kb);
         $context->bot->answerCallbackQuery();
     }

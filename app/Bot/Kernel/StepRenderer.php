@@ -138,9 +138,9 @@ final class StepRenderer
      */
     public function keyboard(bool $hasBack, ?string $state = null, array $extraRows = []): InlineKeyboardMarkup
     {
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (self::SHORTCUTS[$state ?? ''] ?? [] as [$label, $data]) {
-            $kb->addRow(InlineKeyboardButton::make($label, callback_data: $data));
+            $kb->addRow(new InlineKeyboardButton($label, callback_data: $data));
         }
         foreach ($extraRows as $row) {
             $kb->addRow(...$row);
@@ -148,12 +148,12 @@ final class StepRenderer
 
         if ($hasBack) {
             return $kb->addRow(
-                InlineKeyboardButton::make('◀️ مرحله قبل', callback_data: 'wizback'),
-                InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel'),
+                new InlineKeyboardButton('◀️ مرحله قبل', callback_data: 'wizback'),
+                new InlineKeyboardButton('❌ لغو', callback_data: 'cancel'),
             );
         }
 
-        return $kb->addRow(InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel'));
+        return $kb->addRow(new InlineKeyboardButton('❌ لغو', callback_data: 'cancel'));
     }
 
     /**

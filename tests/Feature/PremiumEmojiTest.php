@@ -181,8 +181,8 @@ class PremiumEmojiTest extends TestCase
         $tenant = $this->tenant();
         PremiumEmoji::save($tenant, enabled: true);
 
-        $markup = InlineKeyboardMarkup::make()->addRow(
-            InlineKeyboardButton::make(self::TAG.' خرید سرویس', callback_data: 'menu:buy'),
+        $markup = new InlineKeyboardMarkup()->addRow(
+            new InlineKeyboardButton(self::TAG.' خرید سرویس', callback_data: 'menu:buy'),
         );
 
         $out = PremiumEmoji::normalizeRequest(
@@ -198,8 +198,8 @@ class PremiumEmojiTest extends TestCase
 
     public function test_a_button_falls_back_to_the_glyph_when_the_shop_cannot_send_one(): void
     {
-        $markup = InlineKeyboardMarkup::make()->addRow(
-            InlineKeyboardButton::make(self::TAG.' خرید سرویس', callback_data: 'menu:buy'),
+        $markup = new InlineKeyboardMarkup()->addRow(
+            new InlineKeyboardButton(self::TAG.' خرید سرویس', callback_data: 'menu:buy'),
         );
 
         $out = PremiumEmoji::normalizeRequest(
@@ -645,8 +645,8 @@ class PremiumEmojiTest extends TestCase
             'cart' => ['id' => '5368324170671202286', 'fallback' => '🛒'],
         ]);
 
-        $markup = InlineKeyboardMarkup::make()->addRow(
-            InlineKeyboardButton::make('🛒 خرید سرویس', callback_data: 'menu:buy'),
+        $markup = new InlineKeyboardMarkup()->addRow(
+            new InlineKeyboardButton('🛒 خرید سرویس', callback_data: 'menu:buy'),
         );
 
         $out = PremiumEmoji::normalizeRequest(
@@ -668,8 +668,8 @@ class PremiumEmojiTest extends TestCase
             'money' => ['id' => '777', 'fallback' => '💰', 'glyphs' => ['👛']],
         ]);
 
-        $markup = InlineKeyboardMarkup::make()->addRow(
-            InlineKeyboardButton::make('👛 کیف پول', callback_data: 'menu:wallet'),
+        $markup = new InlineKeyboardMarkup()->addRow(
+            new InlineKeyboardButton('👛 کیف پول', callback_data: 'menu:wallet'),
         );
 
         $out = PremiumEmoji::normalizeRequest(
@@ -693,8 +693,8 @@ class PremiumEmojiTest extends TestCase
             'fire' => ['id' => '222', 'fallback' => '🔥'],
         ]);
 
-        $markup = InlineKeyboardMarkup::make()->addRow(
-            InlineKeyboardButton::make('🛒 خرید 🔥 ویژه', callback_data: 'menu:buy'),
+        $markup = new InlineKeyboardMarkup()->addRow(
+            new InlineKeyboardButton('🛒 خرید 🔥 ویژه', callback_data: 'menu:buy'),
         );
 
         $out = PremiumEmoji::normalizeRequest(
@@ -724,8 +724,8 @@ class PremiumEmojiTest extends TestCase
             'head' => ['id' => '111', 'fallback' => '🎧'],
         ], keepPosition: true);
 
-        $markup = InlineKeyboardMarkup::make()->addRow(
-            InlineKeyboardButton::make('آلمان '.PremiumEmoji::tag('111', '🎧'), callback_data: 'x'),
+        $markup = new InlineKeyboardMarkup()->addRow(
+            new InlineKeyboardButton('آلمان '.PremiumEmoji::tag('111', '🎧'), callback_data: 'x'),
         );
 
         $out = PremiumEmoji::normalizeRequest(
@@ -753,8 +753,8 @@ class PremiumEmojiTest extends TestCase
             'head' => ['id' => '111', 'fallback' => '🎧'],
         ]);
 
-        $markup = InlineKeyboardMarkup::make()->addRow(
-            InlineKeyboardButton::make('آلمان '.PremiumEmoji::tag('111', '🎧'), callback_data: 'x'),
+        $markup = new InlineKeyboardMarkup()->addRow(
+            new InlineKeyboardButton('آلمان '.PremiumEmoji::tag('111', '🎧'), callback_data: 'x'),
         );
 
         $out = PremiumEmoji::normalizeRequest(
@@ -778,8 +778,8 @@ class PremiumEmojiTest extends TestCase
             'head' => ['id' => '111', 'fallback' => '🎧'],
         ]);
 
-        $markup = InlineKeyboardMarkup::make()->addRow(
-            InlineKeyboardButton::make(PremiumEmoji::tag('111', '🎧').' آلمان', callback_data: 'x'),
+        $markup = new InlineKeyboardMarkup()->addRow(
+            new InlineKeyboardButton(PremiumEmoji::tag('111', '🎧').' آلمان', callback_data: 'x'),
         );
 
         $out = PremiumEmoji::normalizeRequest(
@@ -802,8 +802,8 @@ class PremiumEmojiTest extends TestCase
             'gift' => ['id' => '222', 'fallback' => '🎁'],
         ]);
 
-        $markup = InlineKeyboardMarkup::make()->addRow(
-            InlineKeyboardButton::make('🛒 :gift: ویژه', callback_data: 'menu:buy'),
+        $markup = new InlineKeyboardMarkup()->addRow(
+            new InlineKeyboardButton('🛒 :gift: ویژه', callback_data: 'menu:buy'),
         );
 
         $out = PremiumEmoji::normalizeRequest(
@@ -846,8 +846,8 @@ class PremiumEmojiTest extends TestCase
             'cart' => ['id' => '111', 'fallback' => '🛒'],
         ]);
 
-        $markup = InlineKeyboardMarkup::make()->addRow(
-            InlineKeyboardButton::make('🛒 خرید سرویس', callback_data: 'menu:buy'),
+        $markup = new InlineKeyboardMarkup()->addRow(
+            new InlineKeyboardButton('🛒 خرید سرویس', callback_data: 'menu:buy'),
         );
 
         $out = PremiumEmoji::normalizeRequest(

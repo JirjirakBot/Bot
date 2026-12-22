@@ -23,9 +23,9 @@ use App\Support\Pager;
 use App\Support\ResellerApplications;
 use App\Support\ResellerBotState;
 use App\Support\ResellerDiscountCodes;
+use App\Support\ResellerInfo;
 use App\Support\ResellerProgram;
 use App\Support\ResellerRemoval;
-use App\Support\ResellerInfo;
 use App\Support\Ui;
 use Illuminate\Support\Facades\DB;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
@@ -73,9 +73,9 @@ class ResellerAdminScreen extends BotScreen
                     '• ➕ افزودن نماینده — یکی از مشتریان را مستقیم نماینده کنید',
                     '• ⚙️ تنظیمات نمایندگی — پذیرش درخواست، تخفیف و سقف‌های نمایندهٔ تازه، متن معرفی',
                 ),
-                reply_markup: InlineKeyboardMarkup::make()
-                    ->addRow(InlineKeyboardButton::make('➕ افزودن نماینده', callback_data: 'rshadd', style: Ui::PRIMARY))
-                    ->addRow(InlineKeyboardButton::make('⚙️ تنظیمات نمایندگی', callback_data: 'rshub'))
+                reply_markup: new InlineKeyboardMarkup()
+                    ->addRow(new InlineKeyboardButton('➕ افزودن نماینده', callback_data: 'rshadd', style: Ui::PRIMARY))
+                    ->addRow(new InlineKeyboardButton('⚙️ تنظیمات نمایندگی', callback_data: 'rshub'))
                     ->addRow($this->applicationsButton())
                     ->addRow(AdminNav::sectionBack($context->tenant, 'admin:people')),
             );
@@ -84,9 +84,9 @@ class ResellerAdminScreen extends BotScreen
             return;
         }
 
-        $kb = InlineKeyboardMarkup::make()->addRow(
-            InlineKeyboardButton::make('➕ افزودن نماینده', callback_data: 'rshadd', style: Ui::PRIMARY),
-            InlineKeyboardButton::make('⚙️ تنظیمات نمایندگی', callback_data: 'rshub'),
+        $kb = new InlineKeyboardMarkup()->addRow(
+            new InlineKeyboardButton('➕ افزودن نماینده', callback_data: 'rshadd', style: Ui::PRIMARY),
+            new InlineKeyboardButton('⚙️ تنظیمات نمایندگی', callback_data: 'rshub'),
         );
         // The applications waiting on a decision, with their answers and conversation, one tap away.
         // Always there, not only while some are pending: the file of past decisions hangs off it too.
@@ -97,7 +97,7 @@ class ResellerAdminScreen extends BotScreen
             // بررسی‌شده‌ها»), so 🔴 is only ever a reseller who was stopped.
             [$emoji, $word] = self::statusMark($r);
             $name = Ui::label((string) ($r->botUser?->first_name ?: $r->botUser?->telegram_id), 24);
-            $kb->addRow(InlineKeyboardButton::make("{$emoji} {$name} · {$word}", callback_data: "adminres:{$r->id}"));
+            $kb->addRow(new InlineKeyboardButton("{$emoji} {$name} · {$word}", callback_data: "adminres:{$r->id}"));
         }
         Pager::addNav($kb, $total, $page, fn (int $pg) => "respage:{$pg}");
         $kb->addRow(AdminNav::sectionBack($context->tenant, 'admin:people'));
@@ -116,7 +116,7 @@ class ResellerAdminScreen extends BotScreen
     {
         $waiting = $tenantId !== null ? ResellerApplicationScreen::pendingCount($tenantId) : 0;
 
-        return InlineKeyboardButton::make(
+        return new InlineKeyboardButton(
             '📥 درخواست‌های نمایندگی'.($waiting > 0 ? ' ('.Num::persian((string) $waiting).')' : ''),
             callback_data: 'rapps',
         );
@@ -154,80 +154,80 @@ class ResellerAdminScreen extends BotScreen
             .' · ربات نماینده: '.ResellerDiscountCodes::stateLabel($r, ResellerDiscountCodes::SUB)
             ."\n\n".ResellerInfo::capabilityText($r);
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         if ($r->status === 'pending') {
             $kb->addRow(
-                InlineKeyboardButton::make('✅ تأیید', callback_data: "rapprove:{$r->id}"),
-                InlineKeyboardButton::make('❌ رد', callback_data: "rreject:{$r->id}"),
+                new InlineKeyboardButton('✅ تأیید', callback_data: "rapprove:{$r->id}"),
+                new InlineKeyboardButton('❌ رد', callback_data: "rreject:{$r->id}"),
             );
             // What they answered, who they are in the shop, and the conversation — the application's file.
             if ($app = ResellerApplications::forPendingReseller($r)) {
-                $kb->addRow(InlineKeyboardButton::make('📋 فرم و گفتگوی درخواست', callback_data: "rapp:{$app->id}"));
+                $kb->addRow(new InlineKeyboardButton('📋 فرم و گفتگوی درخواست', callback_data: "rapp:{$app->id}"));
             }
         }
         $kb->addRow(
-            InlineKeyboardButton::make('🎖 سطح: '.($r->isAdvanced() ? 'N2 → N' : 'N → N2'), callback_data: "arestier:{$r->id}"),
-            InlineKeyboardButton::make('💲 سطح قیمت', callback_data: "areslvl:{$r->id}"),
+            new InlineKeyboardButton('🎖 سطح: '.($r->isAdvanced() ? 'N2 → N' : 'N → N2'), callback_data: "arestier:{$r->id}"),
+            new InlineKeyboardButton('💲 سطح قیمت', callback_data: "areslvl:{$r->id}"),
         );
         // «🎖 امتیاز اعتماد» (Support\ResellerTrust): the score breakdown, recompute and «🔒 قفل سطح».
-        $kb->addRow(InlineKeyboardButton::make(
+        $kb->addRow(new InlineKeyboardButton(
             '🎖 امتیاز: '.($r->trust_score !== null ? Num::persian((string) $r->trust_score) : '—').($r->level_locked ? ' · 🔒 قفل' : ''),
             callback_data: "aresscore:{$r->id}",
         ));
         $kb->addRow(
-            InlineKeyboardButton::make('٪۱۰', callback_data: "aresdisc:{$r->id}:10"),
-            InlineKeyboardButton::make('٪۱۵', callback_data: "aresdisc:{$r->id}:15"),
-            InlineKeyboardButton::make('٪۲۰', callback_data: "aresdisc:{$r->id}:20"),
-            InlineKeyboardButton::make('٪۳۰', callback_data: "aresdisc:{$r->id}:30"),
+            new InlineKeyboardButton('٪۱۰', callback_data: "aresdisc:{$r->id}:10"),
+            new InlineKeyboardButton('٪۱۵', callback_data: "aresdisc:{$r->id}:15"),
+            new InlineKeyboardButton('٪۲۰', callback_data: "aresdisc:{$r->id}:20"),
+            new InlineKeyboardButton('٪۳۰', callback_data: "aresdisc:{$r->id}:30"),
         );
         // A figure the presets do not cover, and — because terms differ from one reseller to the
         // next — no discount at all. «حذف» only while there is one to remove.
-        $discountRow = [InlineKeyboardButton::make('✏️ درصد دلخواه', callback_data: "aresdiscset:{$r->id}")];
+        $discountRow = [new InlineKeyboardButton('✏️ درصد دلخواه', callback_data: "aresdiscset:{$r->id}")];
         if ($r->hasDiscount()) {
-            $discountRow[] = InlineKeyboardButton::make('🗑 حذف تخفیف', callback_data: "aresdisc:{$r->id}:0");
+            $discountRow[] = new InlineKeyboardButton('🗑 حذف تخفیف', callback_data: "aresdisc:{$r->id}:0");
         }
         $kb->addRow(...$discountRow);
         $kb->addRow(
-            InlineKeyboardButton::make('➕ ۱۰۰هزار اعتبار', callback_data: "arescred:{$r->id}:100000"),
-            InlineKeyboardButton::make('➕ ۵۰۰هزار اعتبار', callback_data: "arescred:{$r->id}:500000"),
+            new InlineKeyboardButton('➕ ۱۰۰هزار اعتبار', callback_data: "arescred:{$r->id}:100000"),
+            new InlineKeyboardButton('➕ ۵۰۰هزار اعتبار', callback_data: "arescred:{$r->id}:500000"),
         );
-        $kb->addRow(InlineKeyboardButton::make('➖ کسر از اعتبار', callback_data: "aresdebit:{$r->id}"));
+        $kb->addRow(new InlineKeyboardButton('➖ کسر از اعتبار', callback_data: "aresdebit:{$r->id}"));
         if ($r->isAdvanced()) {
             $kb->addRow(
-                InlineKeyboardButton::make('🧾 سقف بدهی', callback_data: "aresceil:{$r->id}"),
-                InlineKeyboardButton::make('⏳ +۳۰ روز', callback_data: "aresexp:{$r->id}:30"),
-                InlineKeyboardButton::make('♾ بدون انقضا', callback_data: "aresexp:{$r->id}:0"),
+                new InlineKeyboardButton('🧾 سقف بدهی', callback_data: "aresceil:{$r->id}"),
+                new InlineKeyboardButton('⏳ +۳۰ روز', callback_data: "aresexp:{$r->id}:30"),
+                new InlineKeyboardButton('♾ بدون انقضا', callback_data: "aresexp:{$r->id}:0"),
             );
         }
         $kb->addRow(
-            InlineKeyboardButton::make('📉 کف خرید ماهانه', callback_data: "aresmin:{$r->id}"),
-            InlineKeyboardButton::make('🔐 پنل‌های مجاز', callback_data: "arespanels:{$r->id}"),
+            new InlineKeyboardButton('📉 کف خرید ماهانه', callback_data: "aresmin:{$r->id}"),
+            new InlineKeyboardButton('🔐 پنل‌های مجاز', callback_data: "arespanels:{$r->id}"),
         );
         $kb->addRow(
-            InlineKeyboardButton::make('🤖 ربات‌های نماینده ('.$r->liveBots()->count().')', callback_data: "aresbots:{$r->id}"),
-            InlineKeyboardButton::make('🔢 سقف ربات: '.$r->maxBots(), callback_data: "aresmaxbots:{$r->id}"),
+            new InlineKeyboardButton('🤖 ربات‌های نماینده ('.$r->liveBots()->count().')', callback_data: "aresbots:{$r->id}"),
+            new InlineKeyboardButton('🔢 سقف ربات: '.$r->maxBots(), callback_data: "aresmaxbots:{$r->id}"),
         );
         // The two discount-code switches for THIS reseller, each cycling «پیش‌فرض» → «روشن» → «خاموش».
         // «پیش‌فرض» follows «⚙️ تنظیمات نمایندگی» live; the other two pin this reseller either way.
         foreach (ResellerDiscountCodes::CASES as $case) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '🎟 '.ResellerDiscountCodes::LABELS[$case].': '.ResellerDiscountCodes::stateLabel($r, $case),
                 callback_data: "arescode:{$r->id}:{$case}",
             ));
         }
         $exempt = count(Exemptions::forReseller($r));
-        $kb->addRow(InlineKeyboardButton::make(
+        $kb->addRow(new InlineKeyboardButton(
             '🆓 معافیت از پرداخت ('.($exempt > 0 ? Num::persian((string) $exempt).' از '.Num::persian((string) count(Exemptions::KINDS)) : 'ندارد').')',
             callback_data: "resexm:{$r->id}",
         ));
         if ($r->status === 'active') {
-            $kb->addRow(InlineKeyboardButton::make('🚫 تعلیق نماینده', callback_data: "aressuspask:{$r->id}"));
+            $kb->addRow(new InlineKeyboardButton('🚫 تعلیق نماینده', callback_data: "aressuspask:{$r->id}"));
         } elseif ($r->status === 'suspended') {
-            $kb->addRow(InlineKeyboardButton::make('♻️ فعال‌سازی مجدد', callback_data: "aresreac:{$r->id}"));
+            $kb->addRow(new InlineKeyboardButton('♻️ فعال‌سازی مجدد', callback_data: "aresreac:{$r->id}"));
         }
         // Last and on its own row, like every destructive action on this screen; it asks first.
-        $kb->addRow(InlineKeyboardButton::make('🗑 حذف نماینده', callback_data: "aresdelask:{$r->id}", style: Ui::DESTRUCTIVE));
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:resellers'));
+        $kb->addRow(new InlineKeyboardButton('🗑 حذف نماینده', callback_data: "aresdelask:{$r->id}", style: Ui::DESTRUCTIVE));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:resellers'));
 
         $context->bot->editMessageText(text: $text, reply_markup: $kb);
         $context->bot->answerCallbackQuery();
@@ -293,20 +293,20 @@ class ResellerAdminScreen extends BotScreen
         }
 
         $levels = ResellerLevel::where('tenant_id', $context->tenant->id)->orderBy('price_per_gb')->orderBy('id')->get();
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($levels as $level) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 ((int) $r->price_level_id === (int) $level->id ? '✅ ' : '').Ui::label((string) $level->name, 30)
                     .' · هر گیگ '.number_format($level->price_per_gb),
                 callback_data: "areslvlset:{$r->id}:{$level->id}",
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make(($r->price_level_id ? '' : '✅ ').'➖ بدون سطح (شرایط خود نماینده)', callback_data: "areslvlset:{$r->id}:0"));
+        $kb->addRow(new InlineKeyboardButton(($r->price_level_id ? '' : '✅ ').'➖ بدون سطح (شرایط خود نماینده)', callback_data: "areslvlset:{$r->id}:0"));
         // Making a level is the owner's (catalog) — offered only to an admin who could open that list.
         if ($this->guards->owner($context->tenant, $context->telegramId(), 'catalog')->allowed) {
-            $kb->addRow(InlineKeyboardButton::make('💲 مدیریت سطح‌ها', callback_data: 'rlvls'));
+            $kb->addRow(new InlineKeyboardButton('💲 مدیریت سطح‌ها', callback_data: 'rlvls'));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "adminres:{$r->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "adminres:{$r->id}"));
 
         $context->bot->editMessageText(
             text: "💲 سطح قیمت این نماینده\n━━━━━━━━━━━━━━\n"
@@ -422,7 +422,7 @@ class ResellerAdminScreen extends BotScreen
             $this->applyDiscount($context, $r, $percent, (int) $admin->telegram_id);
             $context->bot->sendMessage(
                 text: $percent > 0 ? '✅ تخفیف این نماینده '.$r->discountLabel().' شد.' : '✅ تخفیف این نماینده برداشته شد.',
-                reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "adminres:{$r->id}")),
+                reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "adminres:{$r->id}")),
             );
 
             return;
@@ -454,7 +454,7 @@ class ResellerAdminScreen extends BotScreen
         };
         $r->update([$column => $num]);
         ResellerProgram::markOwnerSet($r, $column);
-        $context->bot->sendMessage(text: '✅ ذخیره شد.', reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "adminres:{$id}")));
+        $context->bot->sendMessage(text: '✅ ذخیره شد.', reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "adminres:{$id}")));
     }
 
     public function panels(BotContext $context, int $resellerId): void
@@ -471,12 +471,12 @@ class ResellerAdminScreen extends BotScreen
         $hidden = ResellerProgram::hiddenPanelsOf($r);
         $panels = $context->tenant->panels()->orderBy('name')->get();
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($panels as $p) {
             $on = ! in_array($p->id, $hidden, true);
-            $kb->addRow(InlineKeyboardButton::make(($on ? '🟢' : '🔴')." {$p->name}", callback_data: "arespaneltog:{$r->id}:{$p->id}"));
+            $kb->addRow(new InlineKeyboardButton(($on ? '🟢' : '🔴')." {$p->name}", callback_data: "arespaneltog:{$r->id}:{$p->id}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "adminres:{$r->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "adminres:{$r->id}"));
 
         $context->bot->editMessageText(
             text: "🔐 پنل‌های مجاز برای این نماینده\n🟢 = نمایش داده می‌شود · 🔴 = مخفی\nروی هر پنل بزنید تا تغییر کند:",
@@ -656,7 +656,7 @@ class ResellerAdminScreen extends BotScreen
             Ui::field('💸', 'مبلغ کسر', Ui::toman($amount)),
             '',
             'دلیل کسر را بنویسید — در دفتر اعتبار ثبت و برای نماینده فرستاده می‌شود:',
-        ), 2, 2, extraRows: [[InlineKeyboardButton::make('⏭ بدون توضیح', callback_data: "aresdebskip:{$r->id}")]]);
+        ), 2, 2, extraRows: [[new InlineKeyboardButton('⏭ بدون توضیح', callback_data: "aresdebskip:{$r->id}")]]);
     }
 
     /** TextRouter: 'aresdebnote' => KEYED_INT. */
@@ -773,9 +773,9 @@ class ResellerAdminScreen extends BotScreen
             '',
             'در دفتر اعتبار نماینده «تعدیل» ثبت می‌شود و پیامی برایش فرستاده می‌شود.',
         );
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('✅ تأیید و کسر '.Ui::toman($amount), callback_data: "aresdebok:{$r->id}:{$amount}", style: Ui::DESTRUCTIVE))
-            ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: 'cancel'));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('✅ تأیید و کسر '.Ui::toman($amount), callback_data: "aresdebok:{$r->id}:{$amount}", style: Ui::DESTRUCTIVE))
+            ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: 'cancel'));
 
         $edit
             ? $context->bot->editMessageText(text: $text, reply_markup: $kb)
@@ -814,9 +814,9 @@ class ResellerAdminScreen extends BotScreen
         if (! $this->requireAdmin($context, 'users')) {
             return;
         }
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('✅ بله، تعلیق کن', callback_data: "aressusp:{$resellerId}"))
-            ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "adminres:{$resellerId}"));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('✅ بله، تعلیق کن', callback_data: "aressusp:{$resellerId}"))
+            ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: "adminres:{$resellerId}"));
         $context->bot->editMessageText(
             text: "⚠️ تعلیق نماینده\n\nهمهٔ ربات‌های اختصاصی این نماینده هم غیرفعال می‌شوند و نقش او به «مشتری» تغییر می‌کند. مطمئنید؟",
             reply_markup: $kb,
@@ -917,19 +917,19 @@ class ResellerAdminScreen extends BotScreen
             '📜 دفتر اعتبار و سفارش‌های گذشته نگه داشته می‌شود و بعداً می‌توانید دوباره او را نماینده کنید (از صفر).',
         ];
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         if ($s['credit'] < 0) {
             // The figure rides in the callback: a write-off of a debt that has grown since this screen
             // was drawn must be refused, not granted at the new size.
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '✅ حذف و بخشیدن '.Ui::toman(-$s['credit']).' بدهی',
                 callback_data: "aresdelwo:{$r->id}:".(-$s['credit']),
                 style: Ui::DESTRUCTIVE,
             ));
         } else {
-            $kb->addRow(InlineKeyboardButton::make('✅ بله، نماینده را حذف کن', callback_data: "aresdelok:{$r->id}", style: Ui::DESTRUCTIVE));
+            $kb->addRow(new InlineKeyboardButton('✅ بله، نماینده را حذف کن', callback_data: "aresdelok:{$r->id}", style: Ui::DESTRUCTIVE));
         }
-        $kb->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "adminres:{$r->id}"));
+        $kb->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: "adminres:{$r->id}"));
 
         $context->bot->editMessageText(text: implode("\n", $lines), reply_markup: $kb);
         $context->bot->answerCallbackQuery();
@@ -1062,17 +1062,17 @@ class ResellerAdminScreen extends BotScreen
                 : '✅ فعال · ⏸ متوقف‌شده توسط نماینده · ⛔ غیرفعال‌شده توسط شما · 🔒 نمایندگی تعلیق است',
         ];
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($bots as $bot) {
             $kb->addRow(
-                InlineKeyboardButton::make(ResellerBotState::row($bot, $r), callback_data: "aresbot:{$bot->id}"),
+                new InlineKeyboardButton(ResellerBotState::row($bot, $r), callback_data: "aresbot:{$bot->id}"),
                 $bot->isAdminDisabled()
-                    ? InlineKeyboardButton::make('✅ فعال‌سازی', callback_data: "aresboton:{$bot->id}")
-                    : InlineKeyboardButton::make('⛔ غیرفعال', callback_data: "aresbotoff:{$bot->id}"),
+                    ? new InlineKeyboardButton('✅ فعال‌سازی', callback_data: "aresboton:{$bot->id}")
+                    : new InlineKeyboardButton('⛔ غیرفعال', callback_data: "aresbotoff:{$bot->id}"),
             );
         }
-        $kb->addRow(InlineKeyboardButton::make('🔢 سقف ربات: '.$r->maxBots(), callback_data: "aresmaxbots:{$r->id}"));
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "adminres:{$r->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔢 سقف ربات: '.$r->maxBots(), callback_data: "aresmaxbots:{$r->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "adminres:{$r->id}"));
 
         $context->bot->editMessageText(text: implode("\n", $lines), reply_markup: $kb);
         $context->bot->answerCallbackQuery();
@@ -1094,10 +1094,10 @@ class ResellerAdminScreen extends BotScreen
             .'👥 مشتریان: '.number_format($customers).' · 🛒 فروش موفق: '.number_format($sales)
             .($bot->isAdminDisabled() ? "\n\nنماینده نمی‌تواند این ربات را خودش دوباره فعال کند." : '');
 
-        $kb = InlineKeyboardMarkup::make()->addRow($bot->isAdminDisabled()
-            ? InlineKeyboardButton::make('✅ فعال‌سازی ربات', callback_data: "aresboton:{$bot->id}")
-            : InlineKeyboardButton::make('⛔ غیرفعال‌سازی ربات', callback_data: "aresbotoff:{$bot->id}"));
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "aresbots:{$r->id}"));
+        $kb = new InlineKeyboardMarkup()->addRow($bot->isAdminDisabled()
+            ? new InlineKeyboardButton('✅ فعال‌سازی ربات', callback_data: "aresboton:{$bot->id}")
+            : new InlineKeyboardButton('⛔ غیرفعال‌سازی ربات', callback_data: "aresbotoff:{$bot->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "aresbots:{$r->id}"));
 
         $context->bot->editMessageText(text: $text, reply_markup: $kb);
         $context->bot->answerCallbackQuery();
@@ -1110,9 +1110,9 @@ class ResellerAdminScreen extends BotScreen
         if (! $bot) {
             return;
         }
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('✅ بله، غیرفعال کن', callback_data: "aresbotoffok:{$bot->id}"))
-            ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "aresbot:{$bot->id}"));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('✅ بله، غیرفعال کن', callback_data: "aresbotoffok:{$bot->id}"))
+            ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: "aresbot:{$bot->id}"));
         $context->bot->editMessageText(
             text: '⚠️ غیرفعال‌سازی ربات '.ResellerBotState::row($bot, $r)."\n\n"
                 ."این ربات دیگر به مشتریان جواب نمی‌دهد و نماینده نمی‌تواند خودش آن را فعال کند.\n"

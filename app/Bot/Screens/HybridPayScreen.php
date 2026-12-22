@@ -7,7 +7,6 @@ use App\Bot\Kernel\BotScreen;
 use App\Models\AuditLog;
 use App\Support\Num;
 use App\Support\PaymentKeyboard;
-use App\Support\PaymentRails;
 use App\Support\Switches;
 use App\Support\Ui;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
@@ -31,20 +30,20 @@ final class HybridPayScreen extends BotScreen
         $on = Switches::enabled($tenant, PaymentKeyboard::HYBRID_SWITCH);
         $allowed = PaymentKeyboard::hybridRails($tenant);
 
-        $kb = InlineKeyboardMarkup::make()->addRow(Switches::button($tenant, PaymentKeyboard::HYBRID_SWITCH, 'پرداخت ترکیبی'));
+        $kb = new InlineKeyboardMarkup()->addRow(Switches::button($tenant, PaymentKeyboard::HYBRID_SWITCH, 'پرداخت ترکیبی'));
         $shown = 0;
         foreach ($this->rails($context) as $rail) {
             $isOn = $allowed === [] || in_array($rail, $allowed, true);
             $shown++;
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 ($isOn ? '✅ ' : '⬜️ ').(PaymentKeyboard::RAIL_LABELS[$rail] ?? $rail),
                 callback_data: "hybridrail:{$rail}",
             ));
         }
         if ($allowed !== []) {
-            $kb->addRow(InlineKeyboardButton::make('♻️ همهٔ روش‌ها', callback_data: 'hybridall'));
+            $kb->addRow(new InlineKeyboardButton('♻️ همهٔ روش‌ها', callback_data: 'hybridall'));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:payrules'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:payrules'));
 
         $context->bot->editMessageText(text: Ui::screen('🧩 پرداخت ترکیبی',
             ...array_values(array_filter([

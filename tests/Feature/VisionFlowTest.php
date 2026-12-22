@@ -596,7 +596,7 @@ class VisionFlowTest extends TestCase
         BotHandlers::register($this->bot, $tenant ?? $this->tenant);
 
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($this->bot);
-        $this->bot->processUpdate($hydrator->hydrate([
+        $this->bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => self::$updateId++,
             'callback_query' => [
                 'id' => (string) self::$updateId,
@@ -610,7 +610,7 @@ class VisionFlowTest extends TestCase
                     'text' => 'x',
                 ],
             ],
-        ], Update::class));
+        ]));
     }
 
     /** @return array{text:string, labels:string, data:list<string>} the last screen the tap drew */

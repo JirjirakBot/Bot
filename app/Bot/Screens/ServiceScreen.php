@@ -90,7 +90,7 @@ class ServiceScreen extends BotScreen
         $account->update(['meta' => array_merge($account->meta ?? [], ['label' => Ui::label($text, 40)])]);
         $context->bot->sendMessage(
             text: '✅ نام سرویس تغییر کرد.',
-            reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "svc:{$account->id}")),
+            reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "svc:{$account->id}")),
         );
     }
 
@@ -136,7 +136,7 @@ class ServiceScreen extends BotScreen
         $context->bot->sendMessage(
             text: '✅ یادداشت ذخیره شد.'
                 .($clipped ? "\n✂️ متن بیش از ".Num::persian((string) ServicePersonalNote::MAX).' کاراکتر بود و کوتاه شد.' : ''),
-            reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "svc:{$account->id}")),
+            reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "svc:{$account->id}")),
         );
     }
 
@@ -154,9 +154,9 @@ class ServiceScreen extends BotScreen
         }
         $context->bot->editMessageText(
             text: Ui::screen('🗑 حذف یادداشت', $note, '', 'حذف شود؟'),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، حذف کن', callback_data: "svcnotedelok:{$account->id}"))
-                ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "svcmore:{$account->id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، حذف کن', callback_data: "svcnotedelok:{$account->id}"))
+                ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: "svcmore:{$account->id}")),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -208,9 +208,9 @@ class ServiceScreen extends BotScreen
         $context->bot->answerCallbackQuery();
         $context->bot->editMessageText(
             text: MoneyInFlight::customerRefusal($order),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('🆘 پشتیبانی', callback_data: 'menu:support'))
-                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "svc:{$account->id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('🆘 پشتیبانی', callback_data: 'menu:support'))
+                ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "svc:{$account->id}")),
         );
 
         return true;
@@ -265,9 +265,9 @@ class ServiceScreen extends BotScreen
 
         $context->bot->editMessageText(
             text: Ui::screen('♻️ درخواست بازگشت وجه', ...$lines),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✍️ ثبت درخواست', callback_data: "svcrefgo:{$account->id}", style: Ui::CONFIRM))
-                ->addRow(InlineKeyboardButton::make('↩️ انصراف', callback_data: "svcmore:{$account->id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✍️ ثبت درخواست', callback_data: "svcrefgo:{$account->id}", style: Ui::CONFIRM))
+                ->addRow(new InlineKeyboardButton('↩️ انصراف', callback_data: "svcmore:{$account->id}")),
             parse_mode: 'HTML',
         );
         $context->bot->answerCallbackQuery();
@@ -350,9 +350,9 @@ class ServiceScreen extends BotScreen
         if ($this->refuseWhileMoneyInFlight($context, $account)) {
             return;
         }
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('✅ بله، حذف کن', callback_data: "svcdelok:{$accountId}"))
-            ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "svcmore:{$accountId}"));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('✅ بله، حذف کن', callback_data: "svcdelok:{$accountId}"))
+            ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: "svcmore:{$accountId}"));
         $context->bot->editMessageText(
             text: "⚠️ حذف سرویس\n\nبا حذف، اتصال شما قطع می‌شود و این کار قابل بازگشت نیست (حتی اگر زمان یا حجم باقی مانده باشد). مطمئنید؟",
             reply_markup: $kb,
@@ -389,7 +389,7 @@ class ServiceScreen extends BotScreen
             text: $adopted
                 ? "🗑 سرویس از حساب شما حذف شد.\nℹ️ این سرویس روی سرور فروشنده ساخته شده بود و از آنجا حذف نمی‌شود."
                 : '🗑 سرویس شما حذف شد.',
-            reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'menu:services')),
+            reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'menu:services')),
         );
     }
 
@@ -415,9 +415,9 @@ class ServiceScreen extends BotScreen
                 '',
                 'سرویس حذف‌شده دیگر تمدید نمی‌شود و حجم اضافه هم نمی‌گیرد؛ برای ادامه باید سرویس تازه بخرید. این کار قابل بازگشت نیست.',
             ),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، همه حذف شوند', callback_data: 'svccleanok'))
-                ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: 'menu:services')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، همه حذف شوند', callback_data: 'svccleanok'))
+                ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: 'menu:services')),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -460,11 +460,11 @@ class ServiceScreen extends BotScreen
         }
 
         $more = $accounts->count() > $deleted + $held;
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         if ($more) {
-            $kb->addRow(InlineKeyboardButton::make('🧹 حذف بقیه', callback_data: 'svcclean'));
+            $kb->addRow(new InlineKeyboardButton('🧹 حذف بقیه', callback_data: 'svcclean'));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'menu:services'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'menu:services'));
 
         $context->bot->editMessageText(
             text: Ui::screen('🧹 حذف سرویس‌های تمام‌شده', ...array_values(array_filter([
@@ -595,15 +595,15 @@ class ServiceScreen extends BotScreen
         // Four rows, whatever the service is (menu redesign): the link and how to use it, renew, the
         // two add-ons, and one door to everything else — «⚙️ مدیریت سرویس». Nothing a customer needs
         // every week is behind that door; nothing they need once a year is in front of it.
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         // Beside the link, the way to USE it: which app for this device, the steps, the fallback.
         // Only for a service with a subscription link, which is what the guide hands to an app.
         str_starts_with((string) $account->subscription_url, 'http')
             ? $kb->addRow(
-                InlineKeyboardButton::make('🔗 لینک و QR', callback_data: "svclink:{$account->id}"),
-                InlineKeyboardButton::make('🧭 راهنمای اتصال', callback_data: "cguide:{$account->id}"),
+                new InlineKeyboardButton('🔗 لینک و QR', callback_data: "svclink:{$account->id}"),
+                new InlineKeyboardButton('🧭 راهنمای اتصال', callback_data: "cguide:{$account->id}"),
             )
-            : $kb->addRow(InlineKeyboardButton::make(
+            : $kb->addRow(new InlineKeyboardButton(
                 // A username + password service has no link or QR to «get»: the same button resends the credentials.
                 LoginCredential::in((array) ($account->configs ?? [])) !== null ? '🔐 اطلاعات اتصال' : '🔗 لینک و QR',
                 callback_data: "svclink:{$account->id}",
@@ -617,9 +617,9 @@ class ServiceScreen extends BotScreen
             // running — «حجم اضافه» would sell a cap to a service that has none. The button is built
             // once and placed either way round: two literal PRIMARY buttons in one keyboard is the
             // fault BotUiIntegrityTest exists to catch, even in branches that cannot both run.
-            $wallet = InlineKeyboardButton::make('👛 شارژ کیف پول', callback_data: 'menu:wallet', style: Ui::PRIMARY);
+            $wallet = new InlineKeyboardButton('👛 شارژ کیف پول', callback_data: 'menu:wallet', style: Ui::PRIMARY);
             if ($sellsDays) {
-                $kb->addRow($wallet, InlineKeyboardButton::make('📅 زمان اضافه', callback_data: "svcaddtime:{$account->id}"));
+                $kb->addRow($wallet, new InlineKeyboardButton('📅 زمان اضافه', callback_data: "svcaddtime:{$account->id}"));
             } else {
                 $kb->addRow($wallet);
             }
@@ -627,16 +627,16 @@ class ServiceScreen extends BotScreen
             // The server sells no add-on for this service: renewal is the whole offer, which is what
             // a seller closing them is asking for. A live-looking button that answers «فعال نیست»
             // on every tap is worse than no button. See Panel::sellsExtraGb().
-            $kb->addRow(InlineKeyboardButton::make('🔄 تمدید', callback_data: "svcrenew:{$account->id}"));
+            $kb->addRow(new InlineKeyboardButton('🔄 تمدید', callback_data: "svcrenew:{$account->id}"));
             if ((float) ($account->data_limit_gb ?? 0) > 0 && $sellsGb && $sellsDays) {
                 $kb->addRow(
-                    InlineKeyboardButton::make('➕ حجم اضافه', callback_data: "svctraffic:{$account->id}"),
-                    InlineKeyboardButton::make('📅 زمان اضافه', callback_data: "svcaddtime:{$account->id}"),
+                    new InlineKeyboardButton('➕ حجم اضافه', callback_data: "svctraffic:{$account->id}"),
+                    new InlineKeyboardButton('📅 زمان اضافه', callback_data: "svcaddtime:{$account->id}"),
                 );
             } elseif ((float) ($account->data_limit_gb ?? 0) > 0 && $sellsGb) {
-                $kb->addRow(InlineKeyboardButton::make('➕ حجم اضافه', callback_data: "svctraffic:{$account->id}"));
+                $kb->addRow(new InlineKeyboardButton('➕ حجم اضافه', callback_data: "svctraffic:{$account->id}"));
             } elseif ($sellsDays) {
-                $kb->addRow(InlineKeyboardButton::make('📅 زمان اضافه', callback_data: "svcaddtime:{$account->id}"));
+                $kb->addRow(new InlineKeyboardButton('📅 زمان اضافه', callback_data: "svcaddtime:{$account->id}"));
             }
         }
 
@@ -669,20 +669,20 @@ class ServiceScreen extends BotScreen
             $drawn = array_map(fn ($b) => $b->callback_data ?? null, array_merge(...array_values($kb->inline_keyboard ?: [[]])));
             if (array_intersect($continues, $drawn) === []) {
                 $kb->addRow(ServiceWayForward::buyable($account)
-                    ? InlineKeyboardButton::make('🛒 خرید سرویس جدید', callback_data: 'menu:buy')
-                    : InlineKeyboardButton::make('🆘 پشتیبانی', callback_data: 'menu:support'));
+                    ? new InlineKeyboardButton('🛒 خرید سرویس جدید', callback_data: 'menu:buy')
+                    : new InlineKeyboardButton('🆘 پشتیبانی', callback_data: 'menu:support'));
             }
         }
 
         // Emergency config: only when this service is expired and the shop offers it — a lifeline so a
         // customer with no working VPN can get online just long enough to renew.
         if ($account->status === 'expired' && EmergencyConfig::policyFor($context->tenant)['enabled']) {
-            $kb->addRow(InlineKeyboardButton::make('🆘 کانفیگ اضطراری', callback_data: "svcemg:{$account->id}"));
+            $kb->addRow(new InlineKeyboardButton('🆘 کانفیگ اضطراری', callback_data: "svcemg:{$account->id}"));
         }
 
         $kb
-            ->addRow(InlineKeyboardButton::make('⚙️ مدیریت سرویس', callback_data: "svcmore:{$account->id}"))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'menu:services'));
+            ->addRow(new InlineKeyboardButton('⚙️ مدیریت سرویس', callback_data: "svcmore:{$account->id}"))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'menu:services'));
 
         $context->bot->editMessageText(text: $text, reply_markup: $kb);
         $context->bot->answerCallbackQuery();
@@ -716,7 +716,7 @@ class ServiceScreen extends BotScreen
             return;
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
 
         // WGPanel's own mobile page for this service — usage, days left, QR and the app links.
         if ($page = WgSubscriptionPage::button($account)) {
@@ -729,14 +729,14 @@ class ServiceScreen extends BotScreen
         $subList = $this->offersSubLinks($context, $account);
         $delivery = [];
         if ($subList) {
-            $delivery[] = InlineKeyboardButton::make('🔗 همهٔ لینک‌های ساب', callback_data: "svcsub:{$account->id}:0");
+            $delivery[] = new InlineKeyboardButton('🔗 همهٔ لینک‌های ساب', callback_data: "svcsub:{$account->id}:0");
         }
         // The copy reads the configs the service stores when it has them (no panel request at all),
         // and the subscription's links otherwise.
         if ($this->copiesStoredConfigs($account)) {
-            $delivery[] = InlineKeyboardButton::make('📋 کپی همه کانفیگ‌ها', callback_data: "svccopy:{$account->id}");
+            $delivery[] = new InlineKeyboardButton('📋 کپی همه کانفیگ‌ها', callback_data: "svccopy:{$account->id}");
         } elseif ($subList) {
-            $delivery[] = InlineKeyboardButton::make('📋 کپی همه کانفیگ‌ها', callback_data: "svcsubcp:{$account->id}");
+            $delivery[] = new InlineKeyboardButton('📋 کپی همه کانفیگ‌ها', callback_data: "svcsubcp:{$account->id}");
         }
         if ($delivery !== []) {
             $kb->addRow(...$delivery);
@@ -751,20 +751,20 @@ class ServiceScreen extends BotScreen
 
         $manage = [];
         // Short «✅/❌» state beats «: روشن/خاموش» — it survives a two-up row without wrapping.
-        $manage[] = InlineKeyboardButton::make($autoRenew ? '🔁 تمدید خودکار ✅' : '🔁 تمدید خودکار ❌', callback_data: "svcauto:{$account->id}");
+        $manage[] = new InlineKeyboardButton($autoRenew ? '🔁 تمدید خودکار ✅' : '🔁 تمدید خودکار ❌', callback_data: "svcauto:{$account->id}");
         // The Stars subscription beside it — the other way a service renews itself. Its state on the
         // button, and a way back for a cancel made here while the paid month still runs.
         $starSub = StarSubscriptions::of($account);
         if (StarSubscriptions::active($account)) {
-            $manage[] = InlineKeyboardButton::make('⭐ اشتراک ماهانه ✅', callback_data: "svcstarsubx:{$account->id}");
+            $manage[] = new InlineKeyboardButton('⭐ اشتراک ماهانه ✅', callback_data: "svcstarsubx:{$account->id}");
         } elseif (($starSub['state'] ?? null) === StarSubscriptions::CANCELED && ($starSub['canceled_by'] ?? null) === 'bot'
             && isset($starSub['until']) && Carbon::parse($starSub['until'])->isFuture()) {
-            $manage[] = InlineKeyboardButton::make('⭐ ادامهٔ اشتراک ماهانه', callback_data: "svcstarsubon:{$account->id}");
+            $manage[] = new InlineKeyboardButton('⭐ ادامهٔ اشتراک ماهانه', callback_data: "svcstarsubon:{$account->id}");
         } elseif (StarSubscriptions::offered($context->tenant, $account)) {
-            $manage[] = InlineKeyboardButton::make('⭐ تمدید ماهانه با استارز', callback_data: "svcstarsub:{$account->id}");
+            $manage[] = new InlineKeyboardButton('⭐ تمدید ماهانه با استارز', callback_data: "svcstarsub:{$account->id}");
         }
         if ($supportsUsers) {
-            $manage[] = InlineKeyboardButton::make('👥 کاربر اضافه', callback_data: "svcusers:{$account->id}");
+            $manage[] = new InlineKeyboardButton('👥 کاربر اضافه', callback_data: "svcusers:{$account->id}");
         }
         // Only when the shop allows moves at all — a live-looking button whose every tap answers
         // «فعال نیست» is worse than no button, and the switch exists for the seller who wants the
@@ -772,32 +772,32 @@ class ServiceScreen extends BotScreen
         // Nor on a service the shop stopped (Account::shopHold): a move rebuilds it as active.
         $shopHold = $account->shopHold();
         if (LocationChange::policyFor($context->tenant)['enabled'] && $shopHold === null) {
-            $manage[] = InlineKeyboardButton::make('🧩 تغییر لوکیشن', callback_data: "svcmigrate:{$account->id}");
+            $manage[] = new InlineKeyboardButton('🧩 تغییر لوکیشن', callback_data: "svcmigrate:{$account->id}");
         }
         // Not on a service whose panel cannot change a running account (IBSng: no new password, no lock).
         $controls = $account->panel === null || $account->panel->controlsRunningAccounts();
         if ($controls) {
-            $manage[] = InlineKeyboardButton::make('🔄 تعویض لینک', callback_data: "svcrevoke:{$account->id}");
+            $manage[] = new InlineKeyboardButton('🔄 تعویض لینک', callback_data: "svcrevoke:{$account->id}");
         }
-        $manage[] = InlineKeyboardButton::make('✏️ تغییر نام', callback_data: "svcrename:{$account->id}");
+        $manage[] = new InlineKeyboardButton('✏️ تغییر نام', callback_data: "svcrename:{$account->id}");
         // «⏸» only while the shop allows pausing — and a service the customer already paused keeps its
         // «▶️», so turning the switch off never strands one. Not on one the SHOP stopped: only what the
         // owner paused is theirs to resume (Account::shopHold), and a pool-sold config has no panel.
         $isDisabled = $account->status === 'disabled';
         if ($controls && $account->panel !== null && ($isDisabled ? $shopHold === null : ($account->status === 'active' && Switches::enabled($context->tenant, self::PAUSE_SWITCH)))) {
             // A pause asks first (confirmPause); a resume needs no second thought.
-            $manage[] = InlineKeyboardButton::make($isDisabled ? '▶️ فعال‌سازی' : '⏸ غیرفعال', callback_data: $isDisabled ? "svcstatus:{$account->id}" : "svcpause:{$account->id}");
+            $manage[] = new InlineKeyboardButton($isDisabled ? '▶️ فعال‌سازی' : '⏸ غیرفعال', callback_data: $isDisabled ? "svcstatus:{$account->id}" : "svcpause:{$account->id}");
         }
         foreach (array_chunk($manage, 2) as $row) {
             $kb->addRow(...$row);
         }
         // The owner's own note: write it, or — once there is one — edit it or remove it.
         if (ServicePersonalNote::of($account) === null) {
-            $kb->addRow(InlineKeyboardButton::make('📝 افزودن یادداشت', callback_data: "svcnote:{$account->id}"));
+            $kb->addRow(new InlineKeyboardButton('📝 افزودن یادداشت', callback_data: "svcnote:{$account->id}"));
         } else {
             $kb->addRow(
-                InlineKeyboardButton::make('📝 ویرایش یادداشت', callback_data: "svcnote:{$account->id}"),
-                InlineKeyboardButton::make('🗑 حذف یادداشت', callback_data: "svcnotedelask:{$account->id}"),
+                new InlineKeyboardButton('📝 ویرایش یادداشت', callback_data: "svcnote:{$account->id}"),
+                new InlineKeyboardButton('🗑 حذف یادداشت', callback_data: "svcnotedelask:{$account->id}"),
             );
         }
 
@@ -810,23 +810,23 @@ class ServiceScreen extends BotScreen
         // the one they actually want: a working service rather than their money back.
         // A pool-sold item's attached file, on whichever card the account reached — see productCard().
         if (trim((string) ($account->meta['file_id'] ?? '')) !== '') {
-            $kb->addRow(InlineKeyboardButton::make('📎 دریافت فایل', callback_data: "svcfile:{$account->id}"));
+            $kb->addRow(new InlineKeyboardButton('📎 دریافت فایل', callback_data: "svcfile:{$account->id}"));
         }
         if (Replacements::allowed($context->tenant, $account)) {
-            $kb->addRow(InlineKeyboardButton::make('🔁 درخواست تعویض', callback_data: "repask:{$account->id}"));
+            $kb->addRow(new InlineKeyboardButton('🔁 درخواست تعویض', callback_data: "repask:{$account->id}"));
         } elseif (Replacements::applies($account) && ($pendingSwap = Replacements::existing($account))?->isPending()) {
-            $kb->addRow(InlineKeyboardButton::make('⏳ درخواست تعویض: در انتظار بررسی', callback_data: "repask:{$account->id}"));
+            $kb->addRow(new InlineKeyboardButton('⏳ درخواست تعویض: در انتظار بررسی', callback_data: "repask:{$account->id}"));
         }
 
         if (RefundRequests::allowed($context->tenant, $account)) {
-            $kb->addRow(InlineKeyboardButton::make('♻️ درخواست بازگشت وجه', callback_data: "svcref:{$account->id}"));
+            $kb->addRow(new InlineKeyboardButton('♻️ درخواست بازگشت وجه', callback_data: "svcref:{$account->id}"));
         } elseif (RefundRequests::enabled($context->tenant) && ($pending = RefundRequests::existing($account)) !== null && $pending->isPending()) {
-            $kb->addRow(InlineKeyboardButton::make('⏳ درخواست بازگشت وجه: در انتظار بررسی', callback_data: "svcref:{$account->id}"));
+            $kb->addRow(new InlineKeyboardButton('⏳ درخواست بازگشت وجه: در انتظار بررسی', callback_data: "svcref:{$account->id}"));
         }
 
         $kb
-            ->addRow(InlineKeyboardButton::make('🗑 حذف سرویس', callback_data: "svcdelask:{$account->id}", style: Ui::DESTRUCTIVE))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "svc:{$account->id}"));
+            ->addRow(new InlineKeyboardButton('🗑 حذف سرویس', callback_data: "svcdelask:{$account->id}", style: Ui::DESTRUCTIVE))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "svc:{$account->id}"));
 
         $context->bot->editMessageText(
             text: Ui::screen('⚙️ مدیریت سرویس', '📦 '.e(Ui::accountName($account)), '', $this->manageHint($account)),
@@ -890,7 +890,7 @@ class ServiceScreen extends BotScreen
             $lines[] = '<code>'.htmlspecialchars((string) $configs[0], ENT_QUOTES).'</code>';
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         if ($configs !== []) {
             CopyButton::addTo($kb, CopyButton::for('📋 کپی', (string) $configs[0]));
         }
@@ -898,26 +898,26 @@ class ServiceScreen extends BotScreen
         // شد» is a weekly event, and for a file the answer used to be a ticket.
         if (trim((string) ($account->meta['file_id'] ?? '')) !== '') {
             $lines[] = Ui::field('📎', 'فایل', e((string) ($account->meta['file_name'] ?? 'فایل سرویس')));
-            $kb->addRow(InlineKeyboardButton::make('📎 دریافت فایل', callback_data: "svcfile:{$account->id}"));
+            $kb->addRow(new InlineKeyboardButton('📎 دریافت فایل', callback_data: "svcfile:{$account->id}"));
         }
         if (Replacements::allowed($context->tenant, $account)) {
-            $kb->addRow(InlineKeyboardButton::make('🔁 درخواست تعویض', callback_data: "repask:{$account->id}"));
+            $kb->addRow(new InlineKeyboardButton('🔁 درخواست تعویض', callback_data: "repask:{$account->id}"));
         } elseif (Replacements::existing($account)?->isPending()) {
-            $kb->addRow(InlineKeyboardButton::make('⏳ درخواست تعویض: در انتظار بررسی', callback_data: "repask:{$account->id}"));
+            $kb->addRow(new InlineKeyboardButton('⏳ درخواست تعویض: در انتظار بررسی', callback_data: "repask:{$account->id}"));
         }
         if (RefundRequests::allowed($context->tenant, $account)) {
-            $kb->addRow(InlineKeyboardButton::make('♻️ درخواست بازگشت وجه', callback_data: "svcref:{$account->id}"));
+            $kb->addRow(new InlineKeyboardButton('♻️ درخواست بازگشت وجه', callback_data: "svcref:{$account->id}"));
         }
         if (ServicePersonalNote::of($account) === null) {
-            $kb->addRow(InlineKeyboardButton::make('📝 افزودن یادداشت', callback_data: "svcnote:{$account->id}"));
+            $kb->addRow(new InlineKeyboardButton('📝 افزودن یادداشت', callback_data: "svcnote:{$account->id}"));
         } else {
             $kb->addRow(
-                InlineKeyboardButton::make('📝 ویرایش یادداشت', callback_data: "svcnote:{$account->id}"),
-                InlineKeyboardButton::make('🗑 حذف یادداشت', callback_data: "svcnotedelask:{$account->id}"),
+                new InlineKeyboardButton('📝 ویرایش یادداشت', callback_data: "svcnote:{$account->id}"),
+                new InlineKeyboardButton('🗑 حذف یادداشت', callback_data: "svcnotedelask:{$account->id}"),
             );
         }
-        $kb->addRow(InlineKeyboardButton::make('🆘 پشتیبانی', callback_data: 'menu:support'))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'menu:services'));
+        $kb->addRow(new InlineKeyboardButton('🆘 پشتیبانی', callback_data: 'menu:support'))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'menu:services'));
 
         $context->bot->editMessageText(
             text: Ui::screen('🛍 '.Ui::accountName($account), ...$lines),
@@ -1062,9 +1062,9 @@ class ServiceScreen extends BotScreen
                 '',
                 'هر وقت خواستید، از «⚙️ مدیریت سرویس» همین سرویس «▶️ فعال‌سازی» را بزنید.',
             ),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('⏸ بله، غیرفعال شود', callback_data: "svcstatus:{$account->id}"))
-                ->addRow(InlineKeyboardButton::make('🔙 انصراف', callback_data: "svcmore:{$account->id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('⏸ بله، غیرفعال شود', callback_data: "svcstatus:{$account->id}"))
+                ->addRow(new InlineKeyboardButton('🔙 انصراف', callback_data: "svcmore:{$account->id}")),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -1191,8 +1191,8 @@ class ServiceScreen extends BotScreen
         $context->bot->editMessageText(
             text: "🔁 تمدید خودکار «{$account->displayName()}» روشن شد ✅\n━━━━━━━━━━━━━━\n"
                 .$this->autoRenewVerdict($context, $account->fresh() ?? $account),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('📦 مشاهدهٔ سرویس', callback_data: "svc:{$account->id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('📦 مشاهدهٔ سرویس', callback_data: "svc:{$account->id}")),
         );
     }
 
@@ -1419,9 +1419,9 @@ class ServiceScreen extends BotScreen
                 .' از '.Num::persian((string) $budget['cap'])
             : '';
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('✅ بله، لینک را عوض کن', callback_data: "svcrevokeok:{$accountId}"))
-            ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "svcmore:{$accountId}"));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('✅ بله، لینک را عوض کن', callback_data: "svcrevokeok:{$accountId}"))
+            ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: "svcmore:{$accountId}"));
         $context->bot->editMessageText(
             text: "⚠️ تعویض لینک اشتراک\n\nبا این کار، لینک و کانفیگ‌های فعلی شما از کار می‌افتند و لینک تازه‌ای دریافت می‌کنید. مناسب زمانی است که لینک شما لو رفته باشد. مطمئنید؟".$left,
             reply_markup: $kb,
@@ -1490,12 +1490,12 @@ class ServiceScreen extends BotScreen
                 text: LoginCredential::in((array) ($result->configs ?? [])) !== null
                     ? '✅ رمز عبور سرویس شما تعویض شد. رمز قبلی دیگر کار نمی‌کند.'
                     : '✅ لینک اشتراک شما با موفقیت تعویض شد. لینک قبلی دیگر کار نمی‌کند.',
-                reply_markup: InlineKeyboardMarkup::make()->addRow(
-                    InlineKeyboardButton::make(
+                reply_markup: new InlineKeyboardMarkup()->addRow(
+                    new InlineKeyboardButton(
                         LoginCredential::in((array) ($result->configs ?? [])) !== null ? '🔐 دریافت رمز جدید' : '🔗 دریافت لینک جدید و QR',
                         callback_data: "svclink:{$accountId}",
                     ),
-                )->addRow(InlineKeyboardButton::make('🔙 سرویس', callback_data: "svc:{$accountId}")),
+                )->addRow(new InlineKeyboardButton('🔙 سرویس', callback_data: "svc:{$accountId}")),
             );
             // A WireGuard profile is not refreshed by a new link — its key was just replaced, so the
             // imported `.conf` is dead. Sent now, not left behind the button. Nothing for a service
@@ -1605,8 +1605,8 @@ class ServiceScreen extends BotScreen
             $context->bot->sendMessage(
                 text: 'این لینک دیگر در اشتراک نیست؛ فهرست تازه را از دکمهٔ زیر بگیرید.',
                 chat_id: $chatId,
-                reply_markup: InlineKeyboardMarkup::make()->addRow(
-                    InlineKeyboardButton::make('🔗 فهرست تازهٔ لینک‌ها', callback_data: "svcsub:{$account->id}:0"),
+                reply_markup: new InlineKeyboardMarkup()->addRow(
+                    new InlineKeyboardButton('🔗 فهرست تازهٔ لینک‌ها', callback_data: "svcsub:{$account->id}:0"),
                 ),
             );
 
@@ -1704,8 +1704,8 @@ class ServiceScreen extends BotScreen
             $context->bot->sendMessage(
                 text: 'این کانفیگ دیگر در دسترس نیست؛ فهرست تازه را از دکمهٔ زیر بگیرید.',
                 chat_id: $chatId,
-                reply_markup: InlineKeyboardMarkup::make()->addRow(
-                    InlineKeyboardButton::make('🔗 دریافت لینک و QR', callback_data: "svclink:{$account->id}"),
+                reply_markup: new InlineKeyboardMarkup()->addRow(
+                    new InlineKeyboardButton('🔗 دریافت لینک و QR', callback_data: "svclink:{$account->id}"),
                 ),
             );
         }

@@ -38,19 +38,19 @@ class PlanCategoryScreen extends BotScreen
         }
 
         $categories = $context->tenant->categories()->orderBy('sort_order')->orderBy('id')->get();
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $offered = 0;
         foreach (CategoryTree::rows($categories) as [$category, $nested]) {
             if ((int) $category->id === (int) $plan->category_id) {
                 continue;   // already here
             }
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 CategoryTree::label($category, $nested, withKind: false),
                 callback_data: "plancatmvset:{$plan->id}:{$category->id}",
             ));
             $offered++;
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "aplan:{$plan->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "aplan:{$plan->id}"));
 
         $context->bot->editMessageText(
             text: Ui::screen('📂 تغییر دستهٔ پلن',

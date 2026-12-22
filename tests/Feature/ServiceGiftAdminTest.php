@@ -15,6 +15,7 @@ use App\Models\Panel;
 use App\Models\Plan;
 use App\Models\Tenant;
 use App\Services\GiftedService;
+use App\Support\DeliveryText;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use ReflectionProperty;
@@ -77,7 +78,7 @@ class ServiceGiftAdminTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $this->shop);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(['update_id' => random_int(1000, 99999)] + $update, Update::class));
+        $bot->processUpdate($hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 99999)] + $update));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $call) {
@@ -435,7 +436,7 @@ class ServiceGiftAdminTest extends TestCase
         $order = $this->gift('active');
         $account = Account::where('order_id', $order->id)->first();
 
-        $text = \App\Support\DeliveryText::activation($this->shop, $order->fresh(['plan', 'botUser']), $account);
+        $text = DeliveryText::activation($this->shop, $order->fresh(['plan', 'botUser']), $account);
 
         $this->assertStringContainsString('💬 سلام', $text);
     }

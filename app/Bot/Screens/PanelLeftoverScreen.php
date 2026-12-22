@@ -37,17 +37,17 @@ final class PanelLeftoverScreen extends BotScreen
         $total = PanelLeftovers::count($panel);
         $rows = $panel->leftovers()->latest('id')->limit(self::SHOWN)->get();
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($rows as $row) {
             $kb->addRow(
-                InlineKeyboardButton::make('🔁 '.Ui::clip((string) ($row->label ?: $row->external_id), 28), callback_data: "plor:{$row->id}"),
-                InlineKeyboardButton::make('🗑', callback_data: "plofask:{$row->id}"),
+                new InlineKeyboardButton('🔁 '.Ui::clip((string) ($row->label ?: $row->external_id), 28), callback_data: "plor:{$row->id}"),
+                new InlineKeyboardButton('🗑', callback_data: "plofask:{$row->id}"),
             );
         }
         if ($total > 1) {
-            $kb->addRow(InlineKeyboardButton::make('🔁 تلاش دوباره برای همه', callback_data: "plora:{$panel->id}", style: Ui::CONFIRM));
+            $kb->addRow(new InlineKeyboardButton('🔁 تلاش دوباره برای همه', callback_data: "plora:{$panel->id}", style: Ui::CONFIRM));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "apanel:{$panel->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "apanel:{$panel->id}"));
 
         $lines = $total === 0
             ? ['✅ همهٔ سرویس‌هایی که ربات حذف کرده از روی این پنل هم پاک شده‌اند.']
@@ -112,9 +112,9 @@ final class PanelLeftoverScreen extends BotScreen
             '«'.($row->label ?: $row->external_id).'» از این فهرست برداشته شود؟',
             '',
             'روی پنل دست نمی‌خورد؛ فقط ربات دیگر برای حذفش تلاش نمی‌کند. وقتی خودتان آن را روی پنل پاک کرده‌اید یا می‌خواهید بماند، این را بزنید.',
-        ), reply_markup: InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('✅ بله، از فهرست بردار', callback_data: "plof:{$row->id}", style: Ui::DESTRUCTIVE))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "plo:{$row->panel_id}")));
+        ), reply_markup: new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('✅ بله، از فهرست بردار', callback_data: "plof:{$row->id}", style: Ui::DESTRUCTIVE))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "plo:{$row->panel_id}")));
         $context->bot->answerCallbackQuery();
     }
 

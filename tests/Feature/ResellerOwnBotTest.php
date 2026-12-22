@@ -9,6 +9,7 @@ use App\Models\Reseller;
 use App\Models\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use SergiX44\Nutgram\Nutgram;
+use Tests\Support\TelegramAnswers;
 use Tests\TestCase;
 
 /**
@@ -40,7 +41,7 @@ class ResellerOwnBotTest extends TestCase
     {
         $bot = Nutgram::fake();
         // getMe(), then setWebhook + setMyCommands, then the confirmation sendMessage.
-        $bot->willReceive(['id' => 1, 'is_bot' => true, 'first_name' => 'Child', 'username' => $username]);
+        $bot->willReceive(TelegramAnswers::getMe(['id' => 1, 'is_bot' => true, 'first_name' => 'Child', 'username' => $username]));
         BotFactory::fakeUsing(fn () => $bot);
 
         try {

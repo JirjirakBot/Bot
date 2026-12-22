@@ -99,7 +99,7 @@ class AdminServiceAdjustTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => random_int(1000, 99999),
             'callback_query' => [
                 'id' => '1', 'chat_instance' => '1', 'data' => $data,
@@ -110,7 +110,7 @@ class AdminServiceAdjustTest extends TestCase
                     'from' => ['id' => self::ADMIN, 'is_bot' => false, 'first_name' => 'A'],
                 ],
             ],
-        ], Update::class));
+        ]));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $call) {
@@ -454,7 +454,7 @@ class AdminServiceAdjustTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $w['tenant']);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => 55, 'callback_query' => [
                 'id' => '1', 'chat_instance' => '1', 'data' => "asvcvolset:{$w['account']->id}:add:50",
                 'from' => ['id' => self::BUYER, 'is_bot' => false, 'first_name' => 'Ali'],
@@ -464,7 +464,7 @@ class AdminServiceAdjustTest extends TestCase
                     'from' => ['id' => self::BUYER, 'is_bot' => false, 'first_name' => 'Ali'],
                 ],
             ],
-        ], Update::class));
+        ]));
 
         $this->assertSame(50.0, (float) $w['account']->fresh()->data_limit_gb,
             'a customer must not be able to grant themselves volume');

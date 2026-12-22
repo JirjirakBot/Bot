@@ -3,10 +3,13 @@
 namespace Tests\Feature;
 
 use App\Bot\BotHandlers;
+use App\Bot\Kernel\BotScreen;
 use App\Bot\Kernel\CancelRouter;
 use App\Bot\Kernel\TextRouter;
 use App\Bot\Screens\PanelScreen;
 use App\Bot\Screens\PayCardScreen;
+use App\Bot\Screens\UserAdminScreen;
+use App\Models\AuditLog;
 use App\Models\BotUser;
 use App\Models\Category;
 use App\Models\Order;
@@ -16,16 +19,12 @@ use App\Models\Tenant;
 use App\Payments\PaymentManager;
 use App\Support\AdminNav;
 use App\Support\InvoiceView;
+use App\Support\MainMenuLayout;
 use App\Support\PaymentKeyboard;
 use App\Support\Ui;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use ReflectionMethod;
 use Tests\TestCase;
-use App\Bot\Screens\AdminHubScreen;
-use App\Models\AuditLog;
-use App\Bot\Kernel\BotScreen;
-use App\Support\MainMenuLayout;
-use App\Bot\Screens\UserAdminScreen;
 
 class BotUiIntegrityTest extends TestCase
 {
@@ -101,7 +100,7 @@ class BotUiIntegrityTest extends TestCase
                 $body = substr($source, $offset, $end - $offset);
                 preg_match_all('/addRow\(((?:[^()]|\([^()]*(?:\([^()]*\)[^()]*)*\))*)\)/', $body, $rows);
                 foreach ($rows[1] as $chunk) {
-                    preg_match_all('/InlineKeyboardButton::make\(\s*[\'"]([^\'"]*)[\'"]/', $chunk, $labels);
+                    preg_match_all('/new InlineKeyboardButton\(\s*[\'"]([^\'"]*)[\'"]/', $chunk, $labels);
                     if ($labels[1] !== []) {
                         $out[$name][] = $labels[1];
                     }
@@ -552,7 +551,7 @@ class BotUiIntegrityTest extends TestCase
         $this->assertSame([], $broken, 'imports naming nothing: '.implode(', ', $broken));
     }
 
-            /**
+    /**
      * Every `self::` call in a Screen resolves to a method that exists.
      *
      * The sibling of the handler-layer check below, for the same reason and a worse consequence. A
@@ -712,7 +711,7 @@ class BotUiIntegrityTest extends TestCase
         $unconfirmed = [];
         foreach ($this->botSourceFiles() as $file) {
             preg_match_all(
-                '/InlineKeyboardButton::make\(\s*(["\'])((?:(?!\1).)*🗑(?:(?!\1).)*)\1[^)]*?callback_data:\s*["\']([^"\']+)["\']/u',
+                '/new InlineKeyboardButton\(\s*(["\'])((?:(?!\1).)*🗑(?:(?!\1).)*)\1[^)]*?callback_data:\s*["\']([^"\']+)["\']/u',
                 file_get_contents($file),
                 $m,
             );
@@ -1184,7 +1183,7 @@ class BotUiIntegrityTest extends TestCase
      * PRIMARY means "the one thing this screen is for". Two of them is the same as none — the eye has
      * no single place to land — and it is easy to add one without noticing the screen already had one.
      *
-     * Counted per `InlineKeyboardMarkup::make()`, not per method, because one method routinely builds
+     * Counted per `new InlineKeyboardMarkup`, not per method, because one method routinely builds
      * several mutually exclusive screens: pay() has three (paid / gateway hand-off / card-to-card) and
      * each rightly has its own primary. Per-method counting flagged that as a fault, which is the test
      * being too coarse rather than the screens being wrong.
@@ -1192,6 +1191,7 @@ class BotUiIntegrityTest extends TestCase
     public function test_no_keyboard_has_two_primary_buttons(): void
     {
         $offenders = [];
+        $seen = 0;
         foreach ($this->handlerFiles() as $file) {
             $source = file_get_contents($file);
             preg_match_all('/\n    (?:protected|public|private) (?:static )?function (\w+)/', $source, $m, PREG_OFFSET_CAPTURE);
@@ -1202,7 +1202,8 @@ class BotUiIntegrityTest extends TestCase
             foreach ($starts as $i => [$offset, $name]) {
                 $body = substr($source, $offset, ($starts[$i + 1][0] ?? strlen($source)) - $offset);
                 // Each chunk from one keyboard's construction up to the next one is a single screen.
-                foreach (array_slice(explode('InlineKeyboardMarkup::make()', $body), 1) as $k => $keyboard) {
+                foreach (array_slice(explode('new InlineKeyboardMarkup', $body), 1) as $k => $keyboard) {
+                    $seen++;
                     $count = preg_match_all('/style:\s*Ui::PRIMARY/', $keyboard);
                     if ($count > 1) {
                         $offenders[] = "{$name}() keyboard #".($k + 1)." has {$count} primary buttons";
@@ -1211,6 +1212,7 @@ class BotUiIntegrityTest extends TestCase
             }
         }
 
+        $this->assertGreaterThan(300, $seen, 'the scan no longer recognises how a keyboard is built');
         $this->assertSame([], $offenders, implode("\n", $offenders));
     }
 

@@ -126,8 +126,8 @@ class ServiceNamingTest extends TestCase
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
         $bot->processUpdate($hydrator->hydrate(
-            array_merge(['update_id' => random_int(1000, 99999)], $payload),
             Update::class,
+            array_merge(['update_id' => random_int(1000, 99999)], $payload),
         ));
 
         $out = '';
@@ -337,6 +337,32 @@ class ServiceNamingTest extends TestCase
                 "style {$style}",
             );
         }
+    }
+
+    /** PasarGuard refuses a username under three characters, which failed a two-letter customer's trial. */
+    public function test_a_two_letter_name_on_its_own_is_long_enough_for_the_panel(): void
+    {
+        ['tenant' => $tenant, 'panel' => $panel, 'plan' => $plan, 'location' => $location, 'user' => $user] = $this->world();
+        $tenant->update(['branding' => array_merge($tenant->branding ?? [], [
+            'username_style' => UsernameStyle::NAME_ONLY,
+        ])]);
+
+        $names = [];
+        foreach ([1, 2] as $purchase) {
+            $order = app(OrderService::class)->createNew($user->fresh(), $plan, $location);
+            $order->update(['meta' => array_merge($order->meta ?? [], ['custom_name' => 'al'])]);
+            (new ProvisionAccountJob($order->id))->handle(app(ProvisioningService::class));
+            $names[] = Account::where('order_id', $order->id)->value('external_id');
+        }
+
+        $this->assertSame(['al_1', 'al_1_2'], $names);
+        $this->assertSame(
+            'al_1',
+            ServiceUsername::forOrder($tenant->fresh(), Order::orderBy('id')->firstOrFail(), $user, $panel->id, Order::min('id')),
+            'a retry asks for the same name',
+        );
+        $this->assertSame('al_1', ServiceUsername::preview($tenant->fresh(), $user, 'al'), 'and the buyer is told that name');
+        $this->assertSame('ali', ServiceUsername::preview($tenant->fresh(), $user, 'ali'), 'a longer name is left alone');
     }
 
     /** `u42o1337`: the scheme this bot used before names, for a shop whose panel notes still expect it. */

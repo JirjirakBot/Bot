@@ -37,15 +37,15 @@ class AudiencesScreen extends BotScreen
             ->where('status', $archived ? CustomerSegment::ARCHIVED : CustomerSegment::ACTIVE)
             ->orderByDesc('id')->limit(30)->get();
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($rows as $s) {
-            $kb->addRow(InlineKeyboardButton::make('👥 '.Ui::label($s->name, 28).($s->last_count !== null ? ' · '.Num::persian((string) $s->last_count) : ''), callback_data: 'audv:'.$s->id));
+            $kb->addRow(new InlineKeyboardButton('👥 '.Ui::label($s->name, 28).($s->last_count !== null ? ' · '.Num::persian((string) $s->last_count) : ''), callback_data: 'audv:'.$s->id));
         }
         if (! $archived) {
-            $kb->addRow(InlineKeyboardButton::make('➕ مخاطب تازه', callback_data: 'audnew', style: Ui::PRIMARY));
-            $kb->addRow(InlineKeyboardButton::make('🗄 بایگانی‌شده‌ها', callback_data: 'audarch'));
+            $kb->addRow(new InlineKeyboardButton('➕ مخاطب تازه', callback_data: 'audnew', style: Ui::PRIMARY));
+            $kb->addRow(new InlineKeyboardButton('🗄 بایگانی‌شده‌ها', callback_data: 'audarch'));
         } else {
-            $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'audlist'));
+            $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'audlist'));
         }
         $kb->addRow(AdminNav::sectionBack($context->tenant, 'admin:growth'));
 
@@ -75,23 +75,23 @@ class AudiencesScreen extends BotScreen
             $s->update(['last_count' => $preview['matching'], 'counted_at' => now()]);
         }
 
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(
-                InlineKeyboardButton::make('🔄 شمارش و نمونه', callback_data: 'audcount:'.$s->id),
-                InlineKeyboardButton::make('➕ شرط', callback_data: 'audadd:'.$s->id),
+                new InlineKeyboardButton('🔄 شمارش و نمونه', callback_data: 'audcount:'.$s->id),
+                new InlineKeyboardButton('➕ شرط', callback_data: 'audadd:'.$s->id),
             )
             ->addRow(
-                InlineKeyboardButton::make(($rules['match'] ?? 'all') === 'any' ? '🔀 حالا: هر کدام' : '🔀 حالا: همه با هم', callback_data: 'audmatch:'.$s->id),
-                InlineKeyboardButton::make('➖ برداشتن شرط', callback_data: 'audrmlist:'.$s->id),
+                new InlineKeyboardButton(($rules['match'] ?? 'all') === 'any' ? '🔀 حالا: هر کدام' : '🔀 حالا: همه با هم', callback_data: 'audmatch:'.$s->id),
+                new InlineKeyboardButton('➖ برداشتن شرط', callback_data: 'audrmlist:'.$s->id),
             )
             ->addRow(
-                InlineKeyboardButton::make('✏️ نام', callback_data: 'audren:'.$s->id),
-                InlineKeyboardButton::make('📄 کپی', callback_data: 'auddup:'.$s->id),
+                new InlineKeyboardButton('✏️ نام', callback_data: 'audren:'.$s->id),
+                new InlineKeyboardButton('📄 کپی', callback_data: 'auddup:'.$s->id),
             )
             ->addRow($s->status === CustomerSegment::ACTIVE
-                ? InlineKeyboardButton::make('🗄 بایگانی', callback_data: 'audarc:'.$s->id, style: Ui::DESTRUCTIVE)
-                : InlineKeyboardButton::make('♻️ بازگردانی', callback_data: 'audarc:'.$s->id))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'audlist'));
+                ? new InlineKeyboardButton('🗄 بایگانی', callback_data: 'audarc:'.$s->id, style: Ui::DESTRUCTIVE)
+                : new InlineKeyboardButton('♻️ بازگردانی', callback_data: 'audarc:'.$s->id))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'audlist'));
 
         $body = [
             'شرط‌ها ('.(($rules['match'] ?? 'all') === 'any' ? 'هر کدام برقرار باشد' : 'همه برقرار باشند').'):',
@@ -109,7 +109,7 @@ class AudiencesScreen extends BotScreen
                 foreach ($sample as $p) {
                     $body[] = '• '.$p['name'];
                     $pid = (int) $p['id'];
-                    $kb->addRow(InlineKeyboardButton::make('❔ چرا '.Ui::label($p['name'], 20), callback_data: "audwhy:{$s->id}:{$pid}"));
+                    $kb->addRow(new InlineKeyboardButton('❔ چرا '.Ui::label($p['name'], 20), callback_data: "audwhy:{$s->id}:{$pid}"));
                 }
             }
         } elseif ($s->counted_at) {
@@ -161,9 +161,9 @@ class AudiencesScreen extends BotScreen
             $s = CustomerSegment::create(['tenant_id' => $context->tenant->id, 'name' => $name, 'rules' => ['match' => 'all', 'conditions' => []], 'created_by' => (int) $admin->telegram_id]);
             AuditLog::record($context->tenant->id, 'audience.created', (int) $admin->telegram_id, $s);
         }
-        $context->bot->sendMessage(text: '✅ ذخیره شد. حالا شرط اضافه کنید.', reply_markup: InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('➕ افزودن شرط', callback_data: 'audadd:'.$s->id, style: Ui::PRIMARY))
-            ->addRow(InlineKeyboardButton::make('👥 مشاهدهٔ مخاطب', callback_data: 'audv:'.$s->id)));
+        $context->bot->sendMessage(text: '✅ ذخیره شد. حالا شرط اضافه کنید.', reply_markup: new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('➕ افزودن شرط', callback_data: 'audadd:'.$s->id, style: Ui::PRIMARY))
+            ->addRow(new InlineKeyboardButton('👥 مشاهدهٔ مخاطب', callback_data: 'audv:'.$s->id)));
     }
 
     // ── add a condition: field → op → value ─────────────────────────────────────────────────
@@ -173,11 +173,11 @@ class AudiencesScreen extends BotScreen
         if (! $this->requireAdmin($context, 'marketing') || ! ($s = $this->segment($context, $id))) {
             return;
         }
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (array_chunk(array_keys(CustomerSegments::FIELDS), 2) as $pair) {
-            $kb->addRow(...array_map(fn ($f) => InlineKeyboardButton::make(CustomerSegments::FIELDS[$f][0], callback_data: "audf:{$s->id}:{$f}"), $pair));
+            $kb->addRow(...array_map(fn ($f) => new InlineKeyboardButton(CustomerSegments::FIELDS[$f][0], callback_data: "audf:{$s->id}:{$f}"), $pair));
         }
-        $kb->addRow(InlineKeyboardButton::make('✖️ انصراف', callback_data: 'audv:'.$s->id));
+        $kb->addRow(new InlineKeyboardButton('✖️ انصراف', callback_data: 'audv:'.$s->id));
         $this->show($context, Ui::screen('➕ شرط تازه — ۱ از ۳', 'کدام ویژگی مشتری؟'), $kb);
     }
 
@@ -192,8 +192,8 @@ class AudiencesScreen extends BotScreen
 
             return;
         }
-        $kb = InlineKeyboardMarkup::make()->addRow(...array_map(fn ($op) => InlineKeyboardButton::make(CustomerSegments::OPS[$op], callback_data: "audo:{$s->id}:{$field}:{$op}"), $ops));
-        $kb->addRow(InlineKeyboardButton::make('✖️ انصراف', callback_data: 'audv:'.$s->id));
+        $kb = new InlineKeyboardMarkup()->addRow(...array_map(fn ($op) => new InlineKeyboardButton(CustomerSegments::OPS[$op], callback_data: "audo:{$s->id}:{$field}:{$op}"), $ops));
+        $kb->addRow(new InlineKeyboardButton('✖️ انصراف', callback_data: 'audv:'.$s->id));
         $this->show($context, Ui::screen('➕ شرط تازه — ۲ از ۳', '«'.$label.'» چطور؟'), $kb);
     }
 
@@ -219,11 +219,11 @@ class AudiencesScreen extends BotScreen
 
             return;
         }
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (array_chunk($choices, 2, true) as $pair) {
-            $kb->addRow(...array_map(fn ($k) => InlineKeyboardButton::make(Ui::label((string) $pair[$k], 28), callback_data: "audval:{$s->id}:{$field}:{$op}:{$k}"), array_keys($pair)));
+            $kb->addRow(...array_map(fn ($k) => new InlineKeyboardButton(Ui::label((string) $pair[$k], 28), callback_data: "audval:{$s->id}:{$field}:{$op}:{$k}"), array_keys($pair)));
         }
-        $kb->addRow(InlineKeyboardButton::make('✖️ انصراف', callback_data: 'audv:'.$s->id));
+        $kb->addRow(new InlineKeyboardButton('✖️ انصراف', callback_data: 'audv:'.$s->id));
         $this->show($context, Ui::screen('➕ شرط تازه — ۳ از ۳', '«'.$label.'»: کدام؟'), $kb);
     }
 
@@ -285,11 +285,11 @@ class AudiencesScreen extends BotScreen
         if (! $this->requireAdmin($context, 'marketing') || ! ($s = $this->segment($context, $id))) {
             return;
         }
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (($s->rules['conditions'] ?? []) as $i => $c) {
-            $kb->addRow(InlineKeyboardButton::make('➖ '.Ui::label(isset($c['conditions']) ? '(گروه)' : CustomerSegments::describe($context->tenant, $c), 40), callback_data: "audrmq:{$s->id}:{$i}"));
+            $kb->addRow(new InlineKeyboardButton('➖ '.Ui::label(isset($c['conditions']) ? '(گروه)' : CustomerSegments::describe($context->tenant, $c), 40), callback_data: "audrmq:{$s->id}:{$i}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'audv:'.$s->id));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'audv:'.$s->id));
         $this->show($context, Ui::screen('➖ برداشتن شرط', 'کدام شرط برداشته شود؟'), $kb);
     }
 
@@ -309,9 +309,9 @@ class AudiencesScreen extends BotScreen
             '«'.(isset($c['conditions']) ? '(گروه)' : CustomerSegments::describe($context->tenant, $c)).'»',
             '',
             'هر ارسالی که از این مخاطب استفاده می‌کند از همین لحظه با شرط‌های تازه حساب می‌شود.',
-        ), InlineKeyboardMarkup::make()->addRow(
-            InlineKeyboardButton::make('✅ بله، برداشته شود', callback_data: "audrm:{$s->id}:{$index}", style: Ui::DESTRUCTIVE),
-            InlineKeyboardButton::make('✖️ نه', callback_data: 'audv:'.$s->id),
+        ), new InlineKeyboardMarkup()->addRow(
+            new InlineKeyboardButton('✅ بله، برداشته شود', callback_data: "audrm:{$s->id}:{$index}", style: Ui::DESTRUCTIVE),
+            new InlineKeyboardButton('✖️ نه', callback_data: 'audv:'.$s->id),
         ));
     }
 

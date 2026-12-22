@@ -10,8 +10,8 @@ use App\Models\BotUser;
 use App\Models\Reseller;
 use App\Services\PricingService;
 use App\Support\AdminNav;
-use App\Support\ResellerApplications;
 use App\Support\Num;
+use App\Support\ResellerApplications;
 use App\Support\ResellerDiscountCodes;
 use App\Support\ResellerProgram;
 use App\Support\ResellerTrust;
@@ -82,29 +82,29 @@ class ResellerSettingsScreen extends BotScreen
         $tid = $context->telegramId();
 
         $pending = ResellerApplicationScreen::pendingCount((int) $tenant->id);
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(Switches::flag($open, 'پذیرش درخواست نمایندگی', 'rshapps'))
-            ->addRow(InlineKeyboardButton::make(
+            ->addRow(new InlineKeyboardButton(
                 '📥 درخواست‌ها و فرم'.($pending > 0 ? ' ('.Num::persian((string) $pending).' در انتظار)' : ''),
                 callback_data: 'rappset',
             ))
-            ->addRow(InlineKeyboardButton::make('🎖 امتیاز و سطح خودکار: '.(ResellerTrust::settings($tenant)['auto_level'] ? 'روشن' : 'خاموش'), callback_data: 'rtrust'))
-            ->addRow(InlineKeyboardButton::make('🎖 سطح پیش‌فرض: '.($advanced ? 'پیشرفته (N2)' : 'عادی (N)'), callback_data: 'rshtier'))
+            ->addRow(new InlineKeyboardButton('🎖 امتیاز و سطح خودکار: '.(ResellerTrust::settings($tenant)['auto_level'] ? 'روشن' : 'خاموش'), callback_data: 'rtrust'))
+            ->addRow(new InlineKeyboardButton('🎖 سطح پیش‌فرض: '.($advanced ? 'پیشرفته (N2)' : 'عادی (N)'), callback_data: 'rshtier'))
             ->addRow(
-                InlineKeyboardButton::make('٪ تخفیف: '.Num::persian((string) $program['discount_percent']).'٪', callback_data: 'rshnum:disc'),
-                InlineKeyboardButton::make('🔢 سقف ربات: '.Num::persian((string) $program['max_bots']), callback_data: 'rshnum:bots'),
+                new InlineKeyboardButton('٪ تخفیف: '.Num::persian((string) $program['discount_percent']).'٪', callback_data: 'rshnum:disc'),
+                new InlineKeyboardButton('🔢 سقف ربات: '.Num::persian((string) $program['max_bots']), callback_data: 'rshnum:bots'),
             );
         if ($advanced) {
-            $kb->addRow(InlineKeyboardButton::make('🧾 سقف بدهی: '.number_format($program['credit_ceiling']).' ت', callback_data: 'rshnum:ceil'));
+            $kb->addRow(new InlineKeyboardButton('🧾 سقف بدهی: '.number_format($program['credit_ceiling']).' ت', callback_data: 'rshnum:ceil'));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔐 پنل‌های مجاز ('.Num::persian((string) $allowed).' از '.Num::persian((string) $panels).')', callback_data: 'rshpanels'))
+        $kb->addRow(new InlineKeyboardButton('🔐 پنل‌های مجاز ('.Num::persian((string) $allowed).' از '.Num::persian((string) $panels).')', callback_data: 'rshpanels'))
             // The two discount-code switches, each on its own row: the labels are too long to pair,
             // and they are two separate decisions (see ResellerDiscountCodes).
             ->addRow(Switches::flag($program['codes_own'], '🎟 '.ResellerDiscountCodes::LABELS[ResellerDiscountCodes::OWN], 'rshcode:own'))
             ->addRow(Switches::flag($program['codes_sub'], '🎟 '.ResellerDiscountCodes::LABELS[ResellerDiscountCodes::SUB], 'rshcode:sub'))
             ->addRow(
-                InlineKeyboardButton::make(self::TEXTS['intro'][0], callback_data: 'rshtxt:intro'),
-                InlineKeyboardButton::make(self::TEXTS['req'][0], callback_data: 'rshtxt:req'),
+                new InlineKeyboardButton(self::TEXTS['intro'][0], callback_data: 'rshtxt:intro'),
+                new InlineKeyboardButton(self::TEXTS['req'][0], callback_data: 'rshtxt:req'),
             );
 
         // The alerts are shop switches guarded by `settings` on their own screen; shown here only to
@@ -119,8 +119,8 @@ class ResellerSettingsScreen extends BotScreen
         // Links to where the rest of the programme is set, each only for an admin who may open it.
         $links = [];
         if ($this->guards->hasScope($tenant, $tid, 'catalog')) {
-            $links[] = InlineKeyboardButton::make('📦 قیمت نماینده پلن‌ها', callback_data: 'admin:plans');
-            $links[] = InlineKeyboardButton::make('💱 تغییر گروهی قیمت', callback_data: 'bulkprice');
+            $links[] = new InlineKeyboardButton('📦 قیمت نماینده پلن‌ها', callback_data: 'admin:plans');
+            $links[] = new InlineKeyboardButton('💱 تغییر گروهی قیمت', callback_data: 'bulkprice');
         }
         if ($links !== []) {
             $kb->addRow(...$links);
@@ -128,17 +128,17 @@ class ResellerSettingsScreen extends BotScreen
         // The price list by level, and the plans only resellers see — owner-only like every price list.
         if ($this->guards->owner($tenant, $tid, 'catalog')->allowed) {
             $kb->addRow(
-                InlineKeyboardButton::make('💲 سطح‌های قیمت', callback_data: 'rlvls'),
-                InlineKeyboardButton::make('📦 پلن‌های نمایندگی', callback_data: 'rlvlplans'),
+                new InlineKeyboardButton('💲 سطح‌های قیمت', callback_data: 'rlvls'),
+                new InlineKeyboardButton('📦 پلن‌های نمایندگی', callback_data: 'rlvlplans'),
             );
         }
         if ($this->guards->hasScope($tenant, $tid, 'marketing')) {
-            $kb->addRow(InlineKeyboardButton::make('🧪 تست رایگان (مشترک با ربات نمایندگان)', callback_data: 'admin:trial'));
+            $kb->addRow(new InlineKeyboardButton('🧪 تست رایگان (مشترک با ربات نمایندگان)', callback_data: 'admin:trial'));
         }
 
         $kb->addRow(
-            InlineKeyboardButton::make('📋 فهرست نمایندگان', callback_data: 'admin:resellers'),
-            InlineKeyboardButton::make('➕ افزودن نماینده', callback_data: 'rshadd', style: Ui::PRIMARY),
+            new InlineKeyboardButton('📋 فهرست نمایندگان', callback_data: 'admin:resellers'),
+            new InlineKeyboardButton('➕ افزودن نماینده', callback_data: 'rshadd', style: Ui::PRIMARY),
         );
         $kb->addRow(AdminNav::sectionBack($tenant, 'admin:people'));
 
@@ -290,12 +290,12 @@ class ResellerSettingsScreen extends BotScreen
             return;
         }
         $hidden = ResellerProgram::forTenant($context->tenant)['hidden_panels'];
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $list = $context->tenant->panels()->orderBy('name')->get();
         foreach ($list as $panel) {
             $kb->addRow(Switches::flag(! in_array((int) $panel->id, $hidden, true), (string) $panel->name, "rshpan:{$panel->id}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'rshub'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'rshub'));
 
         $empty = $list->isEmpty();
         $context->bot->editMessageText(
@@ -345,14 +345,14 @@ class ResellerSettingsScreen extends BotScreen
         $current = $field === 'intro' ? $program['intro'] : $program['requirements'];
         $shown = $current ?? ($field === 'intro' ? ResellerProgram::DEFAULT_INTRO."\n\n(متن پیش‌فرض)" : '— تعیین نشده —');
 
-        $kb = InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('✏️ ویرایش', callback_data: "rshtxtset:{$field}"));
+        $kb = new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('✏️ ویرایش', callback_data: "rshtxtset:{$field}"));
         if ($current !== null) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 $field === 'intro' ? '♻️ بازگردانی به پیش‌فرض' : '🗑 حذف شرایط',
                 callback_data: "rshtxtdel:{$field}",
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'rshub'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'rshub'));
 
         $context->bot->editMessageText(
             text: Ui::screen(self::TEXTS[$field][0], self::TEXTS[$field][1].':', '', $shown),
@@ -481,9 +481,9 @@ class ResellerSettingsScreen extends BotScreen
             $this->wizard->clear($admin);
             $context->bot->sendMessage(
                 text: '⚠️ '.($user->first_name ?: $telegramId).' از قبل نماینده است ('.Ui::resellerStatus((string) $existing->status).').',
-                reply_markup: InlineKeyboardMarkup::make()
-                    ->addRow(InlineKeyboardButton::make('👁 مشاهدهٔ نماینده', callback_data: "adminres:{$existing->id}"))
-                    ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'rshub')),
+                reply_markup: new InlineKeyboardMarkup()
+                    ->addRow(new InlineKeyboardButton('👁 مشاهدهٔ نماینده', callback_data: "adminres:{$existing->id}"))
+                    ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'rshub')),
             );
 
             return;
@@ -505,9 +505,9 @@ class ResellerSettingsScreen extends BotScreen
                 Ui::field('٪', 'تخفیف', Num::persian((string) PricingService::percentFigure((float) $terms['discount_percent'])).'٪'),
                 Ui::field('🤖', 'سقف ربات', Num::persian((string) $terms['max_bots'])),
             ),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ نماینده شود', callback_data: 'rshaddok', style: Ui::CONFIRM))
-                ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: 'rshub')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ نماینده شود', callback_data: 'rshaddok', style: Ui::CONFIRM))
+                ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: 'rshub')),
         );
     }
 

@@ -51,17 +51,17 @@ class PanelTransferScreen extends BotScreen
         // buttons Telegram accepts and the list never appeared at all.
         $total = $out->count();
         $page = Pager::clamp($page, $total);
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('➕ افزودن قانون', callback_data: "ptrnew:{$panel->id}", style: Ui::CONFIRM));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('➕ افزودن قانون', callback_data: "ptrnew:{$panel->id}", style: Ui::CONFIRM));
         foreach ($out->slice(Pager::offset($page), Pager::PER_PAGE) as $rule) {
             $kb->addRow(
-                InlineKeyboardButton::make(self::rowLabel($rule), callback_data: "ptrview:{$rule->id}"),
-                InlineKeyboardButton::make('✏️', callback_data: "ptrview:{$rule->id}"),
-                InlineKeyboardButton::make('🗑', callback_data: "ptrdelask:{$rule->id}"),
+                new InlineKeyboardButton(self::rowLabel($rule), callback_data: "ptrview:{$rule->id}"),
+                new InlineKeyboardButton('✏️', callback_data: "ptrview:{$rule->id}"),
+                new InlineKeyboardButton('🗑', callback_data: "ptrdelask:{$rule->id}"),
             );
         }
         Pager::addNav($kb, $total, $page, fn (int $p) => "ptrlistp:{$panel->id}:{$p}");
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "apanel:{$panel->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "apanel:{$panel->id}"));
 
         $incoming = $in->isEmpty() ? [] : array_merge(['', '↩️ قوانین ورود به این سرور (از صفحهٔ همان سرورها ویرایش می‌شوند):'],
             $in->map(fn (PanelTransferRule $r) => ($r->allowed ? '✅ ' : '⛔ ').'از «'.Ui::label((string) ($r->fromPanel?->name ?? '—'), 24).'»')->all());
@@ -101,11 +101,11 @@ class PanelTransferScreen extends BotScreen
             return;
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($targets as $target) {
-            $kb->addRow(InlineKeyboardButton::make('🖥 '.Ui::label((string) $target->name, 40), callback_data: "ptrpick:{$panel->id}:{$target->id}"));
+            $kb->addRow(new InlineKeyboardButton('🖥 '.Ui::label((string) $target->name, 40), callback_data: "ptrpick:{$panel->id}:{$target->id}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('❌ لغو', callback_data: "ptrlist:{$panel->id}"));
+        $kb->addRow(new InlineKeyboardButton('❌ لغو', callback_data: "ptrlist:{$panel->id}"));
 
         $context->bot->editMessageText(
             text: Ui::screen('🔀 قانون تازه (۱ از ۴)', 'از «'.Ui::label((string) $panel->name, 30).'» به کدام سرور؟'),
@@ -128,12 +128,12 @@ class PanelTransferScreen extends BotScreen
                 '✅ مجاز — سرور مقصد در «تغییر لوکیشن» نمایش داده می‌شود (حتی اگر «انتقال به این سرور» آن خاموش باشد).',
                 '⛔ ممنوع — این سرور هیچ‌وقت برای سرویس‌های این سرور نمایش داده نمی‌شود.',
             ),
-            reply_markup: InlineKeyboardMarkup::make()
+            reply_markup: new InlineKeyboardMarkup()
                 ->addRow(
-                    InlineKeyboardButton::make('✅ مجاز', callback_data: "ptrallow:{$panel->id}:{$to->id}:1", style: Ui::CONFIRM),
-                    InlineKeyboardButton::make('⛔ ممنوع', callback_data: "ptrallow:{$panel->id}:{$to->id}:0", style: Ui::DESTRUCTIVE),
+                    new InlineKeyboardButton('✅ مجاز', callback_data: "ptrallow:{$panel->id}:{$to->id}:1", style: Ui::CONFIRM),
+                    new InlineKeyboardButton('⛔ ممنوع', callback_data: "ptrallow:{$panel->id}:{$to->id}:0", style: Ui::DESTRUCTIVE),
                 )
-                ->addRow(InlineKeyboardButton::make('❌ لغو', callback_data: "ptrlist:{$panel->id}")),
+                ->addRow(new InlineKeyboardButton('❌ لغو', callback_data: "ptrlist:{$panel->id}")),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -265,8 +265,8 @@ class PanelTransferScreen extends BotScreen
         $rule = $this->store($context, $panel, $to, true, TransferRules::clamp($wizard['volume'] === null ? null : (float) $wizard['volume']), $timeRatio);
 
         $text = "✅ قانون انتقال ثبت شد.\n".self::rowLabel($rule->load('toPanel'));
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('🔀 قوانین انتقال', callback_data: "ptrlist:{$panel->id}"));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('🔀 قوانین انتقال', callback_data: "ptrlist:{$panel->id}"));
         if ($edit) {
             $context->bot->editMessageText(text: $text, reply_markup: $kb);
             $context->bot->answerCallbackQuery();
@@ -300,20 +300,20 @@ class PanelTransferScreen extends BotScreen
 
         $from = (string) ($rule->fromPanel?->name ?? '—');
         $to = (string) ($rule->toPanel?->name ?? '—');
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make(
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton(
                 $rule->allowed ? '✅ مجاز — بزنید تا ممنوع شود' : '⛔ ممنوع — بزنید تا مجاز شود',
                 callback_data: "ptrtog:{$rule->id}",
                 style: $rule->allowed ? Ui::CONFIRM : Ui::DESTRUCTIVE,
             ));
         if ($rule->allowed) {
             $kb->addRow(
-                InlineKeyboardButton::make('✏️ ضریب حجم: '.TransferRules::label($rule->volume_ratio), callback_data: "ptredv:{$rule->id}"),
-                InlineKeyboardButton::make('✏️ ضریب زمان: '.TransferRules::label($rule->time_ratio), callback_data: "ptredt:{$rule->id}"),
+                new InlineKeyboardButton('✏️ ضریب حجم: '.TransferRules::label($rule->volume_ratio), callback_data: "ptredv:{$rule->id}"),
+                new InlineKeyboardButton('✏️ ضریب زمان: '.TransferRules::label($rule->time_ratio), callback_data: "ptredt:{$rule->id}"),
             );
         }
-        $kb->addRow(InlineKeyboardButton::make('🗑 حذف قانون', callback_data: "ptrdelask:{$rule->id}", style: Ui::DESTRUCTIVE))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "ptrlist:{$rule->from_panel_id}"));
+        $kb->addRow(new InlineKeyboardButton('🗑 حذف قانون', callback_data: "ptrdelask:{$rule->id}", style: Ui::DESTRUCTIVE))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "ptrlist:{$rule->from_panel_id}"));
 
         $context->bot->editMessageText(
             text: Ui::screen('🔀 «'.Ui::label($from, 30).'» ← «'.Ui::label($to, 30).'»',
@@ -365,9 +365,9 @@ class PanelTransferScreen extends BotScreen
                 '',
                 ...self::ratioPrompt($volume ? 'حجم' : 'زمان', ''),
             ),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('⏭ بدون ضریب', callback_data: ($volume ? 'ptrclrv:' : 'ptrclrt:').$rule->id))
-                ->addRow(InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('⏭ بدون ضریب', callback_data: ($volume ? 'ptrclrv:' : 'ptrclrt:').$rule->id))
+                ->addRow(new InlineKeyboardButton('❌ لغو', callback_data: 'cancel')),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -439,9 +439,9 @@ class PanelTransferScreen extends BotScreen
         $context->bot->editMessageText(
             text: Ui::screen('🗑 حذف قانون انتقال', self::rowLabel($rule),
                 'بعد از حذف، این مسیر دوباره از کلیدهای «انتقال به این سرور» و «خروج از این سرور» پیروی می‌کند.'),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، حذف کن', callback_data: "ptrdel:{$rule->id}", style: Ui::DESTRUCTIVE))
-                ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "ptrlist:{$rule->from_panel_id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، حذف کن', callback_data: "ptrdel:{$rule->id}", style: Ui::DESTRUCTIVE))
+                ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: "ptrlist:{$rule->from_panel_id}")),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -498,9 +498,9 @@ class PanelTransferScreen extends BotScreen
 
     private static function skipKeyboard(string $skip): InlineKeyboardMarkup
     {
-        return InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('⏭ بدون ضریب', callback_data: $skip))
-            ->addRow(InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel'));
+        return new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('⏭ بدون ضریب', callback_data: $skip))
+            ->addRow(new InlineKeyboardButton('❌ لغو', callback_data: 'cancel'));
     }
 
     private function stale(BotContext $context, bool $edit): void

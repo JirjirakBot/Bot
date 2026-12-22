@@ -92,13 +92,13 @@ class ResellerMenuScreen extends BotScreen
 
     private function keyboard(int $pending, ?string $topUpUrl = null, ?Tenant $tenant = null): InlineKeyboardMarkup
     {
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make("📥 رسیدهای در انتظار ({$pending})", callback_data: 'admin:requests'));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton("📥 رسیدهای در انتظار ({$pending})", callback_data: 'admin:requests'));
         foreach (self::GROUPS as $key => [$label]) {
-            $kb->addRow(InlineKeyboardButton::make($label, callback_data: "rgrp:{$key}"));
+            $kb->addRow(new InlineKeyboardButton($label, callback_data: "rgrp:{$key}"));
         }
 
-        return $kb->addRow(InlineKeyboardButton::make('🏠 منوی اصلی', callback_data: 'menu:main'));
+        return $kb->addRow(new InlineKeyboardButton('🏠 منوی اصلی', callback_data: 'menu:main'));
     }
 
     /**
@@ -118,57 +118,57 @@ class ResellerMenuScreen extends BotScreen
 
         $tenant = $context->tenant;
         $topUpUrl = ResellerCredit::topUpUrl($tenant);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
 
         switch ($key) {
             case 'sales':
-                $kb->addRow(InlineKeyboardButton::make('🛒 خرید سرویس (از اعتبار)', callback_data: 'rbuy'));
+                $kb->addRow(new InlineKeyboardButton('🛒 خرید سرویس (از اعتبار)', callback_data: 'rbuy'));
                 // Paid in the shop's bot, so it is a link there (ResellerCredit).
                 if ($topUpUrl !== null) {
-                    $kb->addRow(InlineKeyboardButton::make('💳 شارژ اعتبار', url: $topUpUrl));
+                    $kb->addRow(new InlineKeyboardButton('💳 شارژ اعتبار', url: $topUpUrl));
                 }
                 $kb->addRow(
-                    InlineKeyboardButton::make('👥 مشتریان من', callback_data: 'rcu'),
-                    InlineKeyboardButton::make('📦 پلن‌ها و ترتیب', callback_data: 'rcat'),
+                    new InlineKeyboardButton('👥 مشتریان من', callback_data: 'rcu'),
+                    new InlineKeyboardButton('📦 پلن‌ها و ترتیب', callback_data: 'rcat'),
                 )->addRow(
-                    InlineKeyboardButton::make('💰 قیمت‌گذاری من', callback_data: 'rprice'),
-                    InlineKeyboardButton::make('📈 آمار فروش', callback_data: 'admin:stats'),
+                    new InlineKeyboardButton('💰 قیمت‌گذاری من', callback_data: 'rprice'),
+                    new InlineKeyboardButton('📈 آمار فروش', callback_data: 'admin:stats'),
                 )->addRow(
-                    InlineKeyboardButton::make('🎫 تیکت‌ها', callback_data: 'admin:tickets'),
-                    InlineKeyboardButton::make('🎖 سطح و محدودیت‌ها', callback_data: 'reseller:limits'),
+                    new InlineKeyboardButton('🎫 تیکت‌ها', callback_data: 'admin:tickets'),
+                    new InlineKeyboardButton('🎖 سطح و محدودیت‌ها', callback_data: 'reseller:limits'),
                 );
                 break;
             case 'pay':
-                $kb->addRow(InlineKeyboardButton::make('📥 رسیدهای در انتظار', callback_data: 'admin:requests'))
+                $kb->addRow(new InlineKeyboardButton('📥 رسیدهای در انتظار', callback_data: 'admin:requests'))
                     ->addRow(
-                        InlineKeyboardButton::make('💳 کارت‌به‌کارت', callback_data: 'admin:paycard'),
-                        InlineKeyboardButton::make('🏦 درگاه آنلاین', callback_data: 'admin:gateway'),
+                        new InlineKeyboardButton('💳 کارت‌به‌کارت', callback_data: 'admin:paycard'),
+                        new InlineKeyboardButton('🏦 درگاه آنلاین', callback_data: 'admin:gateway'),
                     );
                 break;
             case 'promo':
-                $kb->addRow(InlineKeyboardButton::make('🎟 کدهای تخفیف من', callback_data: 'admin:discounts'))
+                $kb->addRow(new InlineKeyboardButton('🎟 کدهای تخفیف من', callback_data: 'admin:discounts'))
                     // The referral programme of THIS bot: its settings screen edits the sub-tenant's own branding.
-                    ->addRow(InlineKeyboardButton::make('🫂 دعوت دوستان', callback_data: 'admin:referral'))
-                    ->addRow(InlineKeyboardButton::make('📢 پیام همگانی', callback_data: 'admin:broadcast'));
+                    ->addRow(new InlineKeyboardButton('🫂 دعوت دوستان', callback_data: 'admin:referral'))
+                    ->addRow(new InlineKeyboardButton('📢 پیام همگانی', callback_data: 'admin:broadcast'));
                 // The bot's own switch, read on THIS tenant everywhere a test is offered or claimed, so
                 // flipping it here closes the entry, the callback and the API together.
                 $kb->addRow(Switches::button($tenant, 'trial', '🎁 تست رایگان'));
                 break;
             case 'settings':
                 $kb->addRow(
-                    InlineKeyboardButton::make('🧰 تحویل و امکانات', callback_data: 'admin:settings'),
-                    InlineKeyboardButton::make('🔗 کانال‌های اجباری', callback_data: 'admin:channels'),
+                    new InlineKeyboardButton('🧰 تحویل و امکانات', callback_data: 'admin:settings'),
+                    new InlineKeyboardButton('🔗 کانال‌های اجباری', callback_data: 'admin:channels'),
                 )->addRow(
-                    InlineKeyboardButton::make('📜 قوانین ربات', callback_data: 'admin:rules'),
-                    InlineKeyboardButton::make('📡 مقصد اعلان‌ها', callback_data: 'admin:notifychannels'),
+                    new InlineKeyboardButton('📜 قوانین ربات', callback_data: 'admin:rules'),
+                    new InlineKeyboardButton('📡 مقصد اعلان‌ها', callback_data: 'admin:notifychannels'),
                 )->addRow(
-                    InlineKeyboardButton::make('✏️ نام برند فروشگاه', callback_data: 'reseller:brand'),
-                    InlineKeyboardButton::make('🆘 آیدی پشتیبانی', callback_data: 'setval:support'),
-                )->addRow(InlineKeyboardButton::make('📦 خروجی کامل اطلاعات', callback_data: 'admin:dataexport'));
+                    new InlineKeyboardButton('✏️ نام برند فروشگاه', callback_data: 'reseller:brand'),
+                    new InlineKeyboardButton('🆘 آیدی پشتیبانی', callback_data: 'setval:support'),
+                )->addRow(new InlineKeyboardButton('📦 خروجی کامل اطلاعات', callback_data: 'admin:dataexport'));
                 break;
         }
 
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:menu'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:menu'));
 
         [$title, $blurb] = self::GROUPS[$key];
         $context->bot->editMessageText(text: Ui::screen($title, $blurb), reply_markup: $kb);

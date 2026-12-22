@@ -143,7 +143,7 @@ final class ReplyMirror
             }
 
             if ($markup instanceof InlineKeyboardMarkup) {
-                $replacement = InlineKeyboardMarkup::make();
+                $replacement = new InlineKeyboardMarkup;
                 foreach ($rows as $row) {
                     $replacement->addRow(...$row);
                 }

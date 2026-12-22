@@ -5,6 +5,9 @@ namespace Tests\Feature;
 use App\Bot\BotFactory;
 use App\Bot\BotHandlers;
 use App\Models\BotUser;
+use App\Models\Category;
+use App\Models\Order;
+use App\Models\Plan;
 use App\Models\Tenant;
 use App\Models\WalletTransaction;
 use App\Support\ReferralGift;
@@ -85,7 +88,7 @@ class ReferralRewardsGateTest extends TestCase
         $preflight->invoke($bot);
 
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(['update_id' => random_int(1000, 999999)] + $payload, Update::class));
+        $bot->processUpdate($hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 999999)] + $payload));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {
@@ -314,11 +317,11 @@ class ReferralRewardsGateTest extends TestCase
     {
         $tenant = $this->shop();
         $existing = BotUser::create(['tenant_id' => $tenant->id, 'telegram_id' => self::INVITEE, 'first_name' => 'C']);
-        $plan = \App\Models\Plan::create([
-            'tenant_id' => $tenant->id, 'category_id' => \App\Models\Category::create(['tenant_id' => $tenant->id, 'name' => 'c', 'is_visible' => true])->id,
+        $plan = Plan::create([
+            'tenant_id' => $tenant->id, 'category_id' => Category::create(['tenant_id' => $tenant->id, 'name' => 'c', 'is_visible' => true])->id,
             'name' => 'P', 'duration_days' => 30, 'price_retail' => 1000, 'is_active' => true,
         ]);
-        \App\Models\Order::create([
+        Order::create([
             'tenant_id' => $tenant->id, 'bot_user_id' => $existing->id, 'plan_id' => $plan->id, 'type' => 'new',
             'status' => 'active', 'amount' => 1000, 'currency' => 'IRT',
         ]);

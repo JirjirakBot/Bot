@@ -107,7 +107,6 @@ class RecoverStuckOrdersCommand extends Command
             // the generic «paid but never provisioned» alert. recheck() closes it, or holds it and
             // tells the admins what it is, with the buttons that settle it.
 
-
             $attempts = (int) ($order->meta['recovery_attempts'] ?? 0);
 
             // The Account check above is the «did provisioning already succeed?» test, and it only
@@ -522,7 +521,7 @@ class RecoverStuckOrdersCommand extends Command
             // carries — and this, the alert an operator actually reads when a customer has paid and
             // has nothing, ended with «لطفاً دستی بررسی کنید» and no way to do it. They were left to
             // find the order by its tracking number and work out the rest by hand.
-            InlineKeyboardMarkup::make()
+            new InlineKeyboardMarkup()
                 ->addRow(NoticeAction::button('🔄 تلاش مجدد برای تحویل', "provretry:{$order->id}"))
                 ->addRow(NoticeAction::button('👤 پروندهٔ مشتری', 'auser:'.(int) $order->bot_user_id)),
             'ops');

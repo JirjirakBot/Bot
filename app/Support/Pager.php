@@ -84,12 +84,12 @@ final class Pager
 
         $row = [];
         if ($page > 0) {
-            $row[] = InlineKeyboardButton::make('⬅️ قبلی', callback_data: $callback($page - 1));
+            $row[] = new InlineKeyboardButton('⬅️ قبلی', callback_data: $callback($page - 1));
         }
         // A middle marker so the position is visible on the keyboard, not only in the text.
-        $row[] = InlineKeyboardButton::make(Jalali::digits(($page + 1).'/'.$pages), callback_data: $callback($page));
+        $row[] = new InlineKeyboardButton(Jalali::digits(($page + 1).'/'.$pages), callback_data: $callback($page));
         if ($page + 1 < $pages) {
-            $row[] = InlineKeyboardButton::make('بعدی ➡️', callback_data: $callback($page + 1));
+            $row[] = new InlineKeyboardButton('بعدی ➡️', callback_data: $callback($page + 1));
         }
 
         $kb->addRow(...$row);

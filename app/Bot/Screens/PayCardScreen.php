@@ -72,16 +72,16 @@ class PayCardScreen extends BotScreen
         $exact = $context->tenant->switch('card_exact_amount', false);
         $protect = $context->tenant->switch('card_protect', false);
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make(
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton(
                 $on ? '🟢 کارت‌به‌کارت: فعال' : '🔴 کارت‌به‌کارت: غیرفعال',
                 callback_data: 'admin:cardstatus',
             ))
-            ->addRow(InlineKeyboardButton::make(
+            ->addRow(new InlineKeyboardButton(
                 $exact ? '🎯 مبلغ دقیق (شناسه پرداخت): روشن' : '⭕️ مبلغ دقیق (شناسه پرداخت): خاموش',
                 callback_data: 'admin:cardexact',
             ))
-            ->addRow(InlineKeyboardButton::make(
+            ->addRow(new InlineKeyboardButton(
                 $protect ? '🛡 جلوگیری از اسکرین‌شات و فوروارد: روشن' : '⭕️ جلوگیری از اسکرین‌شات و فوروارد: خاموش',
                 callback_data: 'admin:cardprotect',
             ));
@@ -108,12 +108,12 @@ class PayCardScreen extends BotScreen
                 .(BankCards::section($c) !== null ? ' · '.BankCards::sectionLabel(BankCards::section($c)) : '')
                 .($panelIds !== [] ? ' · 🖥 '.e(Ui::clip($this->panelNames($panelIds, $panels), 30)) : '');
 
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 $this->rowLabel($i, $c),
                 callback_data: 'cardview:'.BankCards::ref($i, $c),
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('➕ افزودن کارت', callback_data: 'cardadd', style: Ui::PRIMARY));
+        $kb->addRow(new InlineKeyboardButton('➕ افزودن کارت', callback_data: 'cardadd', style: Ui::PRIMARY));
         $kb->addRow(SettingsScreen::railBack($context->tenant, 'card'));
 
         $activeCount = count(BankCards::active($context->tenant));
@@ -179,16 +179,16 @@ class PayCardScreen extends BotScreen
         $panels = $context->tenant->panels()->whereKey($panelIds)->pluck('name', 'id');
         $panelNames = $this->panelNames($panelIds, $panels);
 
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow($active
-                ? InlineKeyboardButton::make('⏸ غیرفعال کردن', callback_data: "cardoff:{$ref}")
-                : InlineKeyboardButton::make('▶️ فعال کردن', callback_data: "cardon:{$ref}", style: Ui::CONFIRM))
-            ->addRow(InlineKeyboardButton::make('👥 نمایش به: '.Ui::label($this->audience($card, $groups), 40), callback_data: "cardgrp:{$ref}"))
-            ->addRow(InlineKeyboardButton::make('🏪 بخش: '.(BankCards::SECTIONS[(string) BankCards::section($card)] ?? 'همه بخش‌ها'), callback_data: "cardsec:{$ref}"))
-            ->addRow(InlineKeyboardButton::make('🖥 پنل‌ها: '.Ui::label($panelNames, 40), callback_data: "cardpnl:{$ref}"))
-            ->addRow(InlineKeyboardButton::make('✏️ ویرایش نام صاحب کارت', callback_data: "cardhold:{$ref}"))
-            ->addRow(InlineKeyboardButton::make('🗑 حذف کارت', callback_data: "carddelask:{$ref}"))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:paycard'));
+                ? new InlineKeyboardButton('⏸ غیرفعال کردن', callback_data: "cardoff:{$ref}")
+                : new InlineKeyboardButton('▶️ فعال کردن', callback_data: "cardon:{$ref}", style: Ui::CONFIRM))
+            ->addRow(new InlineKeyboardButton('👥 نمایش به: '.Ui::label($this->audience($card, $groups), 40), callback_data: "cardgrp:{$ref}"))
+            ->addRow(new InlineKeyboardButton('🏪 بخش: '.(BankCards::SECTIONS[(string) BankCards::section($card)] ?? 'همه بخش‌ها'), callback_data: "cardsec:{$ref}"))
+            ->addRow(new InlineKeyboardButton('🖥 پنل‌ها: '.Ui::label($panelNames, 40), callback_data: "cardpnl:{$ref}"))
+            ->addRow(new InlineKeyboardButton('✏️ ویرایش نام صاحب کارت', callback_data: "cardhold:{$ref}"))
+            ->addRow(new InlineKeyboardButton('🗑 حذف کارت', callback_data: "carddelask:{$ref}"))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:paycard'));
 
         $warning = trim($this->noActiveCardWarning($context).$this->noOpenCardWarning($context));
 
@@ -271,9 +271,9 @@ class PayCardScreen extends BotScreen
 
         if ($what === 'confirm') {
             $ref = BankCards::ref($index, $card);
-            $kb = InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('⏸ بله، غیرفعال کن', callback_data: "cardoffok:{$ref}", style: Ui::DESTRUCTIVE))
-                ->addRow(InlineKeyboardButton::make('↩️ انصراف', callback_data: "cardview:{$ref}"));
+            $kb = new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('⏸ بله، غیرفعال کن', callback_data: "cardoffok:{$ref}", style: Ui::DESTRUCTIVE))
+                ->addRow(new InlineKeyboardButton('↩️ انصراف', callback_data: "cardview:{$ref}"));
             $context->bot->editMessageText(
                 text: Ui::screen(
                     '⚠️ آخرین کارت فعال',
@@ -392,7 +392,7 @@ class PayCardScreen extends BotScreen
         if ($outcome === null) {
             $context->bot->sendMessage(
                 text: 'این کارت تغییر کرده یا حذف شده است. فهرست کارت‌ها را دوباره باز کنید.',
-                reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('💳 کارت‌ها', callback_data: 'admin:paycard')),
+                reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('💳 کارت‌ها', callback_data: 'admin:paycard')),
             );
 
             return;
@@ -404,9 +404,9 @@ class PayCardScreen extends BotScreen
 
         $context->bot->sendMessage(
             text: "✅ نام صاحب کارت ذخیره شد:\n💳 ".BankCards::format((string) $card['number'])."\n👤 {$holder}",
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('💳 بازگشت به کارت', callback_data: 'cardview:'.BankCards::ref($index, $card)))
-                ->addRow(InlineKeyboardButton::make('📋 همهٔ کارت‌ها', callback_data: 'admin:paycard')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('💳 بازگشت به کارت', callback_data: 'cardview:'.BankCards::ref($index, $card)))
+                ->addRow(new InlineKeyboardButton('📋 همهٔ کارت‌ها', callback_data: 'admin:paycard')),
         );
     }
 
@@ -593,19 +593,19 @@ class PayCardScreen extends BotScreen
         $current = (int) ($card['group_id'] ?? 0);
         $groups = UserGroup::where('tenant_id', $context->tenant->id)->orderBy('name')->get();
 
-        $kb = InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make(
+        $kb = new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton(
             ($current === 0 ? '✅ ' : '').'🌐 همه کاربران',
             callback_data: "cardgrpset:{$ref}:0",
             style: $current === 0 ? Ui::CONFIRM : null,
         ));
         foreach ($groups as $g) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 ($current === (int) $g->id ? '✅ ' : '').'👥 '.$g->name,
                 callback_data: "cardgrpset:{$ref}:{$g->id}",
                 style: $current === (int) $g->id ? Ui::CONFIRM : null,
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "cardview:{$ref}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "cardview:{$ref}"));
 
         $lines = [
             Ui::field('💳', 'شماره کارت', BankCards::format((string) $card['number'])),
@@ -703,19 +703,19 @@ class PayCardScreen extends BotScreen
         $ref = BankCards::ref($index, $card);
         $current = BankCards::section($card);
 
-        $kb = InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make(
+        $kb = new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton(
             ($current === null ? '✅ ' : '').'🏪 همه بخش‌ها',
             callback_data: "cardsecset:{$ref}:all",
             style: $current === null ? Ui::CONFIRM : null,
         ));
         foreach (BankCards::SECTIONS as $key => $label) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 ($current === $key ? '✅ ' : '').$label,
                 callback_data: "cardsecset:{$ref}:{$key}",
                 style: $current === $key ? Ui::CONFIRM : null,
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "cardview:{$ref}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "cardview:{$ref}"));
 
         $context->bot->editMessageText(
             text: Ui::screen('🏪 بخش کارت',
@@ -756,7 +756,7 @@ class PayCardScreen extends BotScreen
             }
         }
 
-        $kb = InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make(
+        $kb = new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton(
             ($current === [] ? '✅ ' : '').'🖥 همه پنل‌ها',
             callback_data: "cardpnlset:{$ref}:0",
             style: $current === [] ? Ui::CONFIRM : null,
@@ -765,13 +765,13 @@ class PayCardScreen extends BotScreen
             $selected = in_array($id, $current, true);
             // Encode the intended state so a retry of the same button cannot undo the selection.
             $selection = $selected ? -$id : $id;
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 ($selected ? '✅ ' : '⬜️ ').Ui::label((string) $name, 40),
                 callback_data: "cardpnlset:{$ref}:{$selection}",
                 style: $selected ? Ui::CONFIRM : null,
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "cardview:{$ref}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "cardview:{$ref}"));
 
         $context->bot->editMessageText(
             text: Ui::screen('🖥 پنل‌های کارت',
@@ -906,14 +906,14 @@ class PayCardScreen extends BotScreen
         // Confirmed rather than one-tap: deleting removes the account a shop is collecting money into,
         // with its holder and group, and there is no undo. Pausing is offered right here as the
         // gentler choice — a card that is only blocked for a day should be paused, not deleted.
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             // «✅ بله، حذف کن», like every other confirmation in the bot: 🗑 is what OPENS a delete
             // flow, ✅ is what confirms one. Using 🗑 on both makes the two steps look interchangeable.
-            ->addRow(InlineKeyboardButton::make('✅ بله، حذف کن', callback_data: "carddel:{$ref}", style: Ui::DESTRUCTIVE));
+            ->addRow(new InlineKeyboardButton('✅ بله، حذف کن', callback_data: "carddel:{$ref}", style: Ui::DESTRUCTIVE));
         if (BankCards::isActive($card)) {
-            $kb->addRow(InlineKeyboardButton::make('⏸ فقط غیرفعالش کن', callback_data: "cardoff:{$ref}"));
+            $kb->addRow(new InlineKeyboardButton('⏸ فقط غیرفعالش کن', callback_data: "cardoff:{$ref}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('↩️ انصراف', callback_data: "cardview:{$ref}"));
+        $kb->addRow(new InlineKeyboardButton('↩️ انصراف', callback_data: "cardview:{$ref}"));
 
         $lastActive = BankCards::isActive($card)
             && count(BankCards::active($context->tenant)) === 1
@@ -1088,7 +1088,7 @@ class PayCardScreen extends BotScreen
         unset($meta['card_wizard']);
         $admin->update(['meta' => $meta]);
 
-        $kb = InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('💳 کارت‌ها', callback_data: 'admin:paycard'));
+        $kb = new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('💳 کارت‌ها', callback_data: 'admin:paycard'));
         if ($refused !== null) {
             $context->bot->sendMessage(text: '⚠️ '.$refused, reply_markup: $kb);
 

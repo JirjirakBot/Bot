@@ -83,7 +83,7 @@ class ResellerHiddenPlanSaleTest extends TestCase
         return $plan;
     }
 
-        private function hide(Plan $plan): void
+    private function hide(Plan $plan): void
     {
         ResellerCatalog::setHidden($this->sub, (int) $plan->id, true);
         $this->sub->refresh();
@@ -95,7 +95,7 @@ class ResellerHiddenPlanSaleTest extends TestCase
         BotHandlers::register($bot, $this->sub->fresh());
         $extra && $extra($bot);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(['update_id' => random_int(1000, 999999)] + $payload, Update::class));
+        $bot->processUpdate($hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 999999)] + $payload));
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {
             if (isset($r['request'])) {
@@ -144,5 +144,4 @@ class ResellerHiddenPlanSaleTest extends TestCase
         // The same call for the plan the reseller kept is not stopped by THIS guard.
         $this->assertNotSame('این پلن در دسترس نیست.', $buy($shown)->json('error'));
     }
-
-            }
+}

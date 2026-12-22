@@ -43,28 +43,28 @@ class ChannelScreen extends BotScreen
         }
         $channels = $context->tenant->branding['channels'] ?? [];
         $privates = RequiredChannels::privates($context->tenant);
-        $kb = InlineKeyboardMarkup::make()->addRow(
-            InlineKeyboardButton::make('➕ کانال عمومی', callback_data: 'chadd'),
-            InlineKeyboardButton::make('➕ کانال/گروه خصوصی', callback_data: 'chaddpriv'),
+        $kb = new InlineKeyboardMarkup()->addRow(
+            new InlineKeyboardButton('➕ کانال عمومی', callback_data: 'chadd'),
+            new InlineKeyboardButton('➕ کانال/گروه خصوصی', callback_data: 'chaddpriv'),
         );
         foreach ($channels as $i => $ch) {
             // Read the same two shapes confirmDelete() reads. A hand-edited or imported blob can hold
             // `['username' => '@x']` rows, and interpolating one straight into the label printed
             // «🗑 Array» beside an «Array to string conversion» warning.
             $name = is_array($ch) ? (string) ($ch['username'] ?? '') : (string) $ch;
-            $kb->addRow(InlineKeyboardButton::make('🗑 '.($name !== '' ? $name : 'کانال'), callback_data: "chdelask:{$i}"));
+            $kb->addRow(new InlineKeyboardButton('🗑 '.($name !== '' ? $name : 'کانال'), callback_data: "chdelask:{$i}"));
         }
         // A private chat has more than a name to it — the invite link can be replaced — so it opens a
         // card rather than going straight to delete.
         foreach ($privates as $i => $row) {
             $kb->addRow(
-                InlineKeyboardButton::make('🔒 '.Ui::label($row['title'], 30), callback_data: "chpv:{$i}"),
-                InlineKeyboardButton::make('🗑', callback_data: "chpdelask:{$i}"),
+                new InlineKeyboardButton('🔒 '.Ui::label($row['title'], 30), callback_data: "chpv:{$i}"),
+                new InlineKeyboardButton('🗑', callback_data: "chpdelask:{$i}"),
             );
         }
 
         $atStart = RequiredChannels::mode($context->tenant) === RequiredChannels::MODE_START;
-        $kb->addRow(InlineKeyboardButton::make(
+        $kb->addRow(new InlineKeyboardButton(
             '📍 زمان الزام: '.($atStart ? 'از همان شروع ربات' : 'پیش از خرید و تست'),
             callback_data: 'chgate',
         ));
@@ -187,9 +187,9 @@ class ChannelScreen extends BotScreen
             text: "🔒 {$title} (۲ از ۲)\n".Ui::RULE."\n"
                 ."لینک دعوت را بفرستید (مثلاً https://t.me/+AbCdEf…)،\n"
                 .'یا «🔗 ساخت خودکار» را بزنید تا ربات خودش یک لینک دعوت بسازد.',
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('🔗 ساخت خودکار لینک دعوت', callback_data: 'chprivauto', style: Ui::PRIMARY))
-                ->addRow(InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('🔗 ساخت خودکار لینک دعوت', callback_data: 'chprivauto', style: Ui::PRIMARY))
+                ->addRow(new InlineKeyboardButton('❌ لغو', callback_data: 'cancel')),
         );
     }
 
@@ -248,7 +248,7 @@ class ChannelScreen extends BotScreen
 
         $context->bot->sendMessage(
             text: "✅ «{$title}» به کانال‌های اجباری اضافه شد.",
-            reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:channels')),
+            reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:channels')),
         );
     }
 
@@ -271,13 +271,13 @@ class ChannelScreen extends BotScreen
                 Ui::field('🆔', 'شناسه', (string) $row['id']),
                 Ui::field('🔗', 'لینک دعوت', $row['invite'] !== '' ? $row['invite'] : '— (ندارد؛ مشتری دکمهٔ عضویت نمی‌بیند)'),
             ),
-            reply_markup: InlineKeyboardMarkup::make()
+            reply_markup: new InlineKeyboardMarkup()
                 ->addRow(
-                    InlineKeyboardButton::make('✏️ لینک دعوت', callback_data: "chpinv:{$idx}"),
-                    InlineKeyboardButton::make('🔗 لینک خودکار', callback_data: "chpauto:{$idx}"),
+                    new InlineKeyboardButton('✏️ لینک دعوت', callback_data: "chpinv:{$idx}"),
+                    new InlineKeyboardButton('🔗 لینک خودکار', callback_data: "chpauto:{$idx}"),
                 )
-                ->addRow(InlineKeyboardButton::make('🗑 حذف', callback_data: "chpdelask:{$idx}", style: Ui::DESTRUCTIVE))
-                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:channels')),
+                ->addRow(new InlineKeyboardButton('🗑 حذف', callback_data: "chpdelask:{$idx}", style: Ui::DESTRUCTIVE))
+                ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:channels')),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -385,11 +385,11 @@ class ChannelScreen extends BotScreen
 
         $context->bot->editMessageText(
             text: "⚠️ حذف «{$row['title']}»\n\nبعد از حذف، عضویت در آن برای استفاده از ربات لازم نخواهد بود. مطمئنید؟",
-            reply_markup: InlineKeyboardMarkup::make()
+            reply_markup: new InlineKeyboardMarkup()
                 // By id, not position: a list that shrank between the two taps must not remove a
                 // different chat than the one named on this screen.
-                ->addRow(InlineKeyboardButton::make('✅ بله، حذف کن', callback_data: "chpdel:{$row['id']}"))
-                ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: 'admin:channels')),
+                ->addRow(new InlineKeyboardButton('✅ بله، حذف کن', callback_data: "chpdel:{$row['id']}"))
+                ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: 'admin:channels')),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -453,7 +453,7 @@ class ChannelScreen extends BotScreen
         }
         $branding['channels'] = array_values($channels);
         $context->tenant->update(['branding' => $branding]);
-        $context->bot->sendMessage(text: "✅ کانال {$ch} اضافه شد.", reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:channels')));
+        $context->bot->sendMessage(text: "✅ کانال {$ch} اضافه شد.", reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:channels')));
     }
 
     /**
@@ -537,9 +537,9 @@ class ChannelScreen extends BotScreen
 
         $context->bot->editMessageText(
             text: "⚠️ حذف کانال «{$name}»\n\nبعد از حذف، عضویت در این کانال برای استفاده از ربات لازم نخواهد بود. مطمئنید؟",
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، حذف کن', callback_data: "chdel:{$idx}"))
-                ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: 'admin:channels')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، حذف کن', callback_data: "chdel:{$idx}"))
+                ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: 'admin:channels')),
         );
         $context->bot->answerCallbackQuery();
     }

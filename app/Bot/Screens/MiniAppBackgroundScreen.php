@@ -38,18 +38,18 @@ class MiniAppBackgroundScreen extends BotScreen
         $size = MiniAppBackground::size($context->tenant);
         $has = $size !== null;
 
-        $kb = InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make(
+        $kb = new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton(
             $has ? '🖼 تغییر عکس' : '➕ افزودن عکس',
             callback_data: 'mbgset',
             style: Ui::PRIMARY,
         ));
         if ($has) {
             $kb->addRow(
-                InlineKeyboardButton::make('👁 پیش‌نمایش', callback_data: 'mbgview'),
-                InlineKeyboardButton::make('🗑 حذف عکس', callback_data: 'mbgclearask', style: Ui::DESTRUCTIVE),
+                new InlineKeyboardButton('👁 پیش‌نمایش', callback_data: 'mbgview'),
+                new InlineKeyboardButton('🗑 حذف عکس', callback_data: 'mbgclearask', style: Ui::DESTRUCTIVE),
             );
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:palette'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:palette'));
 
         $lines = [
             'عکسی که پشت صفحه‌های مینی‌اپ نمایش داده می‌شود؛ روی آن یک لایهٔ روشن می‌نشیند تا نوشته‌ها خوانا بمانند.',
@@ -132,9 +132,9 @@ class MiniAppBackgroundScreen extends BotScreen
 
         $context->bot->sendMessage(
             text: '✅ عکس پس‌زمینه ذخیره شد. مینی‌اپ را ببندید و دوباره باز کنید تا ببینید.',
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('👁 پیش‌نمایش', callback_data: 'mbgview'))
-                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'mbg')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('👁 پیش‌نمایش', callback_data: 'mbgview'))
+                ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'mbg')),
         );
     }
 
@@ -173,9 +173,9 @@ class MiniAppBackgroundScreen extends BotScreen
 
         $context->bot->editMessageText(
             text: Ui::screen('🗑 حذف عکس پس‌زمینه', 'عکس حذف می‌شود و مینی‌اپ به پس‌زمینهٔ ساده برمی‌گردد. مطمئنید؟'),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('🗑 بله، حذف شود', callback_data: 'mbgclear', style: Ui::DESTRUCTIVE))
-                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'mbg')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('🗑 بله، حذف شود', callback_data: 'mbgclear', style: Ui::DESTRUCTIVE))
+                ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'mbg')),
             parse_mode: 'HTML',
         );
         $context->bot->answerCallbackQuery();

@@ -26,6 +26,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use SergiX44\Nutgram\Nutgram;
 use Tests\Support\FakePanelAdapterFactory;
+use Tests\Support\TelegramAnswers;
 use Tests\Support\WalksBot;
 use Tests\TestCase;
 use Throwable;
@@ -184,7 +185,7 @@ class FreshInstallJourneyTest extends TestCase
         $this->tap($this->shop, 'resbotnew', self::RESELLER);
         BotFactory::fakeUsing(function () {
             $bot = Nutgram::fake();
-            $bot->willReceive(['id' => 4242, 'is_bot' => true, 'first_name' => 'Child', 'username' => 'sara_child_bot']);
+            $bot->willReceive(TelegramAnswers::getMe(['id' => 4242, 'is_bot' => true, 'first_name' => 'Child', 'username' => 'sara_child_bot']));
 
             return $bot;
         });

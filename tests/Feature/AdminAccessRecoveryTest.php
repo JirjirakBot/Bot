@@ -260,7 +260,7 @@ class AdminAccessRecoveryTest extends TestCase
     {
         $bot = Nutgram::fake();
         $bot->setRunningMode(new Fake);
-        $bot->processUpdate((new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot)->hydrate([
+        $bot->processUpdate((new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot)->hydrate(Update::class, [
             'update_id' => 1,
             'message' => [
                 'message_id' => 1, 'date' => 1000,
@@ -268,7 +268,7 @@ class AdminAccessRecoveryTest extends TestCase
                 'from' => ['id' => $telegramId, 'is_bot' => false, 'first_name' => 'Ali'],
                 'text' => 'hi',
             ],
-        ], Update::class));
+        ]));
 
         return new BotContext($bot, $tenant);
     }

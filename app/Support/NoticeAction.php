@@ -48,7 +48,7 @@ final class NoticeAction
      */
     public static function button(string $label, string $target, ?string $style = null): InlineKeyboardButton
     {
-        return InlineKeyboardButton::make($label, callback_data: self::PREFIX.$target, style: $style);
+        return new InlineKeyboardButton($label, callback_data: self::PREFIX.$target, style: $style);
     }
 
     /**

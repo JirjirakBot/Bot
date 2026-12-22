@@ -4,7 +4,7 @@ namespace App\Bot\Kernel;
 
 use App\Models\Tenant;
 use Illuminate\Support\Facades\Cache;
-use SergiX44\Nutgram\Hydrator\Hydrator;
+use SergiX44\Hydrator\Hydrator;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
 use Throwable;
@@ -478,7 +478,7 @@ final class BackTrail
      */
     private static function markup(Nutgram $bot, array $grid): InlineKeyboardMarkup
     {
-        return $bot->getContainer()->get(Hydrator::class)->hydrate(['inline_keyboard' => array_values($grid)], InlineKeyboardMarkup::class);
+        return $bot->getContainer()->get(Hydrator::class)->hydrate(InlineKeyboardMarkup::class, ['inline_keyboard' => array_values($grid)]);
     }
 
     /**

@@ -294,7 +294,7 @@ class CatalogueNavigationTest extends TestCase
         $this->assertNull($cat->fresh()->subtitle, 'cleared');
     }
 
-        public function test_renaming_a_category_is_what_the_customer_then_sees(): void
+    public function test_renaming_a_category_is_what_the_customer_then_sees(): void
     {
         $cat = $this->category('پرر');
         $this->plan($cat, '20 گیگ', 30, 160000);
@@ -426,7 +426,7 @@ class CatalogueNavigationTest extends TestCase
         $this->assertStringContainsString('کوتاه شد', $out);
     }
 
-        public function test_the_customer_reads_the_intro_above_vpn_plans_too(): void
+    public function test_the_customer_reads_the_intro_above_vpn_plans_too(): void
     {
         $cat = $this->category('پرو', ['intro' => 'مناسب گیم و استریم']);
         $this->plan($cat, '20 گیگ', 30, 160000);
@@ -477,7 +477,7 @@ class CatalogueNavigationTest extends TestCase
         $this->assertSame('acat:42', app(CancelRouter::class)->destination('catintroed:42', true));
     }
 
-        public function test_the_intro_travels_in_a_shop_export(): void
+    public function test_the_intro_travels_in_a_shop_export(): void
     {
         $this->category('ChatGPT', ['kind' => 'product', 'intro' => 'اشتراک رسمی روی حساب خودتان']);
         $dir = sys_get_temp_dir().'/catintro-export-'.uniqid();
@@ -587,7 +587,7 @@ class CatalogueNavigationTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $this->tenant->fresh());
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => random_int(1000, 999999),
             'message' => [
                 'message_id' => 2, 'date' => 1000,
@@ -595,7 +595,7 @@ class CatalogueNavigationTest extends TestCase
                 'from' => ['id' => $from, 'is_bot' => false, 'first_name' => 'A'],
                 'text' => $text,
             ],
-        ], Update::class));
+        ]));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {
@@ -612,7 +612,7 @@ class CatalogueNavigationTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $this->tenant->fresh());
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => random_int(1000, 999999),
             'callback_query' => [
                 'id' => '1', 'chat_instance' => '1', 'data' => $data,
@@ -623,7 +623,7 @@ class CatalogueNavigationTest extends TestCase
                     'from' => ['id' => $from, 'is_bot' => false, 'first_name' => 'A'],
                 ],
             ],
-        ], Update::class));
+        ]));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {

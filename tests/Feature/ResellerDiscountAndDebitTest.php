@@ -13,8 +13,8 @@ use App\Models\Tenant;
 use App\Services\OrderService;
 use App\Services\PricingService;
 use App\Services\ResellerPurchaseService;
-use App\Support\TenantContext;
 use App\Support\ResellerInfo;
+use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use ReflectionMethod;
 use ReflectionProperty;
@@ -456,7 +456,7 @@ class ResellerDiscountAndDebitTest extends TestCase
         $preflight->setAccessible(true);
         $preflight->invoke($bot);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $update = $hydrator->hydrate(array_merge(['update_id' => random_int(1000, 999999)], $payload), Update::class);
+        $update = $hydrator->hydrate(Update::class, array_merge(['update_id' => random_int(1000, 999999)], $payload));
         // As the webhook runs it: every query scoped to the bot the update arrived on.
         TenantContext::for($tenant, fn () => $bot->processUpdate($update));
 

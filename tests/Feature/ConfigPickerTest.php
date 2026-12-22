@@ -229,13 +229,13 @@ class ConfigPickerTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $mine->tenant);
         $h = (new \ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($h->hydrate(['update_id' => random_int(1, 99999), 'callback_query' => [
+        $bot->processUpdate($h->hydrate(Update::class, ['update_id' => random_int(1, 99999), 'callback_query' => [
             'id' => '1', 'chat_instance' => '1', 'data' => "svccfg:{$theirs->id}:0",
             'from' => ['id' => (int) $mine->botUser->telegram_id, 'is_bot' => false, 'first_name' => 'C'],
             'message' => ['message_id' => 1, 'date' => 1000,
                 'chat' => ['id' => (int) $mine->botUser->telegram_id, 'type' => 'private'],
                 'from' => ['id' => (int) $mine->botUser->telegram_id, 'is_bot' => false, 'first_name' => 'C']],
-        ]], Update::class));
+        ]]));
 
         $sent = '';
         foreach ($bot->getRequestHistory() as $r) {

@@ -36,7 +36,7 @@ final class CopyButton
             return null;
         }
 
-        return InlineKeyboardButton::make($label, copy_text: CopyTextButton::make($value));
+        return new InlineKeyboardButton($label, copy_text: new CopyTextButton($value));
     }
 
     /** «📋 کپی کد» for a discount/gift code. */

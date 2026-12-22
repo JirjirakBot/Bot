@@ -44,7 +44,7 @@ class MenuLabelScreen extends BotScreen
             return;
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $renamed = 0;
 
         foreach (MainMenuLayout::BUTTONS as $id => $default) {
@@ -53,19 +53,19 @@ class MenuLabelScreen extends BotScreen
             $label = MenuLabels::label($context->tenant, $id);
             // The label is shown as the READER sees it: a stored `<tg-emoji …>` tag would otherwise be
             // printed as markup on this very button.
-            $row = [InlineKeyboardButton::make(
+            $row = [new InlineKeyboardButton(
                 ($own ? '✏️ ' : '').PremiumEmoji::strip($label),
                 callback_data: "mlname:{$id}",
             )];
             if ($own) {
-                $row[] = InlineKeyboardButton::make('♻️', callback_data: "mlnamedef:{$id}");
+                $row[] = new InlineKeyboardButton('♻️', callback_data: "mlnamedef:{$id}");
             }
             $kb->addRow(...$row);
         }
 
-        $kb->addRow(InlineKeyboardButton::make('🧩 دکمه‌های دلخواه', callback_data: 'admin:custombtns'));
-        $kb->addRow(InlineKeyboardButton::make('📐 چیدمان منوی کاربر', callback_data: 'admin:menulayout'));
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:texts'));
+        $kb->addRow(new InlineKeyboardButton('🧩 دکمه‌های دلخواه', callback_data: 'admin:custombtns'));
+        $kb->addRow(new InlineKeyboardButton('📐 چیدمان منوی کاربر', callback_data: 'admin:menulayout'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:texts'));
 
         $context->bot->editMessageText(
             text: Ui::screen(
@@ -197,9 +197,9 @@ class MenuLabelScreen extends BotScreen
                     .'کیبورد پایین هم به‌روز می‌شود (برای هر مشتری، اولین بار که منو را باز کند).'
                     .$hint,
             ),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('🔤 نام دکمه‌ها', callback_data: 'admin:menunames'))
-                ->addRow(InlineKeyboardButton::make('📐 چیدمان منوی کاربر', callback_data: 'admin:menulayout')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('🔤 نام دکمه‌ها', callback_data: 'admin:menunames'))
+                ->addRow(new InlineKeyboardButton('📐 چیدمان منوی کاربر', callback_data: 'admin:menulayout')),
             parse_mode: 'HTML',
         );
     }

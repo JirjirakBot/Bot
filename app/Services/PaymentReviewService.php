@@ -343,7 +343,7 @@ class PaymentReviewService
                 ."این مبلغ به کیف پول شما اضافه شد و می‌توانید با آن خرید یا تمدید کنید.\n"
                 .'👛 موجودی جدید: '.number_format($balance).' تومان',
                 chat_id: (int) $buyer->telegram_id,
-                reply_markup: InlineKeyboardMarkup::make()->addRow(
+                reply_markup: new InlineKeyboardMarkup()->addRow(
                     NoticeAction::button('👛 کیف پول', 'menu:wallet'),
                     NoticeAction::button('🛒 خرید', 'menu:buy'),
                 ),
@@ -366,8 +366,8 @@ class PaymentReviewService
             $toWallet ? Ui::field('👛', 'موجودی جدید کیف پول مشتری', Ui::toman((int) $balance)) : null,
             '',
             $toWallet ? 'نیازی به اقدام نیست.' : 'مبلغ را از درگاه بازپرداخت کنید.',
-        ], fn ($line) => $line !== null))), InlineKeyboardMarkup::make()->addRow(
-            InlineKeyboardButton::make('👤 مشتری', callback_data: 'auser:'.(int) $order->bot_user_id),
+        ], fn ($line) => $line !== null))), new InlineKeyboardMarkup()->addRow(
+            new InlineKeyboardButton('👤 مشتری', callback_data: 'auser:'.(int) $order->bot_user_id),
         ), 'ops');
     }
 
@@ -451,7 +451,7 @@ class PaymentReviewService
                 .$explain."\n"
                 .'👛 موجودی جدید: '.number_format($balance).' تومان',
                 chat_id: (int) $buyer->telegram_id,
-                reply_markup: InlineKeyboardMarkup::make()->addRow(
+                reply_markup: new InlineKeyboardMarkup()->addRow(
                     NoticeAction::button('👛 کیف پول', 'menu:wallet'),
                     NoticeAction::button('🛒 خرید', 'menu:buy'),
                 ),
@@ -470,8 +470,8 @@ class PaymentReviewService
             $toWallet ? Ui::field('👛', 'موجودی جدید کیف پول مشتری', Ui::toman((int) $balance)) : null,
             '',
             $toWallet ? 'نیازی به اقدام نیست.' : 'مبلغ را از درگاه بازپرداخت کنید.',
-        ], fn ($line) => $line !== null))), $order ? InlineKeyboardMarkup::make()->addRow(
-            InlineKeyboardButton::make('👤 مشتری', callback_data: 'auser:'.(int) $order->bot_user_id),
+        ], fn ($line) => $line !== null))), $order ? new InlineKeyboardMarkup()->addRow(
+            new InlineKeyboardButton('👤 مشتری', callback_data: 'auser:'.(int) $order->bot_user_id),
         ) : null, 'ops');
     }
 
@@ -528,7 +528,7 @@ class PaymentReviewService
                 ."سفارش انجام شد و مبلغ اضافه به کیف پول شما برگشت.\n"
                 .'👛 موجودی جدید: '.number_format($balance).' تومان',
                 chat_id: (int) $buyer->telegram_id,
-                reply_markup: InlineKeyboardMarkup::make()->addRow(
+                reply_markup: new InlineKeyboardMarkup()->addRow(
                     NoticeAction::button('👛 کیف پول', 'menu:wallet'),
                 ),
             ));
@@ -545,8 +545,8 @@ class PaymentReviewService
             $toWallet ? Ui::field('👛', 'موجودی جدید کیف پول مشتری', Ui::toman((int) $balance)) : null,
             '',
             $toWallet ? 'نیازی به اقدام نیست.' : 'مبلغ اضافه را از درگاه بازپرداخت کنید.',
-        ], fn ($line) => $line !== null))), $order ? InlineKeyboardMarkup::make()->addRow(
-            InlineKeyboardButton::make('👤 مشتری', callback_data: 'auser:'.(int) $order->bot_user_id),
+        ], fn ($line) => $line !== null))), $order ? new InlineKeyboardMarkup()->addRow(
+            new InlineKeyboardButton('👤 مشتری', callback_data: 'auser:'.(int) $order->bot_user_id),
         ) : null, 'ops');
     }
 
@@ -571,8 +571,8 @@ class PaymentReviewService
                 Ui::field('💰', 'مبلغ فعلی سفارش', Ui::toman((int) $order->amount)),
                 '',
                 'مبلغ را به کیف پول مشتری برگردانید یا سفارش را دستی تکمیل کنید.',
-            ), InlineKeyboardMarkup::make()->addRow(
-                InlineKeyboardButton::make('👤 مشتری', callback_data: 'auser:'.(int) $order->bot_user_id),
+            ), new InlineKeyboardMarkup()->addRow(
+                new InlineKeyboardButton('👤 مشتری', callback_data: 'auser:'.(int) $order->bot_user_id),
             ), 'ops');
         }
     }
@@ -702,8 +702,8 @@ class PaymentReviewService
 
         // A canceled order has nothing to go back to, so only offer the retry when it is still open.
         $keyboard = $order->status === 'pending'
-            ? InlineKeyboardMarkup::make()->addRow(
-                InlineKeyboardButton::make('🔄 تلاش مجدد پرداخت', callback_data: "orderback:{$order->id}"),
+            ? new InlineKeyboardMarkup()->addRow(
+                new InlineKeyboardButton('🔄 تلاش مجدد پرداخت', callback_data: "orderback:{$order->id}"),
             )
             : null;
 

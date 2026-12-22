@@ -6,7 +6,6 @@ use App\Bot\BotHandlers;
 use App\Models\BotUser;
 use App\Models\Tenant;
 use App\Support\PremiumEmoji;
-use App\Support\Storefront;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use ReflectionProperty;
 use SergiX44\Nutgram\Nutgram;
@@ -47,8 +46,8 @@ class HelpPremiumEmojiTest extends TestCase
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
         $bot->processUpdate($hydrator->hydrate(
-            array_merge(['update_id' => random_int(1000, 99999)], $payload),
             Update::class,
+            array_merge(['update_id' => random_int(1000, 99999)], $payload),
         ));
 
         $out = '';

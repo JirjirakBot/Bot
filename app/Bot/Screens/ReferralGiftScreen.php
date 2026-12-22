@@ -34,9 +34,9 @@ class ReferralGiftScreen extends BotScreen
         $tenant = $context->tenant;
         $mode = ReferralGift::mode($tenant);
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (ReferralGift::MODES as $key => $label) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 ($key === $mode ? '✅ ' : '').$label,
                 callback_data: "refgiftset:{$key}",
                 style: $key === $mode ? Ui::CONFIRM : null,
@@ -48,7 +48,7 @@ class ReferralGiftScreen extends BotScreen
         // shared `setval:` step, so the Persian digits, the refuse-a-non-number rule and the 1..100
         // ceiling are the ones every other value in the panel gets.
         if (($valueCallback = self::valueCallback($mode)) !== null) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '✏️ '.$this->valueLabel($mode),
                 callback_data: $valueCallback,
                 style: Ui::PRIMARY,
@@ -58,10 +58,10 @@ class ReferralGiftScreen extends BotScreen
         // A code has a second number — how long it is good for — and that one is the point of
         // handing out a code at all: «تا ۳۰ روز» is the reason somebody buys this week.
         if (in_array($mode, ReferralGift::CODE_MODES, true)) {
-            $kb->addRow(InlineKeyboardButton::make('⏳ اعتبار کد', callback_data: 'setval:'.ReferralGift::TTL_KEY));
+            $kb->addRow(new InlineKeyboardButton('⏳ اعتبار کد', callback_data: 'setval:'.ReferralGift::TTL_KEY));
         }
 
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:referral'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:referral'));
 
         $context->bot->editMessageText(
             text: Ui::screen(

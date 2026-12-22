@@ -115,11 +115,11 @@ class NewCustomersPanelTest extends TestCase
         BotHandlers::register($bot, $this->tenant->fresh());
         (new ReflectionMethod(Nutgram::class, 'preflight'))->invoke($bot);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(['update_id' => random_int(1000, 999999), 'callback_query' => [
+        $bot->processUpdate($hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 999999), 'callback_query' => [
             'id' => '1', 'chat_instance' => '1', 'data' => $data,
             'from' => ['id' => $from, 'is_bot' => false, 'first_name' => 'X'],
             'message' => ['message_id' => 1, 'date' => 1000, 'text' => 's', 'chat' => ['id' => $from, 'type' => 'private'], 'from' => ['id' => $from, 'is_bot' => false, 'first_name' => 'X']],
-        ]], Update::class));
+        ]]));
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {
             if (isset($r['request'])) {

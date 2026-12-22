@@ -36,12 +36,12 @@ class BulkGiftScreen extends BotScreen
         }
 
         $total = BulkServiceGiftJob::targets($context->tenant, 'all')->count();
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make("🌐 همه سرویس‌ها ({$total})", callback_data: 'bgscope:all'));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton("🌐 همه سرویس‌ها ({$total})", callback_data: 'bgscope:all'));
 
         foreach ($context->tenant->panels()->where('status', 'active')->orderBy('id')->get() as $panel) {
             $count = BulkServiceGiftJob::targets($context->tenant, (string) $panel->id)->count();
-            $kb->addRow(InlineKeyboardButton::make("🖥 {$panel->name} ({$count})", callback_data: "bgscope:{$panel->id}"));
+            $kb->addRow(new InlineKeyboardButton("🖥 {$panel->name} ({$count})", callback_data: "bgscope:{$panel->id}"));
         }
         $kb->addRow(AdminNav::sectionBack($context->tenant, 'admin:growth'));
 
@@ -76,12 +76,12 @@ class BulkGiftScreen extends BotScreen
             'bulkgift_wizard' => ['scope' => $scope, 'scope_label' => $label],
         ])]);
 
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(
-                InlineKeyboardButton::make('📊 حجم اضافه (گیگ)', callback_data: 'bgkind:gb'),
-                InlineKeyboardButton::make('📅 زمان اضافه (روز)', callback_data: 'bgkind:days'),
+                new InlineKeyboardButton('📊 حجم اضافه (گیگ)', callback_data: 'bgkind:gb'),
+                new InlineKeyboardButton('📅 زمان اضافه (روز)', callback_data: 'bgkind:days'),
             )
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:bulkgift'));
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:bulkgift'));
 
         $context->bot->editMessageText(
             text: "🎊 افزایش گروهی حجم و زمان (۲ از ۳)\n━━━━━━━━━━━━━━\n🎯 دامنه: {$label}\n\nنوع هدیه را انتخاب کنید:",
@@ -155,9 +155,9 @@ class BulkGiftScreen extends BotScreen
 
         $unit = $wizard['kind'] === 'gb' ? 'گیگابایت' : 'روز';
         $count = BulkServiceGiftJob::targets($context->tenant, (string) $wizard['scope'])->count();
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('✅ تأیید و ارسال هدیه', callback_data: 'bgrun', style: Ui::CONFIRM))
-            ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: 'admin:bulkgift'));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('✅ تأیید و ارسال هدیه', callback_data: 'bgrun', style: Ui::CONFIRM))
+            ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: 'admin:bulkgift'));
 
         $context->bot->sendMessage(
             text: "🎊 تأیید افزایش گروهی\n━━━━━━━━━━━━━━\n"
@@ -204,7 +204,7 @@ class BulkGiftScreen extends BotScreen
 
         $context->bot->editMessageText(
             text: "⏳ افزایش گروهی آغاز شد.\nپس از پایان، گزارش نتیجه برای شما ارسال می‌شود.",
-            reply_markup: InlineKeyboardMarkup::make()->addRow(
+            reply_markup: new InlineKeyboardMarkup()->addRow(
                 AdminNav::sectionBack($context->tenant, 'admin:growth'),
             ),
         );

@@ -179,7 +179,7 @@ final class PanelQuota
             // The old text named the path — «تنظیمات پیشرفتهٔ پنل ← سهمیهٔ فروش» — which is a
             // navigation instruction standing in for a button, on the one alert that stops the shop
             // selling on a server.
-            InlineKeyboardMarkup::make()->addRow(
+            new InlineKeyboardMarkup()->addRow(
                 NoticeAction::button('🖥 تنظیمات این سرور', "apanel:{$panel->id}"),
             ),
             stream: 'ops',

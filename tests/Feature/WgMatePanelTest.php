@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Bot\Screens\PanelScreen;
 use App\Models\Panel;
 use App\Models\Tenant;
 use App\Panels\Data\AccountSpec;
@@ -114,14 +115,15 @@ class WgMatePanelTest extends TestCase
 
                 return Http::response('', 204);
             }
+
             return match ($action) {
                 'links' => $this->data(['subscription' => 'http://wg.test/sub/'.$u['subToken'], 'amnezia' => 'awg-link://'.$u['username']]),
                 'subscription' => $this->data(['configs' => [
                     ['shareUri' => 'wireguard://'.$u['username'].'@1.2.3.4:51820'],
                     ['shareUri' => 'amneziawg://'.$u['username'].'@1.2.3.4:51821'],
                 ]]),
-                'enable' => $this->setStatus($u, 'active'),
-                'disable' => $this->setStatus($u, 'disabled'),
+                'enable' => $this->peerStatusIs($u, 'active'),
+                'disable' => $this->peerStatusIs($u, 'disabled'),
                 'reset' => $this->resetUsage($u),
                 'revoke' => $this->revoke($u),
                 default => $this->error('not found', 404),
@@ -131,7 +133,7 @@ class WgMatePanelTest extends TestCase
         return $this->error('not found', 404);
     }
 
-    private function setStatus(array &$u, string $status)
+    private function peerStatusIs(array &$u, string $status)
     {
         $u['status'] = $status;
         $u['disableReason'] = $status === 'disabled' ? 'admin' : '';
@@ -186,7 +188,7 @@ class WgMatePanelTest extends TestCase
     {
         $this->assertTrue(PanelType::tokenOnly('wgmate'));
         $this->assertSame(4, PanelType::wizardSteps('wgmate'));
-        $this->assertSame('https://wg.test', \App\Bot\Screens\PanelScreen::tidyBaseUrl('wgmate', 'https://wg.test/api/'));
+        $this->assertSame('https://wg.test', PanelScreen::tidyBaseUrl('wgmate', 'https://wg.test/api/'));
     }
 
     public function test_health_is_alive_with_the_key_and_not_with_a_wrong_key_or_a_dead_gateway(): void

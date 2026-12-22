@@ -120,7 +120,7 @@ class DiscountCodeSurvivesTapTest extends TestCase
     public function test_the_guard_can_see_the_bug_it_exists_to_catch(): void
     {
         // A guard that passes on everything proves nothing. This is the exact line that shipped.
-        $line = "\$kb->addRow(InlineKeyboardButton::make('🛒 ادامهٔ خرید', callback_data: 'menu:buy'));";
+        $line = "\$kb->addRow(new InlineKeyboardButton('🛒 ادامهٔ خرید', callback_data: 'menu:buy'));";
 
         $this->assertMatchesRegularExpression("/callback_data:\s*['\"]([^'\"]+)['\"]/", $line);
         $this->assertFalse($this->doesNotRedraw('menu:buy'), 'navigation redraws the message');
@@ -228,7 +228,7 @@ class DiscountCodeSurvivesTapTest extends TestCase
     private function dispatch(Nutgram $bot, string $data, int $messageId): void
     {
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => random_int(1000, 999999),
             'callback_query' => [
                 'id' => '1', 'chat_instance' => '1', 'data' => $data,
@@ -239,6 +239,6 @@ class DiscountCodeSurvivesTapTest extends TestCase
                     'from' => ['id' => self::CUSTOMER, 'is_bot' => false, 'first_name' => 'C'],
                 ],
             ],
-        ], Update::class));
+        ]));
     }
 }

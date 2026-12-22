@@ -59,7 +59,7 @@ class PhoneGateTest extends TestCase
         BotHandlers::register($bot, $tenant->fresh());
         (new \ReflectionMethod(Nutgram::class, 'preflight'))->invoke($bot);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(array_merge(['update_id' => random_int(1000, 999999)], $update), Update::class));
+        $bot->processUpdate($hydrator->hydrate(Update::class, array_merge(['update_id' => random_int(1000, 999999)], $update)));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {

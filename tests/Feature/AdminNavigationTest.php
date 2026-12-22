@@ -94,7 +94,7 @@ class AdminNavigationTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(['update_id' => random_int(1000, 99999)] + $payload, Update::class));
+        $bot->processUpdate($hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 99999)] + $payload));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {
@@ -136,7 +136,7 @@ class AdminNavigationTest extends TestCase
         }
     }
 
-        /** Telegram lays a row's buttons edge to edge; past these budgets a Persian label wraps. */
+    /** Telegram lays a row's buttons edge to edge; past these budgets a Persian label wraps. */
     public function test_no_row_in_the_map_is_too_wide_to_read(): void
     {
         $budget = [1 => 34, 2 => 24];

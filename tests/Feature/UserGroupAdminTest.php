@@ -85,7 +85,7 @@ class UserGroupAdminTest extends TestCase
         BotHandlers::register($bot, $tenant);
         (new ReflectionMethod(Nutgram::class, 'preflight'))->invoke($bot);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $update = $hydrator->hydrate(array_merge(['update_id' => random_int(1000, 999999)], $payload), Update::class);
+        $update = $hydrator->hydrate(Update::class, array_merge(['update_id' => random_int(1000, 999999)], $payload));
         TenantContext::for($tenant, fn () => $bot->processUpdate($update));
 
         $out = '';
@@ -413,7 +413,7 @@ class UserGroupAdminTest extends TestCase
         $this->assertSame(2, PriceTier::count());
     }
 
-        public function test_one_shop_cannot_delete_anothers_group_or_move_members_into_it(): void
+    public function test_one_shop_cannot_delete_anothers_group_or_move_members_into_it(): void
     {
         $mine = $this->shop();
         $theirs = $this->shop();

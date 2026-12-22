@@ -49,12 +49,12 @@ class SetupScreen extends BotScreen
             $lines[] = '💡 <b>این قابلیت‌ها ساخته شده‌اند ولی خاموش‌اند — هر کدام فروش از دست رفته است:</b>';
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($todo as $item) {
             $lines[] = '';
             $lines[] = ($item['blocking'] ? '⛔ ' : '🔸 ').'<b>'.e($item['title']).'</b>';
             $lines[] = '   '.e($item['why']);
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 ($item['blocking'] ? '⛔ ' : '⚙️ ').$item['title'],
                 callback_data: $item['callback'],
                 // Blue on the first blocking item only: it is the one thing to do next.
@@ -64,9 +64,9 @@ class SetupScreen extends BotScreen
 
         // Dismissal is offered only when nothing is blocking — see SetupChecklist::shouldNag().
         if ($todo !== [] && ! $blocked) {
-            $kb->addRow(InlineKeyboardButton::make('🙈 دیگر نشان نده', callback_data: 'setupdismiss'));
+            $kb->addRow(new InlineKeyboardButton('🙈 دیگر نشان نده', callback_data: 'setupdismiss'));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:menu'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:menu'));
 
         $context->bot->editMessageText(
             text: Ui::screen('🚀 راه‌اندازی فروشگاه', ...$lines),

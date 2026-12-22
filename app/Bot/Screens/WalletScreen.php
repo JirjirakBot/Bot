@@ -48,11 +48,11 @@ class WalletScreen extends BotScreen
         $user = $context->user();
 
         // «🔄 انتقال موجودی» only while the shop allows transfers (TransferLimits::enabled).
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('💳 شارژ کیف پول', callback_data: 'wallet:topup'))
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('💳 شارژ کیف پول', callback_data: 'wallet:topup'))
             ->addRow(...array_filter([
-                InlineKeyboardButton::make('🎁 ثبت کد هدیه', callback_data: 'wallet:gift'),
-                TransferLimits::enabled($context->tenant) ? InlineKeyboardButton::make('🔄 انتقال موجودی', callback_data: 'wallet:transfer') : null,
+                new InlineKeyboardButton('🎁 ثبت کد هدیه', callback_data: 'wallet:gift'),
+                TransferLimits::enabled($context->tenant) ? new InlineKeyboardButton('🔄 انتقال موجودی', callback_data: 'wallet:transfer') : null,
             ]));
 
         // The customer's own numeric id, on the screen whose two transfer features are the reason
@@ -65,8 +65,8 @@ class WalletScreen extends BotScreen
         // that has customised theirs would never see a new placeholder added to the default.
         CopyButton::addTo($kb, CopyButton::for('📋 کپی آیدی عددی', (string) $user->telegram_id));
 
-        $kb->addRow(InlineKeyboardButton::make('📜 تاریخچه تراکنش‌ها', callback_data: 'wallet:history'))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'menu:main'));
+        $kb->addRow(new InlineKeyboardButton('📜 تاریخچه تراکنش‌ها', callback_data: 'wallet:history'))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'menu:main'));
 
         $walletText = BotText::get($context->tenant, 'wallet_intro', ['balance' => number_format($user->wallet_balance)])
             ."\n\n".Ui::field('🆔', 'آیدی عددی شما', '<code>'.$user->telegram_id.'</code>')
@@ -126,9 +126,9 @@ class WalletScreen extends BotScreen
             $lines[] = "📄 {$nav}";
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         Pager::addNav($kb, $total, $page, fn (int $p) => "whpage:{$p}");
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'menu:wallet'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'menu:wallet'));
 
         $context->bot->editMessageText(text: implode("\n", $lines), reply_markup: $kb);
         $context->bot->answerCallbackQuery();
@@ -269,9 +269,9 @@ class WalletScreen extends BotScreen
                 '',
                 '⚠️ انتقال پس از تأیید برگشت‌پذیر نیست. آیدی گیرنده را یک بار دیگر ببینید.',
             ),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ تأیید و انتقال', callback_data: "wtok:{$recipient->id}:{$amount}", style: Ui::CONFIRM))
-                ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: 'menu:wallet')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ تأیید و انتقال', callback_data: "wtok:{$recipient->id}:{$amount}", style: Ui::CONFIRM))
+                ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: 'menu:wallet')),
             parse_mode: 'HTML',
         );
     }
@@ -435,15 +435,15 @@ class WalletScreen extends BotScreen
      */
     private function amountKeyboard(string $back): InlineKeyboardMarkup
     {
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (array_chunk(self::PRESETS, 2) as $chunk) {
             $kb->addRow(...array_map(
-                fn (int $a) => InlineKeyboardButton::make(number_format($a).' تومان', callback_data: "wallet:charge:{$a}"),
+                fn (int $a) => new InlineKeyboardButton(number_format($a).' تومان', callback_data: "wallet:charge:{$a}"),
                 $chunk,
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('✏️ مبلغ دلخواه', callback_data: 'wallet:chargecustom', style: Ui::PRIMARY));
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: $back));
+        $kb->addRow(new InlineKeyboardButton('✏️ مبلغ دلخواه', callback_data: 'wallet:chargecustom', style: Ui::PRIMARY));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: $back));
 
         return $kb;
     }

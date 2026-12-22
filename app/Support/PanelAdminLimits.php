@@ -207,7 +207,7 @@ final class PanelAdminLimits
             return false;
         }
 
-        return AdminNotifier::send($tenant, $text, InlineKeyboardMarkup::make()->addRow(
+        return AdminNotifier::send($tenant, $text, new InlineKeyboardMarkup()->addRow(
             NoticeAction::button('🖥 پنل', "apanel:{$panel->id}"),
         ), 'ops') > 0;
     }

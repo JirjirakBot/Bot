@@ -39,20 +39,20 @@ class AutoReceiptScreen extends BotScreen
         $on = AutoReceiptApproval::enabled($tenant);
         $s = AutoReceiptApproval::settings($tenant);
 
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(Switches::button($tenant, AutoReceiptApproval::SWITCH, 'تأیید خودکار رسید با تأخیر'));
         foreach (self::FIELDS as $field => [$label]) {
-            $kb->addRow(InlineKeyboardButton::make('✏️ '.$label, callback_data: "arset:{$field}"));
+            $kb->addRow(new InlineKeyboardButton('✏️ '.$label, callback_data: "arset:{$field}"));
         }
         if ($s['max_amount'] > 0 || $s['min_prior'] > 0) {
             $kb->addRow(
                 ...array_values(array_filter([
-                    $s['max_amount'] > 0 ? InlineKeyboardButton::make('🗑 برداشتن سقف مبلغ', callback_data: 'arclear:max_amount') : null,
-                    $s['min_prior'] > 0 ? InlineKeyboardButton::make('🗑 برداشتن شرط خرید قبلی', callback_data: 'arclear:min_prior') : null,
+                    $s['max_amount'] > 0 ? new InlineKeyboardButton('🗑 برداشتن سقف مبلغ', callback_data: 'arclear:max_amount') : null,
+                    $s['min_prior'] > 0 ? new InlineKeyboardButton('🗑 برداشتن شرط خرید قبلی', callback_data: 'arclear:min_prior') : null,
                 ])),
             );
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 قوانین پرداخت', callback_data: 'admin:payrules'));
+        $kb->addRow(new InlineKeyboardButton('🔙 قوانین پرداخت', callback_data: 'admin:payrules'));
 
         $context->bot->editMessageText(
             text: Ui::screen('⏱ تأیید خودکار رسید با تأخیر',

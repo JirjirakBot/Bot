@@ -143,9 +143,9 @@ class CleanupTrialsCommand extends Command
         ]);
 
         $stars = ['۱', '۲', '۳', '۴', '۵'];
-        $kb = InlineKeyboardMarkup::make()->addRow(
+        $kb = new InlineKeyboardMarkup()->addRow(
             ...array_map(
-                fn (int $n) => InlineKeyboardButton::make($stars[$n - 1].'⭐️', callback_data: "trate:{$fb->id}:{$n}"),
+                fn (int $n) => new InlineKeyboardButton($stars[$n - 1].'⭐️', callback_data: "trate:{$fb->id}:{$n}"),
                 [1, 2, 3, 4, 5],
             ),
         );

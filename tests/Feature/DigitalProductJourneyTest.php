@@ -51,7 +51,7 @@ class DigitalProductJourneyTest extends TestCase
         $this->inner = $this->category('استارز', ['parent_id' => $this->group->id]);
     }
 
-                public function test_cancelling_the_form_returns_to_the_products_category(): void
+    public function test_cancelling_the_form_returns_to_the_products_category(): void
     {
         $plan = $this->product($this->inner, '۵۰ استارز');
         $this->field($plan, 'یوزرنیم گیرنده', PlanField::USERNAME, 1);
@@ -90,7 +90,7 @@ class DigitalProductJourneyTest extends TestCase
         $this->assertStringContainsString("plancatmv:{$plan->id}", $this->tap("planadv:{$plan->id}", self::ADMIN));
     }
 
-        public function test_the_after_delivery_guide_is_written_cut_and_cleared(): void
+    public function test_the_after_delivery_guide_is_written_cut_and_cleared(): void
     {
         $plan = $this->product($this->inner, '۵۰ استارز');
 
@@ -173,7 +173,7 @@ class DigitalProductJourneyTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $this->tenant->fresh());
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(['update_id' => random_int(1000, 999999)] + $update, Update::class));
+        $bot->processUpdate($hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 999999)] + $update));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {

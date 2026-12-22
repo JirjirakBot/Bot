@@ -90,8 +90,8 @@ class MassWalletAdjustTest extends TestCase
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
         TenantContext::for($tenant, fn () => $bot->processUpdate($hydrator->hydrate(
-            ['update_id' => random_int(1000, 99999)] + $payload,
             Update::class,
+            ['update_id' => random_int(1000, 99999)] + $payload,
         )));
 
         $out = '';

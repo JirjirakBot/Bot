@@ -62,8 +62,7 @@ class PollPremiumEmojiTest extends TestCase
 
     public function test_a_shortcode_in_an_option_object_becomes_a_premium_emoji(): void
     {
-        $option = new InputPollOption;
-        $option->text = ':fire: آره';
+        $option = new InputPollOption(':fire: آره');
 
         $out = $this->poll($this->shop(), ['question' => 'سؤال', 'options' => [$option, ['text' => 'نه']]]);
 

@@ -115,7 +115,7 @@ class ReferralInviteeGiftTest extends TestCase
     private function feed(Nutgram $bot, array $payload): string
     {
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(['update_id' => random_int(1000, 99999)] + $payload, Update::class));
+        $bot->processUpdate($hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 99999)] + $payload));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {
@@ -594,5 +594,4 @@ class ReferralInviteeGiftTest extends TestCase
         $this->assertNotNull($sellers->fresh(), 'the seller names their own codes; not ours to delete');
         $this->assertNotNull($user->fresh(), 'the customer is untouched');
     }
-
 }

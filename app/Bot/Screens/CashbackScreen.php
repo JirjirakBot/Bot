@@ -39,18 +39,18 @@ class CashbackScreen extends BotScreen
 
         $rules = PaymentCashbackRule::where('tenant_id', $context->tenant->id)->orderBy('rail')->orderBy('min_amount')->get();
         $paid = PaymentCashbackRedemption::where('tenant_id', $context->tenant->id)->sum('reward_amount');
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('➕ قانون کش‌بک جدید', callback_data: 'cbnew', style: Ui::CONFIRM));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('➕ قانون کش‌بک جدید', callback_data: 'cbnew', style: Ui::CONFIRM));
         foreach ($rules as $rule) {
             $reward = $rule->reward_type === 'percent'
                 ? rtrim(rtrim((string) $rule->reward_value, '0'), '.').'٪'
                 : number_format((int) $rule->reward_value).' ت';
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 ($rule->is_active ? '🟢 ' : '🔴 ').$rule->name.' · '.$reward.' · '.$this->scopeBadge($rule->applies_to),
                 callback_data: "cb:{$rule->id}",
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:payrules'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:payrules'));
 
         $context->bot->editMessageText(
             text: "🎁 کش‌بک\n━━━━━━━━━━━━━━\n"
@@ -117,15 +117,15 @@ class CashbackScreen extends BotScreen
         // written out separately and drifted the moment a rail was added: a rail accepted by
         // pickRail() with no button anywhere could only be used by knowing the callback data. A wizard step that offers fewer choices than the step
         // behind it accepts is a feature that looks finished and is not.
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('🌐 همه روش‌ها', callback_data: 'cbrail:all'));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('🌐 همه روش‌ها', callback_data: 'cbrail:all'));
 
         $row = [];
         foreach (PaymentCashbackService::RAILS as $rail) {
             if ($rail === 'all') {
                 continue;   // full width, already drawn above
             }
-            $row[] = InlineKeyboardButton::make($this->railButton($rail), callback_data: "cbrail:{$rail}");
+            $row[] = new InlineKeyboardButton($this->railButton($rail), callback_data: "cbrail:{$rail}");
             if (count($row) === 2) {
                 $kb->addRow(...$row);
                 $row = [];
@@ -136,8 +136,8 @@ class CashbackScreen extends BotScreen
         }
 
         $kb->addRow(
-            InlineKeyboardButton::make('◀️ مرحله قبل', callback_data: 'wizback'),
-            InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel'),
+            new InlineKeyboardButton('◀️ مرحله قبل', callback_data: 'wizback'),
+            new InlineKeyboardButton('❌ لغو', callback_data: 'cancel'),
         );
         $context->bot->sendMessage(text: "🎁 قانون کش‌بک (۲ از ۸)\nروش پرداخت مشمول را انتخاب کنید:", reply_markup: $kb);
     }
@@ -182,11 +182,11 @@ class CashbackScreen extends BotScreen
             return;
         }
         $this->put($admin, ['min_amount' => $amount], null);
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('٪ درصدی', callback_data: 'cbtype:percent'), InlineKeyboardButton::make('💵 مبلغ ثابت', callback_data: 'cbtype:fixed'))
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('٪ درصدی', callback_data: 'cbtype:percent'), new InlineKeyboardButton('💵 مبلغ ثابت', callback_data: 'cbtype:fixed'))
             ->addRow(
-                InlineKeyboardButton::make('◀️ مرحله قبل', callback_data: 'wizback'),
-                InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel'),
+                new InlineKeyboardButton('◀️ مرحله قبل', callback_data: 'wizback'),
+                new InlineKeyboardButton('❌ لغو', callback_data: 'cancel'),
             );
         $context->bot->sendMessage(text: "🎁 قانون کش‌بک (۴ از ۸)\nنوع پاداش را انتخاب کنید:", reply_markup: $kb);
     }
@@ -340,12 +340,12 @@ class CashbackScreen extends BotScreen
         $reward = $rule->reward_type === 'percent'
             ? rtrim(rtrim((string) $rule->reward_value, '0'), '.').'٪'
             : number_format((int) $rule->reward_value).' تومان';
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('✏️ ویرایش کامل', callback_data: "cbedit:{$id}"))
-            ->addRow(InlineKeyboardButton::make('🔁 شامل: '.$this->scopeLabel($rule->applies_to), callback_data: "cbscope:{$id}"))
-            ->addRow(InlineKeyboardButton::make($rule->is_active ? '🔴 غیرفعال‌کردن' : '🟢 فعال‌کردن', callback_data: "cbtoggle:{$id}"))
-            ->addRow(InlineKeyboardButton::make('🗑 حذف قانون', callback_data: "cbdelask:{$id}", style: Ui::DESTRUCTIVE))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:cashback'));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('✏️ ویرایش کامل', callback_data: "cbedit:{$id}"))
+            ->addRow(new InlineKeyboardButton('🔁 شامل: '.$this->scopeLabel($rule->applies_to), callback_data: "cbscope:{$id}"))
+            ->addRow(new InlineKeyboardButton($rule->is_active ? '🔴 غیرفعال‌کردن' : '🟢 فعال‌کردن', callback_data: "cbtoggle:{$id}"))
+            ->addRow(new InlineKeyboardButton('🗑 حذف قانون', callback_data: "cbdelask:{$id}", style: Ui::DESTRUCTIVE))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:cashback'));
         $context->bot->editMessageText(
             text: "🎁 {$rule->name}\n━━━━━━━━━━━━━━\n"
                 .'وضعیت: '.$this->status($rule)."\nروش: ".$this->railLabel($rule->rail)."\n"
@@ -435,9 +435,9 @@ class CashbackScreen extends BotScreen
 
             return;
         }
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('✅ بله، حذف کن', callback_data: "cbdel:{$id}", style: Ui::DESTRUCTIVE))
-            ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "cb:{$id}"));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('✅ بله، حذف کن', callback_data: "cbdel:{$id}", style: Ui::DESTRUCTIVE))
+            ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: "cb:{$id}"));
         $context->bot->editMessageText(text: '⚠️ قانون حذف شود؟ سوابق کش‌بک‌های قبلی برای گزارش مالی حفظ می‌شوند.', reply_markup: $kb);
         $context->bot->answerCallbackQuery();
     }

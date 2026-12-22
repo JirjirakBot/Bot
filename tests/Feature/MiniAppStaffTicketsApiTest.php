@@ -8,7 +8,6 @@ use App\Models\BotUser;
 use App\Models\Tenant;
 use App\Models\Ticket;
 use App\Models\TicketMessage;
-use App\Support\MainMenuLayout;
 use App\Support\MiniApp;
 use App\Support\TelegramSender;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -162,11 +161,11 @@ class MiniAppStaffTicketsApiTest extends TestCase
         BotHandlers::register($bot, $this->tenant->fresh());
         $hydrator = (new \ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
         $user = ['id' => $from, 'is_bot' => false, 'first_name' => 'T'];
-        $bot->processUpdate($hydrator->hydrate(['update_id' => random_int(1000, 999999), 'message' => [
+        $bot->processUpdate($hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 999999), 'message' => [
             'message_id' => random_int(2, 99999), 'date' => time(), 'text' => '/start '.$payload,
             'chat' => ['id' => $from, 'type' => 'private'], 'from' => $user,
             'entities' => [['type' => 'bot_command', 'offset' => 0, 'length' => 6]],
-        ]], Update::class));
+        ]]));
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {
             if (isset($r['request'])) {

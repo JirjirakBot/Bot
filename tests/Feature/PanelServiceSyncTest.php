@@ -1186,7 +1186,7 @@ class PanelServiceSyncTest extends TestCase
         BotHandlers::register($this->bot, $this->tenant);
 
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($this->bot);
-        $this->bot->processUpdate($hydrator->hydrate([
+        $this->bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => self::$updateId++,
             'callback_query' => [
                 'id' => (string) self::$updateId,
@@ -1200,7 +1200,7 @@ class PanelServiceSyncTest extends TestCase
                     'text' => 'x',
                 ],
             ],
-        ], Update::class));
+        ]));
     }
 
     private function say(string $text): void
@@ -1209,7 +1209,7 @@ class PanelServiceSyncTest extends TestCase
         BotHandlers::register($this->bot, $this->tenant);
 
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($this->bot);
-        $this->bot->processUpdate($hydrator->hydrate([
+        $this->bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => self::$updateId++,
             'message' => [
                 'message_id' => (int) self::$updateId, 'date' => time(),
@@ -1217,7 +1217,7 @@ class PanelServiceSyncTest extends TestCase
                 'from' => ['id' => self::ADMIN, 'is_bot' => false, 'first_name' => 'Admin'],
                 'text' => $text,
             ],
-        ], Update::class));
+        ]));
     }
 
     /** @return array{text:string, labels:string, data:list<string>} the last screen the tap drew */

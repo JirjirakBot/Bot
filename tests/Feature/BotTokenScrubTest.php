@@ -118,7 +118,7 @@ class BotTokenScrubTest extends TestCase
         BotUser::create(['tenant_id' => $tenant->id, 'telegram_id' => 900, 'first_name' => 'A', 'meta' => ['awaiting' => 'migrationfile']]);
 
         $bot = Nutgram::fake();
-        $bot->processUpdate((new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot)->hydrate([
+        $bot->processUpdate((new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot)->hydrate(Update::class, [
             'update_id' => random_int(1, 99999),
             'message' => [
                 'message_id' => 77, 'date' => 1000,
@@ -126,7 +126,7 @@ class BotTokenScrubTest extends TestCase
                 'from' => ['id' => 900, 'is_bot' => false, 'first_name' => 'A'],
                 'document' => ['file_id' => 'f1', 'file_unique_id' => 'u1', 'file_name' => 'backup.sql', 'file_size' => 1024],
             ],
-        ], Update::class));
+        ]));
         // «⏳ در حال خواندن فایل…», then getFile, then the download fails quoting its URL — which is
         // what the fake bot cannot do on its own, so the failure goes straight onto its queue.
         $bot->willReceive(['message_id' => 1, 'date' => 1, 'chat' => ['id' => 900, 'type' => 'private']]);

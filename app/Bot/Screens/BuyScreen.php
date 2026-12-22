@@ -609,23 +609,23 @@ class BuyScreen extends BotScreen
             return;
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($panels as $panel) {
             // The seller's own colour and emoji for this server, where they set one (PanelDisplay).
-            $kb->addRow(InlineKeyboardButton::make(PanelDisplay::label($panel, 60), callback_data: "buyp:{$panel->id}", style: PanelDisplay::style($panel, $context->tenant)));
+            $kb->addRow(new InlineKeyboardButton(PanelDisplay::label($panel, 60), callback_data: "buyp:{$panel->id}", style: PanelDisplay::style($panel, $context->tenant)));
         }
         // Ready products get their own root, with their own categories under it — not a flat list
         // bolted on beside the servers. The category the seller picked when they created the product
         // was a setting the customer never saw, because categories only ever appeared UNDER a server
         // and a product has none.
         if ($showStore) {
-            $kb->addRow(InlineKeyboardButton::make(MenuLabels::label($context->tenant, 'store'), callback_data: 'buyproducts'));
+            $kb->addRow(new InlineKeyboardButton(MenuLabels::label($context->tenant, 'store'), callback_data: 'buyproducts'));
         }
         if ($custom) {
             // With one server on the menu its own colour for the button applies (CustomServiceName::style).
-            $kb->addRow(InlineKeyboardButton::make(CustomServiceName::button($context->tenant), callback_data: 'custom:start', style: CustomServiceName::style($context->tenant, $panels->count() === 1 ? $panels->first() : null)));
+            $kb->addRow(new InlineKeyboardButton(CustomServiceName::button($context->tenant), callback_data: 'custom:start', style: CustomServiceName::style($context->tenant, $panels->count() === 1 ? $panels->first() : null)));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'menu:main'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'menu:main'));
 
         if ($panels->isEmpty() && ! $showStore && ! $custom) {
             // Nothing here — but the products may simply live behind the main-menu shortcut now.
@@ -633,9 +633,9 @@ class BuyScreen extends BotScreen
             if ($hasManual) {
                 $context->bot->editMessageText(
                     text: 'محصولات این فروشگاه در «'.MainMenuLayout::buttonsFor($context->tenant)['store'].'» است.',
-                    reply_markup: InlineKeyboardMarkup::make()
-                        ->addRow(InlineKeyboardButton::make(MainMenuLayout::buttonsFor($context->tenant)['store'], callback_data: 'menu:store', style: Ui::PRIMARY))
-                        ->addRow(InlineKeyboardButton::make('🏠 منوی اصلی', callback_data: 'menu:main')),
+                    reply_markup: new InlineKeyboardMarkup()
+                        ->addRow(new InlineKeyboardButton(MainMenuLayout::buttonsFor($context->tenant)['store'], callback_data: 'menu:store', style: Ui::PRIMARY))
+                        ->addRow(new InlineKeyboardButton('🏠 منوی اصلی', callback_data: 'menu:main')),
                 );
                 $context->bot->answerCallbackQuery();
 
@@ -682,12 +682,12 @@ class BuyScreen extends BotScreen
             return;
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($categories as $c) {
-            $kb->addRow(InlineKeyboardButton::make(CategoryLabel::button($c), callback_data: "buypc:{$panel->id}:{$c->id}", style: CategoryLabel::style($c)));
+            $kb->addRow(new InlineKeyboardButton(CategoryLabel::button($c), callback_data: "buypc:{$panel->id}:{$c->id}", style: CategoryLabel::style($c)));
         }
         $this->addCustomRowAt($kb, $context, $user, $panel);
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: $this->rootBack($context, $user)));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: $this->rootBack($context, $user)));
         $context->bot->editMessageText(text: "🖥 {$panel->name}\n📂 یک دسته را انتخاب کنید:", reply_markup: $kb);
         $context->bot->answerCallbackQuery();
     }
@@ -707,7 +707,7 @@ class BuyScreen extends BotScreen
         if ($offered === []) {
             return;
         }
-        $kb->addRow(InlineKeyboardButton::make(
+        $kb->addRow(new InlineKeyboardButton(
             CustomServiceName::button($context->tenant),
             callback_data: 'custom:loc:'.$offered[0],
             style: CustomServiceName::style($context->tenant, $panel),
@@ -743,7 +743,7 @@ class BuyScreen extends BotScreen
 
         [$plans, $tabs] = $this->durationTabs($plans, $days, fn (int $d): string => "buyptab:{$panel->id}:{$category->id}:{$d}");
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($tabs as $row) {
             $kb->addRow(...$row);
         }
@@ -762,7 +762,7 @@ class BuyScreen extends BotScreen
                     continue;
                 }
                 $anySoldOut = true;
-                $kb->addRow(InlineKeyboardButton::make(
+                $kb->addRow(new InlineKeyboardButton(
                     '⛔️ '.PlanLabel::button($p, PricingService::shelfPrice($special, $p), hold: true),
                     callback_data: "buypp:{$panel->id}:{$p->id}",
                 ));
@@ -771,7 +771,7 @@ class BuyScreen extends BotScreen
             }
 
             $notes[] = PlanStock::note($p, $context->tenant);
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 PlanStock::mark($p, $context->tenant).PlanLabel::button($p, PricingService::shelfPrice($special, $p), hold: true),
                 callback_data: "buypp:{$panel->id}:{$p->id}",
                 // The seller's colour for this plan, if any (ButtonColor); sold-out rows above stay plain.
@@ -779,7 +779,7 @@ class BuyScreen extends BotScreen
             ));
         }
         $this->addCustomRowAt($kb, $context, $user, $panel);
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: $this->categoriesBack($context, $user, (int) $panel->id)));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: $this->categoriesBack($context, $user, (int) $panel->id)));
         // A lone ⏳ on a plan row would read as «expiring soon» — the opposite of what it means. The
         // legend only appears when there is something on this screen to explain.
         $legend = $plans->contains(fn ($p) => (bool) $p->start_on_first_use)
@@ -862,7 +862,7 @@ class BuyScreen extends BotScreen
      */
     private function drawProductList(BotContext $context, $plans, string $title, string $back): void
     {
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $special = app(PricingService::class)->shelfPrices($context->user(), $plans);
         $anySoldOut = false;
         $notes = [];
@@ -875,18 +875,18 @@ class BuyScreen extends BotScreen
                     continue;
                 }
                 $anySoldOut = true;
-                $kb->addRow(InlineKeyboardButton::make('⛔️ '.PlanLabel::button($p, PricingService::shelfPrice($special, $p)), callback_data: "buyprod:{$p->id}"));
+                $kb->addRow(new InlineKeyboardButton('⛔️ '.PlanLabel::button($p, PricingService::shelfPrice($special, $p)), callback_data: "buyprod:{$p->id}"));
 
                 continue;
             }
             $notes[] = PlanStock::note($p, $context->tenant);
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 PlanStock::mark($p, $context->tenant).PlanLabel::button($p, PricingService::shelfPrice($special, $p)),
                 callback_data: "buyprod:{$p->id}",
                 style: PlanLabel::style($p),
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: $back));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: $back));
 
         $legend = $anySoldOut
             ? "\n\n⛔️ = فعلاً موجود نیست."
@@ -926,11 +926,11 @@ class BuyScreen extends BotScreen
             return;
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($groups as $c) {
-            $kb->addRow(InlineKeyboardButton::make(CategoryLabel::button($c), callback_data: "buypcat:{$c->id}", style: CategoryLabel::style($c)));
+            $kb->addRow(new InlineKeyboardButton(CategoryLabel::button($c), callback_data: "buypcat:{$c->id}", style: CategoryLabel::style($c)));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: $this->productRootBack($context)));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: $this->productRootBack($context)));
 
         $context->bot->editMessageText(
             text: MenuLabels::label($context->tenant, 'store')."\n📂 یک دسته را انتخاب کنید:",
@@ -995,9 +995,9 @@ class BuyScreen extends BotScreen
             return;
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($children as $child) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 CategoryLabel::button($child),
                 callback_data: "buypcat:{$child->id}",
                 style: CategoryLabel::style($child),
@@ -1008,10 +1008,10 @@ class BuyScreen extends BotScreen
             $price = PricingService::shelfPrice($special, $plan);
             // The same marks every other list wears (sold-out ones are already filtered when hidden).
             $kb->addRow(PlanStock::soldOut($plan)
-                ? InlineKeyboardButton::make('⛔️ '.PlanLabel::button($plan, $price), callback_data: "buyprod:{$plan->id}")
-                : InlineKeyboardButton::make(PlanStock::mark($plan, $context->tenant).PlanLabel::button($plan, $price), callback_data: "buyprod:{$plan->id}", style: PlanLabel::style($plan)));
+                ? new InlineKeyboardButton('⛔️ '.PlanLabel::button($plan, $price), callback_data: "buyprod:{$plan->id}")
+                : new InlineKeyboardButton(PlanStock::mark($plan, $context->tenant).PlanLabel::button($plan, $price), callback_data: "buyprod:{$plan->id}", style: PlanLabel::style($plan)));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: $back));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: $back));
 
         $context->bot->editMessageText(
             text: "🛍 {$title}".(CategoryLabel::intro($category) === '' ? "\n" : CategoryLabel::introBlock($category)."\n\n").'📂 یک مورد را انتخاب کنید:',
@@ -1047,7 +1047,7 @@ class BuyScreen extends BotScreen
     {
         [$plans, $durations, $selected] = DurationTabs::split($plans, $days);
 
-        $buttons = array_map(fn (int $d): InlineKeyboardButton => InlineKeyboardButton::make(
+        $buttons = array_map(fn (int $d): InlineKeyboardButton => new InlineKeyboardButton(
             DurationTabs::label($d, $d === $selected),
             callback_data: $callback($d),
         ), $durations);
@@ -1322,14 +1322,14 @@ class BuyScreen extends BotScreen
 
     private function nameKeyboard(Order $order, BotUser $user): InlineKeyboardMarkup
     {
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $last = ServiceUsername::slug($user->meta['service_name'] ?? null);
 
         if ($last !== null) {
-            $kb->addRow(InlineKeyboardButton::make("♻️ همان «{$last}»", callback_data: "svcnm:{$order->id}:last"));
+            $kb->addRow(new InlineKeyboardButton("♻️ همان «{$last}»", callback_data: "svcnm:{$order->id}:last"));
         }
-        $kb->addRow(InlineKeyboardButton::make('⏭ رد کردن (نام خودکار)', callback_data: "svcnm:{$order->id}:skip"));
-        $kb->addRow(InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel'));
+        $kb->addRow(new InlineKeyboardButton('⏭ رد کردن (نام خودکار)', callback_data: "svcnm:{$order->id}:skip"));
+        $kb->addRow(new InlineKeyboardButton('❌ لغو', callback_data: 'cancel'));
 
         return $kb;
     }
@@ -1409,9 +1409,9 @@ class BuyScreen extends BotScreen
             return;
         }
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('✅ تأیید و پرداخت', callback_data: "pay:{$orderId}:wallet", style: Ui::CONFIRM))
-            ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: $back));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('✅ تأیید و پرداخت', callback_data: "pay:{$orderId}:wallet", style: Ui::CONFIRM))
+            ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: $back));
         $context->bot->editMessageText(
             // «موجودی پس از پرداخت» used to be prefixed with ✅, which means "confirmed" on every
             // button and in every success message in this bot. Spending it on a balance line taught
@@ -1462,25 +1462,25 @@ class BuyScreen extends BotScreen
         $short = max(0, $amount - $balance);
         $back = (string) ($order->meta['payment_back'] ?? 'menu:main');
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
 
         // Offered only when the wallet actually holds something. With an empty wallet «ترکیبی» is an
         // ordinary payment wearing a confusing name, and the plain top-up is the honest button.
         $hybridOffered = $balance > 0 && $short > 0 && $this->hybridOpen($context, $order);
         if ($hybridOffered) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '🧩 پرداخت ترکیبی · '.Ui::toman($short).' باقیمانده',
                 callback_data: "hybrid:{$order->id}",
                 style: Ui::PRIMARY,
             ));
         }
 
-        $kb->addRow(InlineKeyboardButton::make(
+        $kb->addRow(new InlineKeyboardButton(
             '💳 شارژ کیف پول',
             callback_data: 'wallet:topup',
             style: $hybridOffered ? null : Ui::PRIMARY,
         ))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: $back));
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: $back));
 
         $lines = [
             Ui::field('🧾', 'مبلغ سفارش', Ui::toman($amount)),
@@ -1704,9 +1704,9 @@ class BuyScreen extends BotScreen
                     '',
                     'چیزی از حساب شما کم نشده؛ برای سرویس تازه از «🛒 خرید سرویس» اقدام کنید یا با پشتیبانی در تماس باشید.',
                 ),
-                reply_markup: InlineKeyboardMarkup::make()
-                    ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'menu:services'))
-                    ->addRow(InlineKeyboardButton::make('🆘 پشتیبانی', callback_data: 'menu:support')),
+                reply_markup: new InlineKeyboardMarkup()
+                    ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'menu:services'))
+                    ->addRow(new InlineKeyboardButton('🆘 پشتیبانی', callback_data: 'menu:support')),
             );
             $context->bot->answerCallbackQuery();
 
@@ -1724,9 +1724,9 @@ class BuyScreen extends BotScreen
                 ?? app(InvoiceScreen::class)->otherPlanRefusal($context->tenant, $context->user(), $renewed, $order->plan)) !== null) {
             $context->bot->editMessageText(
                 text: Ui::screen('⚠️ این تمدید الان ممکن نیست', $why, '', 'چیزی از حساب شما کم نشده.'),
-                reply_markup: InlineKeyboardMarkup::make()
-                    ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'menu:services'))
-                    ->addRow(InlineKeyboardButton::make('🎫 پشتیبانی', callback_data: 'menu:support')),
+                reply_markup: new InlineKeyboardMarkup()
+                    ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'menu:services'))
+                    ->addRow(new InlineKeyboardButton('🎫 پشتیبانی', callback_data: 'menu:support')),
             );
             $context->bot->answerCallbackQuery();
 
@@ -1743,9 +1743,9 @@ class BuyScreen extends BotScreen
                     '',
                     'چیزی از حساب شما کم نشده؛ لطفاً پلن دیگری انتخاب کنید.',
                 ),
-                reply_markup: InlineKeyboardMarkup::make()
-                    ->addRow(InlineKeyboardButton::make('🛒 خرید سرویس', callback_data: 'menu:buy', style: Ui::PRIMARY))
-                    ->addRow(InlineKeyboardButton::make('🏠 منوی اصلی', callback_data: 'menu:main')),
+                reply_markup: new InlineKeyboardMarkup()
+                    ->addRow(new InlineKeyboardButton('🛒 خرید سرویس', callback_data: 'menu:buy', style: Ui::PRIMARY))
+                    ->addRow(new InlineKeyboardButton('🏠 منوی اصلی', callback_data: 'menu:main')),
             );
             $context->bot->answerCallbackQuery();
 
@@ -1763,9 +1763,9 @@ class BuyScreen extends BotScreen
                     '',
                     'چیزی از حساب شما کم نشده؛ لطفاً سرور یا پلن دیگری انتخاب کنید.',
                 ),
-                reply_markup: InlineKeyboardMarkup::make()
-                    ->addRow(InlineKeyboardButton::make('🔄 انتخاب دوباره', callback_data: 'menu:buy', style: Ui::PRIMARY))
-                    ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'menu:buy')),
+                reply_markup: new InlineKeyboardMarkup()
+                    ->addRow(new InlineKeyboardButton('🔄 انتخاب دوباره', callback_data: 'menu:buy', style: Ui::PRIMARY))
+                    ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'menu:buy')),
             );
             $context->bot->answerCallbackQuery();
 
@@ -1898,13 +1898,13 @@ class BuyScreen extends BotScreen
             }
             if (((int) $reseller->credit - (int) $order->amount) < $reseller->creditFloor()) {
                 $spendable = (int) $reseller->credit - $reseller->creditFloor();
-                $kb = InlineKeyboardMarkup::make();
+                $kb = new InlineKeyboardMarkup;
                 // An advanced reseller at their ceiling is not sent away to ask: this very order can be
                 // paid through the shop's gateway, by the same invoice flow every customer uses.
                 if ($direct = ResellerCredit::directRail($context->tenant, $reseller)) {
-                    $kb->addRow(InlineKeyboardButton::make('💳 پرداخت مستقیم با درگاه', callback_data: "pay:{$order->id}:{$direct}", style: Ui::PRIMARY));
+                    $kb->addRow(new InlineKeyboardButton('💳 پرداخت مستقیم با درگاه', callback_data: "pay:{$order->id}:{$direct}", style: Ui::PRIMARY));
                 }
-                $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'menu:main'));
+                $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'menu:main'));
                 $context->bot->editMessageText(
                     text: Ui::screen(
                         '🤝 اعتبار نمایندگی کافی نیست',
@@ -2043,9 +2043,9 @@ class BuyScreen extends BotScreen
             // top-up. See Support\OrderPromise for why the list lives in one place now.
             $done = '✅ پرداخت انجام شد! '.OrderPromise::afterPayment($order->fresh() ?? $order);
             // Where they want to go next is their new service, so that is the blue one.
-            $kb = InlineKeyboardMarkup::make()
+            $kb = new InlineKeyboardMarkup()
                 ->addRow(self::afterPaymentButton($order))
-                ->addRow(InlineKeyboardButton::make('🏠 منوی اصلی', callback_data: 'menu:main'));
+                ->addRow(new InlineKeyboardButton('🏠 منوی اصلی', callback_data: 'menu:main'));
             $context->bot->editMessageText(text: Ui::screen('✅ پرداخت انجام شد', '', $done), reply_markup: $kb);
         } elseif ($rail === 'stars') {
             $this->sendStarsInvoice($context, $order, $payment, $invoice);
@@ -2064,15 +2064,15 @@ class BuyScreen extends BotScreen
         } elseif ($rail === 'abangateway' && $invoice !== null && $invoice->instructions !== null && $invoice->copyValue !== null) {
             // AbanGateway's own card-to-card invoice drawn in the bot (card, holder, the exact figure, minutes left), each
             // value on a copy button and the pay page one tap away. The payment is confirmed by the gateway, not by a receipt.
-            $kb = InlineKeyboardMarkup::make();
+            $kb = new InlineKeyboardMarkup;
             CopyButton::addTo($kb, CopyButton::for((string) $invoice->copyLabel, (string) $invoice->copyValue));
             foreach ($invoice->copies as $label => $value) {
                 CopyButton::addTo($kb, CopyButton::for((string) $label, (string) $value));
             }
-            $kb->addRow(InlineKeyboardButton::make('🔗 صفحهٔ پرداخت', url: (string) $invoice->payUrl, style: Ui::PRIMARY));
+            $kb->addRow(new InlineKeyboardButton('🔗 صفحهٔ پرداخت', url: (string) $invoice->payUrl, style: Ui::PRIMARY));
             $kb->addRow(
-                InlineKeyboardButton::make('🔙 بازگشت', callback_data: "orderback:{$order->id}"),
-                InlineKeyboardButton::make('❌ انصراف', callback_data: 'cancel'),
+                new InlineKeyboardButton('🔙 بازگشت', callback_data: "orderback:{$order->id}"),
+                new InlineKeyboardButton('❌ انصراف', callback_data: 'cancel'),
             );
             $invoiceShown = true;
             $sent = $draw((string) $invoice->instructions, $kb, 'HTML');
@@ -2080,13 +2080,13 @@ class BuyScreen extends BotScreen
             // This screen exists solely to be tapped through to the bank, and the link looked exactly
             // like «بازگشت». It also said nothing about the amount, so the customer arrived at the
             // gateway without a figure to check it against.
-            $kb = InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('🔗 پرداخت آنلاین', url: $invoice->payUrl, style: Ui::PRIMARY));
+            $kb = new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('🔗 پرداخت آنلاین', url: $invoice->payUrl, style: Ui::PRIMARY));
             // A second way to the same checkout, when the gateway gave one.
             foreach ($invoice->links as $label => $url) {
-                $kb->addRow(InlineKeyboardButton::make((string) $label, url: (string) $url));
+                $kb->addRow(new InlineKeyboardButton((string) $label, url: (string) $url));
             }
-            $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'menu:main'));
+            $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'menu:main'));
             $invoiceShown = true;
             $sent = $draw(
                 Ui::screen(
@@ -2108,7 +2108,7 @@ class BuyScreen extends BotScreen
             // Card-to-card: show instructions + receipt hint + a way out.
             // The card number goes on a copy button first — it is the value the customer must
             // transcribe exactly, and mistyping it is the most common way a card payment fails.
-            $kb = InlineKeyboardMarkup::make();
+            $kb = new InlineKeyboardMarkup;
             CopyButton::addTo($kb, CopyButton::for($invoice->copyLabel ?? '📋 کپی', $invoice->copyValue));
             // An invoice may have more than one value that must be transcribed exactly — an exact
             // payable amount AND the card it goes to. Each gets its own button; a customer who has
@@ -2116,7 +2116,7 @@ class BuyScreen extends BotScreen
             foreach ($invoice->copies as $label => $value) {
                 CopyButton::addTo($kb, CopyButton::for((string) $label, (string) $value));
             }
-            $kb->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: 'cancel'));
+            $kb->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: 'cancel'));
             $invoiceShown = true;
             $text = ($invoice->instructions ?? 'در انتظار پرداخت...')."\n\n".BotText::get($context->tenant, 'card_receipt_hint');
             if ($context->tenant->switch('card_protect', false)) {
@@ -2232,9 +2232,9 @@ class BuyScreen extends BotScreen
             return;
         }
 
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(self::afterPaymentButton($order))
-            ->addRow(InlineKeyboardButton::make('🏠 منوی اصلی', callback_data: 'menu:main'));
+            ->addRow(new InlineKeyboardButton('🏠 منوی اصلی', callback_data: 'menu:main'));
         $context->bot->editMessageText(
             text: Ui::screen('✅ سفارش رایگان ثبت شد', '', '🎁 مبلغی برای پرداخت نماند. '.OrderPromise::afterPayment($order->fresh() ?? $order)),
             reply_markup: $kb,
@@ -2280,7 +2280,7 @@ class BuyScreen extends BotScreen
                 // no merchant account behind it, which is the point of the rail.
                 provider_token: '',
                 currency: Stars::CURRENCY,
-                prices: [LabeledPrice::make(label: mb_substr($title !== '' ? $title : 'سفارش', 0, 32), amount: $stars)],
+                prices: [new LabeledPrice(label: mb_substr($title !== '' ? $title : 'سفارش', 0, 32), amount: $stars)],
                 chat_id: (int) $context->user()->telegram_id,
             );
         } catch (Throwable $e) {
@@ -2301,8 +2301,8 @@ class BuyScreen extends BotScreen
                 'فاکتور پرداخت در همین گفتگو ارسال شد؛ روی دکمهٔ «Pay» آن بزنید.',
                 'پس از پرداخت، سرویس شما به‌صورت خودکار فعال می‌شود.',
             ),
-            reply_markup: InlineKeyboardMarkup::make()->addRow(
-                InlineKeyboardButton::make('🏠 منوی اصلی', callback_data: 'menu:main'),
+            reply_markup: new InlineKeyboardMarkup()->addRow(
+                new InlineKeyboardButton('🏠 منوی اصلی', callback_data: 'menu:main'),
             ),
             parse_mode: 'HTML',
         );
@@ -2330,7 +2330,7 @@ class BuyScreen extends BotScreen
      */
     private static function afterPaymentButton(Order $order): InlineKeyboardButton
     {
-        return InlineKeyboardButton::make('📦 سرویس‌های من', callback_data: 'menu:services', style: Ui::PRIMARY);
+        return new InlineKeyboardButton('📦 سرویس‌های من', callback_data: 'menu:services', style: Ui::PRIMARY);
     }
 
     /**

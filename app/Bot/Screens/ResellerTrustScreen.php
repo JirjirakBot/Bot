@@ -43,16 +43,16 @@ class ResellerTrustScreen extends BotScreen
         $auto = $levels->whereNotNull('min_score')->count();
         $scored = Reseller::where('parent_tenant_id', $context->tenant->id)->whereNotNull('trust_score')->count();
 
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(Switches::flag($s['auto_level'], 'سطح خودکار', 'rtrusttoggle'))
-            ->addRow(InlineKeyboardButton::make('⏳ مهلت تنزل: '.($s['grace_days'] > 0 ? Num::persian((string) $s['grace_days']).' روز' : 'فوری'), callback_data: 'rtrustnum:grace'))
-            ->addRow(InlineKeyboardButton::make('🎚 حداقل امتیاز سطح‌ها ('.Num::persian((string) $auto).' از '.Num::persian((string) $levels->count()).')', callback_data: 'rtrustlvls'))
-            ->addRow(InlineKeyboardButton::make('⚖️ وزن‌ها و هدف‌های امتیاز', callback_data: 'rtrustw'))
+            ->addRow(new InlineKeyboardButton('⏳ مهلت تنزل: '.($s['grace_days'] > 0 ? Num::persian((string) $s['grace_days']).' روز' : 'فوری'), callback_data: 'rtrustnum:grace'))
+            ->addRow(new InlineKeyboardButton('🎚 حداقل امتیاز سطح‌ها ('.Num::persian((string) $auto).' از '.Num::persian((string) $levels->count()).')', callback_data: 'rtrustlvls'))
+            ->addRow(new InlineKeyboardButton('⚖️ وزن‌ها و هدف‌های امتیاز', callback_data: 'rtrustw'))
             ->addRow(
-                InlineKeyboardButton::make('🏆 رتبهٔ نمایندگان ('.Num::persian((string) $scored).')', callback_data: 'rtrustlist:0'),
-                InlineKeyboardButton::make('🔄 محاسبهٔ همه', callback_data: 'rtrustrun'),
+                new InlineKeyboardButton('🏆 رتبهٔ نمایندگان ('.Num::persian((string) $scored).')', callback_data: 'rtrustlist:0'),
+                new InlineKeyboardButton('🔄 محاسبهٔ همه', callback_data: 'rtrustrun'),
             )
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'rshub'));
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'rshub'));
 
         $context->bot->editMessageText(
             text: Ui::screen('🎖 امتیاز اعتماد و سطح خودکار',
@@ -88,17 +88,17 @@ class ResellerTrustScreen extends BotScreen
         $s = ResellerTrust::settings($context->tenant);
         $total = array_sum($s['weights']);
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $lines = [];
         foreach (ResellerTrust::PARTS as $key => [$label]) {
             $share = $total > 0 ? round($s['weights'][$key] / $total * 100, 1) : 0;
-            $kb->addRow(InlineKeyboardButton::make($label.': وزن '.Num::persian((string) $s['weights'][$key]), callback_data: "rtrustnum:w.{$key}"));
+            $kb->addRow(new InlineKeyboardButton($label.': وزن '.Num::persian((string) $s['weights'][$key]), callback_data: "rtrustnum:w.{$key}"));
             $lines[] = $label.' — '.Num::persian((string) $share).' امتیاز از ۱۰۰';
         }
         foreach (ResellerTrust::TARGETS as $key => [$label, , , $unit]) {
-            $kb->addRow(InlineKeyboardButton::make('🎯 '.Ui::label($label, 40).': '.number_format($s['targets'][$key]), callback_data: "rtrustnum:t.{$key}"));
+            $kb->addRow(new InlineKeyboardButton('🎯 '.Ui::label($label, 40).': '.number_format($s['targets'][$key]), callback_data: "rtrustnum:t.{$key}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'rtrust'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'rtrust'));
 
         $context->bot->editMessageText(
             text: Ui::screen('⚖️ وزن‌ها و هدف‌های امتیاز', ...[
@@ -187,19 +187,19 @@ class ResellerTrustScreen extends BotScreen
         }
         $levels = ResellerTrust::ladder($context->tenant)->reverse()->values();
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($levels as $level) {
-            $row = [InlineKeyboardButton::make(
+            $row = [new InlineKeyboardButton(
                 '🎚 '.Ui::label((string) $level->name, 24).' · '.($level->min_score !== null ? 'از '.Num::persian((string) $level->min_score) : 'بدون حداقل'),
                 callback_data: "rtrustmin:{$level->id}",
             )];
             if ($level->min_score !== null) {
-                $row[] = InlineKeyboardButton::make('🗑', callback_data: "rtrustminclear:{$level->id}");
+                $row[] = new InlineKeyboardButton('🗑', callback_data: "rtrustminclear:{$level->id}");
             }
             $kb->addRow(...$row);
         }
-        $kb->addRow(InlineKeyboardButton::make('➕ افزودن سطح', callback_data: 'rlvlnew', style: Ui::PRIMARY));
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'rtrust'));
+        $kb->addRow(new InlineKeyboardButton('➕ افزودن سطح', callback_data: 'rlvlnew', style: Ui::PRIMARY));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'rtrust'));
 
         $context->bot->editMessageText(
             text: Ui::screen('🎚 حداقل امتیاز سطح‌ها',
@@ -220,7 +220,7 @@ class ResellerTrustScreen extends BotScreen
             '🎚 حداقل امتیاز برای سطح «'.$level->name."»\nالان: ".($level->min_score !== null ? Num::persian((string) $level->min_score) : 'بدون حداقل')
             ."\nعددی بین ۰ تا ۱۰۰ بفرستید، یا «بدون شرط»:",
             edit: true,
-            extraRows: [[InlineKeyboardButton::make('➖ بدون شرط', callback_data: "rtrustminclear:{$level->id}")]]);
+            extraRows: [[new InlineKeyboardButton('➖ بدون شرط', callback_data: "rtrustminclear:{$level->id}")]]);
     }
 
     /** TextRouter `rtrustmin` => KEYED_INT. */
@@ -288,9 +288,9 @@ class ResellerTrustScreen extends BotScreen
         $rows = $query->with(['botUser', 'priceLevel'])->orderByRaw('trust_score is null')->orderByDesc('trust_score')->orderBy('id')
             ->offset(Pager::offset($page))->limit(Pager::PER_PAGE)->get();
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($rows as $r) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 ($r->trust_score !== null ? Num::persian((string) $r->trust_score) : '—').' · '
                 .Ui::label((string) ($r->botUser?->first_name ?: 'نماینده #'.$r->id), 20)
                 .($r->priceLevel ? ' · '.Ui::label((string) $r->priceLevel->name, 12) : '').($r->level_locked ? ' 🔒' : ''),
@@ -298,7 +298,7 @@ class ResellerTrustScreen extends BotScreen
             ));
         }
         Pager::addNav($kb, $total, $page, fn (int $pg) => "rtrustlist:{$pg}");
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'rtrust'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'rtrust'));
 
         $context->bot->editMessageText(
             text: Ui::screen('🏆 رتبهٔ نمایندگان',
@@ -345,13 +345,13 @@ class ResellerTrustScreen extends BotScreen
             $r = $r->fresh(['botUser', 'priceLevel']) ?? $r;
         }
 
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(
-                InlineKeyboardButton::make('🔄 محاسبهٔ دوباره', callback_data: "aresscorerun:{$r->id}"),
-                InlineKeyboardButton::make(($r->level_locked ? '🔓 باز کردن قفل سطح' : '🔒 قفل سطح'), callback_data: "areslock:{$r->id}"),
+                new InlineKeyboardButton('🔄 محاسبهٔ دوباره', callback_data: "aresscorerun:{$r->id}"),
+                new InlineKeyboardButton(($r->level_locked ? '🔓 باز کردن قفل سطح' : '🔒 قفل سطح'), callback_data: "areslock:{$r->id}"),
             )
-            ->addRow(InlineKeyboardButton::make('💲 تغییر سطح', callback_data: "areslvl:{$r->id}"))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "adminres:{$r->id}"));
+            ->addRow(new InlineKeyboardButton('💲 تغییر سطح', callback_data: "areslvl:{$r->id}"))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "adminres:{$r->id}"));
 
         $context->bot->editMessageText(text: Ui::clip(ResellerTrust::levelText($r, forOwner: true), 4000), reply_markup: $kb);
         $context->bot->answerCallbackQuery();
@@ -395,8 +395,8 @@ class ResellerTrustScreen extends BotScreen
             ResellerTrust::refresh($reseller);
         }
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'reseller:limits'));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'reseller:limits'));
         $context->bot->editMessageText(text: Ui::clip(ResellerTrust::levelText($reseller), 4000), reply_markup: $kb);
         $context->bot->answerCallbackQuery();
     }
@@ -411,16 +411,16 @@ class ResellerTrustScreen extends BotScreen
         $levels = ResellerTrust::ladder($context->tenant)->reverse()->values();
         $current = (int) ($panel->meta[ResellerTrust::PANEL_KEY] ?? 0);
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($levels as $level) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 ($current === (int) $level->id ? '✅ ' : '').Ui::label((string) $level->name, 30),
                 callback_data: "pmlvlset:{$panel->id}:{$level->id}",
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make(($current === 0 ? '✅ ' : '').'➖ بدون شرط (همه)', callback_data: "pmlvlset:{$panel->id}:0"));
-        $kb->addRow(InlineKeyboardButton::make('➕ افزودن سطح', callback_data: 'rlvlnew', style: Ui::PRIMARY));
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "panelsale:{$panel->id}"));
+        $kb->addRow(new InlineKeyboardButton(($current === 0 ? '✅ ' : '').'➖ بدون شرط (همه)', callback_data: "pmlvlset:{$panel->id}:0"));
+        $kb->addRow(new InlineKeyboardButton('➕ افزودن سطح', callback_data: 'rlvlnew', style: Ui::PRIMARY));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "panelsale:{$panel->id}"));
 
         $context->bot->editMessageText(
             text: Ui::screen('🎖 حداقل سطح نماینده برای «'.e((string) $panel->name).'»',

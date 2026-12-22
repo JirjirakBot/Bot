@@ -53,45 +53,45 @@ class ReferralAdminScreen extends BotScreen
         $banner = trim((string) ($b['referral_banner'] ?? ''));
         $customText = trim((string) ($b['texts']['invite'] ?? '')) !== '';
 
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             // The reward first, because it is the decision the rest qualify.
-            ->addRow(InlineKeyboardButton::make(
+            ->addRow(new InlineKeyboardButton(
                 '🎁 پاداش معرف: '.(ReferralRewardScreen::MODES[$mode][0] ?? '—'),
                 callback_data: 'admin:refreward',
                 style: Ui::PRIMARY,
             ))
             ->addRow(
-                InlineKeyboardButton::make('٪ پاداش درصدی', callback_data: 'setval:referral_percent'),
-                InlineKeyboardButton::make('🎯 حداقل خرید', callback_data: 'setval:referral_min_purchase'),
+                new InlineKeyboardButton('٪ پاداش درصدی', callback_data: 'setval:referral_percent'),
+                new InlineKeyboardButton('🎯 حداقل خرید', callback_data: 'setval:referral_min_purchase'),
             )
-            ->addRow(InlineKeyboardButton::make(
+            ->addRow(new InlineKeyboardButton(
                 '🔁 پاداش درصدی: '.($recurring ? 'هر خرید و تمدید' : 'خرید اول'),
                 callback_data: 'refpayfrequency',
             ))
             ->addRow(
                 // The invitee's half of the programme. It used to be this row's raw Toman figure —
                 // «🎉 هدیه ثبت‌نام» — which is one of its three modes, not the setting itself.
-                InlineKeyboardButton::make('🎁 هدیه کاربر دعوت‌شده', callback_data: 'admin:refgift'),
+                new InlineKeyboardButton('🎁 هدیه کاربر دعوت‌شده', callback_data: 'admin:refgift'),
                 // «بنر» with a picture on it, and for a long time it asked for TEXT: an admin who sent
                 // the banner image they had just designed got «در حال حاضر سفارشی در انتظار رسید
                 // ندارید», because a photo with nothing expecting one is a payment receipt. It now
                 // opens a screen that holds both halves — see banner().
-                InlineKeyboardButton::make('🖼 بنر صفحهٔ دعوت', callback_data: 'refbanner'),
+                new InlineKeyboardButton('🖼 بنر صفحهٔ دعوت', callback_data: 'refbanner'),
             )
             // Both texts of the invite screen, from the screen where referrals are configured. The
             // invite TEXT was only reachable through «تغییر متن‌های ربات», so a seller looking for
             // «متن دعوت» found the banner and wrote their whole message into that instead — and the
             // invite text kept printing below it.
             ->addRow(
-                InlineKeyboardButton::make('📝 متن دعوت', callback_data: 'txtedit:bot:invite'),
-                InlineKeyboardButton::make('👁 پیش‌نمایش', callback_data: 'refpreview'),
+                new InlineKeyboardButton('📝 متن دعوت', callback_data: 'txtedit:bot:invite'),
+                new InlineKeyboardButton('👁 پیش‌نمایش', callback_data: 'refpreview'),
             )
-            ->addRow(InlineKeyboardButton::make('🏅 کاربران برتر دعوت', callback_data: 'topu:refs'))
-            ->addRow(InlineKeyboardButton::make(
+            ->addRow(new InlineKeyboardButton('🏅 کاربران برتر دعوت', callback_data: 'topu:refs'))
+            ->addRow(new InlineKeyboardButton(
                 '🚨 هشدار دعوت مشکوک'.(($openAlerts = ReferralAlert::where('tenant_id', $context->tenant->id)->where('status', ReferralAlert::OPEN)->count()) > 0 ? ' ('.Num::persian((string) $openAlerts).')' : ''),
                 callback_data: 'refalerts',
             ))
-            ->addRow(InlineKeyboardButton::make(
+            ->addRow(new InlineKeyboardButton(
                 (($b[ReferralReceipt::SETTING] ?? false) ? '🟢 ' : '🔴 ').ReferralReceipt::LABEL,
                 callback_data: 'refreceipttoggle',
             ));
@@ -193,28 +193,28 @@ class ReferralAdminScreen extends BotScreen
         $photo = trim((string) ($b['referral_banner_photo'] ?? ''));
         $text = trim((string) ($b['referral_banner'] ?? ''));
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make(
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton(
                 $photo !== '' ? '🖼 تغییر عکس بنر' : '🖼 افزودن عکس بنر',
                 callback_data: 'refbannerphoto',
                 style: Ui::PRIMARY,
             ));
 
         if ($photo !== '') {
-            $kb->addRow(InlineKeyboardButton::make('🗑 حذف عکس', callback_data: 'refbannerclear:photo'));
+            $kb->addRow(new InlineKeyboardButton('🗑 حذف عکس', callback_data: 'refbannerclear:photo'));
         }
 
-        $kb->addRow(InlineKeyboardButton::make(
+        $kb->addRow(new InlineKeyboardButton(
             $text !== '' ? '📝 ویرایش متن بنر' : '📝 افزودن متن بنر',
             callback_data: 'setval:referral_banner',
         ));
 
         if ($text !== '') {
-            $kb->addRow(InlineKeyboardButton::make('🗑 حذف متن بنر', callback_data: 'refbannerclear:text'));
+            $kb->addRow(new InlineKeyboardButton('🗑 حذف متن بنر', callback_data: 'refbannerclear:text'));
         }
 
-        $kb->addRow(InlineKeyboardButton::make('👁 پیش‌نمایش صفحهٔ دعوت', callback_data: 'refpreview'))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:referral'));
+        $kb->addRow(new InlineKeyboardButton('👁 پیش‌نمایش صفحهٔ دعوت', callback_data: 'refpreview'))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:referral'));
 
         $context->bot->editMessageText(
             text: Ui::screen('🖼 بنر صفحهٔ دعوت',
@@ -269,9 +269,9 @@ class ReferralAdminScreen extends BotScreen
 
         $context->bot->sendMessage(
             text: '✅ عکس بنر ذخیره شد.',
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('👁 پیش‌نمایش', callback_data: 'refpreview'))
-                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'refbanner')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('👁 پیش‌نمایش', callback_data: 'refpreview'))
+                ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'refbanner')),
         );
     }
 
@@ -342,12 +342,12 @@ class ReferralAdminScreen extends BotScreen
 
         ['card' => $card, 'explain' => $explain] = InviteScreen::messages($tenant, $body, $link);
 
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(
-                InlineKeyboardButton::make('🖼 ویرایش بنر', callback_data: 'refbanner'),
-                InlineKeyboardButton::make('📝 ویرایش متن', callback_data: 'txtedit:bot:invite'),
+                new InlineKeyboardButton('🖼 ویرایش بنر', callback_data: 'refbanner'),
+                new InlineKeyboardButton('📝 ویرایش متن', callback_data: 'txtedit:bot:invite'),
             )
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:referral'));
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:referral'));
 
         // Two messages, because that is what the customer gets — the card they forward and the
         // explanation that stays behind. A preview that merged them would be previewing a screen
@@ -355,8 +355,8 @@ class ReferralAdminScreen extends BotScreen
         $context->bot->editMessageText(
             text: "👁 پیش‌نمایش صفحهٔ دعوت\n━━━━━━━━━━━━━━\n"
                 .'کاربر بعد از زدن «دعوت دوستان» دقیقاً این دو پیام را می‌گیرد 👇',
-            reply_markup: InlineKeyboardMarkup::make()->addRow(
-                InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:referral'),
+            reply_markup: new InlineKeyboardMarkup()->addRow(
+                new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:referral'),
             ),
         );
 

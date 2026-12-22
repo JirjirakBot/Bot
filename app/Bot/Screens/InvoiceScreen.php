@@ -150,15 +150,15 @@ class InvoiceScreen extends BotScreen
         $user = $context->user();
         $reseller = $user->activeReseller();
         $pricing = app(PricingService::class);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($choices as $plan) {
             $amount = (int) $pricing->quote($plan, $this->renewQuoteLocation($account, $plan, $current), $reseller, $user)['amount'];
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 ($plan->id === $current->id ? '✅ ' : '').PlanLabel::button($plan, $amount),
                 callback_data: "svcrenewp:{$account->id}:{$plan->id}",
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "svcrenew:{$account->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "svcrenew:{$account->id}"));
 
         $context->bot->editMessageText(
             text: '🔁 تمدید سرویس '.Ui::accountName($account).' با پلن دیگر'."\n"
@@ -310,15 +310,15 @@ class InvoiceScreen extends BotScreen
         $reseller = $user->activeReseller();
         $pricing = app(PricingService::class);
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($plans as $plan) {
             $amount = (int) $pricing->quote($plan, $this->renewLocation($account, $plan), $reseller, $user)['amount'];
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 PlanLabel::button($plan, $amount),
                 callback_data: "svcrenewp:{$account->id}:{$plan->id}",
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "svc:{$account->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "svc:{$account->id}"));
 
         $context->bot->editMessageText(
             text: '🔄 تمدید سرویس '.Ui::accountName($account)."\n"
@@ -508,7 +508,7 @@ class InvoiceScreen extends BotScreen
         // «🔁 تمدید با پلن دیگر» under a service that has a plan and somewhere else to go.
         $current = $account->currentPlan();
         if ($current && $this->renewChoicesFor($context->tenant, $context->user(), $account, $current)->count() > 1) {
-            $keyboard->addRow(InlineKeyboardButton::make('🔁 تمدید با پلن دیگر', callback_data: "svcrenewalt:{$account->id}"));
+            $keyboard->addRow(new InlineKeyboardButton('🔁 تمدید با پلن دیگر', callback_data: "svcrenewalt:{$account->id}"));
         }
         $context->bot->editMessageText(text: $text, reply_markup: $keyboard);
         $context->bot->answerCallbackQuery();

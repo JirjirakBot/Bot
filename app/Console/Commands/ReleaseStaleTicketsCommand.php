@@ -111,7 +111,7 @@ class ReleaseStaleTicketsCommand extends Command
                 Ui::field('🏷', 'تیکت', '#'.$ticket->id),
                 Ui::field('👤', 'مشتری', (string) ($ticket->botUser?->first_name ?? '—')),
                 Ui::field('⏰', 'انتظار', $hours.' ساعت'),
-            ), InlineKeyboardMarkup::make()->addRow(
+            ), new InlineKeyboardMarkup()->addRow(
                 // The point of releasing it is that somebody else picks it up — so the message that
                 // says so opens it. Without this the desk was told a ticket was waiting and had to
                 // go and find it by number.

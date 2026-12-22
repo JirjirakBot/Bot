@@ -67,7 +67,7 @@ class ReleaseOwnerCallbacksDeniedTest extends TestCase
         $user = ['id' => $from, 'is_bot' => false, 'first_name' => 'U'];
         $payload = ['update_id' => random_int(1000, 999999), 'callback_query' => ['id' => '1', 'chat_instance' => '1', 'data' => $data, 'from' => $user,
             'message' => ['message_id' => 1, 'date' => 1000, 'chat' => $chat, 'from' => $user]]];
-        $bot->processUpdate($hydrator->hydrate($payload, Update::class));
+        $bot->processUpdate($hydrator->hydrate(Update::class, $payload));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {
@@ -86,7 +86,7 @@ class ReleaseOwnerCallbacksDeniedTest extends TestCase
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
         $chat = ['id' => $from, 'type' => 'private'];
         $user = ['id' => $from, 'is_bot' => false, 'first_name' => 'U'];
-        $bot->processUpdate($hydrator->hydrate(['update_id' => random_int(1000, 999999), 'message' => ['message_id' => random_int(2, 99999), 'date' => 1000, 'text' => $text, 'chat' => $chat, 'from' => $user]], Update::class));
+        $bot->processUpdate($hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 999999), 'message' => ['message_id' => random_int(2, 99999), 'date' => 1000, 'text' => $text, 'chat' => $chat, 'from' => $user]]));
     }
 
     public function test_a_customer_of_a_reseller_bot_cannot_use_the_pricing_screens(): void

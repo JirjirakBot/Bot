@@ -130,7 +130,7 @@ class SettingsScreen extends BotScreen
         $rail = function (string $key) use ($context): InlineKeyboardButton {
             $name = substr($key, strlen('payment_'));
 
-            return InlineKeyboardButton::make(
+            return new InlineKeyboardButton(
                 $this->railMark($context, $name).' '.(self::RAIL_NAMES[$name] ?? $name),
                 callback_data: $name === 'stars' ? 'admin:stars' : "payrail:{$name}",
             );
@@ -154,7 +154,7 @@ class SettingsScreen extends BotScreen
         };
 
         // Short names two to a row.
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow($rail('payment_card'), $rail('payment_gateway'))
             ->addRow($rail('payment_customgw'), $rail('payment_crypto'))
             ->addRow($rail('payment_nowpay'), $rail('payment_plisio'))
@@ -163,7 +163,7 @@ class SettingsScreen extends BotScreen
             ->addRow($rail('payment_iranpay'), $rail('payment_abangateway'))
             ->addRow($rail('payment_cubecrypto'), $rail('payment_offlinecrypto'))
             ->addRow($rail('payment_stars'), $rail('payment_wallet'))
-            ->addRow(InlineKeyboardButton::make('⚙️ قوانین پرداخت', callback_data: 'admin:payrules'))
+            ->addRow(new InlineKeyboardButton('⚙️ قوانین پرداخت', callback_data: 'admin:payrules'))
             ->addRow(AdminNav::sectionBack($context->tenant, 'admin:money'));
 
         $body = [
@@ -210,13 +210,13 @@ class SettingsScreen extends BotScreen
         $ready = PaymentRails::configured($context->tenant, $rail);
         $name = self::RAIL_NAMES[$rail];
 
-        $kb = InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make(
+        $kb = new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton(
             $on ? '🔴 خاموش کن' : '🟢 روشن کن',
             callback_data: "admin:toggle:{$key}",
             style: $on ? Ui::DESTRUCTIVE : Ui::CONFIRM,
         ));
         foreach (self::RAIL_SETTINGS[$rail] ?? [] as [$label, $callback]) {
-            $kb->addRow(InlineKeyboardButton::make($label, callback_data: $callback));
+            $kb->addRow(new InlineKeyboardButton($label, callback_data: $callback));
         }
         $kb->addRow(AdminNav::sectionBack($context->tenant, 'admin:payments'));
 
@@ -245,36 +245,36 @@ class SettingsScreen extends BotScreen
             return;
         }
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('↕️ ترتیب نمایش روش‌ها', callback_data: 'admin:railorder'))
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('↕️ ترتیب نمایش روش‌ها', callback_data: 'admin:railorder'))
             ->addRow(Switches::button($context->tenant, MiniApp::PAY_IN_BOT, 'ادامهٔ پرداخت مینی‌اپ در ربات'))
             // Optional fingerprint/face confirmation of the mini app's money-out calls (Support\MiniAppBiometric).
             ->addRow(Switches::button($context->tenant, MiniAppBiometric::SWITCH, 'تأیید با اثر انگشت در مینی‌اپ'))
             // Both labels ran ~28 chars in a two-up row and wrapped; the screen text explains
             // what they gate, so the buttons only need to name the knob.
             ->addRow(
-                InlineKeyboardButton::make('🏦 درگاه پس از N خرید', callback_data: 'setval:gateway_after_n'),
-                InlineKeyboardButton::make('⏳ درگاه پس از N روز', callback_data: 'setval:gateway_after_days'),
+                new InlineKeyboardButton('🏦 درگاه پس از N خرید', callback_data: 'setval:gateway_after_n'),
+                new InlineKeyboardButton('⏳ درگاه پس از N روز', callback_data: 'setval:gateway_after_days'),
             )
             // Who may see card-to-card and the personal gateways — beside the two gateway rules
             // above, because it is the same kind of question asked of a different rail.
             ->addRow(
-                InlineKeyboardButton::make('⭐ کاربران قابل اعتماد', callback_data: 'admin:paytrust'),
-                InlineKeyboardButton::make('🧹 حذف پیام‌های پرداخت', callback_data: 'admin:paymsg'),
+                new InlineKeyboardButton('⭐ کاربران قابل اعتماد', callback_data: 'admin:paytrust'),
+                new InlineKeyboardButton('🧹 حذف پیام‌های پرداخت', callback_data: 'admin:paymsg'),
             )
             ->addRow(
-                InlineKeyboardButton::make('🔁 انتقال بین کاربران', callback_data: 'admin:xferlim'),
-                InlineKeyboardButton::make('🧩 پرداخت ترکیبی', callback_data: 'admin:hybrid'),
+                new InlineKeyboardButton('🔁 انتقال بین کاربران', callback_data: 'admin:xferlim'),
+                new InlineKeyboardButton('🧩 پرداخت ترکیبی', callback_data: 'admin:hybrid'),
             )
             // Beside cashback because both change what the customer pays on a rail: one hands some
             // back, the other passes on the gateway's cut (RailSurcharge).
             ->addRow(
-                InlineKeyboardButton::make('💰 کش‌بک شارژ کیف پول', callback_data: 'admin:cashback'),
-                InlineKeyboardButton::make('🧾 کارمزد درگاه با مشتری', callback_data: 'admin:railsurcharge'),
+                new InlineKeyboardButton('💰 کش‌بک شارژ کیف پول', callback_data: 'admin:cashback'),
+                new InlineKeyboardButton('🧾 کارمزد درگاه با مشتری', callback_data: 'admin:railsurcharge'),
             )
-            ->addRow(InlineKeyboardButton::make('⏱ تأیید خودکار رسید با تأخیر', callback_data: 'admin:autoreceipt'))
-            ->addRow(InlineKeyboardButton::make('📏 حداقل و حداکثر مبلغ', callback_data: 'admin:raillimits'))
-            ->addRow(InlineKeyboardButton::make('💳 روش‌های پرداخت', callback_data: 'admin:payments'))
+            ->addRow(new InlineKeyboardButton('⏱ تأیید خودکار رسید با تأخیر', callback_data: 'admin:autoreceipt'))
+            ->addRow(new InlineKeyboardButton('📏 حداقل و حداکثر مبلغ', callback_data: 'admin:raillimits'))
+            ->addRow(new InlineKeyboardButton('💳 روش‌های پرداخت', callback_data: 'admin:payments'))
             ->addRow(AdminNav::sectionBack($context->tenant, 'admin:money'));
 
         $context->bot->editMessageText(
@@ -306,7 +306,7 @@ class SettingsScreen extends BotScreen
     {
         return $tenant->type === 'reseller' || ! isset(self::RAIL_NAMES[$rail])
             ? AdminNav::sectionBack($tenant, 'admin:payments')
-            : InlineKeyboardButton::make('🔙 بازگشت', callback_data: "payrail:{$rail}");
+            : new InlineKeyboardButton('🔙 بازگشت', callback_data: "payrail:{$rail}");
     }
 
     /** 🟢 on and configured, ⚠️ on but not, 🔴 off. */
@@ -335,21 +335,21 @@ class SettingsScreen extends BotScreen
         }
 
         $owner = $context->tenant->type !== 'reseller';
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         // The shop owner's one-screen view of every switch. Not on a reseller's bot: most of the
         // features on it are the parent shop's to decide, and its guard would bounce them.
         if ($owner) {
-            $kb->addRow(InlineKeyboardButton::make('🎛 مدیریت قابلیت‌ها', callback_data: 'admin:featurehub', style: Ui::PRIMARY));
+            $kb->addRow(new InlineKeyboardButton('🎛 مدیریت قابلیت‌ها', callback_data: 'admin:featurehub', style: Ui::PRIMARY));
         }
         $kb->addRow(
-            InlineKeyboardButton::make('🤖 ربات و فروش', callback_data: 'admin:core'),
-            InlineKeyboardButton::make('📐 چیدمان منو', callback_data: 'admin:menulayout'),
+            new InlineKeyboardButton('🤖 ربات و فروش', callback_data: 'admin:core'),
+            new InlineKeyboardButton('📐 چیدمان منو', callback_data: 'admin:menulayout'),
         )
             ->addRow(
-                InlineKeyboardButton::make('🔐 عضویت و امنیت', callback_data: 'admin:access'),
-                InlineKeyboardButton::make('🧰 امکانات و تحویل', callback_data: 'admin:features'),
+                new InlineKeyboardButton('🔐 عضویت و امنیت', callback_data: 'admin:access'),
+                new InlineKeyboardButton('🧰 امکانات و تحویل', callback_data: 'admin:features'),
             )
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: AdminNav::settingsBack($context->tenant)));
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: AdminNav::settingsBack($context->tenant)));
 
         $lines = [
             '• 🤖 ربات و فروش — روشن/خاموش‌کردن کل ربات، فروش و تمدید',
@@ -374,7 +374,7 @@ class SettingsScreen extends BotScreen
             return;
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (['bot' => 'کل ربات', 'sales' => 'فروش سرویس', 'renew' => 'تمدید سرویس'] as $key => $label) {
             $kb->addRow(Switches::button($context->tenant, $key, $label));
         }
@@ -383,7 +383,7 @@ class SettingsScreen extends BotScreen
             $kb->addRow(Switches::button($context->tenant, ProvisionAccountJob::CAPACITY_REFUND_SWITCH, 'بازپرداخت خودکار هنگام پر بودن ظرفیت'));
         }
         // Delivery, naming and the service card's buttons — what happens AFTER a sale.
-        $kb->addRow(InlineKeyboardButton::make('🧰 امکانات و تحویل', callback_data: 'admin:features'));
+        $kb->addRow(new InlineKeyboardButton('🧰 امکانات و تحویل', callback_data: 'admin:features'));
         $kb->addRow(...$this->footer($context));
 
         $context->bot->editMessageText(
@@ -407,9 +407,9 @@ class SettingsScreen extends BotScreen
             return;
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         // The phone requirement is a per-section checklist now — its own page (PhoneGateScreen).
-        $kb->addRow(InlineKeyboardButton::make(
+        $kb->addRow(new InlineKeyboardButton(
             (PhoneGate::sections($context->tenant) !== [] ? '🟢 ' : '🔴 ').'📱 احراز شماره',
             callback_data: 'phonegate',
         ));
@@ -419,8 +419,8 @@ class SettingsScreen extends BotScreen
         // The third term of entry, beside the phone and the channels: an invite link.
         $kb->addRow(Switches::button($context->tenant, 'invite_only', 'ورود فقط با لینک دعوت'));
         $kb->addRow(
-            InlineKeyboardButton::make('🔗 کانال‌های اجباری', callback_data: 'admin:channels'),
-            InlineKeyboardButton::make('📜 قوانین ربات', callback_data: 'admin:rules'),
+            new InlineKeyboardButton('🔗 کانال‌های اجباری', callback_data: 'admin:channels'),
+            new InlineKeyboardButton('📜 قوانین ربات', callback_data: 'admin:rules'),
         );
         $kb->addRow(...$this->footer($context));
 
@@ -446,7 +446,7 @@ class SettingsScreen extends BotScreen
             return;
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (['import_config' => 'افزودن سرویس قبلی'] as $key => $label) {
             $kb->addRow(Switches::button($context->tenant, $key, $label));
         }
@@ -462,7 +462,7 @@ class SettingsScreen extends BotScreen
         $kb->addRow(Switches::button($context->tenant, ServiceScreen::PAUSE_SWITCH, 'دکمهٔ «غیرفعال کردن سرویس» برای مشتری'));
         // «📡 وضعیت سرویس‌ها» (and «🐞 گزارش مشکل» beside it) on the customer's support screen.
         $kb->addRow(Switches::button($context->tenant, 'service_status', 'صفحهٔ وضعیت سرویس‌ها'));
-        $kb->addRow(InlineKeyboardButton::make(
+        $kb->addRow(new InlineKeyboardButton(
             '🏷 الگوی نام اشتراک: '.UsernameStyle::label(UsernameStyle::of($context->tenant)),
             callback_data: 'admin:usernamestyle',
         ));
@@ -470,16 +470,16 @@ class SettingsScreen extends BotScreen
 
         $mode = $context->tenant->branding['delivery_mode'] ?? 'both';
         $modeLabel = ['sublink' => 'فقط لینک اشتراک', 'configs' => 'فقط کانفیگ‌ها', 'both' => 'هر دو'][$mode] ?? 'هر دو';
-        $kb->addRow(InlineKeyboardButton::make("📦 حالت تحویل: {$modeLabel}", callback_data: 'admin:deliverymode'));
+        $kb->addRow(new InlineKeyboardButton("📦 حالت تحویل: {$modeLabel}", callback_data: 'admin:deliverymode'));
         // The filename and caption of the WireGuard / OpenVPN files a service is delivered as.
-        $kb->addRow(InlineKeyboardButton::make('📄 نام و توضیح فایل کانفیگ', callback_data: 'admin:cfgfile'));
+        $kb->addRow(new InlineKeyboardButton('📄 نام و توضیح فایل کانفیگ', callback_data: 'admin:cfgfile'));
         // Beside the delivery mode because it is the other half of the same question: on «فقط لینک
         // اشتراک» this is what still lets a customer list (and copy) the configs inside the link.
         $kb->addRow(Switches::button($context->tenant, SubscriptionLinks::SWITCH, 'دکمهٔ «همهٔ لینک‌های ساب» برای مشتری'));
         // On, the link customers receive is the bot's own (usage bar and expiry for every panel type).
         $kb->addRow(Switches::button($context->tenant, BotSubscription::SWITCH, 'لینک اشتراک از طریق ربات (نوار مصرف در برنامه)'));
         // A link button ON each delivered service's own message (TutorialButtonScreen).
-        $kb->addRow(InlineKeyboardButton::make(
+        $kb->addRow(new InlineKeyboardButton(
             (Switches::enabled($context->tenant, TutorialButton::SWITCH) ? '🟢' : '🔴').' 📚 دکمهٔ کانال آموزش زیر سرویس',
             callback_data: 'admin:tutbtn',
         ));
@@ -515,7 +515,7 @@ class SettingsScreen extends BotScreen
 
         return $context->tenant->type === 'reseller'
             ? [$back]
-            : [$back, InlineKeyboardButton::make('🎛 همهٔ قابلیت‌ها', callback_data: 'admin:featurehub')];
+            : [$back, new InlineKeyboardButton('🎛 همهٔ قابلیت‌ها', callback_data: 'admin:featurehub')];
     }
 
     public function crons(BotContext $context): void
@@ -528,14 +528,14 @@ class SettingsScreen extends BotScreen
         // job itself reads (Switches::defaultFor), and the key is one the allow-list has seen. Both
         // halves were wrong while this screen built its own buttons — «🔄 انتقال خودکار» showed green
         // for a feature that ships off, and «🧾 ثبت هزینه‌ها» was a switch nothing could flip.
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $purgeDays = ExpiredPurge::days($context->tenant);
         foreach (Switches::CRONS as $key => [$label]) {
             $kb->addRow(Switches::button($context->tenant, $key, $label));
             // The purge's own number sits under its switch, and only while it is on: a window for
             // a sweep that does not run is a setting that changes nothing.
             if ($key === 'cron_purge' && $context->tenant->switch('cron_purge', true)) {
-                $kb->addRow(InlineKeyboardButton::make('🗓 حذف منقضی‌ها پس از: '.ExpiredPurge::label($purgeDays), callback_data: 'admin:purgedays'));
+                $kb->addRow(new InlineKeyboardButton('🗓 حذف منقضی‌ها پس از: '.ExpiredPurge::label($purgeDays), callback_data: 'admin:purgedays'));
             }
         }
         $kb->addRow(AdminNav::sectionBack($context->tenant, 'admin:tools'));
@@ -559,14 +559,14 @@ class SettingsScreen extends BotScreen
             return;
         }
         $current = ExpiredPurge::days($context->tenant);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $row = [];
         foreach (ExpiredPurge::PRESETS as $days) {
-            $row[] = InlineKeyboardButton::make(($days === $current ? '✅ ' : '').Num::persian((string) $days), callback_data: "purgeday:{$days}");
+            $row[] = new InlineKeyboardButton(($days === $current ? '✅ ' : '').Num::persian((string) $days), callback_data: "purgeday:{$days}");
         }
         $kb->addRow(...$row)
-            ->addRow(InlineKeyboardButton::make('✏️ عدد دلخواه', callback_data: 'purgedayask'))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:crons'));
+            ->addRow(new InlineKeyboardButton('✏️ عدد دلخواه', callback_data: 'purgedayask'))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:crons'));
 
         $context->bot->editMessageText(text: Ui::screen(
             '🗓 حذف سرویس منقضی',

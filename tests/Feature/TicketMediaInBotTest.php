@@ -230,7 +230,7 @@ class TicketMediaInBotTest extends TestCase
         $this->assertContains('sendVoice', $this->staffMethods(), 'the staff were not sent the voice note');
     }
 
-        public function test_an_oversized_or_unsupported_file_is_refused_politely_and_the_step_waits(): void
+    public function test_an_oversized_or_unsupported_file_is_refused_politely_and_the_step_waits(): void
     {
         $this->tenant = $this->shop();
         $u = $this->customer($this->tenant);
@@ -366,7 +366,10 @@ class TicketMediaInBotTest extends TestCase
         $this->assertSame('voice', $payload['kind']);
         $this->assertFalse($payload['image']);
 
-        $this->staffBot->willReceivePartial(['file_id' => 'VOICE-1', 'file_unique_id' => 'v', 'file_path' => 'voice/file_1.oga']);
+        // One getFile per request the test makes.
+        foreach (range(1, 3) as $_) {
+            $this->staffBot->willReceivePartial(['file_id' => 'VOICE-1', 'file_unique_id' => 'v', 'file_path' => 'voice/file_1.oga']);
+        }
         Http::fake(['*' => Http::response('OGGBYTES12', 200)]);
 
         $whole = $this->get($payload['url'])->assertOk();

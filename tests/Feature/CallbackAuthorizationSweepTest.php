@@ -7,16 +7,22 @@ use App\Models\Account;
 use App\Models\BotUser;
 use App\Models\Category;
 use App\Models\DirectMessage;
+use App\Models\DiscountCode;
 use App\Models\GiftCode;
 use App\Models\Location;
 use App\Models\Order;
 use App\Models\Panel;
 use App\Models\PanelTransferRule;
+use App\Models\Payment;
 use App\Models\Plan;
 use App\Models\PlanGroupPrice;
+use App\Models\RefundRequest;
 use App\Models\Reseller;
 use App\Models\Tenant;
+use App\Models\Ticket;
+use App\Models\TicketMessage;
 use App\Models\UserGroup;
+use App\Models\WalletTransaction;
 use App\Panels\PanelAdapterFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -52,18 +58,29 @@ class CallbackAuthorizationSweepTest extends TestCase
     use RefreshDatabase;
 
     private const OWNER = 1001;
+
     private const SCOPED = 1002;
+
     private const CUSTOMER = 2001;
+
     private const OTHER = 2002;
+
     private const RESELLER = 2003;
+
     private const OTHER_RESELLER = 2004;
+
     private const B_OWNER = 3001;
+
     private const SECRETS = ['ALPHASECRET', 'BRAVOSECRET', 'CUSTSECRET', 'GROUPSECRET', 'GIFTSECRET', 'PLANSECRET', 'NOTESECRET'];
+
     private const S_SECRETS = ['subsecret_bot', 'SUBBRANDSECRET'];
 
     private Tenant $a;
+
     private Tenant $b;
+
     private Tenant $s;
+
     private array $ids = [];
 
     protected function setUp(): void
@@ -130,15 +147,15 @@ class CallbackAuthorizationSweepTest extends TestCase
             'expires_at' => now()->addDays(20), 'meta' => ['note' => 'NOTESECRET'],
         ]);
 
-        $pay = \App\Models\Payment::create(['order_id' => $order->id, 'tenant_id' => $this->a->id, 'rail' => 'card', 'amount' => 100000, 'status' => 'pending', 'receipt_path' => 'x/NOTESECRET.jpg', 'payload' => ['file_id' => 'NOTESECRET']]);
+        $pay = Payment::create(['order_id' => $order->id, 'tenant_id' => $this->a->id, 'rail' => 'card', 'amount' => 100000, 'status' => 'pending', 'receipt_path' => 'x/NOTESECRET.jpg', 'payload' => ['file_id' => 'NOTESECRET']]);
         $topOrder = Order::create(['tenant_id' => $this->a->id, 'bot_user_id' => $customer->id, 'plan_id' => null, 'type' => 'topup', 'status' => 'pending', 'amount' => 50000, 'currency' => 'IRT']);
-        \App\Models\Payment::create(['order_id' => $topOrder->id, 'tenant_id' => $this->a->id, 'rail' => 'card', 'amount' => 50000, 'status' => 'pending', 'receipt_path' => 'x/NOTESECRET2.jpg']);
-        $tk = \App\Models\Ticket::create(['tenant_id' => $this->a->id, 'bot_user_id' => $customer->id, 'subject' => 'NOTESECRET ticket', 'status' => 'open']);
-        \App\Models\TicketMessage::create(['ticket_id' => $tk->id, 'sender' => 'user', 'body' => 'NOTESECRET msg', 'author_id' => $customer->telegram_id]);
-        \App\Models\RefundRequest::create(['tenant_id' => $this->a->id, 'bot_user_id' => $customer->id, 'order_id' => $order->id, 'account_id' => $account->id, 'status' => 'pending', 'reason' => 'NOTESECRET']);
-        \App\Models\DiscountCode::create(['tenant_id' => $this->a->id, 'code' => 'GIFTSECRETD', 'type' => 'percent', 'value' => 50, 'is_active' => true]);
-        \App\Models\WalletTransaction::create(['tenant_id' => $this->a->id, 'bot_user_id' => $customer->id, 'amount' => 500000, 'type' => 'topup', 'balance_after' => 500000]);
-        \Illuminate\Support\Facades\DB::table('bot_users')->where('id', $customer->id)->update(['wallet_balance' => 500000]);
+        Payment::create(['order_id' => $topOrder->id, 'tenant_id' => $this->a->id, 'rail' => 'card', 'amount' => 50000, 'status' => 'pending', 'receipt_path' => 'x/NOTESECRET2.jpg']);
+        $tk = Ticket::create(['tenant_id' => $this->a->id, 'bot_user_id' => $customer->id, 'subject' => 'NOTESECRET ticket', 'status' => 'open']);
+        TicketMessage::create(['ticket_id' => $tk->id, 'sender' => 'user', 'body' => 'NOTESECRET msg', 'author_id' => $customer->telegram_id]);
+        RefundRequest::create(['tenant_id' => $this->a->id, 'bot_user_id' => $customer->id, 'order_id' => $order->id, 'account_id' => $account->id, 'status' => 'pending', 'reason' => 'NOTESECRET']);
+        DiscountCode::create(['tenant_id' => $this->a->id, 'code' => 'GIFTSECRETD', 'type' => 'percent', 'value' => 50, 'is_active' => true]);
+        WalletTransaction::create(['tenant_id' => $this->a->id, 'bot_user_id' => $customer->id, 'amount' => 500000, 'type' => 'topup', 'balance_after' => 500000]);
+        DB::table('bot_users')->where('id', $customer->id)->update(['wallet_balance' => 500000]);
 
         $resUser = BotUser::create(['tenant_id' => $this->a->id, 'telegram_id' => self::RESELLER, 'first_name' => 'Res', 'role' => 'reseller']);
         $reseller = Reseller::create([
@@ -179,8 +196,6 @@ class CallbackAuthorizationSweepTest extends TestCase
             'base_url' => 'http://'.strtolower($name).'.test', 'token' => 'tok', 'status' => 'active', 'audience' => 'all',
         ]);
     }
-
-
 
     /** Routes a customer (or a ticket-scoped admin acting as one) may legitimately write through. */
     private const CUSTOMER_WRITES = [
@@ -339,7 +354,7 @@ class CallbackAuthorizationSweepTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant->fresh());
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(['update_id' => random_int(1000, 999999)] + $update, Update::class));
+        $bot->processUpdate($hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 999999)] + $update));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {

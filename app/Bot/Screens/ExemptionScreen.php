@@ -82,9 +82,9 @@ class ExemptionScreen extends BotScreen
                 '',
                 OrderPromise::afterPayment($result),
             ),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('📦 سرویس‌های من', callback_data: 'menu:services', style: Ui::PRIMARY))
-                ->addRow(InlineKeyboardButton::make('🏠 منوی اصلی', callback_data: 'menu:main')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('📦 سرویس‌های من', callback_data: 'menu:services', style: Ui::PRIMARY))
+                ->addRow(new InlineKeyboardButton('🏠 منوی اصلی', callback_data: 'menu:main')),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -187,11 +187,11 @@ class ExemptionScreen extends BotScreen
         $draft = $this->draftFor($context, "a:{$id}") ?? $saved;
 
         $kb = $this->toggles($draft, fn (string $kind) => "admexmt:{$id}:{$kind}");
-        $kb->addRow(InlineKeyboardButton::make('💾 ذخیره تغییرات', callback_data: "admexms:{$id}", style: Ui::CONFIRM));
+        $kb->addRow(new InlineKeyboardButton('💾 ذخیره تغییرات', callback_data: "admexms:{$id}", style: Ui::CONFIRM));
         if (Exemptions::adminCustomised($context->tenant, $id)) {
-            $kb->addRow(InlineKeyboardButton::make('↩️ بازگشت به پیش‌فرض (معاف از همه)', callback_data: "admexmd:{$id}"));
+            $kb->addRow(new InlineKeyboardButton('↩️ بازگشت به پیش‌فرض (معاف از همه)', callback_data: "admexmd:{$id}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "admscopes:{$id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "admscopes:{$id}"));
 
         $lines = [
             'این معافیت‌ها فقط برای خریدهای خودِ این ادمین در همین ربات است؛ خرید مشتری‌ها تغییری نمی‌کند.',
@@ -288,8 +288,8 @@ class ExemptionScreen extends BotScreen
         $draft = $this->draftFor($context, "r:{$reseller->id}") ?? $saved;
 
         $kb = $this->toggles($draft, fn (string $kind) => "resexmt:{$reseller->id}:{$kind}");
-        $kb->addRow(InlineKeyboardButton::make('💾 ذخیره تغییرات', callback_data: "resexms:{$reseller->id}", style: Ui::CONFIRM));
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "adminres:{$reseller->id}"));
+        $kb->addRow(new InlineKeyboardButton('💾 ذخیره تغییرات', callback_data: "resexms:{$reseller->id}", style: Ui::CONFIRM));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "adminres:{$reseller->id}"));
 
         $name = trim((string) ($reseller->botUser?->first_name ?? '')) ?: (string) ($reseller->botUser?->telegram_id ?? '#'.$reseller->id);
         $lines = [
@@ -369,9 +369,9 @@ class ExemptionScreen extends BotScreen
                 .' · '.$order->tracking_number;
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         Pager::addNav($kb, $total, $page, fn (int $pg) => "exmlog:{$pg}");
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:admins'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:admins'));
 
         $context->bot->editMessageText(
             text: Ui::screen('🆓 خریدهای معاف', ...[...$lines, '', '📄 '.Pager::label($total, $page)]),
@@ -451,9 +451,9 @@ class ExemptionScreen extends BotScreen
     /** @param list<string> $flags */
     private function toggles(array $flags, callable $callback): InlineKeyboardMarkup
     {
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (Exemptions::KINDS as $kind => $label) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 (in_array($kind, $flags, true) ? '✅ ' : '❌ ').$label,
                 callback_data: $callback($kind),
             ));

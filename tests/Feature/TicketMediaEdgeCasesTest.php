@@ -18,7 +18,6 @@ use App\Support\TicketAttachments;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
-use Illuminate\Support\Facades\Schema;
 use SergiX44\Nutgram\Nutgram;
 use Tests\Support\WalksBot;
 use Tests\TestCase;
@@ -434,7 +433,10 @@ class TicketMediaEdgeCasesTest extends TestCase
             'attachment_type' => $type, 'attachment_file_id' => 'F-1', 'attachment_name' => 'f.bin',
             'attachment_mime' => $mime, 'attachment_size' => 10,
         ]);
-        $this->staffBot->willReceivePartial(['file_id' => 'F-1', 'file_unique_id' => 'f', 'file_path' => 'x/file_1']);
+        // One getFile per request the test makes.
+        foreach (range(1, 3) as $_) {
+            $this->staffBot->willReceivePartial(['file_id' => 'F-1', 'file_unique_id' => 'f', 'file_path' => 'x/file_1']);
+        }
         Http::fake(['*' => Http::response('0123456789', 200)]);
 
         return [TicketAttachments::url($this->tenant, $u, $m), $m];

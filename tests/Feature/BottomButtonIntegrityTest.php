@@ -168,14 +168,14 @@ class BottomButtonIntegrityTest extends TestCase
         BotFactory::normalizeOutgoing($bot, $tenant);
 
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => random_int(1000, 99999),
             'message' => [
                 'message_id' => random_int(2, 9999), 'date' => 1000, 'text' => $label,
                 'chat' => ['id' => self::CUSTOMER, 'type' => 'private'],
                 'from' => ['id' => self::CUSTOMER, 'is_bot' => false, 'first_name' => 'Ali'],
             ],
-        ], Update::class));
+        ]));
 
         $keyboard = [];
         $pressable = [];

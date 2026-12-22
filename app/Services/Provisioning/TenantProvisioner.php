@@ -168,7 +168,7 @@ class TenantProvisioner
                 return false;
             }
             $bot->setWebhook($base.'/bot/webhook/'.$secret, secret_token: $secret);
-            $bot->setMyCommands([BotCommand::make(command: 'start', description: 'شروع')]);
+            $bot->setMyCommands([new BotCommand(command: 'start', description: 'شروع')]);
             // …and this shop's own mini-app on the bot's menu button, so the blue button beside the
             // message box cannot open a different seller's storefront. See BotMenuButton.
             if ($tenant) {
@@ -187,7 +187,7 @@ class TenantProvisioner
     private function forgetSecretCache(string $secret): void
     {
         if ($secret !== '') {
-            Cache::forget('tenant:whsec:'.\App\Models\Tenant::webhookLookup($secret));
+            Cache::forget('tenant:whsec:'.Tenant::webhookLookup($secret));
         }
     }
 }

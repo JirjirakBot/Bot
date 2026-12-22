@@ -49,7 +49,7 @@ final class TutorialButton
         }
         $url = self::url($tenant);
 
-        return $url === null ? null : InlineKeyboardButton::make(self::label($tenant), url: $url);
+        return $url === null ? null : new InlineKeyboardButton(self::label($tenant), url: $url);
     }
 
     /** The saved link, re-validated on the way out: a hand-edited blob must not take a delivery down. */

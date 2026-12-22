@@ -157,7 +157,7 @@ class NoticeTargetsLeaveAResultTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $this->tenant->fresh());
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(['update_id' => random_int(1000, 99999), 'callback_query' => [
+        $bot->processUpdate($hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 99999), 'callback_query' => [
             'id' => '1', 'chat_instance' => '1', 'data' => $data,
             'from' => ['id' => $chat, 'is_bot' => false, 'first_name' => 'A'],
             'message' => [
@@ -165,7 +165,7 @@ class NoticeTargetsLeaveAResultTest extends TestCase
                 'chat' => ['id' => $chat, 'type' => 'private'],
                 'from' => ['id' => 1, 'is_bot' => true, 'first_name' => 'Bot'],
             ],
-        ]], Update::class));
+        ]]));
 
         $calls = [];
         foreach ($bot->getRequestHistory() as $r) {

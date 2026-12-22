@@ -112,9 +112,9 @@ class StatsScreen extends BotScreen
             .self::servers($context->tenant)
             ."\n".'برای گزارش دقیق‌تر، یکی را انتخاب کنید 👇';
 
-        $kb = InlineKeyboardMarkup::make()->addRow(
-            InlineKeyboardButton::make(($yesterday ? '' : '✅ ').'📅 امروز', callback_data: 'stats:day:today'),
-            InlineKeyboardButton::make(($yesterday ? '✅ ' : '').'📅 دیروز', callback_data: 'stats:day:yesterday'),
+        $kb = new InlineKeyboardMarkup()->addRow(
+            new InlineKeyboardButton(($yesterday ? '' : '✅ ').'📅 امروز', callback_data: 'stats:day:today'),
+            new InlineKeyboardButton(($yesterday ? '✅ ' : '').'📅 دیروز', callback_data: 'stats:day:yesterday'),
         );
         // Today's rates as chips — read-only labels the seller glances at, not buttons that do things.
         if (($rates = self::rateChips($context->tenant)) !== []) {
@@ -122,28 +122,28 @@ class StatsScreen extends BotScreen
         }
         $kb
             ->addRow(
-                InlineKeyboardButton::make('📦 به تفکیک پلن', callback_data: 'stats:plans'),
-                InlineKeyboardButton::make('🖥 به تفکیک پنل', callback_data: 'stats:panels'),
+                new InlineKeyboardButton('📦 به تفکیک پلن', callback_data: 'stats:plans'),
+                new InlineKeyboardButton('🖥 به تفکیک پنل', callback_data: 'stats:panels'),
             )
             ->addRow(
-                InlineKeyboardButton::make('💳 روش پرداخت', callback_data: 'stats:rails'),
-                InlineKeyboardButton::make('🏆 کاربران برتر', callback_data: 'stats:top'),
+                new InlineKeyboardButton('💳 روش پرداخت', callback_data: 'stats:rails'),
+                new InlineKeyboardButton('🏆 کاربران برتر', callback_data: 'stats:top'),
             );
         // Group + reseller breakdowns are an owner-level view (a reseller sub-bot doesn't manage them).
         if ($context->tenant->type !== 'reseller') {
             $kb->addRow(
-                InlineKeyboardButton::make('👥 آمار گروه‌ها', callback_data: 'stats:groups'),
-                InlineKeyboardButton::make('🤝 آمار نمایندگان', callback_data: 'stats:resellers'),
+                new InlineKeyboardButton('👥 آمار گروه‌ها', callback_data: 'stats:groups'),
+                new InlineKeyboardButton('🤝 آمار نمایندگان', callback_data: 'stats:resellers'),
             );
         }
         // Wide and on its own row, because it is the question the other nine breakdowns cannot
         // answer: they all say WHAT sold, and none of them says what made it sell.
-        $kb->addRow(InlineKeyboardButton::make('📣 فروش از کدام کانال', callback_data: 'stats:sources'));
+        $kb->addRow(new InlineKeyboardButton('📣 فروش از کدام کانال', callback_data: 'stats:sources'));
         $kb->addRow(
-            InlineKeyboardButton::make('🎁 تبدیل تست→خرید', callback_data: 'stats:trial'),
-            InlineKeyboardButton::make('⏳ رو‌به‌انقضا', callback_data: 'stats:expiring'),
+            new InlineKeyboardButton('🎁 تبدیل تست→خرید', callback_data: 'stats:trial'),
+            new InlineKeyboardButton('⏳ رو‌به‌انقضا', callback_data: 'stats:expiring'),
         )
-            ->addRow(InlineKeyboardButton::make('🌟 نظرسنجی مشتریان', callback_data: 'stats:feedback'))
+            ->addRow(new InlineKeyboardButton('🌟 نظرسنجی مشتریان', callback_data: 'stats:feedback'))
             ->addRow(AdminNav::sectionBack($context->tenant, 'admin:money'));
 
         $context->bot->editMessageText(text: $text, reply_markup: $kb);
@@ -228,12 +228,12 @@ class StatsScreen extends BotScreen
             .self::servers($context->tenant, $allowed)
             .($allowed === [] ? "\nهنوز هیچ پنلی برای شما باز نشده است.\n" : '');
 
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(
-                InlineKeyboardButton::make(($yesterday ? '' : '✅ ').'📅 امروز', callback_data: 'stats:day:today'),
-                InlineKeyboardButton::make(($yesterday ? '✅ ' : '').'📅 دیروز', callback_data: 'stats:day:yesterday'),
+                new InlineKeyboardButton(($yesterday ? '' : '✅ ').'📅 امروز', callback_data: 'stats:day:today'),
+                new InlineKeyboardButton(($yesterday ? '✅ ' : '').'📅 دیروز', callback_data: 'stats:day:yesterday'),
             )
-            ->addRow(InlineKeyboardButton::make('🖥 به تفکیک پنل', callback_data: 'stats:panels'))
+            ->addRow(new InlineKeyboardButton('🖥 به تفکیک پنل', callback_data: 'stats:panels'))
             ->addRow(AdminNav::sectionBack($context->tenant, 'admin:money'));
 
         $context->bot->editMessageText(text: $text, reply_markup: $kb);
@@ -456,8 +456,8 @@ class StatsScreen extends BotScreen
 
     private function backRow(): InlineKeyboardMarkup
     {
-        return InlineKeyboardMarkup::make()->addRow(
-            InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:stats'),
+        return new InlineKeyboardMarkup()->addRow(
+            new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:stats'),
         );
     }
 
@@ -506,13 +506,13 @@ class StatsScreen extends BotScreen
             .Num::persian((string) SaleSource::BROADCAST_WINDOW_HOURS).' ساعت اخیر، بعد همکار فروش، لینک ردیاب، معرف، و در آخر مستقیم.';
         $lines[] = 'سفارش‌های قدیمی‌تر از این قابلیت «نامشخص» گزارش می‌شوند.';
 
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(
-                InlineKeyboardButton::make('۷ روز', callback_data: 'stats:sources:7'),
-                InlineKeyboardButton::make('۳۰ روز', callback_data: 'stats:sources:30'),
-                InlineKeyboardButton::make('۹۰ روز', callback_data: 'stats:sources:90'),
+                new InlineKeyboardButton('۷ روز', callback_data: 'stats:sources:7'),
+                new InlineKeyboardButton('۳۰ روز', callback_data: 'stats:sources:30'),
+                new InlineKeyboardButton('۹۰ روز', callback_data: 'stats:sources:90'),
             )
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:stats'));
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:stats'));
 
         $context->bot->editMessageText(text: Ui::screen('📣 فروش از کدام کانال', ...$lines), reply_markup: $kb);
         $context->bot->answerCallbackQuery();
@@ -607,19 +607,19 @@ class StatsScreen extends BotScreen
         if (! $this->requireAdmin($context, 'stats') || ! $this->requireWholeShopView($context)) {
             return;
         }
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(
-                InlineKeyboardButton::make('💳 بیشترین خرید', callback_data: 'topu:spend'),
-                InlineKeyboardButton::make('📦 بیشترین سرویس فعال', callback_data: 'topu:active'),
+                new InlineKeyboardButton('💳 بیشترین خرید', callback_data: 'topu:spend'),
+                new InlineKeyboardButton('📦 بیشترین سرویس فعال', callback_data: 'topu:active'),
             )
             ->addRow(
-                InlineKeyboardButton::make('💰 بیشترین شارژ حساب', callback_data: 'topu:charge'),
-                InlineKeyboardButton::make('👛 بیشترین موجودی', callback_data: 'topu:balance'),
+                new InlineKeyboardButton('💰 بیشترین شارژ حساب', callback_data: 'topu:charge'),
+                new InlineKeyboardButton('👛 بیشترین موجودی', callback_data: 'topu:balance'),
             )
             ->addRow(
-                InlineKeyboardButton::make('👥 بیشترین دعوت موفق', callback_data: 'topu:refs'),
+                new InlineKeyboardButton('👥 بیشترین دعوت موفق', callback_data: 'topu:refs'),
             )
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:stats'));
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:stats'));
         $context->bot->editMessageText(text: "🏆 کاربران برتر\n━━━━━━━━━━━━━━\nیک فهرست را انتخاب کنید:", reply_markup: $kb);
         $context->bot->answerCallbackQuery();
     }
@@ -684,7 +684,7 @@ class StatsScreen extends BotScreen
         if ($rows->isEmpty()) {
             $lines[] = 'داده‌ای ثبت نشده.';
         }
-        $kb = InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'stats:top'));
+        $kb = new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'stats:top'));
         $context->bot->editMessageText(text: implode("\n", $lines), reply_markup: $kb);
         $context->bot->answerCallbackQuery();
     }
@@ -727,19 +727,19 @@ class StatsScreen extends BotScreen
             'مجموع اعتبار: '.number_format($totalCredit).' تومان',
             '',
         ];
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($resellers as $r) {
             $u = $r->botUser;
             $who = trim((string) ($u?->first_name ?? '')) ?: ('کاربر '.($u?->telegram_id ?? '?'));
             $badge = $r->status === 'active' ? '🟢' : '🔴';
             $tier = $r->isAdvanced() ? 'N2' : 'N';
             $lines[] = "{$badge} {$who} [{$tier}] — اعتبار ".number_format((int) $r->credit).' ت';
-            $kb->addRow(InlineKeyboardButton::make("📊 {$who}", callback_data: "rstat:{$r->id}"));
+            $kb->addRow(new InlineKeyboardButton("📊 {$who}", callback_data: "rstat:{$r->id}"));
         }
         if ($resellers->isEmpty()) {
             $lines[] = 'نماینده‌ای ثبت نشده.';
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:stats'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:stats'));
         $context->bot->editMessageText(text: implode("\n", $lines), reply_markup: $kb);
         $context->bot->answerCallbackQuery();
     }
@@ -784,7 +784,7 @@ class StatsScreen extends BotScreen
             .($botIds !== []
                 ? "🤖 ربات‌های اختصاصی ({$liveBots}): {$customers} کاربر · {$sales} فروش · ".number_format($revenue).' ت'
                 : '🤖 ربات اختصاصی ندارد');
-        $kb = InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'stats:resellers'));
+        $kb = new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'stats:resellers'));
         $context->bot->editMessageText(text: $text, reply_markup: $kb);
         $context->bot->answerCallbackQuery();
     }
@@ -827,7 +827,7 @@ class StatsScreen extends BotScreen
             .'🛒 اولین خرید: '.($firstBuy ? Jalali::date($firstBuy) : '—')."\n"
             .'🕒 آخرین خرید: '.($lastBuy ? Jalali::date($lastBuy) : '—')."\n"
             .'📅 عضویت: '.Jalali::date($u->created_at);
-        $kb = InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "auser:{$u->id}"));
+        $kb = new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "auser:{$u->id}"));
         $context->bot->editMessageText(text: $text, reply_markup: $kb);
         $context->bot->answerCallbackQuery();
     }

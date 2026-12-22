@@ -67,7 +67,7 @@ class GatewayHealthCommand extends Command
                 if (! Switches::enabled($tenant, GatewayHealth::SWITCH)) {
                     return;
                 }
-                $kb = InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('💳 پرداخت‌ها', callback_data: 'admin:payments'));
+                $kb = new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('💳 پرداخت‌ها', callback_data: 'admin:payments'));
                 if ($down) {
                     $hidden = GatewayHealth::hasAnotherWay($tenant, $rail);
                     AdminNotifier::send($tenant, Ui::screen(

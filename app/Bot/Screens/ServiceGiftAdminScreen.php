@@ -76,10 +76,10 @@ class ServiceGiftAdminScreen extends BotScreen
         $page = Pager::clamp($page, $total, self::PER_PAGE);
         $gifts = $query->offset(Pager::offset($page, self::PER_PAGE))->limit(self::PER_PAGE)->get();
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('➕ هدیهٔ سرویس جدید', callback_data: 'sgnew', style: Ui::PRIMARY));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('➕ هدیهٔ سرویس جدید', callback_data: 'sgnew', style: Ui::PRIMARY));
         foreach ($gifts as $order) {
-            $kb->addRow(InlineKeyboardButton::make($this->rowLabel($order), callback_data: "sgift:{$order->id}"));
+            $kb->addRow(new InlineKeyboardButton($this->rowLabel($order), callback_data: "sgift:{$order->id}"));
         }
         Pager::addNav($kb, $total, $page, fn (int $p) => "sgifts:{$p}", self::PER_PAGE);
         $kb->addRow(AdminNav::sectionBack($context->tenant, 'admin:growth'));
@@ -173,21 +173,21 @@ class ServiceGiftAdminScreen extends BotScreen
         $lines[] = Ui::field('🗓', 'تاریخ', Jalali::dateTime($order->created_at));
         $lines[] = Ui::field('🏷', 'کد پیگیری', (string) ($order->tracking_number ?? '#'.$order->id));
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         if ($account) {
-            $kb->addRow(InlineKeyboardButton::make('📦 کارت سرویس', callback_data: "asvc:{$account->id}"));
+            $kb->addRow(new InlineKeyboardButton('📦 کارت سرویس', callback_data: "asvc:{$account->id}"));
         }
         if ($order->status === 'failed' && ! ($meta['gift_voided'] ?? false)) {
-            $kb->addRow(InlineKeyboardButton::make('🔄 تلاش مجدد ساخت', callback_data: "provretry:{$order->id}"));
+            $kb->addRow(new InlineKeyboardButton('🔄 تلاش مجدد ساخت', callback_data: "provretry:{$order->id}"));
         }
         if ($customer) {
-            $kb->addRow(InlineKeyboardButton::make('👤 پروندهٔ مشتری', callback_data: "auser:{$customer->id}"));
+            $kb->addRow(new InlineKeyboardButton('👤 پروندهٔ مشتری', callback_data: "auser:{$customer->id}"));
         }
         // A gift already taken back has nothing left to void.
         if (! ($meta['gift_voided'] ?? false)) {
-            $kb->addRow(InlineKeyboardButton::make('🗑 لغو هدیه', callback_data: "sgiftvoidask:{$order->id}", style: Ui::DESTRUCTIVE));
+            $kb->addRow(new InlineKeyboardButton('🗑 لغو هدیه', callback_data: "sgiftvoidask:{$order->id}", style: Ui::DESTRUCTIVE));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 فهرست هدیه‌ها', callback_data: 'admin:servicegifts'));
+        $kb->addRow(new InlineKeyboardButton('🔙 فهرست هدیه‌ها', callback_data: 'admin:servicegifts'));
 
         $context->bot->editMessageText(text: Ui::screen("🎈 هدیهٔ سرویس #{$order->id}", ...$lines), reply_markup: $kb);
         $context->bot->answerCallbackQuery();
@@ -215,9 +215,9 @@ class ServiceGiftAdminScreen extends BotScreen
                 'برگشت ندارد.',
                 '',
                 'مطمئن هستید؟'),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، لغو کن', callback_data: "sgiftvoid:{$order->id}", style: Ui::DESTRUCTIVE))
-                ->addRow(InlineKeyboardButton::make('🔙 انصراف', callback_data: "sgift:{$order->id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، لغو کن', callback_data: "sgiftvoid:{$order->id}", style: Ui::DESTRUCTIVE))
+                ->addRow(new InlineKeyboardButton('🔙 انصراف', callback_data: "sgift:{$order->id}")),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -309,8 +309,8 @@ class ServiceGiftAdminScreen extends BotScreen
                 '',
                 'مثال: 123456789 یا @username',
                 'مشتری باید حداقل یک‌بار ربات را استارت کرده باشد.'),
-            reply_markup: InlineKeyboardMarkup::make()->addRow(
-                InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel'),
+            reply_markup: new InlineKeyboardMarkup()->addRow(
+                new InlineKeyboardButton('❌ لغو', callback_data: 'cancel'),
             ),
         );
         $context->bot->answerCallbackQuery();
@@ -351,7 +351,7 @@ class ServiceGiftAdminScreen extends BotScreen
             $this->wizard->arm($admin, 'sgwho');
             $context->bot->sendMessage(
                 text: "❌ {$why}\nآیدی عددی یا نام کاربری را دوباره بفرستید:",
-                reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel')),
+                reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('❌ لغو', callback_data: 'cancel')),
             );
         };
 
@@ -423,9 +423,9 @@ class ServiceGiftAdminScreen extends BotScreen
                     'پلنی برای هدیه‌دادن آماده نیست.',
                     '',
                     'پلن باید فعال و غیر «دستی» باشد و حداقل یک لوکیشن روی پنل فعال داشته باشد.'),
-                reply_markup: InlineKeyboardMarkup::make()
-                    ->addRow(InlineKeyboardButton::make('📦 پلن‌ها', callback_data: 'admin:plans'))
-                    ->addRow(InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel')),
+                reply_markup: new InlineKeyboardMarkup()
+                    ->addRow(new InlineKeyboardButton('📦 پلن‌ها', callback_data: 'admin:plans'))
+                    ->addRow(new InlineKeyboardButton('❌ لغو', callback_data: 'cancel')),
             );
             $context->bot->answerCallbackQuery();
 
@@ -434,14 +434,14 @@ class ServiceGiftAdminScreen extends BotScreen
 
         $total = $rows->count();
         $page = Pager::clamp($page, $total, self::PER_PAGE);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($rows->values()->slice(Pager::offset($page, self::PER_PAGE), self::PER_PAGE) as $row) {
-            $kb->addRow(InlineKeyboardButton::make($this->planRow($row['plan']), callback_data: "sgplan:{$row['plan']->id}"));
+            $kb->addRow(new InlineKeyboardButton($this->planRow($row['plan']), callback_data: "sgplan:{$row['plan']->id}"));
         }
         Pager::addNav($kb, $total, $page, fn (int $p) => "sgplans:{$p}", self::PER_PAGE);
         // Not `cancel`: this card is drawn right after a TYPED answer too, and a `cancel` button on a new
         // message makes the client open the keyboard (PromptReply) for a question that is a button pick.
-        $kb->addRow(InlineKeyboardButton::make('❌ لغو', callback_data: 'admin:servicegifts'));
+        $kb->addRow(new InlineKeyboardButton('❌ لغو', callback_data: 'admin:servicegifts'));
 
         $text = Ui::screen('🎈 هدیهٔ سرویس · پلن',
             Ui::field('👤', 'مشتری', $this->personLabel($customer).' ('.$customer->telegram_id.')'),
@@ -491,14 +491,14 @@ class ServiceGiftAdminScreen extends BotScreen
         }
 
         $labels = Ui::locationLabels($locations);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($locations as $l) {
             $label = $labels[$l->id].($l->panel?->name ? ' — 🖥 '.Ui::label((string) $l->panel->name, 22) : '');
-            $kb->addRow(InlineKeyboardButton::make($label, callback_data: "sgloc:{$l->id}"));
+            $kb->addRow(new InlineKeyboardButton($label, callback_data: "sgloc:{$l->id}"));
         }
         $kb->addRow(
-            InlineKeyboardButton::make('🔙 مرحلهٔ قبل', callback_data: 'sgplans:0'),
-            InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel'),
+            new InlineKeyboardButton('🔙 مرحلهٔ قبل', callback_data: 'sgplans:0'),
+            new InlineKeyboardButton('❌ لغو', callback_data: 'cancel'),
         );
 
         $context->bot->editMessageText(
@@ -550,11 +550,11 @@ class ServiceGiftAdminScreen extends BotScreen
                 Ui::field('📦', 'پلن', Ui::label((string) $plan->name)),
                 '',
                 'حجم سرویس چند گیگابایت باشد؟ یک عدد بفرستید، یا همان حجم پلن ('.PlanLabel::volume($plan->data_limit_gb).') را نگه دارید.'),
-            InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ همان حجم پلن ('.PlanLabel::volume($plan->data_limit_gb).')', callback_data: 'sgkeepvol'))
+            new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ همان حجم پلن ('.PlanLabel::volume($plan->data_limit_gb).')', callback_data: 'sgkeepvol'))
                 ->addRow(
-                    InlineKeyboardButton::make('🔙 مرحلهٔ قبل', callback_data: 'sgplans:0'),
-                    InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel'),
+                    new InlineKeyboardButton('🔙 مرحلهٔ قبل', callback_data: 'sgplans:0'),
+                    new InlineKeyboardButton('❌ لغو', callback_data: 'cancel'),
                 ),
         );
     }
@@ -601,11 +601,11 @@ class ServiceGiftAdminScreen extends BotScreen
                 Ui::field('📦', 'پلن', Ui::label((string) $plan->name)),
                 '',
                 'مدت سرویس چند روز باشد؟ یک عدد بفرستید، یا همان مدت پلن ('.$plan->durationLabel().') را نگه دارید.'),
-            InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ همان مدت پلن ('.$plan->durationLabel().')', callback_data: 'sgkeepdays'))
+            new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ همان مدت پلن ('.$plan->durationLabel().')', callback_data: 'sgkeepdays'))
                 ->addRow(
-                    InlineKeyboardButton::make('🔙 مرحلهٔ قبل', callback_data: 'sgback:vol'),
-                    InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel'),
+                    new InlineKeyboardButton('🔙 مرحلهٔ قبل', callback_data: 'sgback:vol'),
+                    new InlineKeyboardButton('❌ لغو', callback_data: 'cancel'),
                 ),
         );
     }
@@ -645,11 +645,11 @@ class ServiceGiftAdminScreen extends BotScreen
             ($why ? "{$why}\n\n" : '').Ui::screen('🎈 هدیهٔ سرویس · پیام',
                 'می‌خواهید همراه سرویس یک پیام کوتاه برای مشتری برود؟ (مثلاً «به پاس همراهی‌تان»)',
                 'حداکثر '.Num::persian((string) self::NOTE_MAX).' نویسه.'),
-            InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('➖ بدون پیام', callback_data: 'sgnonote'))
+            new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('➖ بدون پیام', callback_data: 'sgnonote'))
                 ->addRow(
-                    InlineKeyboardButton::make('🔙 مرحلهٔ قبل', callback_data: 'sgback:days'),
-                    InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel'),
+                    new InlineKeyboardButton('🔙 مرحلهٔ قبل', callback_data: 'sgback:days'),
+                    new InlineKeyboardButton('❌ لغو', callback_data: 'cancel'),
                 ),
         );
     }
@@ -716,11 +716,11 @@ class ServiceGiftAdminScreen extends BotScreen
         ];
 
         $this->draw($context, $edit, Ui::screen('🎈 هدیهٔ سرویس · تأیید', ...$lines),
-            InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بساز و بفرست', callback_data: 'sgdo', style: Ui::CONFIRM))
+            new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بساز و بفرست', callback_data: 'sgdo', style: Ui::CONFIRM))
                 ->addRow(
-                    InlineKeyboardButton::make('🔙 مرحلهٔ قبل', callback_data: 'sgback:days'),
-                    InlineKeyboardButton::make('❌ لغو', callback_data: 'admin:servicegifts'),
+                    new InlineKeyboardButton('🔙 مرحلهٔ قبل', callback_data: 'sgback:days'),
+                    new InlineKeyboardButton('❌ لغو', callback_data: 'admin:servicegifts'),
                 ),
         );
     }
@@ -773,10 +773,10 @@ class ServiceGiftAdminScreen extends BotScreen
                 Ui::field('📦', 'پلن', Ui::label((string) $plan->name)),
                 '',
                 'سرویس در پس‌زمینه ساخته می‌شود و خودکار برای مشتری فرستاده می‌شود. وضعیتش را از فهرست هدیه‌ها ببینید.'),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('🎈 مشاهدهٔ هدیه', callback_data: "sgift:{$order->id}"))
-                ->addRow(InlineKeyboardButton::make('➕ هدیهٔ دیگر', callback_data: 'sgnew'))
-                ->addRow(InlineKeyboardButton::make('🔙 فهرست هدیه‌ها', callback_data: 'admin:servicegifts')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('🎈 مشاهدهٔ هدیه', callback_data: "sgift:{$order->id}"))
+                ->addRow(new InlineKeyboardButton('➕ هدیهٔ دیگر', callback_data: 'sgnew'))
+                ->addRow(new InlineKeyboardButton('🔙 فهرست هدیه‌ها', callback_data: 'admin:servicegifts')),
         );
         $context->bot->answerCallbackQuery(text: $result['created'] ? 'ساخت هدیه آغاز شد ✅' : 'این هدیه قبلاً ثبت شده بود.');
     }

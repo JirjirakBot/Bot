@@ -85,8 +85,8 @@ class IranGatewayScreen extends BotScreen
             'switch' => 'payment_iranpay',
             'health' => IranPayProvider::class,
             'fields' => [
-                'api_key' => ['کلید API', "کلید API درگاه را از پنل تتراپی (tetra98.com، جزئیات درگاه) کپی کنید و بفرستید:"],
-                'webhook_key' => ['کلید وب‌هوک (اختیاری)', "اگر در «تنظیمات» درگاه تتراپی کلید وب‌هوک ساخته‌اید (با whsec_ شروع می‌شود) بفرستید تا خبر پرداخت زودتر برسد؛ وگرنه «-» بفرستید:", true],
+                'api_key' => ['کلید API', 'کلید API درگاه را از پنل تتراپی (tetra98.com، جزئیات درگاه) کپی کنید و بفرستید:'],
+                'webhook_key' => ['کلید وب‌هوک (اختیاری)', 'اگر در «تنظیمات» درگاه تتراپی کلید وب‌هوک ساخته‌اید (با whsec_ شروع می‌شود) بفرستید تا خبر پرداخت زودتر برسد؛ وگرنه «-» بفرستید:', true],
             ],
             'fee_mode' => false,
             'how' => "ربات هر پرداخت را مستقیم از تتراپی (verify) می‌پرسد و فقط پرداخت «paid» با همان شمارهٔ سفارش و مبلغ، سفارش را تحویل می‌دهد؛ وب‌هوک فقط یک خبر است و امضایش بررسی می‌شود.\nمبلغ‌ها در تتراپی ریالی است و ربات خودش تبدیل می‌کند. کارمزد را در پنل تتراپی تعیین می‌کنید.\n⚠️ شرط لازم: در پنل تتراپی، «تنظیمات» درگاه، آدرس وب‌سایت (https) یا آیدی ربات تلگرام همین فروشگاه را ثبت کنید. تتراپی آدرس بازگشت را فقط روی آن‌ها می‌پذیرد و بدون آن هیچ لینک پرداختی ساخته نمی‌شود (خطای INVALID_CALLBACK)؛ دکمهٔ «🩺 تست اتصال» همین علت را اگر رخ داده باشد نشان می‌دهد.",
@@ -97,8 +97,8 @@ class IranGatewayScreen extends BotScreen
             'switch' => 'payment_abangateway',
             'health' => AbanGatewayProvider::class,
             'fields' => [
-                'api_token' => ['توکن API', "توکن را از پنل آبان‌گیت‌وی (افزونه‌ها و اتصال ← کلیدها) بفرستید. توکن زنده با ag_live_ شروع می‌شود؛ ag_test_ آزمایشی است و پولی جابه‌جا نمی‌کند:"],
-                'webhook_secret' => ['کلید امضای وب‌هوک', "«کلید امضا» را از همان بخش پنل بفرستید. امضای هر وب‌هوک با آن بررسی می‌شود و بدون آن پرداخت تأیید نمی‌شود:"],
+                'api_token' => ['توکن API', 'توکن را از پنل آبان‌گیت‌وی (افزونه‌ها و اتصال ← کلیدها) بفرستید. توکن زنده با ag_live_ شروع می‌شود؛ ag_test_ آزمایشی است و پولی جابه‌جا نمی‌کند:'],
+                'webhook_secret' => ['کلید امضای وب‌هوک', '«کلید امضا» را از همان بخش پنل بفرستید. امضای هر وب‌هوک با آن بررسی می‌شود و بدون آن پرداخت تأیید نمی‌شود:'],
             ],
             'fee_mode' => false,
             'how' => "آبان‌گیت‌وی کارت‌به‌کارت را خودکار تأیید می‌کند. مشتری به صفحهٔ پرداخت می‌رود و «مبلغ دقیق» (چند ریال بیشتر از سفارش) را به کارت شما واریز می‌کند. وب‌هوک امضاشده فقط خبر می‌دهد؛ ربات فاکتور را از آبان‌گیت‌وی می‌خواند و تأیید نهایی می‌گیرد، و فقط پرداخت هم‌مبلغ سفارش را تحویل می‌دهد.\nکارمزد از کیف پول کارمزد پنل آبان‌گیت‌وی کم می‌شود؛ اگر خالی باشد فاکتور ساخته نمی‌شود.",
@@ -109,7 +109,7 @@ class IranGatewayScreen extends BotScreen
             'switch' => 'payment_cubecrypto',
             'health' => CubeCryptoProvider::class,
             'fields' => [
-                'api_token' => ['توکن API', "همان توکن API کیوب‌پی را بفرستید (از ربات کیوب‌پی در تلگرام). روش‌های کارت و ارز را در ربات کیوب‌پی، «فروشگاه من ← روش‌های پرداخت»، روشن کنید:"],
+                'api_token' => ['توکن API', 'همان توکن API کیوب‌پی را بفرستید (از ربات کیوب‌پی در تلگرام). روش‌های کارت و ارز را در ربات کیوب‌پی، «فروشگاه من ← روش‌های پرداخت»، روشن کنید:'],
             ],
             'fee_mode' => false,
             'how' => "کیوب‌پی با «روتر یکپارچه» کار می‌کند: بسته به تنظیم حساب شما در ربات کیوب‌پی، مشتری در صفحهٔ کیوب‌پی فقط کارت، فقط ارز (USDT-BEP20 / TRX / TON) یا هر دو را می‌بیند و خودش انتخاب می‌کند. ربات وضعیت هر پرداخت را مستقیم از کیوب‌پی می‌پرسد و فقط «تأییدشده» (کارت) یا «finished» (ارز) سفارش را تحویل می‌دهد؛ کال‌بک کیوب‌پی فقط یک خبر است.\nمبلغ به تومان فرستاده می‌شود و تبدیل به ارز را کیوب‌پی انجام می‌دهد. روش «کیوب‌پی» جدا (فقط کارت‌به‌کارت) هم هست؛ هر دو یک توکن دارند.\nآدرس عمومی ربات باید https باشد.",
@@ -161,18 +161,18 @@ class IranGatewayScreen extends BotScreen
             $lines[] = PublicUrl::base().'/webhooks/variza/'.$tenant->id;
         }
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('🧭 راه‌اندازی مرحله‌به‌مرحله', callback_data: "igstart:{$rail}", style: Ui::PRIMARY));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('🧭 راه‌اندازی مرحله‌به‌مرحله', callback_data: "igstart:{$rail}", style: Ui::PRIMARY));
 
         foreach ($spec['fields'] as $key => [$label]) {
-            $kb->addRow(InlineKeyboardButton::make('✏️ '.$label, callback_data: "igset:{$rail}:{$key}"));
+            $kb->addRow(new InlineKeyboardButton('✏️ '.$label, callback_data: "igset:{$rail}:{$key}"));
         }
 
         if ($spec['fee_mode']) {
-            $kb->addRow(InlineKeyboardButton::make('✏️ نحوهٔ کارمزد', callback_data: "igfeepick:{$rail}"));
+            $kb->addRow(new InlineKeyboardButton('✏️ نحوهٔ کارمزد', callback_data: "igfeepick:{$rail}"));
         }
 
-        $kb->addRow(InlineKeyboardButton::make('🩺 تست اتصال', callback_data: "igtest:{$rail}"));
+        $kb->addRow(new InlineKeyboardButton('🩺 تست اتصال', callback_data: "igtest:{$rail}"));
         $kb->addRow(SettingsScreen::railBack($tenant, $rail));
 
         $context->bot->editMessageText(text: Ui::screen($spec['emoji'].' '.$spec['label'], ...$lines), reply_markup: $kb);
@@ -294,14 +294,14 @@ class IranGatewayScreen extends BotScreen
         }
 
         $current = $this->feeMode($context->tenant->payment_config[$rail] ?? []);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
 
         foreach (HooshPayProvider::FEE_MODES as $mode => $label) {
-            $kb->addRow(InlineKeyboardButton::make(($mode === $current ? '✅ ' : '').$label, callback_data: "igfee:{$mode}"));
+            $kb->addRow(new InlineKeyboardButton(($mode === $current ? '✅ ' : '').$label, callback_data: "igfee:{$mode}"));
         }
 
         $back = "admin:{$rail}";
-        $kb->addRow(InlineKeyboardButton::make('❌ لغو', callback_data: $back));
+        $kb->addRow(new InlineKeyboardButton('❌ لغو', callback_data: $back));
 
         $context->bot->editMessageText(text: $this->feePickerText(), reply_markup: $kb);
         $context->bot->answerCallbackQuery();
@@ -310,13 +310,13 @@ class IranGatewayScreen extends BotScreen
     private function sendFeePicker(BotContext $context): void
     {
         $current = $this->feeMode($context->tenant->fresh()?->payment_config['hooshpay'] ?? []);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
 
         foreach (HooshPayProvider::FEE_MODES as $mode => $label) {
-            $kb->addRow(InlineKeyboardButton::make(($mode === $current ? '✅ ' : '').$label, callback_data: "igfee:{$mode}"));
+            $kb->addRow(new InlineKeyboardButton(($mode === $current ? '✅ ' : '').$label, callback_data: "igfee:{$mode}"));
         }
 
-        $kb->addRow(InlineKeyboardButton::make('❌ لغو', callback_data: 'admin:hooshpay'));
+        $kb->addRow(new InlineKeyboardButton('❌ لغو', callback_data: 'admin:hooshpay'));
 
         $context->bot->sendMessage(text: $this->feePickerText(), reply_markup: $kb);
     }

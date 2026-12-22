@@ -170,7 +170,7 @@ final class ReceiptReview
                 $tenant,
                 "⚠️ رسید پرداخت #{$payment->id} (سفارش ".($payment->order?->tracking_number ?: '#'.$payment->order_id).") به هیچ ادمینی نرسید.\n"
                     .'مشتری منتظر تأیید است — از «📥 درخواست‌های در انتظار تأیید» بررسی کنید، و «📍 مقصد رسیدها» را چک کنید.',
-                InlineKeyboardMarkup::make()->addRow(NoticeAction::button('📥 درخواست‌های در انتظار', 'admin:requests')),
+                new InlineKeyboardMarkup()->addRow(NoticeAction::button('📥 درخواست‌های در انتظار', 'admin:requests')),
                 'ops',
             );
         } catch (Throwable $e) {

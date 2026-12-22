@@ -185,15 +185,15 @@ class SyncPanelServicesJob implements ShouldBeUniqueUntilProcessing, ShouldQueue
         $groups = $p['group'] !== null ? count($p['group']['assign']) : 0;
         $removes = array_sum(array_map('count', $p['remove']));
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         if ($adds + $groups > 0) {
-            $kb->addRow(InlineKeyboardButton::make('✅ اعمال (افزودن لوکیشن‌ها و گروه)', callback_data: "svcsyncgo:{$panel->id}:add"));
+            $kb->addRow(new InlineKeyboardButton('✅ اعمال (افزودن لوکیشن‌ها و گروه)', callback_data: "svcsyncgo:{$panel->id}:add"));
         }
         if ($removes > 0) {
-            $kb->addRow(InlineKeyboardButton::make('➖ حذف لوکیشن‌های اضافه هم…', callback_data: "svcsyncrm:{$panel->id}"));
+            $kb->addRow(new InlineKeyboardButton('➖ حذف لوکیشن‌های اضافه هم…', callback_data: "svcsyncrm:{$panel->id}"));
         }
 
-        return $kb->addRow(InlineKeyboardButton::make('🧩 لوکیشن‌های این پنل', callback_data: "panelloc:{$panel->id}"));
+        return $kb->addRow(new InlineKeyboardButton('🧩 لوکیشن‌های این پنل', callback_data: "panelloc:{$panel->id}"));
     }
 
     /** @param  array<string, mixed>  $r  PanelServiceSync::apply() */
@@ -247,8 +247,8 @@ class SyncPanelServicesJob implements ShouldBeUniqueUntilProcessing, ShouldQueue
 
     private static function back(Panel $panel): InlineKeyboardMarkup
     {
-        return InlineKeyboardMarkup::make()->addRow(
-            InlineKeyboardButton::make('🧩 لوکیشن‌های این پنل', callback_data: "panelloc:{$panel->id}"),
+        return new InlineKeyboardMarkup()->addRow(
+            new InlineKeyboardButton('🧩 لوکیشن‌های این پنل', callback_data: "panelloc:{$panel->id}"),
         );
     }
 }

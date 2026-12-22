@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Bot\BotHandlers;
 use App\Models\BotUser;
 use App\Models\Category;
+use App\Models\Location;
+use App\Models\Panel;
 use App\Models\Plan;
 use App\Models\Tenant;
 use App\Support\Ui;
@@ -76,8 +78,8 @@ class CategoryAdminTest extends TestCase
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
         $bot->processUpdate($hydrator->hydrate(
-            array_merge(['update_id' => random_int(1000, 99999)], $payload),
             Update::class,
+            array_merge(['update_id' => random_int(1000, 99999)], $payload),
         ));
 
         $out = '';
@@ -121,11 +123,11 @@ class CategoryAdminTest extends TestCase
             'duration_days' => 30, 'data_limit_gb' => 50, 'protocols' => ['vless'],
             'price_retail' => 100000, 'visibility' => 'public', 'is_active' => true,
         ]);
-        $panel = \App\Models\Panel::create([
+        $panel = Panel::create([
             'tenant_id' => $tenant->id, 'type' => '3x-ui', 'name' => 'DE', 'base_url' => 'http://p.test',
             'username' => 'u', 'password' => 'p', 'status' => 'active', 'audience' => 'all',
         ]);
-        $location = \App\Models\Location::create(['tenant_id' => $tenant->id, 'panel_id' => $panel->id, 'name' => 'DE-1', 'external_ref' => '1', 'sale_enabled' => true]);
+        $location = Location::create(['tenant_id' => $tenant->id, 'panel_id' => $panel->id, 'name' => 'DE-1', 'external_ref' => '1', 'sale_enabled' => true]);
         $category->plans()->first()->locations()->attach($location->id);
         $customer = BotUser::create(['tenant_id' => $tenant->id, 'telegram_id' => 5001, 'first_name' => 'C']);
 

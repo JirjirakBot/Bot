@@ -118,13 +118,13 @@ class NotifyTrialNotConnectedCommand extends Command
 
     public static function keyboard(Account $account): InlineKeyboardMarkup
     {
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('🔗 دریافت لینک و QR', callback_data: "svclink:{$account->id}"));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('🔗 دریافت لینک و QR', callback_data: "svclink:{$account->id}"));
 
         // The shop's own app links and FAQ, when it has written any (HomeScreen::help).
         $source = OfferCode::source($account->tenant);
         if (! empty($source->branding['apps']) || ! empty($source->branding['faqs'])) {
-            $kb->addRow(InlineKeyboardButton::make('📲 برنامه‌ها و راهنما', callback_data: 'menu:help'));
+            $kb->addRow(new InlineKeyboardButton('📲 برنامه‌ها و راهنما', callback_data: 'menu:help'));
         }
 
         return $kb;

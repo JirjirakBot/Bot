@@ -153,7 +153,7 @@ class PanelForceDeleteReviewTest extends TestCase
         ]);
     }
 
-        /** The reseller's own «🤖 ربات فروش», with a panel made from their seat. */
+    /** The reseller's own «🤖 ربات فروش», with a panel made from their seat. */
     private function seatBot(Tenant $shop, BotUser $buyer): Tenant
     {
         return Tenant::create([
@@ -198,7 +198,7 @@ class PanelForceDeleteReviewTest extends TestCase
         $preflight->setAccessible(true);
         $preflight->invoke($bot);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $update = $hydrator->hydrate(array_merge(['update_id' => random_int(1000, 999999)], $payload), Update::class);
+        $update = $hydrator->hydrate(Update::class, array_merge(['update_id' => random_int(1000, 999999)], $payload));
         TenantContext::for($tenant, fn () => $bot->processUpdate($update));
 
         return self::raw($bot);
@@ -242,7 +242,7 @@ class PanelForceDeleteReviewTest extends TestCase
         return $out;
     }
 
-                    // ── 2 + 7: a queued job, once ───────────────────────────────────────
+    // ── 2 + 7: a queued job, once ───────────────────────────────────────
 
     public function test_the_tap_queues_the_delete_instead_of_doing_it_inside_the_webhook(): void
     {
@@ -405,7 +405,7 @@ class PanelForceDeleteReviewTest extends TestCase
         $this->assertStringContainsString('برای 1 سرویس، سفارش پرداخت‌شده', $body);
     }
 
-        public function test_the_ordinary_delete_warns_about_money_in_flight_too(): void
+    public function test_the_ordinary_delete_warns_about_money_in_flight_too(): void
     {
         $shop = $this->shop();
         $panel = $this->panel($shop);

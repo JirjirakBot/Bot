@@ -84,7 +84,7 @@ class ConfigDelivery
         // «🧭 راهنمای اتصال» rides with the link, after the app buttons: which app for which device,
         // the steps, and the copy-paste fallback when an import does not take (ConnectGuideScreen).
         if ($hasSub && $account->exists) {
-            $install = [...$install, InlineKeyboardButton::make('🧭 راهنمای اتصال', callback_data: "cguide:{$account->id}")];
+            $install = [...$install, new InlineKeyboardButton('🧭 راهنمای اتصال', callback_data: "cguide:{$account->id}")];
         }
 
         // `$sent` is «Telegram accepted something», not «we tried». It used to be the second, set
@@ -257,7 +257,7 @@ class ConfigDelivery
                             photo: InputFile::make($stream, 'wireguard-qr.png'),
                             chat_id: $chatId,
                             caption: '🔳 QR — '.$file->label,
-                            reply_markup: $pageButton ? InlineKeyboardMarkup::make()->addRow($pageButton) : null,
+                            reply_markup: $pageButton ? new InlineKeyboardMarkup()->addRow($pageButton) : null,
                         );
                     });
                 } catch (Throwable $e) {
@@ -314,14 +314,14 @@ class ConfigDelivery
         // in the middle of something on that service (a renewal, the connection guide), and the menu
         // alone sent them three taps back to it. Only for the service's owner — a gift's link can go
         // to the buyer, whose tap on someone else's service would be refused.
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         if ($account !== null && (string) ($account->botUser?->telegram_id ?? '') === (string) $chatId) {
             $kb->addRow(
-                InlineKeyboardButton::make('📦 صفحهٔ این سرویس', callback_data: "svc:{$account->id}"),
-                InlineKeyboardButton::make('🏠 منوی اصلی', callback_data: 'menu:main'),
+                new InlineKeyboardButton('📦 صفحهٔ این سرویس', callback_data: "svc:{$account->id}"),
+                new InlineKeyboardButton('🏠 منوی اصلی', callback_data: 'menu:main'),
             );
         } else {
-            $kb->addRow(InlineKeyboardButton::make('🏠 منوی اصلی', callback_data: 'menu:main'));
+            $kb->addRow(new InlineKeyboardButton('🏠 منوی اصلی', callback_data: 'menu:main'));
         }
 
         TelegramSender::send($bucket, fn () => $bot->sendMessage(
@@ -346,7 +346,7 @@ class ConfigDelivery
             return null;
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (array_chunk($buttons, 2) as $row) {
             $kb->addRow(...$row);
         }
@@ -364,13 +364,13 @@ class ConfigDelivery
      */
     private static function picker(Nutgram $bot, string $bucket, int|string $chatId, Account $account, array $configs, ?InlineKeyboardButton $tutorial = null): bool
     {
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $lines = ['🔧 کانفیگ‌های سرویس شما', Ui::RULE, ''];
 
         foreach ($configs as $i => $config) {
             $label = self::label($config, $i);
             $lines[] = '• '.$label;
-            $kb->addRow(InlineKeyboardButton::make('📥 '.Ui::clip($label, 40), callback_data: "svccfg:{$account->id}:{$i}"));
+            $kb->addRow(new InlineKeyboardButton('📥 '.Ui::clip($label, 40), callback_data: "svccfg:{$account->id}:{$i}"));
         }
 
         $lines[] = '';
@@ -378,7 +378,7 @@ class ConfigDelivery
 
         // …or all of them at once, as one copyable block — for the customer pasting eight configs
         // into a client that takes a list, eight taps and eight QR photos is the wrong shape.
-        $kb->addRow(InlineKeyboardButton::make('📋 کپی همه کانفیگ‌ها', callback_data: "svccopy:{$account->id}"));
+        $kb->addRow(new InlineKeyboardButton('📋 کپی همه کانفیگ‌ها', callback_data: "svccopy:{$account->id}"));
         if ($tutorial !== null) {
             $kb->addRow($tutorial);
         }
@@ -427,7 +427,7 @@ class ConfigDelivery
         $page = min(max(0, $page), $pages - 1);
         $offset = $page * self::SUB_PAGE;
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $lines = ['🔗 همهٔ لینک‌های اشتراک «'.Ui::accountName($account).'»', Ui::RULE, ''];
 
         foreach (array_slice($links, $offset, self::SUB_PAGE, true) as $i => $link) {
@@ -437,12 +437,12 @@ class ConfigDelivery
             // caps a copy button at 256 characters, and a long vmess is past that — that one keeps
             // the old button, which sends the link and its QR as a message. The QR stays beside every
             // copy button too: a link scanned onto another device is still how some customers connect.
-            $send = InlineKeyboardButton::make('🔳 QR', callback_data: "svcsubc:{$account->id}:{$i}");
+            $send = new InlineKeyboardButton('🔳 QR', callback_data: "svcsubc:{$account->id}:{$i}");
             // Half a row each: past ~18 characters the copy label is cut by the phone anyway.
             $copy = CopyButton::for('📋 '.Ui::clip($label, 18), $link);
             $copy !== null
                 ? $kb->addRow($copy, $send)
-                : $kb->addRow(InlineKeyboardButton::make('📥 '.Ui::clip($label, 40), callback_data: "svcsubc:{$account->id}:{$i}"));
+                : $kb->addRow(new InlineKeyboardButton('📥 '.Ui::clip($label, 40), callback_data: "svcsubc:{$account->id}:{$i}"));
         }
 
         $lines[] = '';
@@ -453,16 +453,16 @@ class ConfigDelivery
         if ($pages > 1) {
             $nav = [];
             if ($page > 0) {
-                $nav[] = InlineKeyboardButton::make('◀️ قبلی', callback_data: "svcsubp:{$account->id}:".($page - 1));
+                $nav[] = new InlineKeyboardButton('◀️ قبلی', callback_data: "svcsubp:{$account->id}:".($page - 1));
             }
             if ($page < $pages - 1) {
-                $nav[] = InlineKeyboardButton::make('بعدی ▶️', callback_data: "svcsubp:{$account->id}:".($page + 1));
+                $nav[] = new InlineKeyboardButton('بعدی ▶️', callback_data: "svcsubp:{$account->id}:".($page + 1));
             }
             $kb->addRow(...$nav);
         }
 
-        $kb->addRow(InlineKeyboardButton::make('📋 کپی همه', callback_data: "svcsubcp:{$account->id}"));
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "svc:{$account->id}"));
+        $kb->addRow(new InlineKeyboardButton('📋 کپی همه', callback_data: "svcsubcp:{$account->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "svc:{$account->id}"));
 
         return [implode("\n", $lines), $kb];
     }
@@ -633,7 +633,7 @@ class ConfigDelivery
             ? 'این سه مورد را در برنامهٔ VPN خود (سرور، نام کاربری و رمز) وارد کنید.'
             : 'این دو را در برنامهٔ VPN خود (بخش نام کاربری و رمز) وارد کنید.';
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         if ($address !== null && ($copy = CopyButton::for('📋 کپی آدرس', $address)) !== null) {
             $kb->addRow($copy);
         }

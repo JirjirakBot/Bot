@@ -36,29 +36,29 @@ class ResellerFormScreen extends BotScreen
         }
 
         $questions = ResellerApplications::questions($context->tenant);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($questions as $i => $q) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 Num::persian((string) ($i + 1)).'. '.($q->is_active ? '🟢' : '⚪️').' '.Ui::label((string) $q->label, 28),
                 callback_data: "rfq:{$q->id}",
             ));
             $row = [];
             if ($i > 0) {
-                $row[] = InlineKeyboardButton::make('⬆️', callback_data: "rfqup:{$q->id}");
+                $row[] = new InlineKeyboardButton('⬆️', callback_data: "rfqup:{$q->id}");
             }
             if ($i < $questions->count() - 1) {
-                $row[] = InlineKeyboardButton::make('⬇️', callback_data: "rfqdn:{$q->id}");
+                $row[] = new InlineKeyboardButton('⬇️', callback_data: "rfqdn:{$q->id}");
             }
-            $row[] = InlineKeyboardButton::make('🗑', callback_data: "rfqdelask:{$q->id}", style: Ui::DESTRUCTIVE);
+            $row[] = new InlineKeyboardButton('🗑', callback_data: "rfqdelask:{$q->id}", style: Ui::DESTRUCTIVE);
             $kb->addRow(...$row);
         }
         if ($questions->count() < ResellerApplications::MAX_QUESTIONS) {
-            $kb->addRow(InlineKeyboardButton::make('➕ افزودن سؤال', callback_data: 'rfqnew', style: Ui::PRIMARY));
+            $kb->addRow(new InlineKeyboardButton('➕ افزودن سؤال', callback_data: 'rfqnew', style: Ui::PRIMARY));
         }
         if ($questions->where('is_active', true)->isNotEmpty()) {
-            $kb->addRow(InlineKeyboardButton::make('👁 پیش‌نمایش فرم', callback_data: 'rfqprev'));
+            $kb->addRow(new InlineKeyboardButton('👁 پیش‌نمایش فرم', callback_data: 'rfqprev'));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'rappset'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'rappset'));
 
         $active = $questions->where('is_active', true)->count();
         $context->bot->editMessageText(
@@ -137,16 +137,16 @@ class ResellerFormScreen extends BotScreen
         $this->wizard->disarm($admin->fresh() ?? $admin);
 
         $hasPhone = ResellerApplications::questions($context->tenant)->contains('type', ResellerApplicationQuestion::PHONE);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $lines = ['۲ از ۳ — جواب این سؤال چه شکلی است؟', ''];
         foreach (ResellerApplicationQuestion::TYPES as $type => $label) {
             if ($type === ResellerApplicationQuestion::PHONE && $hasPhone) {
                 continue;
             }
-            $kb->addRow(InlineKeyboardButton::make($label, callback_data: "rfqtype:{$type}"));
+            $kb->addRow(new InlineKeyboardButton($label, callback_data: "rfqtype:{$type}"));
             $lines[] = $label.' — '.ResellerApplicationQuestion::TYPE_HINTS[$type];
         }
-        $kb->addRow(InlineKeyboardButton::make('✖️ انصراف', callback_data: 'cancel'));
+        $kb->addRow(new InlineKeyboardButton('✖️ انصراف', callback_data: 'cancel'));
 
         $context->bot->sendMessage(text: Ui::screen('📝 نوع پاسخ', ...$lines), reply_markup: $kb);
     }
@@ -190,20 +190,20 @@ class ResellerFormScreen extends BotScreen
         }
 
         $options = $this->optionsIn($wizard);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($options as $i => $option) {
             $kb->addRow(
                 Ui::inert('🔘 '.Ui::label($option, 28)),
-                InlineKeyboardButton::make('🗑', callback_data: "rfqwoptdel:{$i}", style: Ui::DESTRUCTIVE),
+                new InlineKeyboardButton('🗑', callback_data: "rfqwoptdel:{$i}", style: Ui::DESTRUCTIVE),
             );
         }
         if (count($options) < ResellerApplicationQuestion::MAX_OPTIONS) {
-            $kb->addRow(InlineKeyboardButton::make('➕ افزودن گزینه', callback_data: 'rfqwoptadd'));
+            $kb->addRow(new InlineKeyboardButton('➕ افزودن گزینه', callback_data: 'rfqwoptadd'));
         }
         if (count($options) >= 2) {
-            $kb->addRow(InlineKeyboardButton::make('✅ همین‌ها کافی است', callback_data: 'rfqwoptdone', style: Ui::CONFIRM));
+            $kb->addRow(new InlineKeyboardButton('✅ همین‌ها کافی است', callback_data: 'rfqwoptdone', style: Ui::CONFIRM));
         }
-        $kb->addRow(InlineKeyboardButton::make('✖️ انصراف', callback_data: 'cancel'));
+        $kb->addRow(new InlineKeyboardButton('✖️ انصراف', callback_data: 'cancel'));
 
         $context->bot->editMessageText(
             text: Ui::screen('🔘 گزینه‌های «'.Ui::label((string) $wizard['label'], 24).'»',
@@ -288,12 +288,12 @@ class ResellerFormScreen extends BotScreen
                 '🔒 الزامی: بدون جواب، به سؤال بعد نمی‌رود.',
                 '➖ اختیاری: دکمهٔ «⏭ رد شدن» کنارش هست.',
             ),
-            reply_markup: InlineKeyboardMarkup::make()
+            reply_markup: new InlineKeyboardMarkup()
                 ->addRow(
-                    InlineKeyboardButton::make('🔒 الزامی', callback_data: 'rfqwreq:1'),
-                    InlineKeyboardButton::make('➖ اختیاری', callback_data: 'rfqwreq:0'),
+                    new InlineKeyboardButton('🔒 الزامی', callback_data: 'rfqwreq:1'),
+                    new InlineKeyboardButton('➖ اختیاری', callback_data: 'rfqwreq:0'),
                 )
-                ->addRow(InlineKeyboardButton::make('✖️ انصراف', callback_data: 'cancel')),
+                ->addRow(new InlineKeyboardButton('✖️ انصراف', callback_data: 'cancel')),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -363,17 +363,17 @@ class ResellerFormScreen extends BotScreen
             $lines[] = '💡 اگر متقاضی «'.($q->choices()[ResellerApplications::SKIPS_DAILY] ?? 'گزینهٔ اول').'» را بزند، سؤال «روزی چند فروش» از او پرسیده نمی‌شود.';
         }
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('✏️ متن سؤال', callback_data: "rfqedit:{$q->id}"))
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('✏️ متن سؤال', callback_data: "rfqedit:{$q->id}"))
             ->addRow(
-                InlineKeyboardButton::make($q->is_required ? '➖ اختیاری کن' : '🔒 الزامی کن', callback_data: "rfqreq:{$q->id}"),
-                InlineKeyboardButton::make($q->is_active ? '⚪️ خاموش کن' : '🟢 روشن کن', callback_data: "rfqon:{$q->id}"),
+                new InlineKeyboardButton($q->is_required ? '➖ اختیاری کن' : '🔒 الزامی کن', callback_data: "rfqreq:{$q->id}"),
+                new InlineKeyboardButton($q->is_active ? '⚪️ خاموش کن' : '🟢 روشن کن', callback_data: "rfqon:{$q->id}"),
             );
         if ($q->type === ResellerApplicationQuestion::CHOICE) {
-            $kb->addRow(InlineKeyboardButton::make('🔘 گزینه‌ها ('.Num::persian((string) count($q->choices())).')', callback_data: "rfqopts:{$q->id}"));
+            $kb->addRow(new InlineKeyboardButton('🔘 گزینه‌ها ('.Num::persian((string) count($q->choices())).')', callback_data: "rfqopts:{$q->id}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('🗑 حذف سؤال', callback_data: "rfqdelask:{$q->id}", style: Ui::DESTRUCTIVE))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'rform'));
+        $kb->addRow(new InlineKeyboardButton('🗑 حذف سؤال', callback_data: "rfqdelask:{$q->id}", style: Ui::DESTRUCTIVE))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'rform'));
 
         $context->bot->editMessageText(text: Ui::screen('❓ '.Ui::label((string) $q->label, 28), ...$lines), reply_markup: $kb);
         $context->bot->answerCallbackQuery();
@@ -488,17 +488,17 @@ class ResellerFormScreen extends BotScreen
         }
 
         $options = $q->choices();
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($options as $i => $option) {
             $kb->addRow(
                 Ui::inert('🔘 '.Ui::label($option, 28)),
-                InlineKeyboardButton::make('🗑', callback_data: "rfqoptdel:{$q->id}:{$i}", style: Ui::DESTRUCTIVE),
+                new InlineKeyboardButton('🗑', callback_data: "rfqoptdel:{$q->id}:{$i}", style: Ui::DESTRUCTIVE),
             );
         }
         if (count($options) < ResellerApplicationQuestion::MAX_OPTIONS) {
-            $kb->addRow(InlineKeyboardButton::make('➕ افزودن گزینه', callback_data: "rfqoptadd:{$q->id}"));
+            $kb->addRow(new InlineKeyboardButton('➕ افزودن گزینه', callback_data: "rfqoptadd:{$q->id}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "rfq:{$q->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "rfq:{$q->id}"));
 
         $lines = [Ui::field('🔘', 'گزینه‌ها', Num::persian((string) count($options)).' تا'), '', 'حداقل دو گزینه باید بماند.'];
         if ($q->key === 'experience') {
@@ -587,9 +587,9 @@ class ResellerFormScreen extends BotScreen
                     ? 'این از سؤال‌های آمادهٔ فرم است. اگر فقط نمی‌خواهید پرسیده شود، «⚪️ خاموش کن» بهتر است؛ حذف‌شده برنمی‌گردد.'
                     : 'جواب‌های درخواست‌های قبلی در پرونده‌هایشان می‌مانند.',
             ),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، حذف شود', callback_data: "rfqdelok:{$q->id}", style: Ui::DESTRUCTIVE))
-                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "rfq:{$q->id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، حذف شود', callback_data: "rfqdelok:{$q->id}", style: Ui::DESTRUCTIVE))
+                ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "rfq:{$q->id}")),
         );
         $context->bot->answerCallbackQuery();
     }

@@ -60,24 +60,24 @@ class TicketArchiveScreen extends BotScreen
         if (! $this->requireAdmin($context, 'tickets')) {
             return;
         }
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $any = false;
         foreach (self::KINDS as $kind => $label) {
             $count = $this->tickets($context->tenant, $kind, now())->count();
             if ($count > 0) {
                 $any = true;
-                $kb->addRow(InlineKeyboardButton::make($label.' ('.Num::persian((string) $count).')', callback_data: "tarchask:{$kind}"));
+                $kb->addRow(new InlineKeyboardButton($label.' ('.Num::persian((string) $count).')', callback_data: "tarchask:{$kind}"));
             }
         }
         // The rule that keeps the queue clear by itself. Shown to whoever may change it.
         if ($this->guards->owner($context->tenant, $context->telegramId(), 'settings')->allowed) {
             $days = NotificationSettings::forTenant($context->tenant)['ticket_autoarchive_days'];
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '⏱ آرشیو خودکار: '.($days > 0 ? 'بعد از '.Num::persian((string) $days).' روز' : 'خاموش'),
                 callback_data: 'nfset:ticket_autoarchive_days',
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 تیکت‌ها', callback_data: 'admin:tickets'));
+        $kb->addRow(new InlineKeyboardButton('🔙 تیکت‌ها', callback_data: 'admin:tickets'));
 
         $context->bot->editMessageText(text: Ui::screen('🧹 آرشیو گروهی تیکت‌ها',
             $any ? 'کدام تیکت‌ها از صف برداشته شوند؟' : 'صف خالی است؛ تیکتی برای آرشیو نیست.',
@@ -112,9 +112,9 @@ class TicketArchiveScreen extends BotScreen
         $context->bot->editMessageText(text: Ui::screen('🧹 آرشیو گروهی تیکت‌ها',
             self::KINDS[$kind].': '.Num::persian((string) $count).' تیکت آرشیو شود؟',
             ...($waiting > 0 ? ['', '⚠️ '.Num::persian((string) $waiting).' تای آن‌ها هنوز منتظر پاسخ شماست و دیگر یادآوری هم نمی‌شود.'] : []),
-        ), reply_markup: InlineKeyboardMarkup::make()->addRow(
-            InlineKeyboardButton::make('✅ بله، آرشیو کن', callback_data: "tarchgo:{$kind}:{$asOf->getTimestamp()}", style: Ui::DESTRUCTIVE),
-            InlineKeyboardButton::make('❌ انصراف', callback_data: 'tarchmenu'),
+        ), reply_markup: new InlineKeyboardMarkup()->addRow(
+            new InlineKeyboardButton('✅ بله، آرشیو کن', callback_data: "tarchgo:{$kind}:{$asOf->getTimestamp()}", style: Ui::DESTRUCTIVE),
+            new InlineKeyboardButton('❌ انصراف', callback_data: 'tarchmenu'),
         ));
         $context->bot->answerCallbackQuery();
     }

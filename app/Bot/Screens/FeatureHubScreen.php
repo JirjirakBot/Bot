@@ -44,7 +44,7 @@ class FeatureHubScreen extends BotScreen
         $current = $pages[$page];
         $tenant = $context->tenant;
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($current['rows'] as $entry) {
             $settings = $this->settingsButton($context, $entry);
             $state = FeatureSwitchboard::state($tenant, $entry);
@@ -52,7 +52,7 @@ class FeatureHubScreen extends BotScreen
             if ($state === null) {
                 // A feature with no single switch: the whole row is the way to its screen.
                 if ($settings !== null) {
-                    $kb->addRow(InlineKeyboardButton::make($entry['label'].' ⚙️', callback_data: $entry['settings']));
+                    $kb->addRow(new InlineKeyboardButton($entry['label'].' ⚙️', callback_data: $entry['settings']));
                 }
 
                 continue;
@@ -63,7 +63,7 @@ class FeatureHubScreen extends BotScreen
             $unready = $entry['kind'] === 'switch' && str_starts_with($entry['key'], 'payment_') && $state
                 && ! PaymentRails::configured($tenant, substr($entry['key'], strlen('payment_')));
 
-            $toggle = InlineKeyboardButton::make(
+            $toggle = new InlineKeyboardButton(
                 ($state ? ($unready ? '⚠️ ' : '🟢 ') : '🔴 ').$entry['label'],
                 callback_data: "fhtg:{$entry['id']}:{$page}",
                 style: $state ? ($unready ? null : Ui::CONFIRM) : Ui::DESTRUCTIVE,
@@ -73,18 +73,18 @@ class FeatureHubScreen extends BotScreen
 
         $nav = [];
         if ($page > 0) {
-            $nav[] = InlineKeyboardButton::make('◀️ قبلی', callback_data: 'fhpg:'.($page - 1));
+            $nav[] = new InlineKeyboardButton('◀️ قبلی', callback_data: 'fhpg:'.($page - 1));
         }
-        $nav[] = InlineKeyboardButton::make(Num::persian((string) ($page + 1)).' از '.Num::persian((string) count($pages)), callback_data: 'fhpg:'.$page);
+        $nav[] = new InlineKeyboardButton(Num::persian((string) ($page + 1)).' از '.Num::persian((string) count($pages)), callback_data: 'fhpg:'.$page);
         if ($page < count($pages) - 1) {
-            $nav[] = InlineKeyboardButton::make('بعدی ▶️', callback_data: 'fhpg:'.($page + 1));
+            $nav[] = new InlineKeyboardButton('بعدی ▶️', callback_data: 'fhpg:'.($page + 1));
         }
         $kb->addRow(...$nav);
 
         // The tutorials a customer reads are managed from here as well as from «مشتریان و پشتیبانی»:
         // turning features on is when a seller thinks about explaining them.
         if ($this->guards->hasScope($tenant, $context->telegramId(), 'tickets')) {
-            $kb->addRow(InlineKeyboardButton::make('📚 آموزش‌ها و راهنمای مشتری', callback_data: 'admin:help'));
+            $kb->addRow(new InlineKeyboardButton('📚 آموزش‌ها و راهنمای مشتری', callback_data: 'admin:help'));
         }
         $kb->addRow(AdminNav::sectionBack($tenant, 'admin:config'));
 
@@ -203,6 +203,6 @@ class FeatureHubScreen extends BotScreen
             return null;
         }
 
-        return InlineKeyboardButton::make('⚙️', callback_data: $target);
+        return new InlineKeyboardButton('⚙️', callback_data: $target);
     }
 }

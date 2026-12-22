@@ -37,25 +37,25 @@ class RailOrderScreen extends BotScreen
         $order = PaymentKeyboard::railOrder($tenant);
         $custom = ! empty($tenant->branding['rail_order']);
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($order as $i => $rail) {
             $on = $this->railEnabled($context, $rail);
             $label = ($on ? '🟢 ' : '🔴 ').Num::persian((string) ($i + 1)).'. '.PaymentKeyboard::RAIL_LABELS[$rail];
 
-            $row = [InlineKeyboardButton::make($label, callback_data: 'admin:railorder')];
+            $row = [new InlineKeyboardButton($label, callback_data: 'admin:railorder')];
             if ($i > 0) {
-                $row[] = InlineKeyboardButton::make('⬆️', callback_data: "rlmove:{$rail}:up");
+                $row[] = new InlineKeyboardButton('⬆️', callback_data: "rlmove:{$rail}:up");
             }
             if ($i < count($order) - 1) {
-                $row[] = InlineKeyboardButton::make('⬇️', callback_data: "rlmove:{$rail}:down");
+                $row[] = new InlineKeyboardButton('⬇️', callback_data: "rlmove:{$rail}:down");
             }
             $kb->addRow(...$row);
         }
 
         if ($custom) {
-            $kb->addRow(InlineKeyboardButton::make('♻️ بازگشت به ترتیب پیش‌فرض', callback_data: 'rlreset', style: Ui::DESTRUCTIVE));
+            $kb->addRow(new InlineKeyboardButton('♻️ بازگشت به ترتیب پیش‌فرض', callback_data: 'rlreset', style: Ui::DESTRUCTIVE));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:payrules'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:payrules'));
 
         $context->bot->editMessageText(
             text: Ui::screen(

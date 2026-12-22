@@ -46,6 +46,9 @@ final class ServiceUsername
     /** Marzban/PasarGuard refuse anything longer, so the whole username is capped here. */
     public const MAX_LENGTH = 32;
 
+    /** …and anything shorter. A two-letter name passes slug(), so on its own it has to be lengthened. */
+    public const MIN_LENGTH = 3;
+
     /** How many «_2 … _N» variants to try before falling back to a random tail. */
     private const MAX_TRIES = 50;
 
@@ -279,6 +282,8 @@ final class ServiceUsername
         ?int $panelId = null,
         ?int $exceptOrderId = null,
     ): string {
+        $tail = self::tailFor($base, $tail);
+
         for ($i = 1; $i <= self::MAX_TRIES; $i++) {
             $suffix = $i === 1 ? '' : '_'.$i;
             $candidate = self::fit($base, $tail.$suffix);
@@ -357,10 +362,21 @@ final class ServiceUsername
     public static function preview(?Tenant $tenant, ?BotUser $user, string $name): string
     {
         if (UsernameStyle::of($tenant) === UsernameStyle::NAME_ONLY) {
-            return $name;
+            return $name.self::tailFor($name, '');
         }
 
         return $name.($user?->telegram_id ? '_'.$user->telegram_id : '');
+    }
+
+    /**
+     * The tail, or «_1» when name+tail is too short for a panel to take: «al» → «al_1».
+     *
+     * Only «فقط نام مشتری» gets here, since every other style carries an id or a token. A constant,
+     * not a random tail, so a retry of the same order still asks for the same name.
+     */
+    private static function tailFor(string $base, string $tail): string
+    {
+        return strlen($base.$tail) < self::MIN_LENGTH ? $tail.'_1' : $tail;
     }
 
     /** Keep name+tail inside the panels' 32-character ceiling by shortening the NAME, never the id. */

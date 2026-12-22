@@ -98,14 +98,14 @@ class BottomMenuFollowsTheCustomerTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => random_int(1000, 99999),
             'message' => [
                 'message_id' => random_int(2, 9999), 'date' => 1000, 'text' => $label,
                 'chat' => ['id' => self::CUSTOMER, 'type' => 'private'],
                 'from' => ['id' => self::CUSTOMER, 'is_bot' => false, 'first_name' => 'Ali'],
             ],
-        ], Update::class));
+        ]));
 
         $bodies = [];
         $keyboard = [];
@@ -457,7 +457,7 @@ class BottomMenuFollowsTheCustomerTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $w['tenant']);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => 4321,
             'callback_query' => [
                 'id' => '1', 'chat_instance' => '1', 'data' => 'menu:buy',
@@ -468,7 +468,7 @@ class BottomMenuFollowsTheCustomerTest extends TestCase
                     'from' => ['id' => self::CUSTOMER, 'is_bot' => false, 'first_name' => 'Ali'],
                 ],
             ],
-        ], Update::class));
+        ]));
 
         $bodies = [];
         foreach ($bot->getRequestHistory() as $call) {
@@ -498,8 +498,8 @@ class BottomMenuFollowsTheCustomerTest extends TestCase
             $bot->sendMessage(
                 text: 'to the admin',
                 chat_id: 999999,
-                reply_markup: InlineKeyboardMarkup::make()
-                    ->addRow(InlineKeyboardButton::make('🛒', callback_data: 'menu:buy')),
+                reply_markup: new InlineKeyboardMarkup()
+                    ->addRow(new InlineKeyboardButton('🛒', callback_data: 'menu:buy')),
             );
 
             foreach ($bot->getRequestHistory() as $call) {

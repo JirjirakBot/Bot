@@ -339,7 +339,7 @@ class CheckPanelHealthJob implements ShouldQueue
 
         // Straight to the server the alert is about. «سرور از دسترس خارج شد» with no button is a
         // message an operator reads on a phone and then has to go and find the panel by name.
-        AdminNotifier::send($panel->tenant, $text, InlineKeyboardMarkup::make()->addRow(
+        AdminNotifier::send($panel->tenant, $text, new InlineKeyboardMarkup()->addRow(
             NoticeAction::button('🖥 مشاهده سرور', "apanel:{$panel->id}"),
         ), 'ops');
     }

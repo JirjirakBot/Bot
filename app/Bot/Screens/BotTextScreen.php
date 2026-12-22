@@ -63,26 +63,26 @@ class BotTextScreen extends BotScreen
         if (! $this->requireOwner($context, 'settings')) {
             return;
         }
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (BotText::BOT as $key => [$label]) {
             $mark = $this->isOverridden($context, 'bot', $key) ? '✏️ ' : '';
-            $kb->addRow(InlineKeyboardButton::make("{$mark}🤖 ".BotText::title($label), callback_data: "txtedit:bot:{$key}"));
+            $kb->addRow(new InlineKeyboardButton("{$mark}🤖 ".BotText::title($label), callback_data: "txtedit:bot:{$key}"));
         }
         foreach (BotText::MINIAPP as $key => [$label]) {
             $mark = $this->isOverridden($context, 'mini', $key) ? '✏️ ' : '';
-            $kb->addRow(InlineKeyboardButton::make("{$mark}📱 ".BotText::title($label), callback_data: "txtedit:mini:{$key}"));
+            $kb->addRow(new InlineKeyboardButton("{$mark}📱 ".BotText::title($label), callback_data: "txtedit:mini:{$key}"));
         }
         // The picture the welcome is sent under. Beside the texts because it IS the welcome: the
         // caption is the «متن خوش‌آمد» row above, and a seller looking for one looks here for both.
-        $kb->addRow(InlineKeyboardButton::make(
+        $kb->addRow(new InlineKeyboardButton(
             (WelcomePhoto::of($context->tenant) !== null ? '✏️ ' : '').'🖼 عکس خوش‌آمد منوی اصلی',
             callback_data: 'welcomeimg',
         ));
         // The words on the BUTTONS, beside the words in the messages. A seller changing what their
         // shop says looks for both in one place — and only one of the two used to be here.
-        $kb->addRow(InlineKeyboardButton::make('🔤 نام دکمه‌های منوی مشتری', callback_data: 'admin:menunames'));
-        $kb->addRow(InlineKeyboardButton::make('✨ ایموجی پریمیوم', callback_data: 'admin:emoji'));
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:config'));
+        $kb->addRow(new InlineKeyboardButton('🔤 نام دکمه‌های منوی مشتری', callback_data: 'admin:menunames'));
+        $kb->addRow(new InlineKeyboardButton('✨ ایموجی پریمیوم', callback_data: 'admin:emoji'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:config'));
 
         $context->bot->editMessageText(
             text: "📝 متن‌های ربات و مینی‌اپ\n━━━━━━━━━━━━━━\n"
@@ -107,18 +107,18 @@ class BotTextScreen extends BotScreen
             return;
         }
         $over = $this->isOverridden($context, $scope, $key);
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('✏️ ویرایش', callback_data: "txtset:{$scope}:{$key}"));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('✏️ ویرایش', callback_data: "txtset:{$scope}:{$key}"));
         if ($over) {
-            $kb->addRow(InlineKeyboardButton::make('♻️ بازگردانی به پیش‌فرض', callback_data: "txtdef:{$scope}:{$key}"));
+            $kb->addRow(new InlineKeyboardButton('♻️ بازگردانی به پیش‌فرض', callback_data: "txtdef:{$scope}:{$key}"));
         }
         if ($scope === 'bot' && $key === 'welcome') {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 WelcomePhoto::of($context->tenant) !== null ? '🖼 عکس خوش‌آمد (تنظیم‌شده)' : '🖼 افزودن عکس به خوش‌آمد',
                 callback_data: 'welcomeimg',
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:texts'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:texts'));
 
         $context->bot->editMessageText(
             text: '📝 '.BotText::title($meta[0])."\n━━━━━━━━━━━━━━\n"
@@ -144,11 +144,11 @@ class BotTextScreen extends BotScreen
         $u->update(['meta' => array_merge($u->meta ?? [], ['awaiting' => "txtset:{$scope}:{$key}"])]);
         // The way back to the default is a button, not a «-» to be typed: a seller does not guess
         // that a dash means «reset», and typing one by accident used to be the only other way.
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         if ($this->isOverridden($context, $scope, $key)) {
-            $kb->addRow(InlineKeyboardButton::make('♻️ بازگردانی به پیش‌فرض', callback_data: "txtdef:{$scope}:{$key}"));
+            $kb->addRow(new InlineKeyboardButton('♻️ بازگردانی به پیش‌فرض', callback_data: "txtdef:{$scope}:{$key}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel'));
+        $kb->addRow(new InlineKeyboardButton('❌ لغو', callback_data: 'cancel'));
         $hint = BotText::hint($meta[0]);
         $context->bot->editMessageText(
             text: '✏️ «'.BotText::title($meta[0])."»\nمتن جدید را بفرستید."
@@ -201,9 +201,9 @@ class BotTextScreen extends BotScreen
 
         $context->bot->sendMessage(
             text: "✅ ذخیره شد.\n".Ui::RULE."\n".$saved,
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✏️ ویرایش دوباره', callback_data: "txtset:{$scope}:{$key}"))
-                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:texts')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✏️ ویرایش دوباره', callback_data: "txtset:{$scope}:{$key}"))
+                ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:texts')),
         );
     }
 
@@ -251,19 +251,19 @@ class BotTextScreen extends BotScreen
         }
 
         $photo = WelcomePhoto::of($context->tenant);
-        $kb = InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make(
+        $kb = new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton(
             $photo !== null ? '🖼 تغییر عکس' : '🖼 افزودن عکس',
             callback_data: 'welcomeimgset',
             style: Ui::PRIMARY,
         ));
         if ($photo !== null) {
             $kb->addRow(
-                InlineKeyboardButton::make('👁 پیش‌نمایش', callback_data: 'welcomeimgview'),
-                InlineKeyboardButton::make('🗑 حذف عکس', callback_data: 'welcomeimgclear', style: Ui::DESTRUCTIVE),
+                new InlineKeyboardButton('👁 پیش‌نمایش', callback_data: 'welcomeimgview'),
+                new InlineKeyboardButton('🗑 حذف عکس', callback_data: 'welcomeimgclear', style: Ui::DESTRUCTIVE),
             );
         }
-        $kb->addRow(InlineKeyboardButton::make('📝 ویرایش متن خوش‌آمد', callback_data: 'txtedit:bot:welcome'))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:texts'));
+        $kb->addRow(new InlineKeyboardButton('📝 ویرایش متن خوش‌آمد', callback_data: 'txtedit:bot:welcome'))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:texts'));
 
         $context->bot->editMessageText(
             text: Ui::screen('🖼 عکس خوش‌آمد منوی اصلی',
@@ -322,9 +322,9 @@ class BotTextScreen extends BotScreen
 
         $context->bot->sendMessage(
             text: '✅ عکس خوش‌آمد ذخیره شد. از این پس منوی اصلی زیر این عکس نمایش داده می‌شود.',
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('👁 پیش‌نمایش', callback_data: 'welcomeimgview'))
-                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'welcomeimg')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('👁 پیش‌نمایش', callback_data: 'welcomeimgview'))
+                ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'welcomeimg')),
         );
     }
 
@@ -354,7 +354,7 @@ class BotTextScreen extends BotScreen
             'user' => $name,
             'username' => trim((string) $user->username) !== '' ? '@'.$user->username : $name,
         ]);
-        $back = InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'welcomeimg'));
+        $back = new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'welcomeimg'));
 
         try {
             if (WelcomePhoto::fitsCaption($text)) {

@@ -652,7 +652,7 @@ class BroadcastMessageJob implements ShouldQueue
         $halted = (int) Cache::get("bcast:$batchId:stopped", 0) > 0 || Cache::has("bcast:$batchId:cut");
         // Taking it back is offered under the summary, while Telegram still allows it (48 hours).
         $kb = $this->ref !== null && $sent > 0 && BroadcastControl::hasDeliveries($this->tenantId, $this->ref)
-            ? InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🗑 حذف از چت گیرنده‌ها', callback_data: "bcdel:{$this->ref}"))
+            ? new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🗑 حذف از چت گیرنده‌ها', callback_data: "bcdel:{$this->ref}"))
             : null;
         if ($tenant && $this->adminChatId) {
             TelegramSender::toTenantChat($tenant, $this->adminChatId, fn ($bot) => $bot->sendMessage(

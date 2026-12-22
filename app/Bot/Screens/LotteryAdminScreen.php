@@ -61,25 +61,25 @@ class LotteryAdminScreen extends BotScreen
         $minOrder = LotteryScreen::codeMinOrder($context->tenant);
         $cooldown = self::cooldownHours($config);
 
-        $keyboard = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make(
+        $keyboard = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton(
                 $enabled ? '🟢 فعال (خاموش کن)' : '🔴 غیرفعال (روشن کن)',
                 callback_data: 'lotterytoggle',
             ))
-            ->addRow(InlineKeyboardButton::make('🎁 تنظیم جوایز', callback_data: 'lotteryprizes'))
-            ->addRow(InlineKeyboardButton::make(
+            ->addRow(new InlineKeyboardButton('🎁 تنظیم جوایز', callback_data: 'lotteryprizes'))
+            ->addRow(new InlineKeyboardButton(
                 ($config['animate'] ?? true) ? '🎞 انیمیشن چرخش: روشن (خاموش کن)' : '🎞 انیمیشن چرخش: خاموش (روشن کن)',
                 callback_data: 'lotteryanim',
             ))
-            ->addRow(InlineKeyboardButton::make(
+            ->addRow(new InlineKeyboardButton(
                 $weighted ? '🎲 حالت شانسی: روشن (برابر کن)' : '🎲 حالت شانسی: خاموش (روشن کن)',
                 callback_data: 'lotterymode',
             ))
-            ->addRow(InlineKeyboardButton::make(
+            ->addRow(new InlineKeyboardButton(
                 '💵 حداقل سفارش برای کد جایزه: '.($minOrder !== null ? number_format($minOrder).' ت' : 'ندارد'),
                 callback_data: 'lotterymin',
             ))
-            ->addRow(InlineKeyboardButton::make(
+            ->addRow(new InlineKeyboardButton(
                 '⏱ فاصلهٔ چرخش: '.self::cooldownLabel($cooldown),
                 callback_data: 'lotterycd',
             ))
@@ -309,14 +309,14 @@ class LotteryAdminScreen extends BotScreen
         $weighted = FairLottery::isWeighted($config);
         $prizes = FairLottery::normalize($config['prizes'] ?? []);
 
-        $keyboard = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('➕ افزودن جایزه', callback_data: 'lprizeadd'));
+        $keyboard = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('➕ افزودن جایزه', callback_data: 'lprizeadd'));
 
         foreach ($prizes as $prize) {
             $id = FairLottery::id($prize);
             $flag = LotteryScreen::available($context->tenant, $prize) ? '' : '⚠️ ';
             if (! $weighted) {
-                $keyboard->addRow(InlineKeyboardButton::make(
+                $keyboard->addRow(new InlineKeyboardButton(
                     '🗑 '.$flag.FairLottery::label($prize),
                     callback_data: "lprizedelask:{$id}",
                 ));
@@ -328,20 +328,20 @@ class LotteryAdminScreen extends BotScreen
                 continue;
             }
             $keyboard->addRow(
-                InlineKeyboardButton::make(
+                new InlineKeyboardButton(
                     '🎯 '.Num::persian((string) FairLottery::weightOf($config, $prize)).'٪ · '.$flag.Ui::label(FairLottery::label($prize), 30),
                     callback_data: "lprizewt:{$id}",
                 ),
-                InlineKeyboardButton::make('🗑', callback_data: "lprizedelask:{$id}"),
+                new InlineKeyboardButton('🗑', callback_data: "lprizedelask:{$id}"),
             );
         }
         if ($weighted) {
-            $keyboard->addRow(InlineKeyboardButton::make(
+            $keyboard->addRow(new InlineKeyboardButton(
                 '⚪️ پوچ (بدون جایزه) · '.Num::persian((string) FairLottery::blankWeight($config)).'٪',
                 callback_data: 'lprizewt:'.FairLottery::id(FairLottery::cash(0)),
             ));
         }
-        $keyboard->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:lottery'));
+        $keyboard->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:lottery'));
 
         $body = $weighted
             ? "حالت شانسی: هر جایزه درصد خودش را دارد — روی ردیف بزنید تا عوضش کنید.\n"
@@ -387,12 +387,12 @@ class LotteryAdminScreen extends BotScreen
                 Ui::field('🎟', 'کد تخفیف مبلغی', 'مثلاً ۳۰٬۰۰۰ تومان — یک‌بارمصرف و تاریخ‌دار'),
                 Ui::field('🎁', 'کانفیگ', 'یک سرویس رایگان از پلنی که انتخاب می‌کنید'),
             ),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('💰 مبلغ نقدی (کیف پول)', callback_data: 'lprizekind:cash'))
-                ->addRow(InlineKeyboardButton::make('🎟 کد تخفیف درصدی', callback_data: 'lprizekind:percent'))
-                ->addRow(InlineKeyboardButton::make('🎟 کد تخفیف مبلغی', callback_data: 'lprizekind:fixed'))
-                ->addRow(InlineKeyboardButton::make('🎁 کانفیگ (سرویس رایگان)', callback_data: 'lprizekind:config'))
-                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'lotteryprizes')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('💰 مبلغ نقدی (کیف پول)', callback_data: 'lprizekind:cash'))
+                ->addRow(new InlineKeyboardButton('🎟 کد تخفیف درصدی', callback_data: 'lprizekind:percent'))
+                ->addRow(new InlineKeyboardButton('🎟 کد تخفیف مبلغی', callback_data: 'lprizekind:fixed'))
+                ->addRow(new InlineKeyboardButton('🎁 کانفیگ (سرویس رایگان)', callback_data: 'lprizekind:config'))
+                ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'lotteryprizes')),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -449,15 +449,15 @@ class LotteryAdminScreen extends BotScreen
 
         $total = $plans->count();
         $page = Pager::clamp($page, $total, self::PLANS_PAGE);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($plans->slice(Pager::offset($page, self::PLANS_PAGE), self::PLANS_PAGE) as $plan) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '📦 '.Ui::label((string) $plan->name, 40).($plan->hasExpiry() ? ' · '.$plan->durationLabel() : ''),
                 callback_data: "lprizeplan:{$plan->id}",
             ));
         }
         Pager::addNav($kb, $total, $page, fn (int $p) => "lprizeplp:{$p}", self::PLANS_PAGE);
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'lprizeadd'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'lprizeadd'));
 
         $context->bot->editMessageText(
             text: Ui::screen('🎁 جایزهٔ کانفیگ',
@@ -710,9 +710,9 @@ class LotteryAdminScreen extends BotScreen
         $context->bot->editMessageText(
             text: '⚠️ حذف جایزهٔ «'.FairLottery::label($prize)."»\n\n"
                 .'این جایزه از گردونه برداشته می‌شود و شانس بقیهٔ جایزه‌ها بازتوزیع می‌شود. مطمئنید؟',
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، حذف کن', callback_data: 'lprizedel:'.FairLottery::id($prize)))
-                ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: 'lotteryprizes')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، حذف کن', callback_data: 'lprizedel:'.FairLottery::id($prize)))
+                ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: 'lotteryprizes')),
         );
         $context->bot->answerCallbackQuery();
     }

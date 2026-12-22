@@ -76,7 +76,7 @@ class EmojiScreen extends BotScreen
         // Keys preserved: the callback data for every row is the entry's NAME, not its position.
         $shown = array_slice($library, Pager::offset($page), Pager::PER_PAGE, preserve_keys: true);
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($shown as $name => $entry) {
             $covers = PremiumEmoji::glyphsOf($entry);
             // «💰💵👛 :money: · ۳ نشانه» — the count is the whole point of the screen now: an emoji that
@@ -84,23 +84,23 @@ class EmojiScreen extends BotScreen
             // could not see which was which.
             $badge = (($entry['auto'] ?? true) ? '' : '⏸ ').implode('', $covers);
             $kb->addRow(
-                InlineKeyboardButton::make("{$badge} :{$name}:", callback_data: "emoji:{$name}"),
-                InlineKeyboardButton::make('🗑', callback_data: "emojidelask:{$name}", style: Ui::DESTRUCTIVE),
+                new InlineKeyboardButton("{$badge} :{$name}:", callback_data: "emoji:{$name}"),
+                new InlineKeyboardButton('🗑', callback_data: "emojidelask:{$name}", style: Ui::DESTRUCTIVE),
             );
         }
         // Between the list and the controls, so «بعدی» sits under what it pages and the controls
         // stay together at the bottom where the seller reaches for them.
         Pager::addNav($kb, $total, $page, fn (int $p): string => "emojipage:{$p}");
 
-        $kb->addRow(InlineKeyboardButton::make('➕ افزودن ایموجی پریمیوم', callback_data: 'emojiadd', style: Ui::PRIMARY));
-        $kb->addRow(InlineKeyboardButton::make('🔎 استخراج شناسه از یک پیام', callback_data: 'emojiscan'));
-        $kb->addRow(InlineKeyboardButton::make(
+        $kb->addRow(new InlineKeyboardButton('➕ افزودن ایموجی پریمیوم', callback_data: 'emojiadd', style: Ui::PRIMARY));
+        $kb->addRow(new InlineKeyboardButton('🔎 استخراج شناسه از یک پیام', callback_data: 'emojiscan'));
+        $kb->addRow(new InlineKeyboardButton(
             $on ? '🟢 نمایش واقعی ایموجی پریمیوم' : '🔴 نمایش واقعی ایموجی پریمیوم',
             callback_data: $on ? 'emojioff' : 'emojitest',
             style: $on ? Ui::CONFIRM : null,
         ));
         // The switch that answers «I saved my emoji and nothing changed».
-        $kb->addRow(InlineKeyboardButton::make(
+        $kb->addRow(new InlineKeyboardButton(
             ($auto ? '🟢' : '🔴').' جایگزینی خودکار ایموجی‌های مشابه',
             callback_data: 'emojiauto',
             style: $auto ? Ui::CONFIRM : null,
@@ -108,26 +108,26 @@ class EmojiScreen extends BotScreen
         // The choice Telegram forces: a button's premium emoji is an ICON drawn before the label,
         // so «keep where I typed it» and «show the premium artwork» cannot both hold for an emoji
         // that is not already first.
-        $kb->addRow(InlineKeyboardButton::make(
+        $kb->addRow(new InlineKeyboardButton(
             ($keep ? '🟢' : '🔴').' حفظ جای اموجی در نام دکمه‌ها',
             callback_data: 'emojipos',
             style: $keep ? Ui::CONFIRM : null,
         ));
         // Channels are the one place an owner-Premium bot cannot use them, and the API never says
         // which kind of bot this is — so the seller does. See PremiumEmoji::inChannels().
-        $kb->addRow(InlineKeyboardButton::make(
+        $kb->addRow(new InlineKeyboardButton(
             ($channel ? '🟢' : '🔴').' ایموجی پریمیوم در پست کانال',
             callback_data: 'emojichan',
             style: $channel ? Ui::CONFIRM : null,
         ));
         // Product/category names get an emoji from the keywords saved on each entry.
         $kwOn = PremiumEmoji::keywordAuto($tenant);
-        $kb->addRow(InlineKeyboardButton::make(
+        $kb->addRow(new InlineKeyboardButton(
             ($kwOn ? '🟢' : '🔴').' ایموجی خودکار نام پلن‌ها از کلمات کلیدی',
             callback_data: 'emojikwauto',
             style: $kwOn ? Ui::CONFIRM : null,
         ));
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:config'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:config'));
 
         $context->bot->editMessageText(
             text: Ui::screen(
@@ -184,31 +184,31 @@ class EmojiScreen extends BotScreen
         $auto = (bool) ($entry['auto'] ?? true);
         $aliases = array_slice($covers, 1);
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         // One row per alias, each with its own 🗑 — a collection, per the admin-UX rules.
         foreach ($aliases as $i => $glyph) {
             $kb->addRow(
-                InlineKeyboardButton::make("{$glyph}  →  ".$entry['fallback'], callback_data: "emoji:{$name}"),
-                InlineKeyboardButton::make('🗑', callback_data: "emojiglyphdel:{$name}:{$i}", style: Ui::DESTRUCTIVE),
+                new InlineKeyboardButton("{$glyph}  →  ".$entry['fallback'], callback_data: "emoji:{$name}"),
+                new InlineKeyboardButton('🗑', callback_data: "emojiglyphdel:{$name}:{$i}", style: Ui::DESTRUCTIVE),
             );
         }
-        $kb->addRow(InlineKeyboardButton::make('➕ افزودن نشانهٔ جایگزین', callback_data: "emojiglyphadd:{$name}", style: Ui::PRIMARY));
+        $kb->addRow(new InlineKeyboardButton('➕ افزودن نشانهٔ جایگزین', callback_data: "emojiglyphadd:{$name}", style: Ui::PRIMARY));
         // Keywords: words in a product's name that pick THIS emoji. A collection → list + ➕ + 🗑 each.
         $keywords = PremiumEmoji::keywordsOf($entry);
         foreach ($keywords as $i => $word) {
             $kb->addRow(
-                InlineKeyboardButton::make('🔤 '.$word, callback_data: "emoji:{$name}"),
-                InlineKeyboardButton::make('🗑', callback_data: "emojikwdel:{$name}:{$i}", style: Ui::DESTRUCTIVE),
+                new InlineKeyboardButton('🔤 '.$word, callback_data: "emoji:{$name}"),
+                new InlineKeyboardButton('🗑', callback_data: "emojikwdel:{$name}:{$i}", style: Ui::DESTRUCTIVE),
             );
         }
-        $kb->addRow(InlineKeyboardButton::make('➕ افزودن کلمهٔ کلیدی', callback_data: "emojikwadd:{$name}"));
-        $kb->addRow(InlineKeyboardButton::make(
+        $kb->addRow(new InlineKeyboardButton('➕ افزودن کلمهٔ کلیدی', callback_data: "emojikwadd:{$name}"));
+        $kb->addRow(new InlineKeyboardButton(
             ($auto ? '🟢' : '🔴').' جایگزینی خودکار این ایموجی',
             callback_data: "emojientryauto:{$name}",
             style: $auto ? Ui::CONFIRM : null,
         ));
-        $kb->addRow(InlineKeyboardButton::make('🗑 حذف', callback_data: "emojidelask:{$name}", style: Ui::DESTRUCTIVE));
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:emoji'));
+        $kb->addRow(new InlineKeyboardButton('🗑 حذف', callback_data: "emojidelask:{$name}", style: Ui::DESTRUCTIVE));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:emoji'));
 
         $context->bot->editMessageText(
             text: Ui::screen(
@@ -341,8 +341,8 @@ class EmojiScreen extends BotScreen
                 '',
                 'از این پس هرجای ربات بنویسید <code>:'.e($name).':</code> همین ایموجی نمایش داده می‌شود.',
             ),
-            reply_markup: InlineKeyboardMarkup::make()->addRow(
-                InlineKeyboardButton::make('✨ ایموجی‌ها', callback_data: 'admin:emoji'),
+            reply_markup: new InlineKeyboardMarkup()->addRow(
+                new InlineKeyboardButton('✨ ایموجی‌ها', callback_data: 'admin:emoji'),
             ),
             parse_mode: 'HTML',
         );
@@ -446,8 +446,8 @@ class EmojiScreen extends BotScreen
 
         $context->bot->sendMessage(
             text: Ui::screen('🔁 نشانه‌های جایگزین', ...$lines),
-            reply_markup: InlineKeyboardMarkup::make()->addRow(
-                InlineKeyboardButton::make('✨ '.$library[$name]['fallback'].' :'.$name.':', callback_data: "emoji:{$name}"),
+            reply_markup: new InlineKeyboardMarkup()->addRow(
+                new InlineKeyboardButton('✨ '.$library[$name]['fallback'].' :'.$name.':', callback_data: "emoji:{$name}"),
             ),
             parse_mode: 'HTML',
         );
@@ -555,9 +555,9 @@ class EmojiScreen extends BotScreen
         $context->bot->editMessageText(
             text: "🗑 حذف «:{$name}:»\n━━━━━━━━━━━━━━\n"
                 .'هر متنی که از این کد کوتاه استفاده کرده باشد، از این پس همان «:'.$name.':» را عیناً نمایش می‌دهد. مطمئنید؟',
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، حذف کن', callback_data: "emojidel:{$name}", style: Ui::DESTRUCTIVE))
-                ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: 'admin:emoji')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، حذف کن', callback_data: "emojidel:{$name}", style: Ui::DESTRUCTIVE))
+                ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: 'admin:emoji')),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -623,8 +623,8 @@ class EmojiScreen extends BotScreen
 
         $context->bot->sendMessage(
             text: implode("\n", $lines),
-            reply_markup: InlineKeyboardMarkup::make()->addRow(
-                InlineKeyboardButton::make('✨ ایموجی‌ها', callback_data: 'admin:emoji'),
+            reply_markup: new InlineKeyboardMarkup()->addRow(
+                new InlineKeyboardButton('✨ ایموجی‌ها', callback_data: 'admin:emoji'),
             ),
             parse_mode: 'HTML',
         );
@@ -831,9 +831,9 @@ class EmojiScreen extends BotScreen
 
     private function kwBack(string $name): InlineKeyboardMarkup
     {
-        return InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('➕ کلمهٔ دیگر', callback_data: "emojikwadd:{$name}", style: Ui::PRIMARY))
-            ->addRow(InlineKeyboardButton::make('✨ بازگشت به این ایموجی', callback_data: "emoji:{$name}"));
+        return new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('➕ کلمهٔ دیگر', callback_data: "emojikwadd:{$name}", style: Ui::PRIMARY))
+            ->addRow(new InlineKeyboardButton('✨ بازگشت به این ایموجی', callback_data: "emoji:{$name}"));
     }
 
     /** Drop one keyword, addressed by its position in the list detail() just drew. */

@@ -123,11 +123,11 @@ class ShopConfigScreen extends BotScreen
             return;
         }
         $current = MiniAppPalette::currentKey($context->tenant->branding ?? []);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $row = [];
         foreach (MiniAppPalette::PALETTES as $key => $p) {
             $mark = $key === $current ? '✅ ' : '';
-            $row[] = InlineKeyboardButton::make($mark.'🎨 '.$p['name'], callback_data: "mpal:{$key}");
+            $row[] = new InlineKeyboardButton($mark.'🎨 '.$p['name'], callback_data: "mpal:{$key}");
             if (count($row) === 2) {
                 $kb->addRow(...$row);
                 $row = [];
@@ -136,9 +136,9 @@ class ShopConfigScreen extends BotScreen
         if ($row) {
             $kb->addRow(...$row);
         }
-        $kb->addRow(InlineKeyboardButton::make('🖼 عکس پس‌زمینه مینی‌اپ', callback_data: 'mbg'));
-        $kb->addRow(InlineKeyboardButton::make('🔗 لینک مینی‌اپ برای منو و BotFather', callback_data: 'admin:miniapplink'));
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:config'));
+        $kb->addRow(new InlineKeyboardButton('🖼 عکس پس‌زمینه مینی‌اپ', callback_data: 'mbg'));
+        $kb->addRow(new InlineKeyboardButton('🔗 لینک مینی‌اپ برای منو و BotFather', callback_data: 'admin:miniapplink'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:config'));
 
         $now = $current ? MiniAppPalette::PALETTES[$current]['name'] : 'پیش‌فرض';
         $context->bot->editMessageText(
@@ -163,14 +163,14 @@ class ShopConfigScreen extends BotScreen
         }
         $tenant = $context->tenant;
         $url = MiniApp::url($tenant);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
 
         if ($url === null) {
             $lines = MiniApp::adminUrl($tenant) === null
                 // No public HTTPS address: Telegram will not load a Web App from anything else.
                 ? ['این سرور هنوز آدرس عمومی HTTPS ندارد و تلگرام مینی‌اپ را بدون آن باز نمی‌کند. با پشتیبانی جیرجیرک هماهنگ کنید.']
                 : ['مینی‌اپ الان برای مشتری‌ها خاموش است، پس لینکی برای دادن ندارد.', '', 'در «📐 چیدمان منوی کاربر» روی «🚀 مینی‌اپ» بزنید و «مینی‌اپ برای مشتری‌ها» را روشن کنید تا لینک همین‌جا بیاید.'];
-            $kb->addRow(InlineKeyboardButton::make('📐 چیدمان منوی کاربر', callback_data: 'admin:menulayout'));
+            $kb->addRow(new InlineKeyboardButton('📐 چیدمان منوی کاربر', callback_data: 'admin:menulayout'));
         } else {
             $lines = [
                 'آدرس مینی‌اپ فروشگاه شما:',
@@ -187,7 +187,7 @@ class ShopConfigScreen extends BotScreen
             ];
             CopyButton::addTo($kb, CopyButton::for('📋 کپی لینک مینی‌اپ', $url));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:palette'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:palette'));
 
         $context->bot->editMessageText(text: Ui::screen('🔗 لینک مینی‌اپ', ...$lines), reply_markup: $kb, parse_mode: 'HTML');
         $context->bot->answerCallbackQuery();
@@ -222,10 +222,10 @@ class ShopConfigScreen extends BotScreen
         }
 
         $enabled = ClientApps::enabled($context->tenant);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (ClientApps::APPS as $key => [$label, $platforms]) {
             $mark = in_array($key, $enabled, true) ? '🟢' : '🔴';
-            $kb->addRow(InlineKeyboardButton::make("{$mark} {$label} — {$platforms}", callback_data: "iapp:{$key}"));
+            $kb->addRow(new InlineKeyboardButton("{$mark} {$label} — {$platforms}", callback_data: "iapp:{$key}"));
         }
         // Under «🖥 سرورها و پلن‌ها» now: the apps are where a VPN config goes.
         $kb->addRow(AdminNav::sectionBack($context->tenant, 'admin:vpn'));

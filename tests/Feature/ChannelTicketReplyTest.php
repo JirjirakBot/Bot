@@ -87,7 +87,7 @@ class ChannelTicketReplyTest extends TestCase
     private function feed(Nutgram $bot, array $update): Nutgram
     {
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(array_merge(['update_id' => self::$updateId++], $update), Update::class));
+        $bot->processUpdate($hydrator->hydrate(Update::class, array_merge(['update_id' => self::$updateId++], $update)));
 
         return $bot;
     }

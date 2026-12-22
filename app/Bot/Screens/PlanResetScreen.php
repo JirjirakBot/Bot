@@ -38,15 +38,15 @@ class PlanResetScreen extends BotScreen
         $allowed = $this->allowed($panels);
         $current = ResetStrategy::of($plan);
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (array_merge([ResetStrategy::NONE], $allowed) as $key) {
             $on = ($current ?? ResetStrategy::NONE) === $key;
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 ($on ? '✅ ' : '').ResetStrategy::LABELS[$key],
                 callback_data: "pdresetset:{$plan->id}:{$key}",
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "aplan:{$plan->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "aplan:{$plan->id}"));
 
         $context->bot->editMessageText(
             text: "🔁 نوع ریست حجم پلن «{$plan->name}»\n".Ui::RULE."\n"
@@ -125,11 +125,11 @@ class PlanResetScreen extends BotScreen
         // cancel here still asks before throwing away everything typed so far.
         $this->wizard->arm($admin, 'planreset');
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (array_merge([ResetStrategy::NONE], $allowed) as $key) {
-            $kb->addRow(InlineKeyboardButton::make(ResetStrategy::LABELS[$key], callback_data: "pwreset:{$key}"));
+            $kb->addRow(new InlineKeyboardButton(ResetStrategy::LABELS[$key], callback_data: "pwreset:{$key}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel'));
+        $kb->addRow(new InlineKeyboardButton('❌ لغو', callback_data: 'cancel'));
 
         $context->bot->sendMessage(
             text: "📦 پلن جدید\n🔁 نوع ریست حجم\nحجم هر سرویسِ این پلن هر چند وقت یک‌بار دوباره پر شود؟\n\n"

@@ -87,7 +87,7 @@ class CatalogueNumberBoundsTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $this->tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => random_int(1000, 99999),
             'message' => [
                 'message_id' => 2, 'date' => 1000,
@@ -95,7 +95,7 @@ class CatalogueNumberBoundsTest extends TestCase
                 'from' => ['id' => self::ADMIN, 'is_bot' => false, 'first_name' => 'Admin'],
                 'text' => $text,
             ],
-        ], Update::class));
+        ]));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {

@@ -1,17 +1,18 @@
 # syntax=docker/dockerfile:1
 
 # ─────────────────────────────────────────────────────────────────────
-# Jirjirak — PHP 8.5 + FrankenPHP (Laravel Octane runtime)
+# Jirjirak — PHP 8.6 + FrankenPHP (Laravel Octane runtime)
 # One image is reused for the web app, Horizon workers, and scheduler.
 # ─────────────────────────────────────────────────────────────────────
 
 # ── Shared PHP base ──────────────────────────────────────────────────
-FROM dunglas/frankenphp:php8.5 AS base
+FROM dunglas/frankenphp:php8.6 AS base
 
-# PHP extensions required by Laravel, MySQL, Redis, QR codes, image handling
+# PHP extensions required by Laravel, MySQL, QR codes, image handling. mbstring is named because the
+# PHP 8.6 images no longer ship it, and Laravel does not boot without it.
 RUN install-php-extensions \
+        mbstring \
         pdo_mysql \
-        redis \
         gd \
         bcmath \
         intl \
@@ -20,19 +21,31 @@ RUN install-php-extensions \
         opcache \
         exif
 
-# Coverage driver, off unless asked for.
+# PIE, the PHP Foundation's successor to PECL, which the PHP 8.6 images no longer ship either.
+COPY --from=ghcr.io/php/pie:1.6.4-bin /pie /usr/local/bin/pie
+
+# redis: a release candidate on purpose. 6.3.0, the last stable one, does not compile on PHP 8.6, and
+# it corrupts the heap when FrankenPHP workers create Redis objects at the same time (phpredis #2976).
+# Move to 6.4.0 as soon as it is out.
+RUN pie install --no-cache phpredis/phpredis:6.4.0RC3 \
+    && php --ri redis > /dev/null
+
+# Coverage driver, built but not loaded: only `make coverage` asks for it (`-d extension=pcov`).
 #
-# `pcov.enabled=0` means it costs nothing at runtime — the extension is inert until a run passes
-# `-d pcov.enabled=1`, which is what `make coverage` does. It is baked into the image rather than
-# installed ad hoc because the number it produces is the one that decides whether a refactor is a
-# port or a rewrite, and a measurement nobody can repeat is a measurement nobody trusts.
-RUN install-php-extensions pcov \
-    && printf 'pcov.enabled=0\n' > /usr/local/etc/php/conf.d/98-pcov.ini
+# It is baked into the image rather than installed ad hoc because the number it produces is the one
+# that decides whether a refactor is a port or a rewrite, and a measurement nobody can repeat is a
+# measurement nobody trusts. A pinned commit, because 1.0.12 does not compile on PHP 8.6.
+RUN pie install --no-cache --skip-enable-extension \
+        pecl/pcov:dev-develop#3795c08561d69ca7f55f693492de59a65a6a182d \
+    && php -d extension=pcov --ri pcov > /dev/null
 
 # memory_limit + OPcache sizing. See the file for why the defaults are not survivable here.
 COPY docker/php.ini /usr/local/etc/php/conf.d/99-app.ini
+COPY docker/php-web.ini docker/php-cli.ini /usr/local/etc/php/
+# Compiled code for the command line. PHP refuses to start if this folder is missing.
+RUN mkdir -p /var/cache/php-opcache
 
-# Composer runs on PHP 8.5 to match the app's composer platform pin
+# Composer runs on PHP 8.6 to match the app's composer platform pin
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 WORKDIR /app
@@ -87,4 +100,6 @@ ENV OCTANE_SERVER=frankenphp
 EXPOSE 80 443
 
 ENTRYPOINT ["entrypoint"]
-CMD ["php", "artisan", "octane:frankenphp", "--host=0.0.0.0", "--port=80", "--workers=auto", "--max-requests=512"]
+# 8 workers, not `auto` (which follows the number of cores): a webhook mostly waits for Telegram, a panel
+# or MySQL, so workers are sized for waiting. Same number as docker-compose.tls.yml.
+CMD ["php", "artisan", "octane:frankenphp", "--host=0.0.0.0", "--port=80", "--workers=8", "--max-requests=512"]

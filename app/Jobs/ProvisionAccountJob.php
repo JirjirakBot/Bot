@@ -387,7 +387,7 @@ class ProvisionAccountJob implements ShouldBeUnique, ShouldQueue
                 Ui::field('❗️', 'خطا', Ui::label($reason, 120)),
                 '',
                 'سرویس روی پنل ساخته شده و سالم است؛ فقط پیامش به مشتری نرسید. از دکمهٔ زیر دوباره برایش بفرستید.',
-            ), InlineKeyboardMarkup::make()->addRow(
+            ), new InlineKeyboardMarkup()->addRow(
                 // The ADMIN's resend, not the customer's «🔗 لینک و QR». That one is scoped to the
                 // requesting customer on purpose — the id in a callback is whatever the sender
                 // typed — so an operator tapping it gets «پیدا نشد», and an alert whose only button
@@ -542,12 +542,12 @@ class ProvisionAccountJob implements ShouldBeUnique, ShouldQueue
             // just handed the test back, so re-running THIS order would build a test nobody counted —
             // on top of the one the menu now offers again — and skip every rule the claim checks.
             $retry = $isTrial
-                ? InlineKeyboardButton::make('🎁 تست رایگان', callback_data: 'menu:trial')
-                : InlineKeyboardButton::make('🔄 تلاش مجدد', callback_data: "provretry:{$order->id}");
+                ? new InlineKeyboardButton('🎁 تست رایگان', callback_data: 'menu:trial')
+                : new InlineKeyboardButton('🔄 تلاش مجدد', callback_data: "provretry:{$order->id}");
             TelegramSender::toTenantChat($tenant, $chatId, fn ($bot) => $bot->sendMessage(
                 text: $custText,
                 chat_id: (int) $chatId,
-                reply_markup: InlineKeyboardMarkup::make()->addRow($retry),
+                reply_markup: new InlineKeyboardMarkup()->addRow($retry),
             ));
         }
 
@@ -561,15 +561,15 @@ class ProvisionAccountJob implements ShouldBeUnique, ShouldQueue
             .'🗓 '.Jalali::dateTime($order->created_at)."\n"
             .$this->errorLines((string) ($order->meta['error'] ?? '—'));
 
-        $adminKb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('🔄 تلاش مجدد', callback_data: "provretry:{$order->id}"));
+        $adminKb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('🔄 تلاش مجدد', callback_data: "provretry:{$order->id}"));
         if (! $isTrial && ! $isFree) {
-            $adminKb->addRow(InlineKeyboardButton::make('↩️ بازپرداخت به کاربر', callback_data: "provrefund:{$order->id}"));
+            $adminKb->addRow(new InlineKeyboardButton('↩️ بازپرداخت به کاربر', callback_data: "provrefund:{$order->id}"));
         } elseif ($isFree && ($order->meta['reseller_charged'] ?? false) && ! ($order->meta['reseller_charge_reversed'] ?? false)) {
             // Free to the customer (a 100٪ code), billed to the reseller all the same: the only money
             // to hand back is the wholesale, and the button says so rather than promising the customer
             // a refund of nothing. See refundToWallet()'s WHOLESALE_RETURNED.
-            $adminKb->addRow(InlineKeyboardButton::make('↩️ لغو سفارش + برگشت هزینهٔ نماینده', callback_data: "provrefund:{$order->id}"));
+            $adminKb->addRow(new InlineKeyboardButton('↩️ لغو سفارش + برگشت هزینهٔ نماینده', callback_data: "provrefund:{$order->id}"));
         }
         // Already <code>-wrapped in the text, but a button copies reliably on every client — and
         // this is the value an admin pastes into a search or a reply to the customer.
@@ -801,7 +801,7 @@ class ProvisionAccountJob implements ShouldBeUnique, ShouldQueue
                 TelegramSender::toTenantChat($order->tenant, $user->telegram_id, fn ($bot) => $bot->sendMessage(
                     text: "♻️ سفارش {$order->tracking_number} به‌دلیل خطای فنی انجام نشد و لغو شد.\nاین سفارش پرداختی نداشت، پس مبلغی بازگردانده نشد.",
                     chat_id: $user->telegram_id,
-                    reply_markup: InlineKeyboardMarkup::make()->addRow(NoticeAction::button('🆘 پشتیبانی', 'menu:support')),
+                    reply_markup: new InlineKeyboardMarkup()->addRow(NoticeAction::button('🆘 پشتیبانی', 'menu:support')),
                 ));
             }
 
@@ -819,7 +819,7 @@ class ProvisionAccountJob implements ShouldBeUnique, ShouldQueue
                 // The sentence above names both moves; the message offered neither. This is a
                 // customer who paid, got nothing, and now has the money back in a wallet — the one
                 // moment a shop most wants the «خرید» button under their thumb.
-                reply_markup: InlineKeyboardMarkup::make()->addRow(
+                reply_markup: new InlineKeyboardMarkup()->addRow(
                     NoticeAction::button('🛒 خرید دوباره', 'menu:buy'),
                     NoticeAction::button('🆘 پشتیبانی', 'menu:support'),
                 ),
@@ -945,8 +945,8 @@ class ProvisionAccountJob implements ShouldBeUnique, ShouldQueue
                     .'این کانفیگ موقت (حدود '.rtrim(rtrim((string) $gb, '0'), '.')." گیگ / {$hours} ساعت) فقط برای اتصال کوتاه جهت تمدید سرویس است.\n"
                     .'پس از اتصال، لطفاً سرویس اصلی خود را تمدید کنید 👇',
                 chat_id: $chatId,
-                reply_markup: InlineKeyboardMarkup::make()
-                    ->addRow(InlineKeyboardButton::make('📦 سرویس‌های من', callback_data: 'menu:services')),
+                reply_markup: new InlineKeyboardMarkup()
+                    ->addRow(new InlineKeyboardButton('📦 سرویس‌های من', callback_data: 'menu:services')),
             ));
 
             return ConfigDelivery::send($bot, $chatId, $account);
@@ -1134,7 +1134,7 @@ class ProvisionAccountJob implements ShouldBeUnique, ShouldQueue
         // `panels:` the server the stats credit this sale to (Order::panelIds), else where it landed —
         // an admin the owner limited to other panels does not hear of it (AdminPanelScope).
         $panelId = Order::panelIds([$order])[$order->id] ?? ((int) $account->panel_id ?: null);
-        AdminNotifier::sendHtml($tenant, self::adminSaleMessage($order, $account), InlineKeyboardMarkup::make()->addRow(
+        AdminNotifier::sendHtml($tenant, self::adminSaleMessage($order, $account), new InlineKeyboardMarkup()->addRow(
             NoticeAction::button('📦 سرویس', "asvc:{$account->id}"),
             NoticeAction::button('👤 مشتری', 'auser:'.(int) $order->bot_user_id),
         ), 'sales', scope: self::isFreeGrant($order) ? ['users', 'finance', 'stats'] : null, panels: [$panelId]);

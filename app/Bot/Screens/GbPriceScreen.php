@@ -110,14 +110,14 @@ class GbPriceScreen extends BotScreen
             'قیمت هر پلن = حجم × قیمت هر گیگ. برای هر مدت، قیمت هر گیگ جدا بدهید؛ مدتی که قیمت نگیرد دست نمی‌خورد.',
             '',
         ];
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($groups as $hours => $plans) {
             $now = GbPricing::currentRate($plans);
             $new = $rates[$hours] ?? null;
             $lines[] = '⏳ '.Plan::durationPhrase((int) $hours).' — '.Num::persian((string) $plans->count()).' پلن'
                 .' · الان هر گیگ '.($now !== null ? '≈ '.Ui::toman($now) : '—')
                 .($new ? ' → '.Ui::toman($new) : '');
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 ($new ? '✅ ' : '✏️ ').Plan::durationPhrase((int) $hours).' · '.($new ? 'هر گیگ '.number_format($new) : 'قیمت هر گیگ را بدهید'),
                 callback_data: "gbpr:{$c}:{$hours}",
             ));
@@ -128,11 +128,11 @@ class GbPriceScreen extends BotScreen
         }
         $lines[] = Ui::field('🔢', 'گرد کردن', GbPricing::roundingLabel($rounding));
 
-        $kb->addRow(InlineKeyboardButton::make('🔢 گرد کردن: '.GbPricing::roundingLabel($rounding), callback_data: "gbpround:{$c}"));
+        $kb->addRow(new InlineKeyboardButton('🔢 گرد کردن: '.GbPricing::roundingLabel($rounding), callback_data: "gbpround:{$c}"));
         if (array_intersect_key($rates, $groups->all()) !== []) {
-            $kb->addRow(InlineKeyboardButton::make('👁 پیش‌نمایش و اعمال', callback_data: "gbpp:{$c}", style: Ui::CONFIRM));
+            $kb->addRow(new InlineKeyboardButton('👁 پیش‌نمایش و اعمال', callback_data: "gbpp:{$c}", style: Ui::CONFIRM));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "bpscope:{$c}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "bpscope:{$c}"));
 
         $this->say($context, $edit, Ui::screen(self::TITLE, ...$lines), $kb);
     }
@@ -260,10 +260,10 @@ class GbPriceScreen extends BotScreen
 
         $context->bot->editMessageText(
             text: Ui::screen('👁 پیش‌نمایش — '.self::TITLE, ...$lines),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ اعمال روی '.Num::persian((string) count($changes)).' پلن', callback_data: "gbpok:{$token}", style: Ui::CONFIRM))
-                ->addRow(InlineKeyboardButton::make('✏️ تغییر قیمت‌ها', callback_data: "gbpv:{$c}"))
-                ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: 'admin:plans')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ اعمال روی '.Num::persian((string) count($changes)).' پلن', callback_data: "gbpok:{$token}", style: Ui::CONFIRM))
+                ->addRow(new InlineKeyboardButton('✏️ تغییر قیمت‌ها', callback_data: "gbpv:{$c}"))
+                ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: 'admin:plans')),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -334,7 +334,7 @@ class GbPriceScreen extends BotScreen
         $context->bot->editMessageText(
             text: '✅ قیمت '.Num::persian((string) count($before)).' پلن بر اساس قیمت هر گیگ به‌روزرسانی شد.'
                 .($scope ? "\n🎯 ".app(BulkPriceScreen::class)->scopeLabel($scope) : ''),
-            reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:plans')),
+            reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:plans')),
         );
     }
 

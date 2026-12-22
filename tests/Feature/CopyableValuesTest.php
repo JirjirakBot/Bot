@@ -62,7 +62,7 @@ class CopyableValuesTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => random_int(1000, 999999),
             'callback_query' => [
                 'id' => '1', 'chat_instance' => '1', 'data' => $data,
@@ -73,7 +73,7 @@ class CopyableValuesTest extends TestCase
                     'from' => ['id' => $telegramId, 'is_bot' => false, 'first_name' => 'U'],
                 ],
             ],
-        ], Update::class));
+        ]));
 
         return $bot;
     }
@@ -120,7 +120,7 @@ class CopyableValuesTest extends TestCase
     /** addTo() must be a no-op for a null button, so call sites need no branching. */
     public function test_adding_a_null_button_leaves_the_keyboard_untouched(): void
     {
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         CopyButton::addTo($kb, CopyButton::code(null));
 
         // Read through the helper: Nutgram leaves inline_keyboard uninitialised until the first

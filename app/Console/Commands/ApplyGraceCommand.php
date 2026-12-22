@@ -139,8 +139,8 @@ class ApplyGraceCommand extends Command
                     TelegramSender::toTenantChat($tenant, $chatId, fn ($bot) => $bot->sendMessage(
                         text: $text,
                         chat_id: (int) $chatId,
-                        reply_markup: InlineKeyboardMarkup::make()
-                            ->addRow(InlineKeyboardButton::make('🔄 تمدید سرویس', callback_data: 'menu:services')),
+                        reply_markup: new InlineKeyboardMarkup()
+                            ->addRow(new InlineKeyboardButton('🔄 تمدید سرویس', callback_data: 'menu:services')),
                     ));
                 }
                 $granted++;

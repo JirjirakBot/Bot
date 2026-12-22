@@ -63,10 +63,10 @@ class ServiceFormEntryGatesTest extends TestCase
         BotHandlers::register($bot, $tenant->fresh());
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
         $from = ['id' => self::BUYER, 'is_bot' => false, 'first_name' => 'Ali'];
-        $bot->processUpdate($hydrator->hydrate(['update_id' => ++self::$updateId, 'callback_query' => [
+        $bot->processUpdate($hydrator->hydrate(Update::class, ['update_id' => ++self::$updateId, 'callback_query' => [
             'id' => '1', 'chat_instance' => '1', 'data' => $data, 'from' => $from,
             'message' => ['message_id' => 1, 'date' => 1000, 'chat' => ['id' => self::BUYER, 'type' => 'private'], 'from' => $from],
-        ]], Update::class));
+        ]]));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $call) {

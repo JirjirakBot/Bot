@@ -243,7 +243,7 @@ class BroadcastReachTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => 1,
             'message' => [
                 'message_id' => 1, 'date' => 1000,
@@ -251,7 +251,7 @@ class BroadcastReachTest extends TestCase
                 'from' => ['id' => 5002, 'is_bot' => false, 'first_name' => 'B'],
                 'text' => '/start',
             ],
-        ], Update::class));
+        ]));
 
         $this->assertFalse(BroadcastReach::isBlocked($customer->fresh()));
     }

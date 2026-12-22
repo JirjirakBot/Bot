@@ -78,8 +78,8 @@ class SyncPanelNodesJob implements ShouldQueue
             return;
         }
 
-        $back = InlineKeyboardMarkup::make()->addRow(
-            InlineKeyboardButton::make('🧩 لوکیشن‌های این پنل', callback_data: "panelloc:{$panel->id}"),
+        $back = new InlineKeyboardMarkup()->addRow(
+            new InlineKeyboardButton('🧩 لوکیشن‌های این پنل', callback_data: "panelloc:{$panel->id}"),
         );
 
         try {

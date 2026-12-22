@@ -134,8 +134,8 @@ final class AutoRenewInvite
 
     public static function keyboard(Account $account): InlineKeyboardMarkup
     {
-        return InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('🔁 روشن کردن تمدید خودکار', callback_data: "svcautoon:{$account->id}", style: Ui::PRIMARY))
+        return new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('🔁 روشن کردن تمدید خودکار', callback_data: "svcautoon:{$account->id}", style: Ui::PRIMARY))
             ->addRow(NoticeAction::button('👛 شارژ کیف پول', 'menu:wallet'));
     }
 

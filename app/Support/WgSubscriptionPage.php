@@ -44,6 +44,6 @@ final class WgSubscriptionPage
     {
         $url = self::url($account);
 
-        return $url !== null ? InlineKeyboardButton::make(self::LABEL, url: $url) : null;
+        return $url !== null ? new InlineKeyboardButton(self::LABEL, url: $url) : null;
     }
 }

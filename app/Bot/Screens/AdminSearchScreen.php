@@ -197,11 +197,11 @@ class AdminSearchScreen extends BotScreen
      */
     private function renderRecords(string $query, array $records, array $menu): array
     {
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $lines = ['نتیجه‌های «'.Ui::clip($query, 40).'»:', ''];
 
         foreach ($records as $hit) {
-            $kb->addRow(InlineKeyboardButton::make($hit['label'], callback_data: $hit['cb']));
+            $kb->addRow(new InlineKeyboardButton($hit['label'], callback_data: $hit['cb']));
             $lines[] = '• '.$hit['label'].' — '.$hit['note'];
         }
 
@@ -209,12 +209,12 @@ class AdminSearchScreen extends BotScreen
             $lines[] = '';
             $lines[] = '📂 در پنل مدیریت:';
             foreach ($menu as $item) {
-                $kb->addRow(InlineKeyboardButton::make($item['label'], callback_data: $item['cb']));
+                $kb->addRow(new InlineKeyboardButton($item['label'], callback_data: $item['cb']));
                 $lines[] = '• '.$item['label'].' — '.$item['blurb'];
             }
         }
 
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:menu'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:menu'));
 
         return ['text' => Ui::screen('🔎 جستجو', ...$lines), 'reply_markup' => $kb];
     }
@@ -239,11 +239,11 @@ class AdminSearchScreen extends BotScreen
     private function render(string $query, array $hits, bool $hint, Tenant $tenant): array
     {
         $query = Ui::clip($query, 40);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
 
         if ($hits === []) {
-            $kb->addRow(InlineKeyboardButton::make('🔎 جستجوی دوباره', callback_data: 'admin:find'))
-                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:menu'));
+            $kb->addRow(new InlineKeyboardButton('🔎 جستجوی دوباره', callback_data: 'admin:find'))
+                ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:menu'));
 
             return [
                 'text' => Ui::screen('🔎 جستجو',
@@ -259,7 +259,7 @@ class AdminSearchScreen extends BotScreen
         foreach ($hits as $item) {
             // Not a hub this shop hides («🏪 نوع فروشگاه»): «در بخش 🖥 سرورها و پلن‌ها» there names a door it has not.
             $where = $item['hub'] !== null && AdminMap::hubOffered($tenant, $item['hub']) ? AdminMap::HUBS[$item['hub']]['title'] : '';
-            $kb->addRow(InlineKeyboardButton::make($item['label'], callback_data: $item['cb']));
+            $kb->addRow(new InlineKeyboardButton($item['label'], callback_data: $item['cb']));
             $lines[] = '• '.$item['label'].' — '.$item['blurb'];
             if ($where !== '') {
                 $lines[] = '   ↳ در بخش '.$where;
@@ -271,7 +271,7 @@ class AdminSearchScreen extends BotScreen
             $lines[] = 'ℹ️ هر وقت دنبال چیزی بودید، همین‌طور نامش را تایپ کنید.';
         }
 
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:menu'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:menu'));
 
         return ['text' => Ui::screen('🔎 جستجو', ...$lines), 'reply_markup' => $kb];
     }

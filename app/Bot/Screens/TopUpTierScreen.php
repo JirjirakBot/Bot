@@ -35,22 +35,22 @@ class TopUpTierScreen extends BotScreen
             return;
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $lines = [];
         foreach (TopUpTier::KINDS as $kind => $label) {
             $unit = $kind === TopUpTier::GB ? 'گیگ' : 'روز';
             $flat = $kind === TopUpTier::GB ? TopUpPrice::perGb($context->tenant) : TopUpPrice::perDay($context->tenant);
             $lines[] = "▫️ {$label}: قیمت پایه هر {$unit} ".number_format($flat).' تومان';
             foreach (TopUpPrice::brackets($context->tenant, $kind) as $tier) {
-                $kb->addRow(InlineKeyboardButton::make(
+                $kb->addRow(new InlineKeyboardButton(
                     '🗑 '.$label.' ≥ '.Num::persian((string) $tier->min_qty).' '.$unit.' · '.number_format($tier->unit_price),
                     callback_data: "tpbrkdelask:{$tier->id}",
                 ));
             }
         }
         $kb->addRow(
-            InlineKeyboardButton::make('➕ پلهٔ حجم', callback_data: 'tpbrkadd:gb'),
-            InlineKeyboardButton::make('➕ پلهٔ زمان', callback_data: 'tpbrkadd:days'),
+            new InlineKeyboardButton('➕ پلهٔ حجم', callback_data: 'tpbrkadd:gb'),
+            new InlineKeyboardButton('➕ پلهٔ زمان', callback_data: 'tpbrkadd:days'),
         );
         $kb->addRow(AdminNav::sectionBack($context->tenant, 'admin:values'));
 
@@ -150,7 +150,7 @@ class TopUpTierScreen extends BotScreen
 
         $context->bot->sendMessage(
             text: '✅ پله ذخیره شد.',
-            reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🪜 قیمت پلکانی', callback_data: 'admin:tptiers')),
+            reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🪜 قیمت پلکانی', callback_data: 'admin:tptiers')),
         );
     }
 
@@ -169,9 +169,9 @@ class TopUpTierScreen extends BotScreen
         $unit = $tier->kind === TopUpTier::GB ? 'گیگ' : 'روز';
         $context->bot->editMessageText(
             text: 'پلهٔ «از '.Num::persian((string) $tier->min_qty)." {$unit} به بالا، هر {$unit} ".number_format($tier->unit_price)." تومان» حذف شود؟\nبعد از حذف، آن خریدها به پلهٔ پایین‌تر یا قیمت پایه برمی‌گردند.",
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، حذف کن', callback_data: "tpbrkdel:{$tier->id}", style: Ui::DESTRUCTIVE))
-                ->addRow(InlineKeyboardButton::make('انصراف', callback_data: 'admin:tptiers')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، حذف کن', callback_data: "tpbrkdel:{$tier->id}", style: Ui::DESTRUCTIVE))
+                ->addRow(new InlineKeyboardButton('انصراف', callback_data: 'admin:tptiers')),
         );
         $context->bot->answerCallbackQuery();
     }

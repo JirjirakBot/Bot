@@ -73,7 +73,7 @@ class PanelDeleteWithoutMovingTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(['update_id' => random_int(1000, 99999), 'callback_query' => [
+        $bot->processUpdate($hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 99999), 'callback_query' => [
             'id' => '1', 'chat_instance' => '1', 'data' => $data,
             'from' => ['id' => $from, 'is_bot' => false, 'first_name' => 'A'],
             'message' => [
@@ -81,7 +81,7 @@ class PanelDeleteWithoutMovingTest extends TestCase
                 'chat' => ['id' => $from, 'type' => 'private'],
                 'from' => ['id' => $from, 'is_bot' => false, 'first_name' => 'A'],
             ],
-        ]], Update::class));
+        ]]));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {
@@ -351,7 +351,7 @@ class PanelDeleteWithoutMovingTest extends TestCase
         Queue::assertNotPushed(NotifyServicesRemovedJob::class);
     }
 
-        public function test_plus_products_and_plus_orders_work_here_too(): void
+    public function test_plus_products_and_plus_orders_work_here_too(): void
     {
         Queue::fake([NotifyServicesRemovedJob::class]);
         $tenant = $this->shop();
@@ -440,7 +440,7 @@ class PanelDeleteWithoutMovingTest extends TestCase
         Queue::assertNotPushed(NotifyServicesRemovedJob::class);
     }
 
-        public function test_the_bulk_delete_skips_every_panel_with_something_live_on_it(): void
+    public function test_the_bulk_delete_skips_every_panel_with_something_live_on_it(): void
     {
         // A list checkbox is no place to delete hundreds of people's services: those go one at a
         // time from their own page, where the cost is on screen.

@@ -2,7 +2,7 @@
 
 namespace App\Bot\Kernel;
 
-use SergiX44\Nutgram\Hydrator\Hydrator;
+use SergiX44\Hydrator\Hydrator;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
 use Throwable;
@@ -194,7 +194,7 @@ final class EditFallback
         }
 
         try {
-            return $bot->getContainer()->get(Hydrator::class)->hydrate($markup, InlineKeyboardMarkup::class);
+            return $bot->getContainer()->get(Hydrator::class)->hydrate(InlineKeyboardMarkup::class, $markup);
         } catch (Throwable) {
             return null;
         }

@@ -147,9 +147,9 @@ final class TransferLimits
         $lines[] = '';
         $lines[] = 'چند حساب پول‌شان را در یک کیف پول جمع کرده‌اند — شکل معمول حساب‌هایی که برای جایزه و هدیه ساخته می‌شوند. موجودی هدیه با انتقال هدیه می‌ماند و ارز نمی‌خرد؛ اگر مشکوک است، حساب را بررسی کنید.';
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('👤 حساب گیرنده', callback_data: "auser:{$recipient->id}"))
-            ->addRow(InlineKeyboardButton::make('🔁 تنظیم انتقال‌ها', callback_data: 'admin:xferlim'));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('👤 حساب گیرنده', callback_data: "auser:{$recipient->id}"))
+            ->addRow(new InlineKeyboardButton('🔁 تنظیم انتقال‌ها', callback_data: 'admin:xferlim'));
         try {
             AdminNotifier::send($tenant, Ui::screen('👥 جمع شدن پول در یک کیف پول', ...$lines), $kb, stream: 'sales', scope: 'finance');
         } catch (Throwable $e) {

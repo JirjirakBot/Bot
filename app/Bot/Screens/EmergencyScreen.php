@@ -47,15 +47,15 @@ class EmergencyScreen extends BotScreen
                 $srvLabel = $panel->name;
             }
         }
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make($s['enabled'] ? '🟢 کانفیگ اضطراری روشن' : '🔴 کانفیگ اضطراری خاموش', callback_data: 'emergency:toggle', style: $s['enabled'] ? Ui::CONFIRM : Ui::DESTRUCTIVE))
-            ->addRow(InlineKeyboardButton::make($s['auto_on_expiry'] ? '📤 ارسال خودکار پس از انقضا: روشن' : '📤 ارسال خودکار پس از انقضا: خاموش', callback_data: 'emergency:autotoggle'))
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton($s['enabled'] ? '🟢 کانفیگ اضطراری روشن' : '🔴 کانفیگ اضطراری خاموش', callback_data: 'emergency:toggle', style: $s['enabled'] ? Ui::CONFIRM : Ui::DESTRUCTIVE))
+            ->addRow(new InlineKeyboardButton($s['auto_on_expiry'] ? '📤 ارسال خودکار پس از انقضا: روشن' : '📤 ارسال خودکار پس از انقضا: خاموش', callback_data: 'emergency:autotoggle'))
             ->addRow(
-                InlineKeyboardButton::make('📊 حجم: '.rtrim(rtrim((string) $s['gb'], '0'), '.').' گیگ', callback_data: 'emgset:gb'),
-                InlineKeyboardButton::make('⏳ مدت: '.$s['hours'].' ساعت', callback_data: 'emgset:hours'),
+                new InlineKeyboardButton('📊 حجم: '.rtrim(rtrim((string) $s['gb'], '0'), '.').' گیگ', callback_data: 'emgset:gb'),
+                new InlineKeyboardButton('⏳ مدت: '.$s['hours'].' ساعت', callback_data: 'emgset:hours'),
             )
-            ->addRow(InlineKeyboardButton::make('🚫 فاصله مجاز: '.$s['cooldown_days'].' روز', callback_data: 'emgset:cooldown'))
-            ->addRow(InlineKeyboardButton::make('🖥 پنل: '.$srvLabel, callback_data: 'emgpanel'))
+            ->addRow(new InlineKeyboardButton('🚫 فاصله مجاز: '.$s['cooldown_days'].' روز', callback_data: 'emgset:cooldown'))
+            ->addRow(new InlineKeyboardButton('🖥 پنل: '.$srvLabel, callback_data: 'emgpanel'))
             ->addRow(AdminNav::sectionBack($context->tenant, 'admin:vpn'));
         $context->bot->editMessageText(
             text: "🆘 کانفیگ اضطراری\n━━━━━━━━━━━━━━\n"
@@ -120,7 +120,7 @@ class EmergencyScreen extends BotScreen
         }
         $field = $key === 'cooldown' ? 'cooldown_days' : $key;
         EmergencyConfig::save($context->tenant, [$field => $key === 'gb' ? round((float) $number, 2) : (int) $number]);
-        $context->bot->sendMessage(text: '✅ ذخیره شد.', reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🔙 کانفیگ اضطراری', callback_data: 'admin:emergency')));
+        $context->bot->sendMessage(text: '✅ ذخیره شد.', reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🔙 کانفیگ اضطراری', callback_data: 'admin:emergency')));
     }
 
     /**
@@ -143,7 +143,7 @@ class EmergencyScreen extends BotScreen
             ->orderBy('name')->get();
 
         $current = EmergencyConfig::forTenant($context->tenant)['panel_id'];
-        $kb = InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make(
+        $kb = new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton(
             ($current === null ? '✅ ' : '⬜️ ').'♻️ خودکار (اولین پنل سالم)',
             callback_data: 'emgpanelset:0',
         ));
@@ -152,12 +152,12 @@ class EmergencyScreen extends BotScreen
             // Said on the button, because pinning one is a deliberate choice and the seller should
             // see which of their servers is the one outside the shop.
             $note = $panel->sellsInShop() ? '' : ' · خارج از فروشگاه';
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 ($current === $panel->id ? '✅ ' : '⬜️ ')."{$dot} ".Ui::label((string) $panel->name, 24).$note,
                 callback_data: "emgpanelset:{$panel->id}",
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 کانفیگ اضطراری', callback_data: 'admin:emergency'));
+        $kb->addRow(new InlineKeyboardButton('🔙 کانفیگ اضطراری', callback_data: 'admin:emergency'));
         $context->bot->editMessageText(
             text: "🖥 پنل کانفیگ اضطراری\n━━━━━━━━━━━━━━\n"
                 .($panels->isEmpty()

@@ -101,7 +101,7 @@ class JoinNotificationTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => random_int(1000, 99999),
             'message' => [
                 'message_id' => 1, 'date' => 1000,
@@ -113,7 +113,7 @@ class JoinNotificationTest extends TestCase
                 'text' => trim('/start '.$payload),
                 'entities' => [['offset' => 0, 'length' => 6, 'type' => 'bot_command']],
             ],
-        ], Update::class));
+        ]));
 
         // Only what this /start produced: the fake bot accumulates across the whole test, so a
         // «fires once» assertion would otherwise count an earlier call's message too.
@@ -236,7 +236,7 @@ class JoinNotificationTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => random_int(1000, 99999),
             'callback_query' => [
                 'id' => '1', 'chat_instance' => '1', 'data' => $data,
@@ -247,7 +247,7 @@ class JoinNotificationTest extends TestCase
                     'from' => ['id' => self::ADMIN, 'is_bot' => false, 'first_name' => 'A'],
                 ],
             ],
-        ], Update::class));
+        ]));
 
         $calls = [];
         foreach ($bot->getRequestHistory() as $r) {

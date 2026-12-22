@@ -85,8 +85,8 @@ class EditFallbackTest extends TestCase
             text: '🛒 پلن را انتخاب کنید',
             chat_id: 900,
             message_id: 5,
-            reply_markup: InlineKeyboardMarkup::make()->addRow(
-                InlineKeyboardButton::make('۱۰ گیگ', callback_data: 'plan:1'),
+            reply_markup: new InlineKeyboardMarkup()->addRow(
+                new InlineKeyboardButton('۱۰ گیگ', callback_data: 'plan:1'),
             ),
         );
 

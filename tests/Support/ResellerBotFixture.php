@@ -102,7 +102,7 @@ trait ResellerBotFixture
         BotHandlers::register($bot, $tenant);
         (new ReflectionMethod(Nutgram::class, 'preflight'))->invoke($bot);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(['update_id' => random_int(1000, 999999)] + $payload, Update::class));
+        $bot->processUpdate($hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 999999)] + $payload));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {

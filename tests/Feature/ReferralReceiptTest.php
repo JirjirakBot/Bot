@@ -266,13 +266,13 @@ class ReferralReceiptTest extends TestCase
         BotHandlers::register($bot, $shop);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
         $from = ['id' => (int) $user->telegram_id, 'is_bot' => false, 'first_name' => 'A'];
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => random_int(1000, 99999),
             'callback_query' => [
                 'id' => '1', 'chat_instance' => '1', 'data' => $data, 'from' => $from,
                 'message' => ['message_id' => 1, 'date' => 1000, 'chat' => ['id' => $from['id'], 'type' => 'private'], 'from' => $from],
             ],
-        ], Update::class));
+        ]));
 
         return array_map(TelegramRequests::decodeOf(...), $bot->getRequestHistory());
     }

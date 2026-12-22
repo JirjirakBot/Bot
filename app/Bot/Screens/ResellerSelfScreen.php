@@ -68,19 +68,19 @@ class ResellerSelfScreen extends BotScreen
                 .($reseller->isTrading() && $reseller->priceLevel ? '💲 سطح قیمت: '.$reseller->priceLevel->name.' — هر گیگ '.number_format($reseller->priceLevel->price_per_gb)." تومان\n" : '')
                 .'٪ تخفیف شما: '.$reseller->discountLabel().$ceilLine.$expLine."\n"
                 .'🤖 ربات‌های اختصاصی: '.$bots->count().' از '.$reseller->maxBots();
-            $kb = InlineKeyboardMarkup::make();
+            $kb = new InlineKeyboardMarkup;
             // The reseller's own shelf — «🤝 فقط نماینده» plans and, on a price level, a custom build —
             // priced for them (PricingService). The ordinary buy flow, entered from here so a reseller
             // does not have to know that the customer menu's «خرید» is also theirs.
             if ($reseller->isTrading()) {
-                $kb->addRow(InlineKeyboardButton::make('🛒 خرید سرویس با قیمت نمایندگی', callback_data: 'menu:buy', style: Ui::CONFIRM));
+                $kb->addRow(new InlineKeyboardButton('🛒 خرید سرویس با قیمت نمایندگی', callback_data: 'menu:buy', style: Ui::CONFIRM));
             }
             $kb
                 // Paid to the shop like any purchase, credited on approval (OrderService).
-                ->addRow(InlineKeyboardButton::make('💳 شارژ اعتبار', callback_data: 'rcredit', style: Ui::PRIMARY))
-                ->addRow(InlineKeyboardButton::make($bots->isEmpty() ? '🤖 ساخت ربات اختصاصی' : '🤖 ربات‌های من ('.$bots->count().')', callback_data: 'resbots'));
-            $kb->addRow(InlineKeyboardButton::make('🎖 سطح و محدودیت‌ها', callback_data: 'reseller:limits'));
-            $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'menu:main'));
+                ->addRow(new InlineKeyboardButton('💳 شارژ اعتبار', callback_data: 'rcredit', style: Ui::PRIMARY))
+                ->addRow(new InlineKeyboardButton($bots->isEmpty() ? '🤖 ساخت ربات اختصاصی' : '🤖 ربات‌های من ('.$bots->count().')', callback_data: 'resbots'));
+            $kb->addRow(new InlineKeyboardButton('🎖 سطح و محدودیت‌ها', callback_data: 'reseller:limits'));
+            $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'menu:main'));
         } else {
             $text = 'نمایندگی شما غیرفعال است.';
             $kb = $this->backTo('menu:main', '🏠 منوی اصلی');
@@ -106,12 +106,12 @@ class ResellerSelfScreen extends BotScreen
         if (! $reseller) {
             return;
         }
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (array_chunk(self::CREDIT_STEPS, 2) as $pair) {
-            $kb->addRow(...array_map(fn (int $a) => InlineKeyboardButton::make(number_format($a).' ت', callback_data: "rcreditamt:{$a}"), $pair));
+            $kb->addRow(...array_map(fn (int $a) => new InlineKeyboardButton(number_format($a).' ت', callback_data: "rcreditamt:{$a}"), $pair));
         }
-        $kb->addRow(InlineKeyboardButton::make('✍️ مبلغ دلخواه', callback_data: 'rcreditask'))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'reseller:menu'));
+        $kb->addRow(new InlineKeyboardButton('✍️ مبلغ دلخواه', callback_data: 'rcreditask'))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'reseller:menu'));
         $context->bot->editMessageText(text: Ui::screen(
             '💳 شارژ اعتبار نمایندگی',
             Ui::field('💰', 'اعتبار فعلی', number_format((int) $reseller->credit).' تومان'),
@@ -253,9 +253,9 @@ class ResellerSelfScreen extends BotScreen
         }
 
         $back = $context->tenant->type === 'reseller' ? 'admin:menu' : 'reseller:menu';
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('🎖 سطح من', callback_data: 'reseller:mylevel'))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: $back));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('🎖 سطح من', callback_data: 'reseller:mylevel'))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: $back));
 
         $context->bot->editMessageText(text: ResellerInfo::resellerText($reseller), reply_markup: $kb);
         $context->bot->answerCallbackQuery();
@@ -394,15 +394,15 @@ class ResellerSelfScreen extends BotScreen
                 : '✅ فعال · ⏸ متوقف‌شده توسط شما · ⛔ غیرفعال‌شده توسط مدیر',
         ];
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('➕ افزودن ربات', callback_data: 'resbotnew'));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('➕ افزودن ربات', callback_data: 'resbotnew'));
         foreach ($bots as $bot) {
             $kb->addRow(
-                InlineKeyboardButton::make(ResellerBotState::row($bot, $reseller), callback_data: "resbot:{$bot->id}"),
-                InlineKeyboardButton::make('🗑', callback_data: "resbotdelask:{$bot->id}"),
+                new InlineKeyboardButton(ResellerBotState::row($bot, $reseller), callback_data: "resbot:{$bot->id}"),
+                new InlineKeyboardButton('🗑', callback_data: "resbotdelask:{$bot->id}"),
             );
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'reseller:menu'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'reseller:menu'));
 
         $context->bot->editMessageText(text: implode("\n", $lines), reply_markup: $kb);
         $context->bot->answerCallbackQuery();
@@ -427,18 +427,18 @@ class ResellerSelfScreen extends BotScreen
             .'👥 مشتریان: '.number_format($customers).' · 🛒 فروش موفق: '.number_format($sales)
             .($state === 'disabled' ? "\n\n⛔ این ربات را مدیر فروشگاه غیرفعال کرده است؛ فقط مدیر می‌تواند آن را دوباره فعال کند." : '');
 
-        $kb = InlineKeyboardMarkup::make()->addRow(
-            InlineKeyboardButton::make('🔑 تعویض توکن', callback_data: "resbottok:{$bot->id}"),
-            InlineKeyboardButton::make('✏️ نام برند', callback_data: "resbotbrand:{$bot->id}"),
+        $kb = new InlineKeyboardMarkup()->addRow(
+            new InlineKeyboardButton('🔑 تعویض توکن', callback_data: "resbottok:{$bot->id}"),
+            new InlineKeyboardButton('✏️ نام برند', callback_data: "resbotbrand:{$bot->id}"),
         );
         if (! $bot->isAdminDisabled()) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 $bot->isResellerPaused() ? '▶️ ادامهٔ فعالیت ربات' : '⏸ توقف موقت ربات',
                 callback_data: "resbotpause:{$bot->id}",
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('🗑 حذف ربات', callback_data: "resbotdelask:{$bot->id}"));
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'resbots'));
+        $kb->addRow(new InlineKeyboardButton('🗑 حذف ربات', callback_data: "resbotdelask:{$bot->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'resbots'));
 
         $context->bot->editMessageText(text: $text, reply_markup: $kb);
         $context->bot->answerCallbackQuery();
@@ -475,9 +475,9 @@ class ResellerSelfScreen extends BotScreen
         if (! $bot) {
             return;
         }
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('✅ بله، حذف کن', callback_data: "resbotdelok:{$bot->id}"))
-            ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "resbot:{$bot->id}"));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('✅ بله، حذف کن', callback_data: "resbotdelok:{$bot->id}"))
+            ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: "resbot:{$bot->id}"));
         $context->bot->editMessageText(
             text: '⚠️ حذف ربات '.ResellerBotState::row($bot, $reseller)."\n\n"
                 ."ربات از کار می‌افتد و دیگر به مشتریان جواب نمی‌دهد.\n"
@@ -714,7 +714,7 @@ class ResellerSelfScreen extends BotScreen
             $base = rtrim((string) config('services.telegram.webhook_base_url'), '/');
             $child->setWebhook($base.'/bot/webhook/'.$target->webhook_secret, secret_token: $target->webhook_secret);
             $child->setMyCommands([
-                BotCommand::make(command: 'start', description: 'شروع'),
+                new BotCommand(command: 'start', description: 'شروع'),
             ]);
             // The reseller's own bot gets the reseller's own mini-app on its menu button — otherwise
             // it inherits whatever URL was typed into BotFather, which is how a customer of one shop
@@ -746,9 +746,9 @@ class ResellerSelfScreen extends BotScreen
 
         $context->bot->sendMessage(
             text: $text,
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('🤖 مشاهدهٔ ربات', callback_data: "resbot:{$target->id}"))
-                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'reseller:menu')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('🤖 مشاهدهٔ ربات', callback_data: "resbot:{$target->id}"))
+                ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'reseller:menu')),
         );
     }
 

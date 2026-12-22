@@ -95,36 +95,36 @@ class DiscountScreen extends BotScreen
         $ceiling = PriceFloor::maxDiscountPercent($context->tenant);
         $botCodes = DiscountCode::where('tenant_id', $tenantId)->madeByBot()->usable()->count();
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         // Both are read from the owner shop (OfferCode::source) and written to this tenant, so on a
         // reseller's sub-bot they would report a success that changes nothing — they inherit instead.
         if (! $context->tenant->isReseller()) {
             $kb->addRow(Switches::button($context->tenant, DiscountCode::ENTRY_SWITCH, 'ورود کد تخفیف توسط مشتری'))
                 // The sale that needs no code: one percent off every product, optionally until a time.
-                ->addRow(InlineKeyboardButton::make($this->globalLabel($context->tenant), callback_data: 'discglobal'));
+                ->addRow(new InlineKeyboardButton($this->globalLabel($context->tenant), callback_data: 'discglobal'));
         }
-        $kb->addRow(InlineKeyboardButton::make('➕ ساخت کد جدید', callback_data: 'discnew'))
+        $kb->addRow(new InlineKeyboardButton('➕ ساخت کد جدید', callback_data: 'discnew'))
             // Above the list, because it governs every row below it. A shop only notices it is
             // missing after a code has already sold something at a price nobody meant to offer.
-            ->addRow(InlineKeyboardButton::make(
+            ->addRow(new InlineKeyboardButton(
                 '🛡 سقف تخفیف: '.($ceiling >= 100 ? 'بدون سقف' : Num::persian((string) $ceiling).'٪'),
                 callback_data: 'discceiling',
             ));
         if ($counts['all'] > 0) {
             $kb->addRow(...array_map(
-                fn (string $key, string $label) => InlineKeyboardButton::make(
+                fn (string $key, string $label) => new InlineKeyboardButton(
                     ($key === $filter ? '• ' : '').$label.' '.Num::persian((string) $counts[$key]),
                     callback_data: "discf:{$key}:0",
                 ),
                 array_keys(self::FILTERS), self::FILTERS,
             ));
-            $kb->addRow(InlineKeyboardButton::make('🔎 جستجوی کد', callback_data: 'discfind'));
+            $kb->addRow(new InlineKeyboardButton('🔎 جستجوی کد', callback_data: 'discfind'));
         }
         foreach ($codes as $d) {
-            $kb->addRow(InlineKeyboardButton::make($this->row($d), callback_data: "disc:{$d->id}"));
+            $kb->addRow(new InlineKeyboardButton($this->row($d), callback_data: "disc:{$d->id}"));
         }
         Pager::addNav($kb, $total, $page, fn (int $pg) => $filter === 'all' ? "discpage:{$pg}" : "discf:{$filter}:{$pg}");
-        $kb->addRow(InlineKeyboardButton::make('🤖 کدهای خودکار ربات'.($botCodes > 0 ? ' · '.Num::persian((string) $botCodes).' فعال' : ''), callback_data: 'discauto'));
+        $kb->addRow(new InlineKeyboardButton('🤖 کدهای خودکار ربات'.($botCodes > 0 ? ' · '.Num::persian((string) $botCodes).' فعال' : ''), callback_data: 'discauto'));
         $kb->addRow(AdminNav::sectionBack($context->tenant, 'admin:growth'));
 
         $lines = ['🎟 مدیریت کدهای تخفیف', '━━━━━━━━━━━━━━'];
@@ -197,7 +197,7 @@ class DiscountScreen extends BotScreen
         $q = (string) preg_replace('/[^A-Z0-9_\-٪%]/u', '', $q);
         $number = preg_replace('/[^0-9]/', '', str_replace(',', '', $q));
         $needle = trim(str_replace(['٪', '%'], '', $q));
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         if ($needle === '') {
             $this->reask($context, $admin, 'discfind', '❌ چیزی برای جستجو نماند. بخشی از کد یا یک عدد بفرستید:');
 
@@ -218,10 +218,10 @@ class DiscountScreen extends BotScreen
         $more = $matches->count() > self::SEARCH_LIMIT;
         foreach ($matches->take(self::SEARCH_LIMIT) as $d) {
             $tag = $d->auto_source ? '🤖 ' : '';
-            $kb->addRow(InlineKeyboardButton::make($tag.$this->row($d), callback_data: "disc:{$d->id}"));
+            $kb->addRow(new InlineKeyboardButton($tag.$this->row($d), callback_data: "disc:{$d->id}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔎 جستجوی دوباره', callback_data: 'discfind'))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:discounts'));
+        $kb->addRow(new InlineKeyboardButton('🔎 جستجوی دوباره', callback_data: 'discfind'))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:discounts'));
         $lines = ['🔎 نتیجهٔ جستجو برای «'.$needle.'»', '━━━━━━━━━━━━━━'];
         $lines[] = $matches->isEmpty()
             ? 'کدی پیدا نشد. بخش کوتاه‌تری از کد را امتحان کنید.'
@@ -249,7 +249,7 @@ class DiscountScreen extends BotScreen
         $all = $bot()->selectRaw('auto_source, COUNT(*) AS n')->groupBy('auto_source')->pluck('n', 'auto_source');
         $dead = $this->deadBotCodes($tenantId)->count();
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $lines = ['🤖 کدهای خودکار ربات', '━━━━━━━━━━━━━━',
             'این کدها را خود ربات برای یک مشتری می‌سازد و برایش می‌فرستد؛ هر کدام یک‌بار مصرف و فقط مال همان مشتری است.', ''];
         if ($all->isEmpty()) {
@@ -261,15 +261,15 @@ class DiscountScreen extends BotScreen
             }
             $live = (int) ($usable[$source] ?? 0);
             $lines[] = $label.': '.Num::persian((string) $live).' فعال از '.Num::persian((string) $all[$source]);
-            $kb->addRow(InlineKeyboardButton::make($label.' · '.Num::persian((string) $live).' فعال', callback_data: "discautol:{$source}:0"));
+            $kb->addRow(new InlineKeyboardButton($label.' · '.Num::persian((string) $live).' فعال', callback_data: "discautol:{$source}:0"));
         }
         if ($dead > 0) {
             $lines[] = '';
             $lines[] = '🧹 '.Num::persian((string) $dead).' کد خودکار منقضی، مصرف‌شده یا خاموش است و فقط فهرست را شلوغ می‌کند.';
-            $kb->addRow(InlineKeyboardButton::make('🧹 پاک‌سازی کدهای خودکار بی‌استفاده · '.Num::persian((string) $dead), callback_data: 'disccleanask'));
+            $kb->addRow(new InlineKeyboardButton('🧹 پاک‌سازی کدهای خودکار بی‌استفاده · '.Num::persian((string) $dead), callback_data: 'disccleanask'));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔎 جستجوی کد', callback_data: 'discfind'))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:discounts'));
+        $kb->addRow(new InlineKeyboardButton('🔎 جستجوی کد', callback_data: 'discfind'))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:discounts'));
         $context->bot->editMessageText(text: implode("\n", $lines), reply_markup: $kb);
         $context->bot->answerCallbackQuery();
     }
@@ -288,12 +288,12 @@ class DiscountScreen extends BotScreen
         $base = DiscountCode::where('tenant_id', $context->tenant->id)->madeByBot()->where('auto_source', $source)->usable();
         $total = (clone $base)->count();
         $page = Pager::clamp($page, $total);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($base->latest('id')->offset(Pager::offset($page))->limit(Pager::PER_PAGE)->get() as $d) {
-            $kb->addRow(InlineKeyboardButton::make($this->row($d), callback_data: "disc:{$d->id}"));
+            $kb->addRow(new InlineKeyboardButton($this->row($d), callback_data: "disc:{$d->id}"));
         }
         Pager::addNav($kb, $total, $page, fn (int $pg) => "discautol:{$source}:{$pg}");
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'discauto'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'discauto'));
         $context->bot->editMessageText(
             text: DiscountCode::AUTO_SOURCES[$source]."\n━━━━━━━━━━━━━━\n"
                 .($total === 0 ? 'کد فعالی از این نوع نیست؛ همه منقضی یا مصرف شده‌اند.' : 'کدهایی که مشتری هنوز می‌تواند استفاده کند · 📄 '.Pager::label($total, $page)),
@@ -319,9 +319,9 @@ class DiscountScreen extends BotScreen
                 .Num::persian((string) $dead)." کد خودکار منقضی، مصرف‌شده یا خاموش از فهرست‌ها برداشته می‌شود.\n"
                 ."کدی که هرگز استفاده نشده پاک می‌شود؛ کدی که روی سفارشی خورده بایگانی می‌شود تا سابقهٔ خرید و سقف استفادهٔ مشتری دست نخورد.\n"
                 .'کدهای فعال و کدهای خودتان دست نمی‌خورند.',
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ پاک‌سازی شود', callback_data: 'discclean'))
-                ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: 'discauto')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ پاک‌سازی شود', callback_data: 'discclean'))
+                ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: 'discauto')),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -416,12 +416,12 @@ class DiscountScreen extends BotScreen
         }
 
         $admin->update(['meta' => array_merge($admin->meta ?? [], ['awaiting' => null, 'disc_wizard' => ['code' => $code]])]);
-        $kb = InlineKeyboardMarkup::make()->addRow(
-            InlineKeyboardButton::make('٪ درصدی', callback_data: 'disctype:percent'),
-            InlineKeyboardButton::make('💵 مبلغ ثابت', callback_data: 'disctype:fixed'),
+        $kb = new InlineKeyboardMarkup()->addRow(
+            new InlineKeyboardButton('٪ درصدی', callback_data: 'disctype:percent'),
+            new InlineKeyboardButton('💵 مبلغ ثابت', callback_data: 'disctype:fixed'),
         )->addRow(
-            InlineKeyboardButton::make('◀️ مرحله قبل', callback_data: 'wizback'),
-            InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel'),
+            new InlineKeyboardButton('◀️ مرحله قبل', callback_data: 'wizback'),
+            new InlineKeyboardButton('❌ لغو', callback_data: 'cancel'),
         );
         $context->bot->sendMessage(text: "🎟 ساخت کد تخفیف (۲ از ۵)\nکد: {$code}\n\nنوع تخفیف را انتخاب کنید:", reply_markup: $kb);
     }
@@ -511,16 +511,16 @@ class DiscountScreen extends BotScreen
             return;
         }
 
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(
-                InlineKeyboardButton::make('۱ بار', callback_data: 'discpu:1'),
-                InlineKeyboardButton::make('۲ بار', callback_data: 'discpu:2'),
-                InlineKeyboardButton::make('۳ بار', callback_data: 'discpu:3'),
+                new InlineKeyboardButton('۱ بار', callback_data: 'discpu:1'),
+                new InlineKeyboardButton('۲ بار', callback_data: 'discpu:2'),
+                new InlineKeyboardButton('۳ بار', callback_data: 'discpu:3'),
             )
-            ->addRow(InlineKeyboardButton::make('♾ نامحدود', callback_data: 'discpu:0'))
+            ->addRow(new InlineKeyboardButton('♾ نامحدود', callback_data: 'discpu:0'))
             ->addRow(
-                InlineKeyboardButton::make('◀️ مرحله قبل', callback_data: 'wizback'),
-                InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel'),
+                new InlineKeyboardButton('◀️ مرحله قبل', callback_data: 'wizback'),
+                new InlineKeyboardButton('❌ لغو', callback_data: 'cancel'),
             );
 
         $context->bot->sendMessage(
@@ -612,11 +612,11 @@ class DiscountScreen extends BotScreen
         // The expiry is offered here rather than asked as a sixth step: a code with no end date is a
         // legitimate thing to want, and a seller who DOES want one should not have to go and find the
         // control afterwards — which is how every code this shop published came to be permanent.
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('⏳ تعیین تاریخ انقضا', callback_data: "dexp:{$code->id}"))
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('⏳ تعیین تاریخ انقضا', callback_data: "dexp:{$code->id}"))
             ->addRow(
-                InlineKeyboardButton::make('🎟 مشاهده کد', callback_data: "disc:{$code->id}"),
-                InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:discounts'),
+                new InlineKeyboardButton('🎟 مشاهده کد', callback_data: "disc:{$code->id}"),
+                new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:discounts'),
             );
 
         if ($edit) {
@@ -697,37 +697,37 @@ class DiscountScreen extends BotScreen
             // An expired code is neither «فعال» nor «غیرفعال»: the switch is still on and the code
             // still refuses every order — which is why the state line at the top names the date.
             ."\n\n⚙️ تنظیمات کد:";
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         // The two things a seller opens a code for, first — they used to be the last row under fourteen
         // settings, which is how «چطور کد تخفیف رو غیرفعال یا حذف کنم؟» got asked.
         $kb->addRow(
-            InlineKeyboardButton::make($d->is_active ? '⏸ غیرفعال کردن' : '▶️ فعال کردن', callback_data: "disctoggle:{$d->id}"),
-            InlineKeyboardButton::make('🗑 حذف', callback_data: "discdelask:{$d->id}"),
+            new InlineKeyboardButton($d->is_active ? '⏸ غیرفعال کردن' : '▶️ فعال کردن', callback_data: "disctoggle:{$d->id}"),
+            new InlineKeyboardButton('🗑 حذف', callback_data: "discdelask:{$d->id}"),
         );
         CopyButton::addTo($kb, CopyButton::code($d->code));
         $kb->addRow(
-            InlineKeyboardButton::make('🔢 سقف کل', callback_data: "dset:max_uses:{$d->id}"),
-            InlineKeyboardButton::make('👤 هر کاربر', callback_data: "dset:per_user_limit:{$d->id}"),
+            new InlineKeyboardButton('🔢 سقف کل', callback_data: "dset:max_uses:{$d->id}"),
+            new InlineKeyboardButton('👤 هر کاربر', callback_data: "dset:per_user_limit:{$d->id}"),
         )
             ->addRow(
-                InlineKeyboardButton::make('💵 حداقل خرید', callback_data: "dset:min_amount:{$d->id}"),
-                InlineKeyboardButton::make('🧢 سقف تخفیف', callback_data: "dset:max_discount:{$d->id}"),
+                new InlineKeyboardButton('💵 حداقل خرید', callback_data: "dset:min_amount:{$d->id}"),
+                new InlineKeyboardButton('🧢 سقف تخفیف', callback_data: "dset:max_discount:{$d->id}"),
             )
             ->addRow(
-                InlineKeyboardButton::make('🟡 زمان شروع', callback_data: "dstart:{$d->id}"),
-                InlineKeyboardButton::make('⏳ تاریخ انقضا', callback_data: "dexp:{$d->id}"),
+                new InlineKeyboardButton('🟡 زمان شروع', callback_data: "dstart:{$d->id}"),
+                new InlineKeyboardButton('⏳ تاریخ انقضا', callback_data: "dexp:{$d->id}"),
             )
             ->addRow(
-                InlineKeyboardButton::make($d->first_purchase_only ? '🎯 اولین خرید: روشن' : '🎯 اولین خرید: خاموش', callback_data: "dfirst:{$d->id}"),
+                new InlineKeyboardButton($d->first_purchase_only ? '🎯 اولین خرید: روشن' : '🎯 اولین خرید: خاموش', callback_data: "dfirst:{$d->id}"),
             )
             ->addRow(
-                InlineKeyboardButton::make("🔄 {$scopeLabel}", callback_data: "dscope:{$d->id}"),
-                InlineKeyboardButton::make('📦 محصول', callback_data: "dplan:{$d->id}"),
-                InlineKeyboardButton::make('👥 گروه', callback_data: "dgrp:{$d->id}"),
+                new InlineKeyboardButton("🔄 {$scopeLabel}", callback_data: "dscope:{$d->id}"),
+                new InlineKeyboardButton('📦 محصول', callback_data: "dplan:{$d->id}"),
+                new InlineKeyboardButton('👥 گروه', callback_data: "dgrp:{$d->id}"),
             )
             ->addRow(
-                InlineKeyboardButton::make("🏪 {$kindLabel}", callback_data: "dkind:{$d->id}"),
-                InlineKeyboardButton::make('🖥 پنل‌ها', callback_data: "dpanels:{$d->id}"),
+                new InlineKeyboardButton("🏪 {$kindLabel}", callback_data: "dkind:{$d->id}"),
+                new InlineKeyboardButton('🖥 پنل‌ها', callback_data: "dpanels:{$d->id}"),
             )
             ->addRow($this->backFor($d));
         $context->bot->editMessageText(text: $text, reply_markup: $kb);
@@ -762,19 +762,19 @@ class DiscountScreen extends BotScreen
             return;
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (array_chunk(self::EXPIRY_PRESETS, 3) as $row) {
             $kb->addRow(...array_map(
-                fn (int $days) => InlineKeyboardButton::make(
+                fn (int $days) => new InlineKeyboardButton(
                     Num::persian((string) $days).' روز',
                     callback_data: "dexpset:{$id}:{$days}",
                 ),
                 $row,
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('✏️ تاریخ دلخواه', callback_data: "dexpask:{$id}"))
-            ->addRow(InlineKeyboardButton::make('♾ بدون انقضا', callback_data: "dexpset:{$id}:0"))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "disc:{$id}"));
+        $kb->addRow(new InlineKeyboardButton('✏️ تاریخ دلخواه', callback_data: "dexpask:{$id}"))
+            ->addRow(new InlineKeyboardButton('♾ بدون انقضا', callback_data: "dexpset:{$id}:0"))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "disc:{$id}"));
 
         $context->bot->editMessageText(
             text: "⏳ تاریخ انقضای کد «{$d->code}»\n━━━━━━━━━━━━━━\n"
@@ -842,19 +842,19 @@ class DiscountScreen extends BotScreen
             return;
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (array_chunk(self::START_PRESETS, 3) as $row) {
             $kb->addRow(...array_map(
-                fn (int $days) => InlineKeyboardButton::make(
+                fn (int $days) => new InlineKeyboardButton(
                     Num::persian((string) $days).' روز دیگر',
                     callback_data: "dstartset:{$id}:{$days}",
                 ),
                 $row,
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('✏️ تاریخ دلخواه', callback_data: "dstartask:{$id}"))
-            ->addRow(InlineKeyboardButton::make('▶️ همین حالا (بدون تأخیر)', callback_data: "dstartset:{$id}:0"))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "disc:{$id}"));
+        $kb->addRow(new InlineKeyboardButton('✏️ تاریخ دلخواه', callback_data: "dstartask:{$id}"))
+            ->addRow(new InlineKeyboardButton('▶️ همین حالا (بدون تأخیر)', callback_data: "dstartset:{$id}:0"))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "disc:{$id}"));
 
         $context->bot->editMessageText(
             text: "🟡 زمان شروع کد «{$d->code}»\n━━━━━━━━━━━━━━\n"
@@ -1193,13 +1193,13 @@ class DiscountScreen extends BotScreen
         }
         // A picker, not a cycle: seven choices walked one tap at a time was a guessing game.
         $current = (string) $d->applies_to;
-        $kb = InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make(
+        $kb = new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton(
             ($current === '' ? '✅ ' : '').'همه سفارش‌ها', callback_data: "dscopeset:{$d->id}:all",
         ));
         foreach (DiscountCode::ORDER_SCOPES as $key => $label) {
-            $kb->addRow(InlineKeyboardButton::make(($current === $key ? '✅ ' : '').$label, callback_data: "dscopeset:{$d->id}:{$key}"));
+            $kb->addRow(new InlineKeyboardButton(($current === $key ? '✅ ' : '').$label, callback_data: "dscopeset:{$d->id}:{$key}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "disc:{$d->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "disc:{$d->id}"));
 
         $context->bot->editMessageText(text: Ui::screen(
             '🔄 نوع سفارش',
@@ -1315,7 +1315,7 @@ class DiscountScreen extends BotScreen
         $page = Pager::clamp($page, $total);
         $slice = $plans->slice(Pager::offset($page), Pager::PER_PAGE);
 
-        $kb = InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make(
+        $kb = new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton(
             ($d->plan_id ? '⬜️ ' : '✅ ').'♾ همه محصولات',
             callback_data: "dsetplan:{$id}:0",
         ));
@@ -1329,14 +1329,14 @@ class DiscountScreen extends BotScreen
                 $heading = $category;
             }
 
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 ((int) $d->plan_id === (int) $p->id ? '✅ ' : '').PlanLabel::adminRow($p),
                 callback_data: "dsetplan:{$id}:{$p->id}",
             ));
         }
 
         Pager::addNav($kb, $total, $page, fn (int $pg) => "dplanpg:{$id}:{$pg}");
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "disc:{$id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "disc:{$id}"));
 
         $context->bot->editMessageText(
             text: $total === 0
@@ -1427,17 +1427,17 @@ class DiscountScreen extends BotScreen
         $panels = $context->tenant->panels()->orderBy('name')->take(30)->get();
         $scope = $d->panelScope();
 
-        $kb = InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make(
+        $kb = new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton(
             ($scope === [] ? '✅ ' : '⬜️ ').'♾ همه پنل‌ها',
             callback_data: "dsetpanels:{$id}:0",
         ));
         foreach ($panels as $panel) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 (in_array($panel->id, $scope, true) ? '✅ ' : '⬜️ ').$panel->name,
                 callback_data: "dsetpanels:{$id}:{$panel->id}",
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "disc:{$id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "disc:{$id}"));
 
         $context->bot->editMessageText(
             text: $panels->isEmpty()
@@ -1499,12 +1499,12 @@ class DiscountScreen extends BotScreen
             return;
         }
         $groups = UserGroup::where('tenant_id', $context->tenant->id)->orderBy('name')->take(30)->get();
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('♾ همه گروه‌ها', callback_data: "dsetgrp:{$id}:0"));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('♾ همه گروه‌ها', callback_data: "dsetgrp:{$id}:0"));
         foreach ($groups as $g) {
-            $kb->addRow(InlineKeyboardButton::make($g->name, callback_data: "dsetgrp:{$id}:{$g->id}"));
+            $kb->addRow(new InlineKeyboardButton($g->name, callback_data: "dsetgrp:{$id}:{$g->id}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "disc:{$id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "disc:{$id}"));
         $context->bot->editMessageText(
             text: $groups->isEmpty() ? '👥 هنوز گروهی نساخته‌اید. از «کاربران → گروه‌های کاربری» بسازید.' : '👥 این کد برای کدام گروه معتبر باشد؟',
             reply_markup: $kb,
@@ -1563,15 +1563,15 @@ class DiscountScreen extends BotScreen
         if (! $d) {
             $context->bot->sendMessage(
                 text: 'این کد تخفیف دیگر وجود ندارد؛ شاید حذف شده باشد.',
-                reply_markup: InlineKeyboardMarkup::make()->addRow(
-                    InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:discounts'),
+                reply_markup: new InlineKeyboardMarkup()->addRow(
+                    new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:discounts'),
                 ),
             );
 
             return;
         }
         $d->update([$key => $num > 0 ? $num : null]);
-        $context->bot->sendMessage(text: '✅ ذخیره شد.', reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "disc:{$id}")));
+        $context->bot->sendMessage(text: '✅ ذخیره شد.', reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "disc:{$id}")));
     }
 
     public function toggleFirstPurchaseOnly(BotContext $context, int $id): void
@@ -1608,8 +1608,8 @@ class DiscountScreen extends BotScreen
         $source = isset(DiscountCode::AUTO_SOURCES[(string) $d->auto_source]) ? $d->auto_source : 'auto';
 
         return $d->auto_source
-            ? InlineKeyboardButton::make('🔙 بازگشت', callback_data: "discautol:{$source}:0")
-            : InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:discounts');
+            ? new InlineKeyboardButton('🔙 بازگشت', callback_data: "discautol:{$source}:0")
+            : new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:discounts');
     }
 
     /**
@@ -1630,12 +1630,12 @@ class DiscountScreen extends BotScreen
             return;
         }
         if ($d->wasUsed()) {
-            $kb = InlineKeyboardMarkup::make();
+            $kb = new InlineKeyboardMarkup;
             if ($d->is_active) {
-                $kb->addRow(InlineKeyboardButton::make('⏸ فقط غیرفعال شود', callback_data: "discoff:{$id}"));
+                $kb->addRow(new InlineKeyboardButton('⏸ فقط غیرفعال شود', callback_data: "discoff:{$id}"));
             }
-            $kb->addRow(InlineKeyboardButton::make('🗄 بایگانی (از فهرست برداشته شود)', callback_data: "discarch:{$id}"))
-                ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "disc:{$id}"));
+            $kb->addRow(new InlineKeyboardButton('🗄 بایگانی (از فهرست برداشته شود)', callback_data: "discarch:{$id}"))
+                ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: "disc:{$id}"));
             $context->bot->editMessageText(
                 text: "🗑 حذف کد «{$d->code}»\n━━━━━━━━━━━━━━\n"
                     .'این کد '.Num::persian((string) $d->used_count)." بار روی سفارش استفاده شده است؛ حذفش سابقهٔ استفادهٔ مشتری‌ها را هم پاک می‌کند.\n\n"
@@ -1647,9 +1647,9 @@ class DiscountScreen extends BotScreen
 
             return;
         }
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('✅ بله، حذف کن', callback_data: "discdel:{$id}"))
-            ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "disc:{$id}"));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('✅ بله، حذف کن', callback_data: "discdel:{$id}"))
+            ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: "disc:{$id}"));
         $context->bot->editMessageText(text: "⚠️ حذف کد تخفیف «{$d->code}»؟ این کد هنوز استفاده نشده و برای همیشه پاک می‌شود.", reply_markup: $kb);
         $context->bot->answerCallbackQuery();
     }

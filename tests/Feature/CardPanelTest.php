@@ -171,7 +171,7 @@ class CardPanelTest extends TestCase
         $preflight->setAccessible(true);
         $preflight->invoke($bot);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $update = $hydrator->hydrate(['update_id' => random_int(1000, 999999), 'callback_query' => [
+        $update = $hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 999999), 'callback_query' => [
             'id' => '1', 'chat_instance' => '1', 'data' => $data,
             'from' => ['id' => $from, 'is_bot' => false, 'first_name' => 'A'],
             'message' => [
@@ -179,7 +179,7 @@ class CardPanelTest extends TestCase
                 'chat' => ['id' => $from, 'type' => 'private'],
                 'from' => ['id' => $from, 'is_bot' => false, 'first_name' => 'A'],
             ],
-        ]], Update::class);
+        ]]);
         TenantContext::for($tenant, fn () => $bot->processUpdate($update));
 
         $history = array_values(array_filter($bot->getRequestHistory(), fn ($r) => isset($r['request'])));

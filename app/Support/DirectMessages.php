@@ -45,7 +45,7 @@ final class DirectMessages
             : null;
 
         $keyboard = $record
-            ? InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🎫 پاسخ / تیکت', callback_data: "dmreply:{$record->id}"))
+            ? new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🎫 پاسخ / تیکت', callback_data: "dmreply:{$record->id}"))
             : null;
 
         $failure = CustomerNotice::deliver($bot, $user, self::HEADER.$body, $keyboard);

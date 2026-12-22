@@ -109,7 +109,7 @@ final class Switches
     {
         $enabled = self::enabled($tenant, $key);
 
-        return InlineKeyboardButton::make(
+        return new InlineKeyboardButton(
             ($enabled ? '🟢 ' : '🔴 ').$label,
             callback_data: "admin:toggle:{$key}",
             style: $enabled ? Ui::CONFIRM : Ui::DESTRUCTIVE,
@@ -127,7 +127,7 @@ final class Switches
      */
     public static function flag(bool $enabled, string $label, string $callback): InlineKeyboardButton
     {
-        return InlineKeyboardButton::make(
+        return new InlineKeyboardButton(
             ($enabled ? '🟢 ' : '🔴 ').$label,
             callback_data: $callback,
             style: $enabled ? Ui::CONFIRM : Ui::DESTRUCTIVE,

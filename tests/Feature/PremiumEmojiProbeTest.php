@@ -250,7 +250,7 @@ class PremiumEmojiProbeTest extends TestCase
         }
 
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => random_int(1000, 99999),
             'callback_query' => [
                 'id' => '1', 'chat_instance' => '1',
@@ -262,7 +262,7 @@ class PremiumEmojiProbeTest extends TestCase
                     'from' => ['id' => self::OWNER, 'is_bot' => false, 'first_name' => 'O'],
                 ],
             ],
-        ], Update::class));
+        ]));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {
@@ -321,7 +321,7 @@ class PremiumEmojiProbeTest extends TestCase
         }
 
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => random_int(1000, 99999),
             'callback_query' => [
                 'id' => '1', 'chat_instance' => '1', 'data' => 'emojitest',
@@ -332,7 +332,7 @@ class PremiumEmojiProbeTest extends TestCase
                     'from' => ['id' => self::OWNER, 'is_bot' => false, 'first_name' => 'O'],
                 ],
             ],
-        ], Update::class));
+        ]));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {

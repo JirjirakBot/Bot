@@ -6,7 +6,6 @@ use App\Bot\BotHandlers;
 use App\Bot\Kernel\AdminMap;
 use App\Models\BotUser;
 use App\Models\Tenant;
-use App\Support\MainMenuLayout;
 use App\Support\MiniApp;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use ReflectionProperty;
@@ -101,7 +100,7 @@ class MiniAppLinkScreenTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant->fresh());
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(['update_id' => random_int(1000, 999999), 'callback_query' => [
+        $bot->processUpdate($hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 999999), 'callback_query' => [
             'id' => (string) random_int(1, 99999), 'chat_instance' => '1', 'data' => $data,
             'from' => ['id' => $from, 'is_bot' => false, 'first_name' => 'A'],
             'message' => [
@@ -109,7 +108,7 @@ class MiniAppLinkScreenTest extends TestCase
                 'chat' => ['id' => $from, 'type' => 'private'],
                 'from' => ['id' => $from, 'is_bot' => false, 'first_name' => 'A'],
             ],
-        ]], Update::class));
+        ]]));
 
         foreach ($bot->getRequestHistory() as $r) {
             if (isset($r['request']) && str_contains((string) $r['request']->getUri(), 'editMessageText')) {

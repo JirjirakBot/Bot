@@ -46,7 +46,7 @@ class BotContextTest extends TestCase
         $bot->setRunningMode(new Fake);
         // Nutgram::fake() has no update until one is processed; the context only needs userId(),
         // which the fake resolves from the injected update. Simulate that directly.
-        $bot->processUpdate((new \ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot)->hydrate([
+        $bot->processUpdate((new \ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot)->hydrate(Update::class, [
             'update_id' => 1,
             'message' => [
                 'message_id' => 1, 'date' => 1000,
@@ -54,7 +54,7 @@ class BotContextTest extends TestCase
                 'from' => ['id' => $telegramId, 'is_bot' => false, 'first_name' => 'Ali', 'username' => 'ali'],
                 'text' => 'hi',
             ],
-        ], Update::class));
+        ]));
 
         return new BotContext($bot, $tenant);
     }

@@ -292,7 +292,7 @@ class ServiceMigrationScreen extends BotScreen
         $held = TransferRules::heldDays($account, $account->currentPlan());
         // How many nodes each server contributes, so the inbound is named only where it has to be.
         $perPanel = $targets->groupBy(fn (array $t) => (int) ($t['location']->panel_id ?? 0))->map->count();
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $dearer = false;
         $ruled = false;
         $capped = false;
@@ -343,12 +343,12 @@ class ServiceMigrationScreen extends BotScreen
             if ($l->panel?->locationChangeMultiplier() !== 1.0) {
                 $priceNote .= ' · هزینه '.number_format(BotHandlers::resellerAdjustFor($context->user(), LocationChange::feeTo($policy, $l))).' ت';
             }
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 trim(($l->flag ?? '').' '.$head).$nodeNote.$priceNote,
                 callback_data: "svcmigrateto:{$account->id}:{$l->id}",
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "svc:{$account->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "svc:{$account->id}"));
 
         // What a dearer node costs, said once in words, because the note on the button is a figure
         // without a reason. Only when one is actually on the list: on a shop whose nodes are all
@@ -447,8 +447,8 @@ class ServiceMigrationScreen extends BotScreen
                     $this->forgetTerms($user);
                     $context->bot->editMessageText(
                         text: self::termsChangedLine($destination)."\nلطفاً دوباره سرور مقصد را انتخاب کنید.",
-                        reply_markup: InlineKeyboardMarkup::make()
-                            ->addRow(InlineKeyboardButton::make('🔄 انتخاب سرور', callback_data: "svcmigrate:{$account->id}")),
+                        reply_markup: new InlineKeyboardMarkup()
+                            ->addRow(new InlineKeyboardButton('🔄 انتخاب سرور', callback_data: "svcmigrate:{$account->id}")),
                     );
                     $context->bot->answerCallbackQuery();
 
@@ -470,9 +470,9 @@ class ServiceMigrationScreen extends BotScreen
                     .$preview
                     .($fee > 0 ? '💵 هزینه تغییر: '.number_format($fee)." تومان\n" : "💵 انتقال رایگان است\n")
                     ."\nادامه می‌دهید؟",
-                reply_markup: InlineKeyboardMarkup::make()
-                    ->addRow(InlineKeyboardButton::make('✅ تأیید انتقال', callback_data: "svcmigrateok:{$account->id}:{$location->id}"))
-                    ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "svcmigrate:{$account->id}")),
+                reply_markup: new InlineKeyboardMarkup()
+                    ->addRow(new InlineKeyboardButton('✅ تأیید انتقال', callback_data: "svcmigrateok:{$account->id}:{$location->id}"))
+                    ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "svcmigrate:{$account->id}")),
             );
             $context->bot->answerCallbackQuery();
 
@@ -512,7 +512,7 @@ class ServiceMigrationScreen extends BotScreen
         if ($fee + $gap <= 0) {
             $context->bot->editMessageText(
                 text: "🧩 در حال انتقال سرویس به «{$destination}»...\nلینک و کانفیگ جدید به‌زودی ارسال می‌شود.",
-                reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'menu:services')),
+                reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'menu:services')),
             );
             $context->bot->answerCallbackQuery();
 

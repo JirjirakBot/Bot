@@ -794,7 +794,7 @@ class CodesTest extends TestCase
     private function contextFor(Tenant $tenant, BotUser $user): BotContext
     {
         $bot = Nutgram::fake();
-        $bot->processUpdate((new \ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot)->hydrate([
+        $bot->processUpdate((new \ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot)->hydrate(Update::class, [
             'update_id' => random_int(1000, 99999),
             'message' => [
                 'message_id' => 1, 'date' => 1000,
@@ -802,7 +802,7 @@ class CodesTest extends TestCase
                 'from' => ['id' => $user->telegram_id, 'is_bot' => false, 'first_name' => 'C'],
                 'text' => 'x',
             ],
-        ], Update::class));
+        ]));
 
         return new BotContext($bot, $tenant);
     }

@@ -55,8 +55,8 @@ class SettingsScreensTest extends TestCase
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
         $bot->processUpdate($hydrator->hydrate(
-            array_merge(['update_id' => random_int(1000, 99999)], $payload),
             Update::class,
+            array_merge(['update_id' => random_int(1000, 99999)], $payload),
         ));
 
         $out = '';
@@ -236,7 +236,7 @@ class SettingsScreensTest extends TestCase
         }
     }
 
-            /**
+    /**
      * A Jalali date is accepted wherever a moment is asked for.
      *
      * Every admin scheduling something here reads their own calendar, and the field took 2026-07-25

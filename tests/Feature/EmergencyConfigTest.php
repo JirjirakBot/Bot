@@ -15,6 +15,7 @@ use App\Models\Panel;
 use App\Models\Tenant;
 use App\Panels\PanelAdapterFactory;
 use App\Support\EmergencyConfig;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use ReflectionProperty;
@@ -101,7 +102,7 @@ class EmergencyConfigTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(['update_id' => random_int(1000, 99999)] + $update, Update::class));
+        $bot->processUpdate($hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 99999)] + $update));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $call) {
@@ -315,7 +316,7 @@ class EmergencyConfigTest extends TestCase
 
     public function test_the_hourly_sweep_is_on_the_schedule(): void
     {
-        $events = collect(app(\Illuminate\Console\Scheduling\Schedule::class)->events())
+        $events = collect(app(Schedule::class)->events())
             ->filter(fn ($e) => str_contains((string) $e->command, 'bot:emergency-configs'));
 
         $this->assertCount(1, $events);

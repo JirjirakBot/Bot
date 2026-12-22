@@ -100,8 +100,8 @@ class GiftCodeScreen extends BotScreen
 
         // The code itself is real but spent — retrying the SAME code cannot help, so end the step
         // with a way out instead of leaving the user on a message with no buttons at all.
-        $walletBack = InlineKeyboardMarkup::make()->addRow(
-            InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'menu:wallet'),
+        $walletBack = new InlineKeyboardMarkup()->addRow(
+            new InlineKeyboardButton('🔙 بازگشت', callback_data: 'menu:wallet'),
         );
 
         // Claim a slot atomically — one use per PERSON across the shop family, then the row lock and
@@ -149,11 +149,11 @@ class GiftCodeScreen extends BotScreen
         $page = Pager::clamp($page, $total);
         $codes = GiftCode::where('tenant_id', $context->tenant->id)->latest('id')
             ->offset(Pager::offset($page))->limit(Pager::PER_PAGE)->get();
-        $kb = InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('➕ ساخت کد جدید', callback_data: 'giftnew'));
+        $kb = new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('➕ ساخت کد جدید', callback_data: 'giftnew'));
         foreach ($codes as $g) {
             $mark = $g->is_active ? '🟢' : '🔴';
             $what = '💰 '.number_format($g->amount).' ت';
-            $kb->addRow(InlineKeyboardButton::make(Ui::label("{$mark} {$g->code} · {$what} · {$g->used_count}/".($g->max_uses ?? '∞'), 60), callback_data: "gift:{$g->id}"));
+            $kb->addRow(new InlineKeyboardButton(Ui::label("{$mark} {$g->code} · {$what} · {$g->used_count}/".($g->max_uses ?? '∞'), 60), callback_data: "gift:{$g->id}"));
         }
         Pager::addNav($kb, $total, $page, fn (int $pg) => "giftpage:{$pg}");
         $kb->addRow(AdminNav::sectionBack($context->tenant, 'admin:growth'));
@@ -271,7 +271,7 @@ class GiftCodeScreen extends BotScreen
             text: "✅ کد هدیه «{$wizard['code']}» به مبلغ ".number_format((int) $wizard['amount'])." تومان ساخته شد.\n"
                 .'🔢 سقف کل: '.($maxUses === null ? 'نامحدود' : Num::persian((string) $maxUses))."\n"
                 .'👤 هر کاربر: فقط یک بار — کد را می‌توانید در کانال بگذارید؛ هیچ‌کس نمی‌تواند دو بار از آن استفاده کند.',
-            reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:gift')),
+            reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:gift')),
         );
     }
 
@@ -294,18 +294,18 @@ class GiftCodeScreen extends BotScreen
             // channel — the answer is «no», and it is enforced, so the screen should say so.
             .'👤 هر کاربر: فقط یک بار'."\n"
             .'وضعیت: '.($g->is_active ? '🟢 فعال' : '🔴 غیرفعال');
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         // The whole point of a gift code is handing it to someone — copy, don't retype.
         CopyButton::addTo($kb, CopyButton::for('📋 کپی کد هدیه', $g->code));
         $kb->addRow(
-            InlineKeyboardButton::make('💰 مبلغ', callback_data: "gset:amount:{$g->id}"),
-            InlineKeyboardButton::make('🔢 سقف استفاده', callback_data: "gset:max_uses:{$g->id}"),
+            new InlineKeyboardButton('💰 مبلغ', callback_data: "gset:amount:{$g->id}"),
+            new InlineKeyboardButton('🔢 سقف استفاده', callback_data: "gset:max_uses:{$g->id}"),
         )
             ->addRow(
-                InlineKeyboardButton::make($g->is_active ? '🔴 غیرفعال کردن' : '🟢 فعال کردن', callback_data: "gifttoggle:{$g->id}"),
-                InlineKeyboardButton::make('🗑 حذف', callback_data: "giftdelask:{$g->id}"),
+                new InlineKeyboardButton($g->is_active ? '🔴 غیرفعال کردن' : '🟢 فعال کردن', callback_data: "gifttoggle:{$g->id}"),
+                new InlineKeyboardButton('🗑 حذف', callback_data: "giftdelask:{$g->id}"),
             )
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:gift'));
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:gift'));
         $context->bot->editMessageText(text: $text, reply_markup: $kb);
         $context->bot->answerCallbackQuery();
     }
@@ -366,8 +366,8 @@ class GiftCodeScreen extends BotScreen
         if (! $g) {
             $context->bot->sendMessage(
                 text: 'این کد هدیه دیگر وجود ندارد؛ شاید حذف شده باشد.',
-                reply_markup: InlineKeyboardMarkup::make()->addRow(
-                    InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:gift'),
+                reply_markup: new InlineKeyboardMarkup()->addRow(
+                    new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:gift'),
                 ),
             );
 
@@ -376,8 +376,8 @@ class GiftCodeScreen extends BotScreen
         $g->update($key === 'amount' ? ['amount' => $num] : ['max_uses' => $num > 0 ? $num : null]);
         $context->bot->sendMessage(
             text: '✅ کد هدیه به‌روزرسانی شد.',
-            reply_markup: InlineKeyboardMarkup::make()->addRow(
-                InlineKeyboardButton::make('🔙 بازگشت', callback_data: "gift:{$g->id}"),
+            reply_markup: new InlineKeyboardMarkup()->addRow(
+                new InlineKeyboardButton('🔙 بازگشت', callback_data: "gift:{$g->id}"),
             ),
         );
     }
@@ -393,9 +393,9 @@ class GiftCodeScreen extends BotScreen
 
             return;
         }
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('✅ بله، حذف کن', callback_data: "giftdel:{$giftId}"))
-            ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "gift:{$giftId}"));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('✅ بله، حذف کن', callback_data: "giftdel:{$giftId}"))
+            ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: "gift:{$giftId}"));
         $context->bot->editMessageText(text: "⚠️ حذف کد هدیه «{$g->code}»؟ این عمل قابل بازگشت نیست.", reply_markup: $kb);
         $context->bot->answerCallbackQuery();
     }

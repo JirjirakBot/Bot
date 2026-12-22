@@ -112,7 +112,7 @@ class GiftFamilyGraceTest extends TestCase
     private function actAs(int $telegramId): void
     {
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($this->fakeBot);
-        $update = $hydrator->hydrate([
+        $update = $hydrator->hydrate(Update::class, [
             'update_id' => 1,
             'message' => [
                 'message_id' => 1, 'date' => 1000,
@@ -120,7 +120,7 @@ class GiftFamilyGraceTest extends TestCase
                 'from' => ['id' => $telegramId, 'is_bot' => false, 'first_name' => 'R'],
                 'text' => '/start',
             ],
-        ], Update::class);
+        ]);
         (new ReflectionProperty($this->fakeBot, 'update'))->setValue($this->fakeBot, $update);
     }
 
@@ -311,7 +311,7 @@ class GiftFamilyGraceTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $t);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $update = $hydrator->hydrate([
+        $update = $hydrator->hydrate(Update::class, [
             'update_id' => 1,
             'message' => [
                 'message_id' => 1, 'date' => 1000,
@@ -319,7 +319,7 @@ class GiftFamilyGraceTest extends TestCase
                 'from' => ['id' => 555000, 'is_bot' => false, 'first_name' => 'X'],
                 'text' => '/start 555000',
             ],
-        ], Update::class);
+        ]);
         $bot->processUpdate($update);
 
         $sent = [];

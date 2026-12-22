@@ -8,6 +8,7 @@ use App\Models\Tenant;
 use App\Panels\PanelAdapterFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use PHPUnit\Framework\Attributes\Large;
 use SergiX44\Nutgram\Nutgram;
 use Tests\Support\FakePanelAdapterFactory;
 use Tests\Support\WalksBot;
@@ -23,6 +24,7 @@ use Throwable;
  * a negative, a word, a number past any column and markup, and the tap is made as the shop's admin and
  * as a plain customer on a shop that holds no rows at all. Nothing may throw; every tap is answered.
  */
+#[Large]
 class CallbackHostileIdsTest extends TestCase
 {
     use RefreshDatabase;

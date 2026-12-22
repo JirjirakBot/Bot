@@ -80,15 +80,15 @@ class ConnectGuideScreen extends BotScreen
     /** @return array{0:string, 1:InlineKeyboardMarkup} */
     private function picker(Account $account): array
     {
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $buttons = array_map(
-            fn (string $d) => InlineKeyboardButton::make(HelpEntries::platformLabel($d), callback_data: "cgdev:{$account->id}:{$d}"),
+            fn (string $d) => new InlineKeyboardButton(HelpEntries::platformLabel($d), callback_data: "cgdev:{$account->id}:{$d}"),
             self::DEVICES,
         );
         foreach (array_chunk($buttons, 2) as $row) {
             $kb->addRow(...$row);
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "svc:{$account->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "svc:{$account->id}"));
 
         return ["🧭 راهنمای اتصال\n━━━━━━━━━━━━━━\nروی چه دستگاهی می‌خواهید وصل شوید؟", $kb];
     }
@@ -109,7 +109,7 @@ class ConnectGuideScreen extends BotScreen
         $primary = $apps[0] ?? null;
         $alternative = $apps[1] ?? null;
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $lines = ["📲 اتصال روی {$deviceName}", '━━━━━━━━━━━━━━'];
 
         if ($primary !== null) {
@@ -118,14 +118,14 @@ class ConnectGuideScreen extends BotScreen
             $lines[] = "۲. «➕ افزودن به {$name}» را بزنید تا اشتراک خودش اضافه شود. اگر برنامه پرسید، «Add» یا «افزودن» را بزنید.";
             $lines[] = '۳. در برنامه یک سرور را انتخاب کنید و دکمهٔ اتصال را بزنید.';
 
-            $row = [InlineKeyboardButton::make("➕ افزودن به {$name}", url: PublicUrl::installLink($primary, (string) $account->sub_token))];
+            $row = [new InlineKeyboardButton("➕ افزودن به {$name}", url: PublicUrl::installLink($primary, (string) $account->sub_token))];
             if ($store = self::downloadLink($tenant, $primary, $device)) {
-                $row[] = InlineKeyboardButton::make("⬇️ دانلود {$name}", url: $store);
+                $row[] = new InlineKeyboardButton("⬇️ دانلود {$name}", url: $store);
             }
             $kb->addRow(...$row);
             if ($alternative !== null) {
                 $altName = ClientApps::APPS[$alternative][0];
-                $kb->addRow(InlineKeyboardButton::make("🔁 برنامهٔ دیگر: {$altName}", url: PublicUrl::installLink($alternative, (string) $account->sub_token)));
+                $kb->addRow(new InlineKeyboardButton("🔁 برنامهٔ دیگر: {$altName}", url: PublicUrl::installLink($alternative, (string) $account->sub_token)));
             }
         } else {
             // No one-tap app the shop offers runs here: the shop's own download links, then copy-paste.
@@ -149,7 +149,7 @@ class ConnectGuideScreen extends BotScreen
             $lines[] = '۲. لینک اشتراک را با دکمهٔ «📋 کپی لینک اشتراک» کپی کنید.';
             $lines[] = '۳. در برنامه «افزودن اشتراک» یا «Import from clipboard» را بزنید، لینک را بچسبانید و وصل شوید.';
             foreach (array_slice($downloads, 0, 3) as $app) {
-                $kb->addRow(InlineKeyboardButton::make('⬇️ '.mb_substr((string) $app['name'], 0, 30), url: (string) $app['url']));
+                $kb->addRow(new InlineKeyboardButton('⬇️ '.mb_substr((string) $app['name'], 0, 30), url: (string) $app['url']));
             }
         }
 
@@ -162,16 +162,16 @@ class ConnectGuideScreen extends BotScreen
         } else {
             $lines[] = '';
             $lines[] = 'این سرویس لینک اشتراک ندارد؛ کانفیگ‌ها را از «🔗 دریافت لینک و QR» بگیرید و در برنامه اسکن یا وارد کنید.';
-            $kb->addRow(InlineKeyboardButton::make('🔗 دریافت لینک و QR', callback_data: "svclink:{$account->id}"));
+            $kb->addRow(new InlineKeyboardButton('🔗 دریافت لینک و QR', callback_data: "svclink:{$account->id}"));
         }
 
         $lines[] = '';
         $lines[] = 'هنوز وصل نشدید؟ به پشتیبانی پیام بدهید.';
 
-        $kb->addRow(InlineKeyboardButton::make('🆘 پشتیبانی', callback_data: 'menu:support'));
+        $kb->addRow(new InlineKeyboardButton('🆘 پشتیبانی', callback_data: 'menu:support'));
         $kb->addRow(
-            InlineKeyboardButton::make('📱 دستگاه دیگر', callback_data: "cgdev:{$account->id}:pick"),
-            InlineKeyboardButton::make('🔙 بازگشت', callback_data: "svc:{$account->id}"),
+            new InlineKeyboardButton('📱 دستگاه دیگر', callback_data: "cgdev:{$account->id}:pick"),
+            new InlineKeyboardButton('🔙 بازگشت', callback_data: "svc:{$account->id}"),
         );
 
         return [implode("\n", $lines), $kb];

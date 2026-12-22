@@ -79,10 +79,10 @@ class BulkCreateScreen extends BotScreen
                     '• حداقل یک لوکیشن با «فروش روشن» داشته باشد،',
                     '• و آن لوکیشن روی پنلی باشد که وضعیتش «فعال» است.',
                 ),
-                reply_markup: InlineKeyboardMarkup::make()
+                reply_markup: new InlineKeyboardMarkup()
                     ->addRow(
-                        InlineKeyboardButton::make('📦 پلن‌ها', callback_data: 'admin:plans'),
-                        InlineKeyboardButton::make('🖥 پنل‌ها', callback_data: 'admin:panels'),
+                        new InlineKeyboardButton('📦 پلن‌ها', callback_data: 'admin:plans'),
+                        new InlineKeyboardButton('🖥 پنل‌ها', callback_data: 'admin:panels'),
                     )
                     ->addRow(AdminNav::sectionBack($context->tenant, 'admin:vpn')),
             );
@@ -101,17 +101,17 @@ class BulkCreateScreen extends BotScreen
             return;
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($servers as $server) {
             // Interpolated rather than concatenated so the callback is one readable literal — which
             // is also what BotUiIntegrityTest reads when it checks every button against a route.
             $id = (int) $server['id'];
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '🖥 '.Ui::label($server['name']).' · '.Num::persian((string) $server['plans']).' پلن',
                 callback_data: "bulksrv:{$id}:0",
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('🗂 همهٔ سرورها', callback_data: 'bulksrv:0:0'))
+        $kb->addRow(new InlineKeyboardButton('🗂 همهٔ سرورها', callback_data: 'bulksrv:0:0'))
             ->addRow(AdminNav::sectionBack($context->tenant, 'admin:vpn'));
 
         $context->bot->editMessageText(
@@ -168,9 +168,9 @@ class BulkCreateScreen extends BotScreen
             default => 'همهٔ سرورها',
         };
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($shown as $row) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 $this->planRow($row, showServer: $panelId === self::ALL && ! $single),
                 callback_data: "bulkplanp:{$row['plan']->id}:{$panelId}",
             ));
@@ -180,7 +180,7 @@ class BulkCreateScreen extends BotScreen
         // Only offered when there is a server list to go back to, so a one-panel shop is not shown a
         // choice it does not have.
         if ($servers->count() >= 2) {
-            $kb->addRow(InlineKeyboardButton::make('🖥 تغییر سرور', callback_data: 'admin:bulk'));
+            $kb->addRow(new InlineKeyboardButton('🖥 تغییر سرور', callback_data: 'admin:bulk'));
         }
         $kb->addRow(AdminNav::sectionBack($context->tenant, 'admin:vpn'));
 
@@ -224,7 +224,7 @@ class BulkCreateScreen extends BotScreen
         // which the panel suffix below cannot separate. See Ui::locationLabels.
         $labels = Ui::locationLabels($locations);
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($locations as $l) {
             // The panel is named on the row whenever the admin has not already narrowed to one:
             // «آلمان» on two servers is two different nodes, and the batch lands on exactly one.
@@ -232,9 +232,9 @@ class BulkCreateScreen extends BotScreen
             if ($panelId === self::ALL && $l->panel?->name) {
                 $label .= ' — 🖥 '.Ui::label((string) $l->panel->name, 24);
             }
-            $kb->addRow(InlineKeyboardButton::make($label, callback_data: "bulkloc:{$plan->id}:{$l->id}"));
+            $kb->addRow(new InlineKeyboardButton($label, callback_data: "bulkloc:{$plan->id}:{$l->id}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "bulksrv:{$panelId}:0"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "bulksrv:{$panelId}:0"));
 
         $context->bot->editMessageText(
             text: Ui::screen('🏭 ساخت انبوه سرویس',

@@ -19,6 +19,7 @@ use ReflectionMethod;
 use ReflectionProperty;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Common\Update;
+use Tests\Support\TelegramAnswers;
 use Tests\Support\TelegramRequests;
 use Tests\TestCase;
 
@@ -328,7 +329,7 @@ class RaffleChannelPostTest extends TestCase
         BotHandlers::register($bot, $this->tenant->fresh());
         (new ReflectionMethod(Nutgram::class, 'preflight'))->invoke($bot);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(['update_id' => random_int(1000, 99999)] + $payload, Update::class));
+        $bot->processUpdate($hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 99999)] + $payload));
 
         $this->calls = [];
         $out = '';
@@ -395,7 +396,7 @@ class RaffleChannelPostTest extends TestCase
 
     private function me(): Response
     {
-        return $this->ok(['id' => 777, 'is_bot' => true, 'first_name' => 'Bot', 'username' => 'rafchbot']);
+        return $this->ok(TelegramAnswers::getMe(['id' => 777, 'is_bot' => true, 'first_name' => 'Bot', 'username' => 'rafchbot']));
     }
 
     private function adminMember(bool $canPost): Response

@@ -19,6 +19,7 @@ use App\Support\Switches;
 use App\Support\Ui;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
 
@@ -67,17 +68,17 @@ class OfflineCryptoScreen extends BotScreen
             'هیچ سرویس بیرونی لازم نیست و ربات تراکنش را در شبکه نمی‌خواند؛ پیش از تأیید، واریز را خودتان در کیف پول یا صرافی ببینید.',
         ];
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('➕ افزودن آدرس کیف پول', callback_data: 'ocwnew', style: Ui::PRIMARY));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('➕ افزودن آدرس کیف پول', callback_data: 'ocwnew', style: Ui::PRIMARY));
 
         foreach ($wallets as $w) {
             $kb->addRow(
-                InlineKeyboardButton::make(($w['active'] ? '🟢 ' : '⏸ ').OfflineCrypto::title($w), callback_data: "ocw:{$w['id']}"),
-                InlineKeyboardButton::make('🗑', callback_data: "ocwdelask:{$w['id']}"),
+                new InlineKeyboardButton(($w['active'] ? '🟢 ' : '⏸ ').OfflineCrypto::title($w), callback_data: "ocw:{$w['id']}"),
+                new InlineKeyboardButton('🗑', callback_data: "ocwdelask:{$w['id']}"),
             );
         }
 
-        $kb->addRow(InlineKeyboardButton::make('📝 راهنمای پرداخت'.(OfflineCrypto::help($tenant) !== null ? ' ✅' : ''), callback_data: 'ochelp'))
+        $kb->addRow(new InlineKeyboardButton('📝 راهنمای پرداخت'.(OfflineCrypto::help($tenant) !== null ? ' ✅' : ''), callback_data: 'ochelp'))
             ->addRow(Switches::button($tenant, 'payment_offlinecrypto', 'ارز دیجیتال (واریز دستی)'))
             ->addRow(SettingsScreen::railBack($tenant, OfflineCrypto::RAIL));
 
@@ -107,18 +108,18 @@ class OfflineCryptoScreen extends BotScreen
             default => '❌ نرخی ندارد — تا ثبت نشود این کیف پول به مشتری نشان داده نمی‌شود',
         };
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         CopyButton::addTo($kb, CopyButton::for('📋 کپی آدرس', $w['address']));
-        $kb->addRow(InlineKeyboardButton::make($w['active'] ? '⏸ خاموش کردن این کیف پول' : '▶️ روشن کردن این کیف پول', callback_data: "ocwtog:{$id}"));
+        $kb->addRow(new InlineKeyboardButton($w['active'] ? '⏸ خاموش کردن این کیف پول' : '▶️ روشن کردن این کیف پول', callback_data: "ocwtog:{$id}"));
         $kb->addRow(
-            InlineKeyboardButton::make('✏️ آدرس', callback_data: "ocwedit:{$id}:address"),
-            InlineKeyboardButton::make('✏️ شبکه', callback_data: "ocwedit:{$id}:network"),
+            new InlineKeyboardButton('✏️ آدرس', callback_data: "ocwedit:{$id}:address"),
+            new InlineKeyboardButton('✏️ شبکه', callback_data: "ocwedit:{$id}:network"),
         )->addRow(
-            InlineKeyboardButton::make('✏️ ممو', callback_data: "ocwedit:{$id}:memo"),
-            InlineKeyboardButton::make('✏️ برچسب', callback_data: "ocwedit:{$id}:label"),
-            InlineKeyboardButton::make('✏️ نرخ', callback_data: "ocwedit:{$id}:rate"),
-        )->addRow(InlineKeyboardButton::make('🗑 حذف این آدرس', callback_data: "ocwdelask:{$id}"))
-            ->addRow(InlineKeyboardButton::make('🔙 کیف پول‌ها', callback_data: self::BACK));
+            new InlineKeyboardButton('✏️ ممو', callback_data: "ocwedit:{$id}:memo"),
+            new InlineKeyboardButton('✏️ برچسب', callback_data: "ocwedit:{$id}:label"),
+            new InlineKeyboardButton('✏️ نرخ', callback_data: "ocwedit:{$id}:rate"),
+        )->addRow(new InlineKeyboardButton('🗑 حذف این آدرس', callback_data: "ocwdelask:{$id}"))
+            ->addRow(new InlineKeyboardButton('🔙 کیف پول‌ها', callback_data: self::BACK));
 
         $context->bot->editMessageText(
             text: Ui::screen('💎 کیف پول',
@@ -173,9 +174,9 @@ class OfflineCryptoScreen extends BotScreen
                 '',
                 'این آدرس دیگر به مشتری نشان داده نمی‌شود. فاکتورهایی که قبلاً صادر شده‌اند همچنان با همان آدرس در صف بررسی می‌آیند. مطمئنید؟',
             ),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، حذف کن', callback_data: "ocwdel:{$id}", style: Ui::DESTRUCTIVE))
-                ->addRow(InlineKeyboardButton::make('↩️ انصراف', callback_data: self::BACK)),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، حذف کن', callback_data: "ocwdel:{$id}", style: Ui::DESTRUCTIVE))
+                ->addRow(new InlineKeyboardButton('↩️ انصراف', callback_data: self::BACK)),
             parse_mode: 'HTML',
         );
         $context->bot->answerCallbackQuery();
@@ -218,10 +219,10 @@ class OfflineCryptoScreen extends BotScreen
         unset($meta['awaiting']);
         $user->update(['meta' => $meta]);
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $row = [];
         foreach (array_keys(OfflineCrypto::COINS) as $symbol) {
-            $row[] = InlineKeyboardButton::make('🪙 '.$symbol, callback_data: "ocwcoin:{$symbol}");
+            $row[] = new InlineKeyboardButton('🪙 '.$symbol, callback_data: "ocwcoin:{$symbol}");
             if (count($row) === 3) {
                 $kb->addRow(...$row);
                 $row = [];
@@ -230,8 +231,8 @@ class OfflineCryptoScreen extends BotScreen
         if ($row !== []) {
             $kb->addRow(...$row);
         }
-        $kb->addRow(InlineKeyboardButton::make('✍️ ارز دیگر', callback_data: 'ocwcoin:x'))
-            ->addRow(InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel'));
+        $kb->addRow(new InlineKeyboardButton('✍️ ارز دیگر', callback_data: 'ocwcoin:x'))
+            ->addRow(new InlineKeyboardButton('❌ لغو', callback_data: 'cancel'));
 
         $context->bot->editMessageText(
             text: Ui::screen('➕ افزودن آدرس کیف پول (۱ از ۶)', 'کدام ارز را دریافت می‌کنید؟'),
@@ -289,12 +290,12 @@ class OfflineCryptoScreen extends BotScreen
 
     private function networkStep(BotContext $context, string $symbol, bool $edit): void
     {
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (OfflineCrypto::COINS[$symbol][3] ?? [] as $i => $network) {
-            $kb->addRow(InlineKeyboardButton::make('🌐 '.$network, callback_data: "ocwnet:{$i}"));
+            $kb->addRow(new InlineKeyboardButton('🌐 '.$network, callback_data: "ocwnet:{$i}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('✍️ شبکهٔ دیگر', callback_data: 'ocwnet:x'))
-            ->addRow(InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel'));
+        $kb->addRow(new InlineKeyboardButton('✍️ شبکهٔ دیگر', callback_data: 'ocwnet:x'))
+            ->addRow(new InlineKeyboardButton('❌ لغو', callback_data: 'cancel'));
 
         $text = Ui::screen('➕ افزودن آدرس کیف پول (۲ از ۶)', 'روی کدام شبکه دریافت می‌کنید؟', '', '🪙 ارز: '.e($symbol));
         $edit
@@ -389,7 +390,7 @@ class OfflineCryptoScreen extends BotScreen
         $this->setWizard($admin, ['address' => $address]);
         $this->ask($context, $admin->fresh() ?? $admin, 'ocwmemo',
             "➕ افزودن آدرس کیف پول\n\nاگر این شبکه ممو یا تگ می‌خواهد (مثل TON)، همین‌جا بفرستید؛ وگرنه «⏭ ندارد» را بزنید:",
-            4, 6, extraRows: [[InlineKeyboardButton::make('⏭ ندارد', callback_data: 'ocwskip:memo')]]);
+            4, 6, extraRows: [[new InlineKeyboardButton('⏭ ندارد', callback_data: 'ocwskip:memo')]]);
     }
 
     /** TextRouter `ocwmemo` */
@@ -413,7 +414,7 @@ class OfflineCryptoScreen extends BotScreen
     {
         $this->ask($context, $user, 'ocwlabel',
             "➕ افزودن آدرس کیف پول\n\nیک برچسب کوتاه برای شناسایی (اختیاری، مثلاً «کیف پول اصلی») بفرستید:",
-            5, 6, edit: $edit, extraRows: [[InlineKeyboardButton::make('⏭ بدون برچسب', callback_data: 'ocwskip:label')]]);
+            5, 6, edit: $edit, extraRows: [[new InlineKeyboardButton('⏭ بدون برچسب', callback_data: 'ocwskip:label')]]);
     }
 
     /** `ocwskip:{memo|label}` */
@@ -463,7 +464,7 @@ class OfflineCryptoScreen extends BotScreen
         $this->ask($context, $user, 'ocwrate',
             "➕ افزودن آدرس کیف پول\n\nهر یک {$coin} چند تومان حساب شود؟ فقط عدد بفرستید — مثال: ۹۵۰۰۰"
             .($market ? "\nیا «📈 نرخ بازار» را بزنید تا خودکار از بازار خوانده شود." : "\nبرای این ارز نرخ بازار نداریم؛ نرخ را خودتان وارد می‌کنید و هر وقت بازار عوض شد، از صفحهٔ کیف پول به‌روزش کنید."),
-            6, 6, edit: $edit, extraRows: $market ? [[InlineKeyboardButton::make('📈 نرخ بازار (خودکار)', callback_data: 'ocwmarket')]] : []);
+            6, 6, edit: $edit, extraRows: $market ? [[new InlineKeyboardButton('📈 نرخ بازار (خودکار)', callback_data: 'ocwmarket')]] : []);
     }
 
     /** TextRouter `ocwrate` */
@@ -521,9 +522,9 @@ class OfflineCryptoScreen extends BotScreen
             '',
             'آدرس را یک بار دیگر با کیف پول خود مقایسه کنید؛ پول مشتری دقیقاً به همین آدرس می‌رود. حالا این روش را از «💳 پرداخت‌ها» روشن کنید.',
         );
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('💎 مشاهدهٔ این کیف پول', callback_data: "ocw:{$id}"))
-            ->addRow(InlineKeyboardButton::make('🔙 کیف پول‌ها', callback_data: self::BACK));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('💎 مشاهدهٔ این کیف پول', callback_data: "ocw:{$id}"))
+            ->addRow(new InlineKeyboardButton('🔙 کیف پول‌ها', callback_data: self::BACK));
 
         if ($edit) {
             $context->bot->editMessageText(text: $text, reply_markup: $kb, parse_mode: 'HTML');
@@ -676,17 +677,17 @@ class OfflineCryptoScreen extends BotScreen
 
         $help = OfflineCrypto::help($context->tenant);
         $now = match ($help['type'] ?? null) {
-            'text' => "📝 متن:\n".e(\Illuminate\Support\Str::limit($help['text'], 300)),
-            'photo' => '🖼 عکس'.($help['caption'] !== '' ? ' با توضیح: '.e(\Illuminate\Support\Str::limit($help['caption'], 200)) : ''),
-            'video' => '🎬 ویدیو'.($help['caption'] !== '' ? ' با توضیح: '.e(\Illuminate\Support\Str::limit($help['caption'], 200)) : ''),
+            'text' => "📝 متن:\n".e(Str::limit($help['text'], 300)),
+            'photo' => '🖼 عکس'.($help['caption'] !== '' ? ' با توضیح: '.e(Str::limit($help['caption'], 200)) : ''),
+            'video' => '🎬 ویدیو'.($help['caption'] !== '' ? ' با توضیح: '.e(Str::limit($help['caption'], 200)) : ''),
             default => '❌ ثبت نشده',
         };
 
-        $kb = InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make($help ? '✏️ ویرایش راهنما' : '➕ ثبت راهنما', callback_data: 'ochelpset', style: Ui::PRIMARY));
+        $kb = new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton($help ? '✏️ ویرایش راهنما' : '➕ ثبت راهنما', callback_data: 'ochelpset', style: Ui::PRIMARY));
         if ($help !== null) {
-            $kb->addRow(InlineKeyboardButton::make('👁 پیش‌نمایش', callback_data: 'ochelpview'), InlineKeyboardButton::make('🗑 حذف', callback_data: 'ochelpdelask'));
+            $kb->addRow(new InlineKeyboardButton('👁 پیش‌نمایش', callback_data: 'ochelpview'), new InlineKeyboardButton('🗑 حذف', callback_data: 'ochelpdelask'));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 کیف پول‌ها', callback_data: self::BACK));
+        $kb->addRow(new InlineKeyboardButton('🔙 کیف پول‌ها', callback_data: self::BACK));
 
         $context->bot->editMessageText(
             text: Ui::screen('📝 راهنمای پرداخت', Ui::field('📌', 'وضعیت', $now), '', 'این پیام همراه فاکتور به مشتری نشان داده می‌شود؛ مثلاً آموزش خرید ارز یا واریز از صرافی. می‌تواند متن، یا عکس/ویدیو با توضیح باشد.'),
@@ -785,9 +786,9 @@ class OfflineCryptoScreen extends BotScreen
 
         $context->bot->editMessageText(
             text: Ui::screen('🗑 حذف راهنمای پرداخت', 'راهنما از فاکتورهای بعدی برداشته می‌شود. مطمئنید؟'),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، حذف کن', callback_data: 'ochelpdel', style: Ui::DESTRUCTIVE))
-                ->addRow(InlineKeyboardButton::make('↩️ انصراف', callback_data: 'ochelp')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، حذف کن', callback_data: 'ochelpdel', style: Ui::DESTRUCTIVE))
+                ->addRow(new InlineKeyboardButton('↩️ انصراف', callback_data: 'ochelp')),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -842,14 +843,14 @@ class OfflineCryptoScreen extends BotScreen
             return;
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($wallets as $w) {
             $amount = OfflineCrypto::amount((int) $order->amount, OfflineCrypto::rateFor($w), $w['coin']);
-            $kb->addRow(InlineKeyboardButton::make('💎 '.OfflineCrypto::title($w).' — ≈ '.$amount.' '.$w['coin'], callback_data: "payoc:{$order->id}:{$w['id']}"));
+            $kb->addRow(new InlineKeyboardButton('💎 '.OfflineCrypto::title($w).' — ≈ '.$amount.' '.$w['coin'], callback_data: "payoc:{$order->id}:{$w['id']}"));
         }
         $kb->addRow(
-            InlineKeyboardButton::make('🔙 انتخاب روش دیگر', callback_data: "orderback:{$order->id}"),
-            InlineKeyboardButton::make('❌ انصراف', callback_data: 'cancel'),
+            new InlineKeyboardButton('🔙 انتخاب روش دیگر', callback_data: "orderback:{$order->id}"),
+            new InlineKeyboardButton('❌ انصراف', callback_data: 'cancel'),
         );
 
         $context->bot->editMessageText(
@@ -866,17 +867,17 @@ class OfflineCryptoScreen extends BotScreen
     /** The invoice's buttons: copy the amount / address / memo, send the proof, cancel. */
     public static function invoiceKeyboard(InvoiceData $invoice, Payment $payment): InlineKeyboardMarkup
     {
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         CopyButton::addTo($kb, CopyButton::for($invoice->copyLabel ?? '📋 کپی مبلغ', $invoice->copyValue));
         foreach ($invoice->copies as $label => $value) {
             CopyButton::addTo($kb, CopyButton::for((string) $label, (string) $value));
         }
 
         return $kb
-            ->addRow(InlineKeyboardButton::make('📨 ارسال هش تراکنش / عکس رسید', callback_data: "octx:{$payment->id}", style: Ui::PRIMARY))
+            ->addRow(new InlineKeyboardButton('📨 ارسال هش تراکنش / عکس رسید', callback_data: "octx:{$payment->id}", style: Ui::PRIMARY))
             ->addRow(
-                InlineKeyboardButton::make('🔙 انتخاب روش دیگر', callback_data: "orderback:{$payment->order_id}"),
-                InlineKeyboardButton::make('❌ انصراف', callback_data: 'cancel'),
+                new InlineKeyboardButton('🔙 انتخاب روش دیگر', callback_data: "orderback:{$payment->order_id}"),
+                new InlineKeyboardButton('❌ انصراف', callback_data: 'cancel'),
             );
     }
 
@@ -994,7 +995,7 @@ class OfflineCryptoScreen extends BotScreen
         if ($hash !== null && Payment::where('tenant_id', $context->tenant->id)->where('receipt_hash', $hash)->where('id', '!=', $payment->id)->exists()) {
             $context->bot->sendMessage(
                 text: '❌ این رسید قبلاً برای پرداخت دیگری استفاده شده است. رسید همین واریز را بفرستید.',
-                reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🎫 پشتیبانی', callback_data: 'menu:support')),
+                reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🎫 پشتیبانی', callback_data: 'menu:support')),
             );
 
             return;
@@ -1025,7 +1026,7 @@ class OfflineCryptoScreen extends BotScreen
 
         $ack = $context->bot->sendMessage(
             text: "✅ مدرک پرداخت ثبت شد و برای بررسی رفت.\nپس از تأیید، نتیجه همین‌جا به شما اعلام می‌شود.",
-            reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('➕ ارسال مدرک تکمیلی', callback_data: "octx:{$payment->id}")),
+            reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('➕ ارسال مدرک تکمیلی', callback_data: "octx:{$payment->id}")),
         );
         PaymentMessages::remember($context->tenant, (int) $user->telegram_id, PaymentMessages::idOf($ack), $payment, 'receipt');
 

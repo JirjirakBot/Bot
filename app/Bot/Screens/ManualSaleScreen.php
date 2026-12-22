@@ -16,6 +16,7 @@ use App\Services\PricingService;
 use App\Support\AdminNav;
 use App\Support\ButtonColor;
 use App\Support\CategoryTree;
+use App\Support\CopyButton;
 use App\Support\CustomerNotice;
 use App\Support\ForeignPrice;
 use App\Support\FormAnswers;
@@ -33,11 +34,10 @@ use App\Support\ResellerCatalog;
 use App\Support\Switches;
 use App\Support\TelegramSender;
 use App\Support\Ui;
+use App\Support\When;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
 use Throwable;
-use App\Support\CopyButton;
-use App\Support\When;
 
 /**
  * Manual sales — selling hand-entered configs from a finite pool.
@@ -61,6 +61,7 @@ class ManualSaleScreen extends BotScreen
 
     /** `plans.duration_days` is an unsigned SMALLINT: anything past this wraps rather than saves. */
     private const MAX_DAYS = 3650;
+
     public function index(BotContext $context, int $page = 0): void
     {
         if (! $this->requireAdmin($context, 'catalog')) {
@@ -78,11 +79,11 @@ class ManualSaleScreen extends BotScreen
         // Each row says, before it is opened, whether a customer can buy it right now — the question
         // a seller whose product «doesn't sell» is actually asking, answered on the list.
         $blocked = 0;
-        $keyboard = InlineKeyboardMarkup::make();
+        $keyboard = new InlineKeyboardMarkup;
         foreach ($plans as $plan) {
             [$icon, $sellable] = $this->rowState($plan);
             $blocked += $sellable ? 0 : 1;
-            $keyboard->addRow(InlineKeyboardButton::make(
+            $keyboard->addRow(new InlineKeyboardButton(
                 "{$icon} {$plan->name} · ".(ForeignPrice::isForeign($plan) ? '💵 ' : '')
                     .number_format($plan->price_retail).' ت'
                     ." · {$plan->available_count} عدد",
@@ -93,19 +94,19 @@ class ManualSaleScreen extends BotScreen
         if ($total > 12) {
             $nav = [];
             if ($page > 0) {
-                $nav[] = InlineKeyboardButton::make('◀️', callback_data: sprintf('manualpage:%d', $page - 1));
+                $nav[] = new InlineKeyboardButton('◀️', callback_data: sprintf('manualpage:%d', $page - 1));
             }
             $nav[] = Ui::inert(Num::persian(($page + 1).'/'.(int) ceil($total / 12)));
             if (($page + 1) * 12 < $total) {
-                $nav[] = InlineKeyboardButton::make('▶️', callback_data: sprintf('manualpage:%d', $page + 1));
+                $nav[] = new InlineKeyboardButton('▶️', callback_data: sprintf('manualpage:%d', $page + 1));
             }
             $keyboard->addRow(...$nav);
         }
-        $keyboard->addRow(InlineKeyboardButton::make('➕ محصول جدید', callback_data: 'manualnew', style: Ui::CONFIRM));
+        $keyboard->addRow(new InlineKeyboardButton('➕ محصول جدید', callback_data: 'manualnew', style: Ui::CONFIRM));
         // Categories hold ready products as well as VPN plans, so they are linked from here too.
         $keyboard->addRow(
-            InlineKeyboardButton::make('📂 دسته‌بندی‌ها', callback_data: 'admin:cats'),
-            InlineKeyboardButton::make('⚙️ تنظیمات', callback_data: 'vssettings'),
+            new InlineKeyboardButton('📂 دسته‌بندی‌ها', callback_data: 'admin:cats'),
+            new InlineKeyboardButton('⚙️ تنظیمات', callback_data: 'vssettings'),
         )
             ->addRow(AdminNav::sectionBack($tenant, 'admin:vpn'));
 
@@ -154,7 +155,7 @@ class ManualSaleScreen extends BotScreen
         $menuOn = MainMenuLayout::isVisible(MainMenuLayout::forTenant($tenant), 'store');
         $flag = fn (string $key) => Switches::flag(Switches::enabled($tenant, $key), self::SETTINGS_SWITCHES[$key], "vstoggle:{$key}");
 
-        $keyboard = InlineKeyboardMarkup::make();
+        $keyboard = new InlineKeyboardMarkup;
         // The menu's switches belong to the `settings` scope, not `catalog`: drawn for an admin who
         // holds it, rather than shown to one who would only get «دسترسی ندارید» back from the tap.
         if ($this->guards->hasScope($tenant, (int) $context->telegramId(), 'settings')) {
@@ -174,7 +175,7 @@ class ManualSaleScreen extends BotScreen
                 Switches::button($tenant, PlanStock::SCARCITY_SWITCH, 'نمایش «🔥 تعداد کم»'),
                 Switches::button($tenant, PlanStock::SOLDOUT_SWITCH, 'نمایش ناموجودها'),
             )
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:manual'));
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:manual'));
 
         $context->bot->editMessageText(
             text: Ui::screen('⚙️ تنظیمات سرویس‌های آماده', ...array_values(array_filter([
@@ -254,15 +255,15 @@ class ManualSaleScreen extends BotScreen
         // Drawn as the tree, not as a flat list. Once a shop has «اپلیکیشن‌ها» holding «نت‌فلیکس», the
         // two read identically side by side — and picking the group instead of the brand puts the
         // product one level higher than the seller meant, which they discover from the storefront.
-        $keyboard = InlineKeyboardMarkup::make();
+        $keyboard = new InlineKeyboardMarkup;
         foreach (CategoryTree::rows($categories) as [$category, $nested]) {
-            $keyboard->addRow(InlineKeyboardButton::make(
+            $keyboard->addRow(new InlineKeyboardButton(
                 CategoryTree::label($category, $nested),
                 callback_data: "mnewcat:{$category->id}",
             ));
         }
 
-        $keyboard->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:manual'));
+        $keyboard->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:manual'));
 
         $context->bot->editMessageText(
             text: Ui::screen('🛍 محصول جدید',
@@ -481,12 +482,12 @@ class ManualSaleScreen extends BotScreen
                 '',
                 '📦 قدم بعد: موردهای آماده را به انبارش اضافه کنید. تا انبار خالی است مشتری «⛔️ ناموجود» می‌بیند و نمی‌تواند بخرد.',
             ),
-            reply_markup: InlineKeyboardMarkup::make()
+            reply_markup: new InlineKeyboardMarkup()
                 ->addRow(
-                    InlineKeyboardButton::make('➕ افزودن مورد', callback_data: "manualadd:{$plan->id}"),
-                    InlineKeyboardButton::make('📥 افزودن گروهی', callback_data: "manualbulk:{$plan->id}"),
+                    new InlineKeyboardButton('➕ افزودن مورد', callback_data: "manualadd:{$plan->id}"),
+                    new InlineKeyboardButton('📥 افزودن گروهی', callback_data: "manualbulk:{$plan->id}"),
                 )
-                ->addRow(InlineKeyboardButton::make('📋 مدیریت محصول', callback_data: "manualp:{$plan->id}")),
+                ->addRow(new InlineKeyboardButton('📋 مدیریت محصول', callback_data: "manualp:{$plan->id}")),
         );
     }
 
@@ -569,12 +570,12 @@ class ManualSaleScreen extends BotScreen
                 Ui::field('📅', 'مدت', $plan->hasExpiry() ? $plan->durationLabel() : 'ندارد'),
                 Ui::field('📊', 'حجم', (float) $plan->data_limit_gb > 0 ? Num::persian(Ui::gb((float) $plan->data_limit_gb)).' گیگ' : 'ندارد'),
             ),
-            reply_markup: InlineKeyboardMarkup::make()
+            reply_markup: new InlineKeyboardMarkup()
                 ->addRow(
-                    InlineKeyboardButton::make('📅 مدت', callback_data: "pset:dur:{$plan->id}"),
-                    InlineKeyboardButton::make('📊 حجم', callback_data: "pset:gb:{$plan->id}"),
+                    new InlineKeyboardButton('📅 مدت', callback_data: "pset:dur:{$plan->id}"),
+                    new InlineKeyboardButton('📊 حجم', callback_data: "pset:gb:{$plan->id}"),
                 )
-                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "manualp:{$plan->id}")),
+                ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "manualp:{$plan->id}")),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -605,23 +606,23 @@ class ManualSaleScreen extends BotScreen
 
         // Two layers: what a seller does with a product every day — fill it, price it, pause it —
         // here, and everything set once behind «⚙️ تنظیمات بیشتر» (more()).
-        $keyboard = InlineKeyboardMarkup::make()
+        $keyboard = new InlineKeyboardMarkup()
             ->addRow(
-                InlineKeyboardButton::make('➕ افزودن مورد', callback_data: "manualadd:{$plan->id}"),
-                InlineKeyboardButton::make('📥 افزودن گروهی', callback_data: "manualbulk:{$plan->id}"),
+                new InlineKeyboardButton('➕ افزودن مورد', callback_data: "manualadd:{$plan->id}"),
+                new InlineKeyboardButton('📥 افزودن گروهی', callback_data: "manualbulk:{$plan->id}"),
             )
             // The pool itself: everything per-item — a title, an expiry, a private note, deleting
             // one — lives behind here.
             ->addRow(
-                InlineKeyboardButton::make('📋 فهرست انبار', callback_data: "mstock:{$plan->id}:0"),
-                InlineKeyboardButton::make('📦 فروخته‌شده‌ها', callback_data: "msold:{$plan->id}:0"),
+                new InlineKeyboardButton('📋 فهرست انبار', callback_data: "mstock:{$plan->id}:0"),
+                new InlineKeyboardButton('📦 فروخته‌شده‌ها', callback_data: "msold:{$plan->id}:0"),
             )
             ->addRow(
-                InlineKeyboardButton::make('💰 قیمت', callback_data: "pset:price:{$plan->id}"),
-                InlineKeyboardButton::make($plan->is_active ? '⏸ غیرفعال کردن' : '▶️ فعال کردن', callback_data: "plantoggle:{$plan->id}"),
+                new InlineKeyboardButton('💰 قیمت', callback_data: "pset:price:{$plan->id}"),
+                new InlineKeyboardButton($plan->is_active ? '⏸ غیرفعال کردن' : '▶️ فعال کردن', callback_data: "plantoggle:{$plan->id}"),
             )
-            ->addRow(InlineKeyboardButton::make('⚙️ تنظیمات بیشتر', callback_data: "manualmore:{$plan->id}"))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:manual'));
+            ->addRow(new InlineKeyboardButton('⚙️ تنظیمات بیشتر', callback_data: "manualmore:{$plan->id}"))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:manual'));
 
         $context->bot->editMessageText(
             text: "🛍 محصول: {$plan->name}\n".Ui::RULE."\n"
@@ -665,33 +666,33 @@ class ManualSaleScreen extends BotScreen
 
         $available = ManualConfig::where('plan_id', $plan->id)->sellable($plan)->count();
 
-        $keyboard = InlineKeyboardMarkup::make();
+        $keyboard = new InlineKeyboardMarkup;
 
         // ── 🛒 فروش ──
         $keyboard->addRow(
-            InlineKeyboardButton::make('✏️ نام', callback_data: "pset:name:{$plan->id}"),
+            new InlineKeyboardButton('✏️ نام', callback_data: "pset:name:{$plan->id}"),
             // Every answer the create wizard asked for is editable afterwards; with
             // «اپلیکیشن‌ها ← نت‌فلیکس» the category is the edit a seller reaches for.
-            InlineKeyboardButton::make('📂 دسته: '.Ui::label((string) ($plan->category?->name ?? '—'), 18), callback_data: "mcat:{$plan->id}"),
+            new InlineKeyboardButton('📂 دسته: '.Ui::label((string) ($plan->category?->name ?? '—'), 18), callback_data: "mcat:{$plan->id}"),
         );
-        $keyboard->addRow(InlineKeyboardButton::make(
+        $keyboard->addRow(new InlineKeyboardButton(
             PlanLabel::description($plan) !== '' ? '📝 ویرایش توضیح' : '📝 افزودن توضیح',
             callback_data: "pset:desc:{$plan->id}",
         ));
         $keyboard->addRow(
             // A pooled config's expiry and volume, which the create wizard no longer forces; an
             // optional field the few who cap a config pool can still reach.
-            InlineKeyboardButton::make('⚙️ مدت و حجم', callback_data: "manualshape:{$plan->id}"),
+            new InlineKeyboardButton('⚙️ مدت و حجم', callback_data: "manualshape:{$plan->id}"),
         );
         // The seller's own questions: «برای کدام سرور؟» on a stock item is as real a question as any.
         $questions = PlanField::where('plan_id', $plan->id)->count();
-        $keyboard->addRow(InlineKeyboardButton::make(
+        $keyboard->addRow(new InlineKeyboardButton(
             '📝 فرم سفارش'.($questions > 0 ? ': '.Num::persian((string) $questions).' سؤال' : ''),
             callback_data: "pform:{$plan->id}",
         ));
 
         // ── 🛡 گارانتی ── a replacement is claimed from the pool. See Support\Replacements.
-        $keyboard->addRow(InlineKeyboardButton::make(
+        $keyboard->addRow(new InlineKeyboardButton(
             '🛡 گارانتی تعویض: '.((int) $plan->warranty_days > 0
                 ? Num::persian((string) (int) $plan->warranty_days).' روز'
                 : 'ندارد'),
@@ -700,17 +701,17 @@ class ManualSaleScreen extends BotScreen
 
         // ── 🎨 نمایش ──
         $keyboard->addRow(
-            InlineKeyboardButton::make('🖌 رنگ دکمه', callback_data: "pcolor:{$plan->id}", style: ButtonColor::ofPlan($plan)),
-            InlineKeyboardButton::make('🗂 بلوک‌های اطلاعات', callback_data: "ibp:{$plan->id}"),
+            new InlineKeyboardButton('🖌 رنگ دکمه', callback_data: "pcolor:{$plan->id}", style: ButtonColor::ofPlan($plan)),
+            new InlineKeyboardButton('🗂 بلوک‌های اطلاعات', callback_data: "ibp:{$plan->id}"),
         );
 
         // ── 🗑 پاک‌کردن ── destructive alone, and never beside «بازگشت»: reaching to leave the screen
         // and deleting the product instead is how «حذف محصول» used to be pressed.
         if ($available > 0) {
-            $keyboard->addRow(InlineKeyboardButton::make('🧹 خالی‌کردن موردهای فروخته‌نشده', callback_data: "manualclear:{$plan->id}"));
+            $keyboard->addRow(new InlineKeyboardButton('🧹 خالی‌کردن موردهای فروخته‌نشده', callback_data: "manualclear:{$plan->id}"));
         }
-        $keyboard->addRow(InlineKeyboardButton::make('🗑 حذف محصول', callback_data: "manualdelask:{$plan->id}", style: Ui::DESTRUCTIVE))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "manualp:{$plan->id}"));
+        $keyboard->addRow(new InlineKeyboardButton('🗑 حذف محصول', callback_data: "manualdelask:{$plan->id}", style: Ui::DESTRUCTIVE))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "manualp:{$plan->id}"));
 
         $context->bot->editMessageText(
             text: Ui::screen(
@@ -895,8 +896,8 @@ class ManualSaleScreen extends BotScreen
 
         $context->bot->sendMessage(
             text: '✅ مورد اضافه شد.',
-            reply_markup: InlineKeyboardMarkup::make()->addRow(
-                InlineKeyboardButton::make('📋 مدیریت محصول', callback_data: "manualp:{$plan->id}"),
+            reply_markup: new InlineKeyboardMarkup()->addRow(
+                new InlineKeyboardButton('📋 مدیریت محصول', callback_data: "manualp:{$plan->id}"),
             ),
         );
     }
@@ -939,8 +940,8 @@ class ManualSaleScreen extends BotScreen
         $context->bot->sendMessage(
             text: '✅ '.$added.' مورد اضافه شد.'
                 .($skipped > 0 ? "\n♻️ {$skipped} مورد تکراری بود و اضافه نشد." : ''),
-            reply_markup: InlineKeyboardMarkup::make()->addRow(
-                InlineKeyboardButton::make('📋 مدیریت محصول', callback_data: "manualp:{$plan->id}"),
+            reply_markup: new InlineKeyboardMarkup()->addRow(
+                new InlineKeyboardButton('📋 مدیریت محصول', callback_data: "manualp:{$plan->id}"),
             ),
         );
     }
@@ -972,14 +973,14 @@ class ManualSaleScreen extends BotScreen
         $page = Pager::clamp($page, $total);
         $items = $query->orderBy('id')->offset(Pager::offset($page))->limit(Pager::PER_PAGE)->get();
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($items as $item) {
             // The mark says whether this row can still be sold, which is the only question a stock
             // list has to answer at a glance: ⌛️ its date has passed, ⏳ it dies before the product's
             // duration is up, 🟢 it will be sold.
             $why = $item->unsellableReason($plan);
             $mark = $why === null ? '🟢' : (string) strtok($why, ' ');
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 $mark.' '.Ui::label($item->label(), 30)
                     .($item->file_id ? ' 📎' : '')
                     .($item->expires_on ? ' · '.Jalali::date($item->expires_on) : ''),
@@ -988,10 +989,10 @@ class ManualSaleScreen extends BotScreen
         }
         Pager::addNav($kb, $total, $page, fn (int $p) => "mstock:{$plan->id}:{$p}");
         $kb->addRow(
-            InlineKeyboardButton::make('➕ افزودن', callback_data: "manualadd:{$plan->id}"),
-            InlineKeyboardButton::make('📥 گروهی', callback_data: "manualbulk:{$plan->id}"),
+            new InlineKeyboardButton('➕ افزودن', callback_data: "manualadd:{$plan->id}"),
+            new InlineKeyboardButton('📥 گروهی', callback_data: "manualbulk:{$plan->id}"),
         );
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "manualp:{$plan->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "manualp:{$plan->id}"));
 
         $lines = [Ui::field('🧾', 'محصول', Ui::label((string) $plan->name, 40))];
         $lines[] = $items->isEmpty()
@@ -1044,22 +1045,22 @@ class ManualSaleScreen extends BotScreen
         $lines[] = '';
         $lines[] = '<code>'.htmlspecialchars(Ui::clip((string) $item->config, 600), ENT_QUOTES).'</code>';
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         CopyButton::addTo($kb, CopyButton::for('📋 کپی متن', (string) $item->config));
         $kb->addRow(
-            InlineKeyboardButton::make('🏷 عنوان', callback_data: "mset:title:{$item->id}"),
-            InlineKeyboardButton::make('📅 انقضا', callback_data: "mset:exp:{$item->id}"),
-            InlineKeyboardButton::make('📝 یادداشت', callback_data: "mset:note:{$item->id}"),
+            new InlineKeyboardButton('🏷 عنوان', callback_data: "mset:title:{$item->id}"),
+            new InlineKeyboardButton('📅 انقضا', callback_data: "mset:exp:{$item->id}"),
+            new InlineKeyboardButton('📝 یادداشت', callback_data: "mset:note:{$item->id}"),
         );
         // The payload and the file are the item; the three above are notes beside it. Editable for
         // the same reason the rest is: a typo in a pasted config is otherwise «delete, re-add, lose
         // the title and the date».
         $kb->addRow(
-            InlineKeyboardButton::make('✏️ متن', callback_data: "mset:cfg:{$item->id}"),
-            InlineKeyboardButton::make($item->file_id ? '📎 تغییر فایل' : '📎 فایل پیوست', callback_data: "mset:file:{$item->id}"),
+            new InlineKeyboardButton('✏️ متن', callback_data: "mset:cfg:{$item->id}"),
+            new InlineKeyboardButton($item->file_id ? '📎 تغییر فایل' : '📎 فایل پیوست', callback_data: "mset:file:{$item->id}"),
         );
-        $kb->addRow(InlineKeyboardButton::make('🗑 حذف این مورد', callback_data: "mitemdelask:{$item->id}", style: Ui::DESTRUCTIVE));
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "mstock:{$item->plan_id}:0"));
+        $kb->addRow(new InlineKeyboardButton('🗑 حذف این مورد', callback_data: "mitemdelask:{$item->id}", style: Ui::DESTRUCTIVE));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "mstock:{$item->plan_id}:0"));
 
         $context->bot->editMessageText(text: Ui::screen('📦 مورد انبار', ...$lines), reply_markup: $kb, parse_mode: 'HTML');
         $context->bot->answerCallbackQuery();
@@ -1168,8 +1169,8 @@ class ManualSaleScreen extends BotScreen
         $admin->update(['meta' => array_merge($admin->meta ?? [], ['awaiting' => null])]);
         $context->bot->sendMessage(
             text: '✅ ثبت شد.'.$note,
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('📦 مشاهده مورد', callback_data: "mitem:{$item->id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('📦 مشاهده مورد', callback_data: "mitem:{$item->id}")),
         );
     }
 
@@ -1214,8 +1215,8 @@ class ManualSaleScreen extends BotScreen
 
         $context->bot->sendMessage(
             text: '✅ فایل «'.e((string) $item->file_name).'» به این مورد پیوست شد؛ همراه متنش برای خریدار فرستاده می‌شود.',
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('📦 مشاهده مورد', callback_data: "mitem:{$item->id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('📦 مشاهده مورد', callback_data: "mitem:{$item->id}")),
         );
 
         return true;
@@ -1239,10 +1240,10 @@ class ManualSaleScreen extends BotScreen
                 '',
                 'این مورد از انبار حذف می‌شود و دیگر فروخته نمی‌شود. مطمئنید؟',
             ),
-            reply_markup: InlineKeyboardMarkup::make()
+            reply_markup: new InlineKeyboardMarkup()
                 ->addRow(
-                    InlineKeyboardButton::make('✅ بله، حذف کن', callback_data: "mitemdel:{$item->id}", style: Ui::DESTRUCTIVE),
-                    InlineKeyboardButton::make('❌ انصراف', callback_data: "mitem:{$item->id}"),
+                    new InlineKeyboardButton('✅ بله، حذف کن', callback_data: "mitemdel:{$item->id}", style: Ui::DESTRUCTIVE),
+                    new InlineKeyboardButton('❌ انصراف', callback_data: "mitem:{$item->id}"),
                 ),
             parse_mode: 'HTML',
         );
@@ -1296,7 +1297,7 @@ class ManualSaleScreen extends BotScreen
         $items = $query->with(self::soldTo())->latest('sold_at')
             ->offset(Pager::offset($page))->limit(Pager::PER_PAGE)->get();
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $lines = [Ui::field('🧾', 'محصول', Ui::label((string) $plan->name, 40)), ''];
 
         if ($items->isEmpty()) {
@@ -1312,7 +1313,7 @@ class ManualSaleScreen extends BotScreen
 
                     continue;
                 }
-                $kb->addRow(InlineKeyboardButton::make(
+                $kb->addRow(new InlineKeyboardButton(
                     '📤 '.Ui::label($item->label(), 22).' — '.Ui::label($who, 14),
                     callback_data: "msoldsend:{$item->id}",
                 ));
@@ -1323,7 +1324,7 @@ class ManualSaleScreen extends BotScreen
         }
 
         Pager::addNav($kb, $total, $page, fn (int $p) => "msold:{$plan->id}:{$p}");
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "manualp:{$plan->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "manualp:{$plan->id}"));
 
         if (($nav = Pager::label($total, $page)) !== '' && $total > Pager::PER_PAGE) {
             $lines[] = '';
@@ -1388,8 +1389,8 @@ class ManualSaleScreen extends BotScreen
                 '',
                 $item->config,
             ),
-            InlineKeyboardMarkup::make()->addRow(
-                InlineKeyboardButton::make('📦 سرویس‌های من', callback_data: 'menu:services'),
+            new InlineKeyboardMarkup()->addRow(
+                new InlineKeyboardButton('📦 سرویس‌های من', callback_data: 'menu:services'),
             ),
         );
 
@@ -1469,12 +1470,12 @@ class ManualSaleScreen extends BotScreen
 
         $context->bot->editMessageText(
             text: "🗑 حذف این محصول و موردهای فروخته‌نشدهٔ آن؟\n\nموردهایی که فروخته شده‌اند پاک نمی‌شوند؛ سرویسِ خریدارانشان است و همراه سفارششان می‌ماند.",
-            reply_markup: InlineKeyboardMarkup::make()->addRow(
+            reply_markup: new InlineKeyboardMarkup()->addRow(
                 // «✅ بله، حذف کن», not «🗑 …» — the house convention keeps 🗑 for the button that OPENS
                 // a confirmation, which is what lets BotUiIntegrityTest tell a one-tap delete from a
                 // confirmed one by the label alone.
-                InlineKeyboardButton::make('✅ بله، حذف کن', callback_data: "manualdel:{$planId}"),
-                InlineKeyboardButton::make('❌ انصراف', callback_data: "manualp:{$planId}"),
+                new InlineKeyboardButton('✅ بله، حذف کن', callback_data: "manualdel:{$planId}"),
+                new InlineKeyboardButton('❌ انصراف', callback_data: "manualp:{$planId}"),
             ),
         );
         $context->bot->answerCallbackQuery();
@@ -1653,18 +1654,18 @@ class ManualSaleScreen extends BotScreen
         }
 
         $categories = $context->tenant->categories()->orderBy('sort_order')->orderBy('id')->take(60)->get();
-        $keyboard = InlineKeyboardMarkup::make();
+        $keyboard = new InlineKeyboardMarkup;
 
         foreach (CategoryTree::rows($categories) as [$category, $nested]) {
             if ((int) $category->id === (int) $plan->category_id) {
                 continue;   // it is already here
             }
-            $keyboard->addRow(InlineKeyboardButton::make(
+            $keyboard->addRow(new InlineKeyboardButton(
                 CategoryTree::label($category, $nested),
                 callback_data: "mcatset:{$plan->id}:{$category->id}",
             ));
         }
-        $keyboard->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "manualp:{$plan->id}"));
+        $keyboard->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "manualp:{$plan->id}"));
 
         $context->bot->editMessageText(
             text: Ui::screen('📂 دستهٔ سرویس آماده',
@@ -1698,7 +1699,6 @@ class ManualSaleScreen extends BotScreen
         $plan->update(['category_id' => $category->id]);
         $this->more($context, $planId);
     }
-
 
     /** Every id here comes from callback data, so the tenant clause is the only scoping there is. */
     private function find(BotContext $context, int $planId): ?Plan

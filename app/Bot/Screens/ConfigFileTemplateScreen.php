@@ -27,10 +27,10 @@ class ConfigFileTemplateScreen extends BotScreen
         $filename = ConfigFileTemplate::filename($context->tenant);
         $caption = ConfigFileTemplate::caption($context->tenant);
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('✏️ نام فایل: '.Ui::label($filename !== '' ? $filename : 'پیش‌فرض پنل', 28), callback_data: 'cfgfask:filename'))
-            ->addRow(InlineKeyboardButton::make('✏️ توضیح فایل: '.Ui::label($caption !== '' ? $caption : 'پیش‌فرض', 28), callback_data: 'cfgfask:caption'))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:features'));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('✏️ نام فایل: '.Ui::label($filename !== '' ? $filename : 'پیش‌فرض پنل', 28), callback_data: 'cfgfask:filename'))
+            ->addRow(new InlineKeyboardButton('✏️ توضیح فایل: '.Ui::label($caption !== '' ? $caption : 'پیش‌فرض', 28), callback_data: 'cfgfask:caption'))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:features'));
 
         $context->bot->editMessageText(
             text: Ui::screen('📄 نام و توضیح فایل کانفیگ',

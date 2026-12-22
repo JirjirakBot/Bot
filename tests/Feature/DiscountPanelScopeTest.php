@@ -107,14 +107,14 @@ class DiscountPanelScopeTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $world['tenant']);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => random_int(1000, 99999),
             'message' => [
                 'message_id' => 5, 'date' => 1000, 'text' => $code,
                 'chat' => ['id' => self::BUYER, 'type' => 'private'],
                 'from' => ['id' => self::BUYER, 'is_bot' => false, 'first_name' => 'B'],
             ],
-        ], Update::class));
+        ]));
 
         $said = '';
         foreach ($bot->getRequestHistory() as $call) {
@@ -133,7 +133,7 @@ class DiscountPanelScopeTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => random_int(1000, 99999),
             'callback_query' => [
                 'id' => '1', 'chat_instance' => '1', 'data' => $data,
@@ -144,7 +144,7 @@ class DiscountPanelScopeTest extends TestCase
                     'from' => ['id' => self::ADMIN, 'is_bot' => false, 'first_name' => 'A'],
                 ],
             ],
-        ], Update::class));
+        ]));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $call) {

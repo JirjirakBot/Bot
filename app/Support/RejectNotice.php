@@ -28,7 +28,7 @@ final class RejectNotice
         // The order was cancelled with the receipt, so the invoice they paid from is dead: without a
         // button the text pointed at support and a new order and offered no way to reach either. A
         // blocked customer gets none — every door behind them is closed to them now.
-        CustomerNotice::tell($bot, $payment->order?->botUser, $text, $blocked ? null : InlineKeyboardMarkup::make()->addRow(
+        CustomerNotice::tell($bot, $payment->order?->botUser, $text, $blocked ? null : new InlineKeyboardMarkup()->addRow(
             NoticeAction::button('🆘 پشتیبانی', 'menu:support'),
             NoticeAction::button('🏠 منوی اصلی', 'menu:main'),
         ));

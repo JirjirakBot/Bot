@@ -167,7 +167,7 @@ final class ResellerAutoApproval
                     '',
                     ...self::summary($tenant),
                 ),
-                InlineKeyboardMarkup::make()->addRow(NoticeAction::button('📋 پروندهٔ درخواست', "rapp:{$app->id}")),
+                new InlineKeyboardMarkup()->addRow(NoticeAction::button('📋 پروندهٔ درخواست', "rapp:{$app->id}")),
                 'resellers',
             );
         } catch (Throwable $e) {

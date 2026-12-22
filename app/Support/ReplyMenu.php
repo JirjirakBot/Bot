@@ -172,10 +172,10 @@ final class ReplyMenu
         // Two buttons that never change, whatever the customer is looking at. No layout, no sections:
         // the bar's whole job is to be the same way out from every screen.
         if (self::compact($tenant)) {
-            $kb = ReplyKeyboardMarkup::make(resize_keyboard: true)
-                ->addRow(KeyboardButton::make(self::HOME), KeyboardButton::make(self::RESTART));
+            $kb = new ReplyKeyboardMarkup(resize_keyboard: true)
+                ->addRow(new KeyboardButton(self::HOME), new KeyboardButton(self::RESTART));
             if ($isAdmin) {
-                $kb->addRow(KeyboardButton::make(self::ADMIN));
+                $kb->addRow(new KeyboardButton(self::ADMIN));
             }
 
             return $kb;
@@ -193,7 +193,7 @@ final class ReplyMenu
         // menu button — which Telegram also draws in that row — a right-to-left hint and the button's
         // label ended up overlapping: text appeared to be written across the box the customer types
         // in. The keyboard below is already the instruction; the field does not need to repeat it.
-        $kb = ReplyKeyboardMarkup::make(resize_keyboard: true);
+        $kb = new ReplyKeyboardMarkup(resize_keyboard: true);
         $drawn = 0;
 
         foreach ($rows as $row) {
@@ -220,8 +220,8 @@ final class ReplyMenu
                     continue;
                 }
                 $buttons[] = $id === 'miniapp'
-                    ? KeyboardButton::make($label, web_app: WebAppInfo::make(url: $miniAppUrl), style: $style)
-                    : KeyboardButton::make($label, style: $style);
+                    ? new KeyboardButton($label, web_app: new WebAppInfo(url: $miniAppUrl), style: $style)
+                    : new KeyboardButton($label, style: $style);
             }
             if ($buttons !== []) {
                 $kb->addRow(...$buttons);
@@ -234,8 +234,8 @@ final class ReplyMenu
         }
 
         $kb->addRow(...array_filter([
-            KeyboardButton::make(self::HOME),
-            $isAdmin ? KeyboardButton::make(self::ADMIN) : null,
+            new KeyboardButton(self::HOME),
+            $isAdmin ? new KeyboardButton(self::ADMIN) : null,
         ]));
 
         return $kb;

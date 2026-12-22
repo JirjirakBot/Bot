@@ -86,9 +86,9 @@ class PaymentReviewScreen extends BotScreen
             return;
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         Pager::addNav($kb, $total, $page, fn (int $pg) => "areqpage:{$pg}");
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:menu'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:menu'));
 
         $context->bot->editMessageText(
             text: "📥 درخواست‌های در انتظار تأیید\n━━━━━━━━━━━━━━\n"
@@ -312,9 +312,9 @@ class PaymentReviewScreen extends BotScreen
         if (! PaymentKeyboard::acceptsReceiptFor($context->tenant, $user, $payment)) {
             self::forgetStalePrompt($user);
             AuditLog::record($context->tenant->id, 'payment.receipt_refused', (int) $user->telegram_id, $payment, ['reason' => 'rail_not_allowed']);
-            $kb = InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🆘 پشتیبانی', callback_data: 'menu:support'));
+            $kb = new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🆘 پشتیبانی', callback_data: 'menu:support'));
             if ($payment->order?->status === 'pending') {
-                $kb->addRow(InlineKeyboardButton::make('💳 پرداخت با روش دیگر', callback_data: "orderback:{$payment->order_id}"));
+                $kb->addRow(new InlineKeyboardButton('💳 پرداخت با روش دیگر', callback_data: "orderback:{$payment->order_id}"));
             }
             $context->bot->sendMessage(text: PaymentKeyboard::receiptRefusal($context->tenant, $user, $payment), reply_markup: $kb);
 
@@ -419,8 +419,8 @@ class PaymentReviewScreen extends BotScreen
             && ($holder->status === 'pending' || $holder->confirmed_at?->gt(now()->subMinutes(ReceiptReuse::LATE_MINUTES)))) {
             $context->bot->sendMessage(
                 text: $holder->status === 'confirmed' ? self::alreadyPaid($holder->order) : self::alreadyFiled($holder->order),
-                reply_markup: InlineKeyboardMarkup::make()->addRow(
-                    $holder->status === 'confirmed' ? CardInvoiceMessage::button($holder->order) : InlineKeyboardButton::make('🆘 پشتیبانی', callback_data: 'menu:support'),
+                reply_markup: new InlineKeyboardMarkup()->addRow(
+                    $holder->status === 'confirmed' ? CardInvoiceMessage::button($holder->order) : new InlineKeyboardButton('🆘 پشتیبانی', callback_data: 'menu:support'),
                 ),
             );
 
@@ -435,8 +435,8 @@ class PaymentReviewScreen extends BotScreen
             // needs a person. The support door goes on the refusal, not two menus away.
             $context->bot->sendMessage(
                 text: '❌ این رسید قبلاً استفاده شده است. لطفاً رسید معتبر پرداخت خود را ارسال کنید.',
-                reply_markup: InlineKeyboardMarkup::make()->addRow(
-                    InlineKeyboardButton::make('🆘 پشتیبانی', callback_data: 'menu:support'),
+                reply_markup: new InlineKeyboardMarkup()->addRow(
+                    new InlineKeyboardButton('🆘 پشتیبانی', callback_data: 'menu:support'),
                 ),
             );
 
@@ -537,9 +537,9 @@ class PaymentReviewScreen extends BotScreen
                 $order = $result['order'];
                 $context->bot->sendMessage(
                     text: $notice['text'],
-                    reply_markup: InlineKeyboardMarkup::make()->addRow(
-                        InlineKeyboardButton::make('👤 پروندهٔ مشتری', callback_data: 'auser:'.(int) $order?->bot_user_id),
-                        InlineKeyboardButton::make('❌ رد رسید', callback_data: "reject:{$payment->id}"),
+                    reply_markup: new InlineKeyboardMarkup()->addRow(
+                        new InlineKeyboardButton('👤 پروندهٔ مشتری', callback_data: 'auser:'.(int) $order?->bot_user_id),
+                        new InlineKeyboardButton('❌ رد رسید', callback_data: "reject:{$payment->id}"),
                     ),
                 );
 
@@ -684,18 +684,18 @@ class PaymentReviewScreen extends BotScreen
             return;
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (PaymentReviewService::REASONS as $code => $reason) {
             if ($reason['fraud']) {
                 $kb->addRow(
-                    InlineKeyboardButton::make('❌ '.$reason['admin'], callback_data: "prej:{$paymentId}:{$code}"),
-                    InlineKeyboardButton::make('⛔ رد + بلاک', callback_data: "prejban:{$paymentId}:{$code}", style: Ui::DESTRUCTIVE),
+                    new InlineKeyboardButton('❌ '.$reason['admin'], callback_data: "prej:{$paymentId}:{$code}"),
+                    new InlineKeyboardButton('⛔ رد + بلاک', callback_data: "prejban:{$paymentId}:{$code}", style: Ui::DESTRUCTIVE),
                 );
             } else {
-                $kb->addRow(InlineKeyboardButton::make('❌ '.$reason['admin'], callback_data: "prej:{$paymentId}:{$code}"));
+                $kb->addRow(new InlineKeyboardButton('❌ '.$reason['admin'], callback_data: "prej:{$paymentId}:{$code}"));
             }
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "review:{$paymentId}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "review:{$paymentId}"));
 
         // `$context`, not `$context->bot`. editReview() takes the BotContext, so passing the Nutgram
         // was a TypeError thrown before the callback could be answered — «❌ رد با علت» spun until

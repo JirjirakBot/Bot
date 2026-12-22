@@ -99,16 +99,16 @@ class RefundRequestScreen extends BotScreen
         $total = RefundRequests::pendingCount($tenant);
         $window = RefundRequests::windowDays($tenant);
 
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(Switches::button($tenant, RefundRequests::SWITCH, 'درخواست بازگشت وجه توسط مشتری'))
-            ->addRow(InlineKeyboardButton::make(
+            ->addRow(new InlineKeyboardButton(
                 '📅 مهلت درخواست: '.($window > 0 ? Num::persian((string) $window).' روز' : 'بدون محدودیت'),
                 callback_data: 'setval:refund_request_days',
             ));
 
         foreach ($pending as $request) {
             $who = trim((string) ($request->botUser?->first_name ?? '')) ?: (string) ($request->botUser?->telegram_id ?? '—');
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '📨 '.Ui::label($who, 16).' — '.Ui::toman((int) ($request->order?->amount ?? 0)),
                 callback_data: "refreq:{$request->id}",
             ));
@@ -220,7 +220,7 @@ class RefundRequestScreen extends BotScreen
             Ui::field('📨', 'تاریخ درخواست', Jalali::date($request->created_at, '—')),
         ];
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $assessment = $this->assessment($request);
         $suggested = $assessment['suggested'];
         // Full refund only — see RefundService::partialBlocked(). The customer may ask on such an
@@ -258,21 +258,21 @@ class RefundRequestScreen extends BotScreen
 
         if ($request->isPending() && $hold === null) {
             if (! $blocked && $suggested > 0 && $suggested < $paid) {
-                $kb->addRow(InlineKeyboardButton::make(
+                $kb->addRow(new InlineKeyboardButton(
                     '✅ تأیید — بازگشت '.Ui::toman($suggested),
                     callback_data: "refreqok:{$request->id}",
                     style: Ui::CONFIRM,
                 ));
             }
-            $kb->addRow(InlineKeyboardButton::make('💰 تأیید — بازگشت کل مبلغ ('.Ui::toman($paid).')', callback_data: "refreqfull:{$request->id}"));
-            $kb->addRow(InlineKeyboardButton::make('❌ رد درخواست', callback_data: "refreqnoask:{$request->id}"));
+            $kb->addRow(new InlineKeyboardButton('💰 تأیید — بازگشت کل مبلغ ('.Ui::toman($paid).')', callback_data: "refreqfull:{$request->id}"));
+            $kb->addRow(new InlineKeyboardButton('❌ رد درخواست', callback_data: "refreqnoask:{$request->id}"));
         } elseif ($request->isPending()) {
             // Still the operator's to close. It used to be drawn with no buttons at all, so a request
             // whose order had been refunded some other way sat in the queue — and blocked the
             // customer's own «🗑 حذف سرویس» — for ever.
             $lines[] = '';
             $lines[] = $hold;
-            $kb->addRow(InlineKeyboardButton::make('❌ رد درخواست', callback_data: "refreqnoask:{$request->id}"));
+            $kb->addRow(new InlineKeyboardButton('❌ رد درخواست', callback_data: "refreqnoask:{$request->id}"));
         } else {
             $lines[] = '';
             $lines[] = match ($request->status) {
@@ -287,7 +287,7 @@ class RefundRequestScreen extends BotScreen
             $lines[] = e(trim($notice));
         }
 
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:refreq'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:refreq'));
 
         $context->bot->editMessageText(
             text: Ui::screen('♻️ درخواست بازگشت وجه', ...$lines),
@@ -487,12 +487,12 @@ class RefundRequestScreen extends BotScreen
             return;
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (self::REASONS as $code => $reason) {
-            $kb->addRow(InlineKeyboardButton::make('❌ '.$reason['admin'], callback_data: "refreqrj:{$request->id}:{$code}", style: Ui::DESTRUCTIVE));
+            $kb->addRow(new InlineKeyboardButton('❌ '.$reason['admin'], callback_data: "refreqrj:{$request->id}:{$code}", style: Ui::DESTRUCTIVE));
         }
-        $kb->addRow(InlineKeyboardButton::make('✍️ دلیل دیگر', callback_data: "refreqnoother:{$request->id}"));
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "refreq:{$request->id}"));
+        $kb->addRow(new InlineKeyboardButton('✍️ دلیل دیگر', callback_data: "refreqnoother:{$request->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "refreq:{$request->id}"));
 
         $context->bot->editMessageText(
             text: "❌ رد درخواست\n━━━━━━━━━━━━━━\nدلیل رد را انتخاب کنید؛ متن آن برای مشتری فرستاده می‌شود.",
@@ -630,7 +630,7 @@ class RefundRequestScreen extends BotScreen
             // NoticeAction: `refreq:` draws with editMessageText, so this button used to replace the
             // request notification with the review screen — and the notification is the shop's
             // record that a refund was asked for at all.
-            InlineKeyboardMarkup::make()->addRow(
+            new InlineKeyboardMarkup()->addRow(
                 NoticeAction::button('بررسی درخواست', "refreq:{$request->id}"),
             ),
             stream: 'orders',

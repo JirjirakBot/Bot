@@ -455,7 +455,7 @@ class MeteredBilling
             .'👤 مشتری: '.($user->telegram_id ?? '—')."\n"
             .'📦 سرویس: '.$account->displayName()."\n"
             .'👛 موجودی: '.Ui::toman((int) $user->wallet_balance),
-            InlineKeyboardMarkup::make()->addRow(
+            new InlineKeyboardMarkup()->addRow(
                 NoticeAction::button('👤 پروندهٔ مشتری', "auser:{$user->id}"),
                 NoticeAction::button('📦 سرویس', "asvc:{$account->id}"),
             ),

@@ -11,7 +11,7 @@ use App\Support\UpstreamOutage;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
-use SergiX44\Nutgram\Hydrator\Hydrator;
+use SergiX44\Hydrator\Hydrator;
 use SergiX44\Nutgram\Telegram\Types\Common\Update;
 use Throwable;
 
@@ -79,7 +79,7 @@ class WebhookController
                 /** @var Update $update */
                 $update = $bot->getContainer()
                     ->get(Hydrator::class)
-                    ->hydrate($raw, Update::class);
+                    ->hydrate(Update::class, self::withReachableTap($raw));
 
                 // Replay/duplicate protection: process each update_id at most once.
                 // Cache::add is atomic set-if-absent — a re-delivered or forged replay
@@ -113,5 +113,22 @@ class WebhookController
 
             return response()->noContent();
         });
+    }
+
+    /**
+     * A tapped message Telegram will no longer show us, kept as an ordinary message.
+     *
+     * `date: 0` is how Telegram marks one. Nutgram 5 hydrates it as InaccessibleMessage, and then
+     * `$bot->messageId()` is null: every screen that edits the message it was tapped on would send an
+     * edit with no message_id, and a button on an old message would answer nothing. The chat and the
+     * message id are still in the update, which is all an edit needs. 1 still reads as «too old».
+     */
+    private static function withReachableTap(mixed $raw): mixed
+    {
+        if (is_array($raw) && ($raw['callback_query']['message']['date'] ?? null) === 0) {
+            $raw['callback_query']['message']['date'] = 1;
+        }
+
+        return $raw;
     }
 }

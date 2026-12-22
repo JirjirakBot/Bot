@@ -55,13 +55,13 @@ class MassCreditScreen extends BotScreen
         }
         $this->forget($context->user());
 
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(
-                InlineKeyboardButton::make('➕ افزایش موجودی', callback_data: 'mcdir:inc'),
-                InlineKeyboardButton::make('➖ کاهش موجودی', callback_data: 'mcdir:dec'),
+                new InlineKeyboardButton('➕ افزایش موجودی', callback_data: 'mcdir:inc'),
+                new InlineKeyboardButton('➖ کاهش موجودی', callback_data: 'mcdir:dec'),
             )
             // The way back from a credit handed out too widely — see MassZeroScreen.
-            ->addRow(InlineKeyboardButton::make('🗑 صفر کردن همگانی کیف پول', callback_data: 'mzeroask'))
+            ->addRow(new InlineKeyboardButton('🗑 صفر کردن همگانی کیف پول', callback_data: 'mzeroask'))
             ->addRow(AdminNav::sectionBack($context->tenant, 'admin:money'));
 
         $context->bot->editMessageText(
@@ -91,18 +91,18 @@ class MassCreditScreen extends BotScreen
         $admin = $context->user();
         $this->remember($admin, ['dir' => $dir]);
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('👥 همه کاربران', callback_data: 'mcredit:all'))
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('👥 همه کاربران', callback_data: 'mcredit:all'))
             ->addRow(
-                InlineKeyboardButton::make('🟢 دارای سرویس فعال', callback_data: 'mcredit:active'),
-                InlineKeyboardButton::make('⚪️ بدون سرویس فعال', callback_data: 'mcredit:noactive'),
+                new InlineKeyboardButton('🟢 دارای سرویس فعال', callback_data: 'mcredit:active'),
+                new InlineKeyboardButton('⚪️ بدون سرویس فعال', callback_data: 'mcredit:noactive'),
             )
-            ->addRow(InlineKeyboardButton::make('↩️ خریداران قبلی بدون سرویس فعال', callback_data: 'mcredit:lapsed'));
+            ->addRow(new InlineKeyboardButton('↩️ خریداران قبلی بدون سرویس فعال', callback_data: 'mcredit:lapsed'));
         if ($dir === 'inc') {
             // A decrease never touches a reseller's wallet, so the group is not offered there.
-            $kb->addRow(InlineKeyboardButton::make('🤝 نمایندگان', callback_data: 'mcredit:reseller'));
+            $kb->addRow(new InlineKeyboardButton('🤝 نمایندگان', callback_data: 'mcredit:reseller'));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:masscredit'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:masscredit'));
 
         $context->bot->editMessageText(
             text: Ui::screen('💸 '.self::dirTitle($dir).' (۲ از ۴)',
@@ -218,10 +218,10 @@ class MassCreditScreen extends BotScreen
 
         $lines[] = '';
         $lines[] = 'به کاربران خبر بدهیم؟';
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('🔔 اجرا و به کاربران خبر بده', callback_data: "mcgo:{$seg}:{$signed}:1", style: Ui::CONFIRM))
-            ->addRow(InlineKeyboardButton::make('🔕 اجرا، بدون پیام', callback_data: "mcgo:{$seg}:{$signed}:0"))
-            ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: 'admin:masscredit'));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('🔔 اجرا و به کاربران خبر بده', callback_data: "mcgo:{$seg}:{$signed}:1", style: Ui::CONFIRM))
+            ->addRow(new InlineKeyboardButton('🔕 اجرا، بدون پیام', callback_data: "mcgo:{$seg}:{$signed}:0"))
+            ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: 'admin:masscredit'));
 
         $context->bot->sendMessage(text: Ui::screen($title, ...$lines), reply_markup: $kb);
     }

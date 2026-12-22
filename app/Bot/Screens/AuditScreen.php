@@ -142,12 +142,12 @@ class AuditScreen extends BotScreen
             $lines[] = "📄 {$nav}";
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         Pager::addNav($kb, $total, $page, fn (int $p) => "audit:{$filter}:{$p}");
 
         $tabs = [];
         foreach (self::FILTERS as $key => $meta) {
-            $tabs[] = InlineKeyboardButton::make(
+            $tabs[] = new InlineKeyboardButton(
                 ($key === $filter ? '✅ ' : '').$meta['label'],
                 callback_data: "audit:{$key}:0",
             );

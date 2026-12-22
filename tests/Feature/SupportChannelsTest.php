@@ -64,7 +64,7 @@ class SupportChannelsTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => random_int(1000, 99999),
             'callback_query' => [
                 'id' => '1', 'chat_instance' => '1', 'data' => $data,
@@ -75,7 +75,7 @@ class SupportChannelsTest extends TestCase
                     'from' => ['id' => $from, 'is_bot' => false, 'first_name' => 'A'],
                 ],
             ],
-        ], Update::class));
+        ]));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {
@@ -87,7 +87,7 @@ class SupportChannelsTest extends TestCase
         return $out;
     }
 
-                    // ── the direct support id ───────────────────────────────────────────────────────────────
+    // ── the direct support id ───────────────────────────────────────────────────────────────
 
     public function test_nothing_is_shown_until_the_shop_turns_it_on(): void
     {
@@ -153,7 +153,7 @@ class SupportChannelsTest extends TestCase
         $this->assertStringContainsString('آیدی ثبت نشده', $this->tap($tenant, 'admin:supportcfg', self::ADMIN));
     }
 
-            public function test_a_ticket_cannot_be_opened_from_an_old_message_after_the_queue_is_closed(): void
+    public function test_a_ticket_cannot_be_opened_from_an_old_message_after_the_queue_is_closed(): void
     {
         $tenant = $this->shop(['support_tickets' => false, 'support_direct' => true], support: '@shop_support');
 
@@ -165,7 +165,7 @@ class SupportChannelsTest extends TestCase
         $this->assertSame(0, Ticket::where('tenant_id', $tenant->id)->count());
     }
 
-        public function test_an_existing_ticket_cannot_be_reopened_once_the_queue_is_closed(): void
+    public function test_an_existing_ticket_cannot_be_reopened_once_the_queue_is_closed(): void
     {
         $tenant = $this->shop(['support_tickets' => false]);
         $customer = BotUser::where('tenant_id', $tenant->id)->where('telegram_id', self::CUSTOMER)->firstOrFail();

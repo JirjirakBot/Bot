@@ -119,7 +119,7 @@ class SwitchIntegrityTest extends TestCase
         $this->assertSame([], $dead, 'These switches render but adminToggle ignores them: '.implode(', ', $dead));
     }
 
-        /**
+    /**
      * The third link, and the one nothing checked: a switch that toggles but that NOTHING READS.
      *
      * The two tests above prove a switch can be rendered and flipped. Neither proves it does
@@ -277,7 +277,7 @@ class SwitchIntegrityTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => random_int(1000, 99999),
             'callback_query' => [
                 'id' => '1', 'chat_instance' => '1', 'data' => $data,
@@ -288,7 +288,7 @@ class SwitchIntegrityTest extends TestCase
                     'from' => ['id' => 42, 'is_bot' => false, 'first_name' => 'A'],
                 ],
             ],
-        ], Update::class));
+        ]));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {
@@ -305,7 +305,7 @@ class SwitchIntegrityTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => random_int(1000, 99999),
             'callback_query' => [
                 'id' => '1', 'chat_instance' => '1', 'data' => $data,
@@ -316,6 +316,6 @@ class SwitchIntegrityTest extends TestCase
                     'from' => ['id' => $telegramId, 'is_bot' => false, 'first_name' => 'A'],
                 ],
             ],
-        ], Update::class));
+        ]));
     }
 }

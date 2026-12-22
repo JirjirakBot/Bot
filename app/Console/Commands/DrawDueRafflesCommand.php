@@ -68,7 +68,7 @@ class DrawDueRafflesCommand extends Command
 
     private function tellAdmins(Raffle $raffle, string $text): void
     {
-        AdminNotifier::send($raffle->tenant, $text, InlineKeyboardMarkup::make()->addRow(
+        AdminNotifier::send($raffle->tenant, $text, new InlineKeyboardMarkup()->addRow(
             NoticeAction::button('🎲 مشاهدهٔ قرعه‌کشی', "araf:{$raffle->id}"),
         ), 'ops');
     }

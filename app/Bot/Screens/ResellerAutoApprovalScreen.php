@@ -32,17 +32,17 @@ class ResellerAutoApprovalScreen extends BotScreen
         }
         $s = ResellerAutoApproval::settings($context->tenant);
 
-        $kb = InlineKeyboardMarkup::make()->addRow(Switches::flag($s['on'], 'تأیید خودکار', 'rautotoggle'));
+        $kb = new InlineKeyboardMarkup()->addRow(Switches::flag($s['on'], 'تأیید خودکار', 'rautotoggle'));
         foreach (ResellerAutoApproval::NUMBERS as $key => [$label, , , $unit]) {
             $kb->addRow(
-                InlineKeyboardButton::make('✏️ '.$label.': '.($s[$key] > 0 ? number_format($s[$key]).' '.$unit : 'بدون شرط'), callback_data: "rautonum:{$key}"),
+                new InlineKeyboardButton('✏️ '.$label.': '.($s[$key] > 0 ? number_format($s[$key]).' '.$unit : 'بدون شرط'), callback_data: "rautonum:{$key}"),
             );
         }
         foreach (self::FLAGS as $key => $label) {
             $kb->addRow(Switches::flag($s[$key], $label, "rautoflag:{$key}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔄 بررسی دوبارهٔ درخواست‌های در انتظار', callback_data: 'rautorun'));
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'rappset'));
+        $kb->addRow(new InlineKeyboardButton('🔄 بررسی دوبارهٔ درخواست‌های در انتظار', callback_data: 'rautorun'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'rappset'));
 
         $context->bot->editMessageText(
             text: Ui::screen('⚡️ تأیید خودکار درخواست نمایندگی', ...[
@@ -111,7 +111,7 @@ class ResellerAutoApprovalScreen extends BotScreen
         $this->ask($context, $context->user(), "rautonum:{$key}",
             "⚡️ {$label}\nالان: ".($now > 0 ? number_format($now)." {$unit}" : 'بدون شرط')."\nمقدار تازه را بفرستید (۰ تا ".number_format($max)." {$unit}):",
             edit: true,
-            extraRows: [[InlineKeyboardButton::make('➖ بدون شرط', callback_data: "rautoclear:{$key}")]]);
+            extraRows: [[new InlineKeyboardButton('➖ بدون شرط', callback_data: "rautoclear:{$key}")]]);
     }
 
     /** TextRouter `rautonum` => KEYED. */

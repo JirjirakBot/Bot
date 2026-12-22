@@ -2,7 +2,7 @@
 
 namespace App\Bot\Kernel;
 
-use SergiX44\Nutgram\Hydrator\Hydrator;
+use SergiX44\Hydrator\Hydrator;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Common\Update;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
@@ -192,7 +192,7 @@ final class SyntheticTap
 
         try {
             /** @var Update $update */
-            $update = $bot->getContainer()->get(Hydrator::class)->hydrate($payload, Update::class);
+            $update = $bot->getContainer()->get(Hydrator::class)->hydrate(Update::class, $payload);
         } catch (Throwable $e) {
             report($e);
 
@@ -244,8 +244,8 @@ final class SyntheticTap
                     text: $alert,
                     chat_id: $anchor['chat'],
                     message_id: $anchor['message'],
-                    reply_markup: InlineKeyboardMarkup::make()->addRow(
-                        InlineKeyboardButton::make('🏠 منوی اصلی', callback_data: 'menu:main'),
+                    reply_markup: new InlineKeyboardMarkup()->addRow(
+                        new InlineKeyboardButton('🏠 منوی اصلی', callback_data: 'menu:main'),
                     ),
                 );
             } catch (Throwable $e) {

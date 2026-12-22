@@ -29,7 +29,7 @@ class PhoneGateScreen extends BotScreen
 
         $tenant = $context->tenant;
         $on = PhoneGate::sections($tenant);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (PhoneGate::SECTIONS as $key => $label) {
             $kb->addRow(Switches::flag(in_array($key, $on, true), $label, "phonegt:{$key}"));
         }

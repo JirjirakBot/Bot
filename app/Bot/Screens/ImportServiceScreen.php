@@ -84,7 +84,7 @@ class ImportServiceScreen extends BotScreen
             'yours', 'taken', 'blocked', 'noproof' => $context->bot->sendMessage(text: $result['message'], reply_markup: $this->backTo('menu:services')),
             default => $context->bot->sendMessage(
                 text: $result['message'],
-                reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('📦 مشاهده سرویس', callback_data: "svc:{$result['account']->id}")),
+                reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('📦 مشاهده سرویس', callback_data: "svc:{$result['account']->id}")),
             ),
         };
     }

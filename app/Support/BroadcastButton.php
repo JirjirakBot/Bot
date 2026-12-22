@@ -234,7 +234,7 @@ final class BroadcastButton
         $style = $button['style'] ?? null;
 
         if ($button['kind'] === 'url') {
-            return InlineKeyboardButton::make($button['label'], url: $button['url'], style: $style);
+            return new InlineKeyboardButton($button['label'], url: $button['url'], style: $style);
         }
         $bot = ltrim(trim((string) $deepLinkBot), '@');
 
@@ -243,13 +243,13 @@ final class BroadcastButton
             // follower who taps it may never have opened the bot, and a callback would reach a chat
             // the bot cannot answer into. BotHandlers::startRoute() enters them on arrival.
             return $bot !== ''
-                ? InlineKeyboardButton::make($button['label'], url: 'https://t.me/'.$bot.'?start='.self::RAFFLE_LINK.$button['id'], style: $style)
-                : InlineKeyboardButton::make($button['label'], callback_data: 'rafjoin:'.$button['id'], style: $style);
+                ? new InlineKeyboardButton($button['label'], url: 'https://t.me/'.$bot.'?start='.self::RAFFLE_LINK.$button['id'], style: $style)
+                : new InlineKeyboardButton($button['label'], callback_data: 'rafjoin:'.$button['id'], style: $style);
         }
 
         return $bot !== ''
-            ? InlineKeyboardButton::make($button['label'], url: 'https://t.me/'.$bot.'?start='.self::DEEP_LINK.$button['id'], style: $style)
-            : InlineKeyboardButton::make($button['label'], callback_data: 'menu:'.$button['id'], style: $style);
+            ? new InlineKeyboardButton($button['label'], url: 'https://t.me/'.$bot.'?start='.self::DEEP_LINK.$button['id'], style: $style)
+            : new InlineKeyboardButton($button['label'], callback_data: 'menu:'.$button['id'], style: $style);
     }
 
     /**

@@ -37,12 +37,12 @@ class PlanDeliveryTextScreen extends BotScreen
         }
 
         $own = DeliveryText::ofPlan($plan);
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make($own !== null ? '✏️ ویرایش متن' : '✏️ نوشتن متن اختصاصی', callback_data: "pdtextset:{$plan->id}", style: Ui::PRIMARY));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton($own !== null ? '✏️ ویرایش متن' : '✏️ نوشتن متن اختصاصی', callback_data: "pdtextset:{$plan->id}", style: Ui::PRIMARY));
         if ($own !== null) {
-            $kb->addRow(InlineKeyboardButton::make('♻️ بازگشت به متن سراسری', callback_data: "pdtextdel:{$plan->id}", style: Ui::DESTRUCTIVE));
+            $kb->addRow(new InlineKeyboardButton('♻️ بازگشت به متن سراسری', callback_data: "pdtextdel:{$plan->id}", style: Ui::DESTRUCTIVE));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "aplan:{$plan->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "aplan:{$plan->id}"));
 
         // No parse_mode: the seller's wording is escaped by the outgoing normaliser, and only their
         // premium-emoji tags render — exactly how the customer will see it.
@@ -112,9 +112,9 @@ class PlanDeliveryTextScreen extends BotScreen
             text: trim($text) === '-'
                 ? '♻️ این پلن دوباره از متن سراسری پیروی می‌کند.'
                 : "✅ ذخیره شد.\n".Ui::RULE."\n".$plan->activation_text,
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('📨 متن تحویل', callback_data: "pdtext:{$plan->id}"))
-                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "aplan:{$plan->id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('📨 متن تحویل', callback_data: "pdtext:{$plan->id}"))
+                ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "aplan:{$plan->id}")),
         );
     }
 

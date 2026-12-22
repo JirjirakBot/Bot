@@ -131,7 +131,7 @@ final class BroadcastDelivery
             return $this->keyboard = null;
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         if ($this->copyText !== null && ($btn = CopyButton::code($this->copyText)) !== null) {
             $kb->addRow($btn);
         }

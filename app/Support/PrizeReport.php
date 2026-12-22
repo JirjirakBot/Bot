@@ -49,7 +49,7 @@ final class PrizeReport
             return 0;
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $account !== null
             ? $kb->addRow(
                 NoticeAction::button('📦 سرویس', "asvc:{$account->id}"),

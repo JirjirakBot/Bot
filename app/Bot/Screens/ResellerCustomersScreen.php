@@ -46,12 +46,12 @@ final class ResellerCustomersScreen extends BotScreen
         $page = Pager::clamp($page, $total);
         $users = $base->latest('id')->offset(Pager::offset($page))->limit(Pager::PER_PAGE)->get();
 
-        $kb = InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🔍 جستجوی مشتری', callback_data: 'rcufind'));
+        $kb = new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🔍 جستجوی مشتری', callback_data: 'rcufind'));
         foreach ($users as $u) {
-            $kb->addRow(InlineKeyboardButton::make(self::label($u), callback_data: "rcuu:{$u->id}"));
+            $kb->addRow(new InlineKeyboardButton(self::label($u), callback_data: "rcuu:{$u->id}"));
         }
         Pager::addNav($kb, $total, $page, fn (int $p) => "rcup:{$p}");
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:menu'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:menu'));
 
         $context->bot->editMessageText(text: Ui::screen(
             '👥 مشتریان من',
@@ -88,12 +88,12 @@ final class ResellerCustomersScreen extends BotScreen
         $users = CustomerSearch::query($context->tenant->id, $query)->latest('id')->limit(Pager::PER_PAGE * 3)->get();
         $admin->update(['meta' => $this->wizard->withoutTransient($admin->meta ?? [])]);
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($users as $u) {
-            $kb->addRow(InlineKeyboardButton::make(self::label($u), callback_data: "rcuu:{$u->id}"));
+            $kb->addRow(new InlineKeyboardButton(self::label($u), callback_data: "rcuu:{$u->id}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔍 جستجوی دوباره', callback_data: 'rcufind'))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'rcu'));
+        $kb->addRow(new InlineKeyboardButton('🔍 جستجوی دوباره', callback_data: 'rcufind'))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'rcu'));
         $q = Ui::label(trim($query), 40);
         $context->bot->sendMessage(
             text: $users->isEmpty() ? "مشتری‌ای با «{$q}» پیدا نشد." : "🔍 نتایج برای «{$q}»:",
@@ -124,21 +124,21 @@ final class ResellerCustomersScreen extends BotScreen
         $note = $u->meta['admin_note'] ?? null;
         $name = trim(($u->first_name ?? '').' '.($u->username ? '@'.$u->username : '')) ?: '—';
 
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(
-                InlineKeyboardButton::make('📦 سرویس‌ها', callback_data: "rcusvc:{$u->id}"),
-                InlineKeyboardButton::make('🔄 بروزرسانی', callback_data: "rcuref:{$u->id}"),
+                new InlineKeyboardButton('📦 سرویس‌ها', callback_data: "rcusvc:{$u->id}"),
+                new InlineKeyboardButton('🔄 بروزرسانی', callback_data: "rcuref:{$u->id}"),
             )
             ->addRow(
-                InlineKeyboardButton::make('✉️ ارسال پیام', callback_data: "rcumsg:{$u->id}"),
-                InlineKeyboardButton::make('📝 یادداشت', callback_data: "rcunote:{$u->id}"),
+                new InlineKeyboardButton('✉️ ارسال پیام', callback_data: "rcumsg:{$u->id}"),
+                new InlineKeyboardButton('📝 یادداشت', callback_data: "rcunote:{$u->id}"),
             )
-            ->addRow(InlineKeyboardButton::make(
+            ->addRow(new InlineKeyboardButton(
                 $u->is_banned ? '✅ رفع مسدودی' : '⛔️ مسدود کردن',
                 callback_data: "rcubanask:{$u->id}",
                 style: $u->is_banned ? Ui::CONFIRM : Ui::DESTRUCTIVE,
             ))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'rcu'));
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'rcu'));
 
         $lines = [
             Ui::field('🆔', 'آیدی', (string) $u->telegram_id),
@@ -267,9 +267,9 @@ final class ResellerCustomersScreen extends BotScreen
                     ? 'این مشتری دوباره می‌تواند از ربات شما استفاده کند و به او خبر داده می‌شود.'
                     : 'این مشتری دیگر جوابی از ربات شما نمی‌گیرد و به او خبر داده می‌شود. سرویس‌هایش دست نمی‌خورد.',
             ),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make($u->is_banned ? '✅ بله، رفع مسدودی' : '✅ بله، مسدود کن', callback_data: "rcuban:{$u->id}", style: $u->is_banned ? Ui::CONFIRM : Ui::DESTRUCTIVE))
-                ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "rcuu:{$u->id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton($u->is_banned ? '✅ بله، رفع مسدودی' : '✅ بله، مسدود کن', callback_data: "rcuban:{$u->id}", style: $u->is_banned ? Ui::CONFIRM : Ui::DESTRUCTIVE))
+                ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: "rcuu:{$u->id}")),
         );
         $context->bot->answerCallbackQuery();
     }

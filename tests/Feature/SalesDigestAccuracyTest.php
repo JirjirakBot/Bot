@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Accounting\Money;
 use App\Bot\BotFactory;
 use App\Bot\BotHandlers;
 use App\Models\Account;
@@ -21,7 +22,6 @@ use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Common\Update;
 use Tests\Support\TelegramRequests;
 use Tests\TestCase;
-use App\Accounting\Money;
 
 /**
  * Every number in the shop owner's nightly «📊 گزارش روزانه», against a day whose answers are known.
@@ -525,7 +525,7 @@ class SalesDigestAccuracyTest extends TestCase
         return [$reseller, $person];
     }
 
-                /** An order stamped at a Tehran wall-clock time. */
+    /** An order stamped at a Tehran wall-clock time. */
     private function order(
         Tenant $tenant, BotUser $user, int $amount, string $at, array $meta = [],
         string $type = 'new', string $status = 'active', array $extra = [],
@@ -581,7 +581,7 @@ class SalesDigestAccuracyTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(['update_id' => random_int(1000, 99999), 'callback_query' => [
+        $bot->processUpdate($hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 99999), 'callback_query' => [
             'id' => '1', 'chat_instance' => '1', 'data' => $data,
             'from' => ['id' => self::ADMIN, 'is_bot' => false, 'first_name' => 'A'],
             'message' => [
@@ -589,7 +589,7 @@ class SalesDigestAccuracyTest extends TestCase
                 'chat' => ['id' => self::ADMIN, 'type' => 'private'],
                 'from' => ['id' => self::ADMIN, 'is_bot' => false, 'first_name' => 'A'],
             ],
-        ]], Update::class));
+        ]]));
     }
 
     private function at(string $tehran): Carbon
@@ -627,5 +627,4 @@ class SalesDigestAccuracyTest extends TestCase
 
         return $out;
     }
-
-    }
+}

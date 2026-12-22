@@ -107,18 +107,18 @@ class TopUpPresetScreen extends BotScreen
             ...($notice !== null ? ['', $notice] : []),
         );
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('➕ افزودن گزینه', callback_data: $cb['add']));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('➕ افزودن گزینه', callback_data: $cb['add']));
         foreach (array_chunk($list, 2) as $chunk) {
             $kb->addRow(...array_map(
-                fn (int $n) => InlineKeyboardButton::make('🗑 '.Num::persian((string) $n).' '.$unit, callback_data: $cb['del'].':'.$n),
+                fn (int $n) => new InlineKeyboardButton('🗑 '.Num::persian((string) $n).' '.$unit, callback_data: $cb['del'].':'.$n),
                 $chunk,
             ));
         }
         if ($custom) {
-            $kb->addRow(InlineKeyboardButton::make('♻️ بازگشت به پیش‌فرض', callback_data: $cb['def']));
+            $kb->addRow(new InlineKeyboardButton('♻️ بازگشت به پیش‌فرض', callback_data: $cb['def']));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:values'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:values'));
 
         if ($send) {
             $context->bot->sendMessage(text: $text, reply_markup: $kb);

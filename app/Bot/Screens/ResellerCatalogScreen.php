@@ -32,10 +32,10 @@ final class ResellerCatalogScreen extends BotScreen
             'اینجا مشخص می‌کنید کدام محصولات فروشگاه اصلی در ربات شما فروخته شود و به چه ترتیبی نمایش داده شود.',
             '',
             Ui::field('🙈', 'محصولات مخفی', (string) $hidden),
-        ), reply_markup: InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('📦 محصولات (نمایش، مخفی، ترتیب)', callback_data: 'rcat:p:0'))
-            ->addRow(InlineKeyboardButton::make('🖥 ترتیب سرورها', callback_data: 'rcat:s:0'))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'rgrp:sales')));
+        ), reply_markup: new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('📦 محصولات (نمایش، مخفی، ترتیب)', callback_data: 'rcat:p:0'))
+            ->addRow(new InlineKeyboardButton('🖥 ترتیب سرورها', callback_data: 'rcat:s:0'))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'rgrp:sales')));
         $context->bot->answerCallbackQuery();
     }
 
@@ -47,17 +47,17 @@ final class ResellerCatalogScreen extends BotScreen
         }
         $all = $this->plans($context);
         $page = Pager::clamp($page, $all->count());
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($all->slice(Pager::offset($page), Pager::PER_PAGE) as $plan) {
             $hidden = ResellerCatalog::isHidden($context->tenant, (int) $plan->id);
             $kb->addRow(
-                InlineKeyboardButton::make(($hidden ? '🙈 ' : '👁 ').Ui::label((string) $plan->name, 24), callback_data: "rcath:{$plan->id}:{$page}"),
-                InlineKeyboardButton::make('⬆️', callback_data: "rcatm:p:{$plan->id}:-1:{$page}"),
-                InlineKeyboardButton::make('⬇️', callback_data: "rcatm:p:{$plan->id}:1:{$page}"),
+                new InlineKeyboardButton(($hidden ? '🙈 ' : '👁 ').Ui::label((string) $plan->name, 24), callback_data: "rcath:{$plan->id}:{$page}"),
+                new InlineKeyboardButton('⬆️', callback_data: "rcatm:p:{$plan->id}:-1:{$page}"),
+                new InlineKeyboardButton('⬇️', callback_data: "rcatm:p:{$plan->id}:1:{$page}"),
             );
         }
         Pager::addNav($kb, $all->count(), $page, fn (int $p) => "rcat:p:{$p}");
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'rcat'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'rcat'));
 
         $context->bot->editMessageText(text: Ui::screen(
             '📦 محصولات ربات شما',
@@ -88,15 +88,15 @@ final class ResellerCatalogScreen extends BotScreen
         if (! $this->allowed($context)) {
             return;
         }
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($this->panels($context) as $panel) {
             $kb->addRow(
-                InlineKeyboardButton::make('🖥 '.Ui::label((string) $panel->name, 26), callback_data: 'rcat:s:0'),
-                InlineKeyboardButton::make('⬆️', callback_data: "rcatm:s:{$panel->id}:-1:0"),
-                InlineKeyboardButton::make('⬇️', callback_data: "rcatm:s:{$panel->id}:1:0"),
+                new InlineKeyboardButton('🖥 '.Ui::label((string) $panel->name, 26), callback_data: 'rcat:s:0'),
+                new InlineKeyboardButton('⬆️', callback_data: "rcatm:s:{$panel->id}:-1:0"),
+                new InlineKeyboardButton('⬇️', callback_data: "rcatm:s:{$panel->id}:1:0"),
             );
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'rcat'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'rcat'));
         $context->bot->editMessageText(text: Ui::screen(
             '🖥 ترتیب سرورها',
             'سرورها در منوی خرید ربات شما به همین ترتیب نمایش داده می‌شوند.',

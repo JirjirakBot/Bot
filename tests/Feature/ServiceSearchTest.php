@@ -96,7 +96,7 @@ class ServiceSearchTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(array_merge(['update_id' => self::$updateId++], $payload), Update::class));
+        $bot->processUpdate($hydrator->hydrate(Update::class, array_merge(['update_id' => self::$updateId++], $payload)));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {

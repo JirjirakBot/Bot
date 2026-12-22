@@ -322,7 +322,7 @@ class CardToCardTextTest extends TestCase
         $preflight->setAccessible(true);
         $preflight->invoke($bot);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $update = $hydrator->hydrate(['update_id' => random_int(1000, 999999)] + $payload, Update::class);
+        $update = $hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 999999)] + $payload);
         TenantContext::for($tenant, fn () => $bot->processUpdate($update));
 
         $out = '';

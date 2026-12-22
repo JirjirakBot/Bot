@@ -123,12 +123,12 @@ class CategoryDescriptionScreen extends BotScreen
                 '',
                 'مطمئنید؟',
             ),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make(
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton(
                     '✅ بله، روی '.Num::persian((string) $count)." {$noun} بنویس",
                     callback_data: "catdescok:{$category->id}",
                 ))
-                ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "catdescno:{$category->id}")),
+                ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: "catdescno:{$category->id}")),
         );
     }
 
@@ -234,9 +234,9 @@ class CategoryDescriptionScreen extends BotScreen
                 '',
                 'مطمئنید؟',
             ),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، پاک کن', callback_data: "catdescclrok:{$category->id}", style: Ui::DESTRUCTIVE))
-                ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "acat:{$category->id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، پاک کن', callback_data: "catdescclrok:{$category->id}", style: Ui::DESTRUCTIVE))
+                ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: "acat:{$category->id}")),
         );
         $context->bot->answerCallbackQuery();
     }

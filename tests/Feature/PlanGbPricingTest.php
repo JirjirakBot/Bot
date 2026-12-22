@@ -33,7 +33,7 @@ class PlanGbPricingTest extends TestCase
 
     private static int $updateId = 9000;
 
-        private function plan(Tenant $tenant, Category $category, ?float $gb, int $days, int $price, array $extra = []): Plan
+    private function plan(Tenant $tenant, Category $category, ?float $gb, int $days, int $price, array $extra = []): Plan
     {
         return Plan::create(array_merge([
             'tenant_id' => $tenant->id, 'category_id' => $category->id, 'name' => ($gb ?? 'نامحدود').' گیگ',
@@ -48,7 +48,7 @@ class PlanGbPricingTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(array_merge(['update_id' => self::$updateId++], $update), Update::class));
+        $bot->processUpdate($hydrator->hydrate(Update::class, array_merge(['update_id' => self::$updateId++], $update)));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {
@@ -387,7 +387,7 @@ class PlanGbPricingTest extends TestCase
         $this->assertSame(0, Plan::count());
     }
 
-                            /** «📝 توضیح پلن‌ها» on a server: set, shown above its plan list, cleared with «-». */
+    /** «📝 توضیح پلن‌ها» on a server: set, shown above its plan list, cleared with «-». */
     public function test_a_servers_plan_note_is_set_shown_to_the_customer_and_cleared(): void
     {
         [$tenant, $panel, $category] = $this->world();

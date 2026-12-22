@@ -51,10 +51,10 @@ class InviteScreen extends BotScreen
             'link' => $link ?? '—',
         ]);
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         // Sharing the invite link is the entire action on this screen, so lead with copying it.
         CopyButton::addTo($kb, CopyButton::for('📋 کپی لینک دعوت', $link));
-        $kb->addRow(InlineKeyboardButton::make('🏠 منوی اصلی', callback_data: 'menu:main'));
+        $kb->addRow(new InlineKeyboardButton('🏠 منوی اصلی', callback_data: 'menu:main'));
 
         // The card first, then the explanation — and the buttons only on the second one, because an
         // inline keyboard does not survive a forward and the card is the message being forwarded.
@@ -350,7 +350,7 @@ class InviteScreen extends BotScreen
         // editMessageText — over the top of this notification — so the arrival, the referrer and the
         // customer's id were replaced by a screen and could not be got back: «پیام ورود کاربر جدید
         // تبدیل به منو ربات میشه».
-        $kb = InlineKeyboardMarkup::make()->addRow(
+        $kb = new InlineKeyboardMarkup()->addRow(
             NoticeAction::button('👤 پروندهٔ کاربر', "auser:{$user->id}"),
             NoticeAction::button('✉️ ارسال پیام', "ausmsg:{$user->id}"),
         );

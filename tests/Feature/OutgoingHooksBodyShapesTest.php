@@ -53,10 +53,10 @@ class OutgoingHooksBodyShapesTest extends TestCase
 
     private function markupObject(): InlineKeyboardMarkup
     {
-        $m = InlineKeyboardMarkup::make();
-        $m->addRow(InlineKeyboardButton::make('💰 کیف پول', callback_data: 'menu:wallet'));
-        $m->addRow(InlineKeyboardButton::make('🛒 خرید', callback_data: 'menu:buy'), InlineKeyboardButton::make('🔗 لینک', url: 'https://example.test'));
-        $m->addRow(InlineKeyboardButton::make('🏠 منوی اصلی', callback_data: 'menu:main'));
+        $m = new InlineKeyboardMarkup;
+        $m->addRow(new InlineKeyboardButton('💰 کیف پول', callback_data: 'menu:wallet'));
+        $m->addRow(new InlineKeyboardButton('🛒 خرید', callback_data: 'menu:buy'), new InlineKeyboardButton('🔗 لینک', url: 'https://example.test'));
+        $m->addRow(new InlineKeyboardButton('🏠 منوی اصلی', callback_data: 'menu:main'));
 
         return $m;
     }
@@ -165,7 +165,7 @@ class OutgoingHooksBodyShapesTest extends TestCase
     {
         $only = ['inline_keyboard' => [[['text' => 'w', 'callback_data' => 'menu:wallet']]]];
         $request = $shape === 'json'
-            ? ['json' => ['chat_id' => 7, 'text' => 't', 'reply_markup' => InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('w', callback_data: 'menu:wallet'))]]
+            ? ['json' => ['chat_id' => 7, 'text' => 't', 'reply_markup' => new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('w', callback_data: 'menu:wallet'))]]
             : ['multipart' => [['name' => 'chat_id', 'contents' => 7], ['name' => 'text', 'contents' => 't'], ['name' => 'reply_markup', 'contents' => json_encode($only)]]];
 
         $out = ReplyMirror::during(['menu:wallet'], 7, fn () => ReplyMirror::normalizeRequest($request));

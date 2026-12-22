@@ -69,7 +69,7 @@ class PlanConnectionLimitTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(array_merge(['update_id' => self::$updateId++], $update), Update::class));
+        $bot->processUpdate($hydrator->hydrate(Update::class, array_merge(['update_id' => self::$updateId++], $update)));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {
@@ -279,7 +279,7 @@ class PlanConnectionLimitTest extends TestCase
         $this->assertSame(3, (int) $plan->fresh()->ip_limit);
     }
 
-        // ── and it has to reach the panel ──────────────────────────────────
+    // ── and it has to reach the panel ──────────────────────────────────
 
     /**
      * The adapter that has the field sends it. Without this the whole feature is a number in a

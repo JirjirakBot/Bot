@@ -8,7 +8,6 @@ use App\Bot\Screens\MainMenuScreen;
 use App\Models\BotUser;
 use App\Models\Tenant;
 use App\Support\BotMenuButton;
-use App\Support\MainMenuLayout;
 use App\Support\MiniApp;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -37,7 +36,7 @@ class BotMenuButtonTest extends TestCase
     {
         $bot = Nutgram::fake();
         $hydrator = (new \ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => 1,
             'callback_query' => [
                 'id' => '1', 'chat_instance' => '1', 'data' => 'mltoggle:miniapp',
@@ -48,7 +47,7 @@ class BotMenuButtonTest extends TestCase
                     'from' => ['id' => 900, 'is_bot' => false, 'first_name' => 'A'],
                 ],
             ],
-        ], Update::class));
+        ]));
 
         return $bot;
     }

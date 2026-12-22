@@ -669,9 +669,9 @@ class BotHandlers
             if (app(ResellerApplyScreen::class)->contact(self::context($bot, $tenant), $user->fresh() ?? $user, (string) $contact->phone_number)) {
                 return;
             }
-            // ReplyKeyboardRemove::make() REQUIRES remove_keyboard; calling it with no arg throws
+            // new ReplyKeyboardRemove() REQUIRES remove_keyboard; calling it with no arg throws
             // an ArgumentCountError that the webhook swallows → the user saw no reply at all.
-            $bot->sendMessage(text: '✅ شماره شما ثبت شد. متشکریم!', reply_markup: ReplyKeyboardRemove::make(true));
+            $bot->sendMessage(text: '✅ شماره شما ثبت شد. متشکریم!', reply_markup: new ReplyKeyboardRemove(true));
             // A customer who was stopped for the number (the whole-bot lock, or a section) goes on to
             // what they were doing — a deep link, a tap — rather than to the menu.
             $fresh = $user->fresh() ?? $user;
@@ -2719,8 +2719,8 @@ class BotHandlers
             if (! $order || ! MiniAppInvoice::minted($order) || $order->payments()->awaitingReview()->exists()) {
                 $bot->sendMessage(
                     text: 'این فاکتور برای پرداخت در دسترس نیست.',
-                    reply_markup: InlineKeyboardMarkup::make()->addRow(
-                        InlineKeyboardButton::make('🏠 منوی اصلی', callback_data: 'menu:main'),
+                    reply_markup: new InlineKeyboardMarkup()->addRow(
+                        new InlineKeyboardButton('🏠 منوی اصلی', callback_data: 'menu:main'),
                     ),
                 );
 
@@ -3013,14 +3013,14 @@ class BotHandlers
 
     protected static function backKeyboard(): InlineKeyboardMarkup
     {
-        return InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('🏠 منوی اصلی', callback_data: 'menu:main'));
+        return new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('🏠 منوی اصلی', callback_data: 'menu:main'));
     }
 
     protected static function cancelKeyboard(): InlineKeyboardMarkup
     {
-        return InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel'));
+        return new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('❌ لغو', callback_data: 'cancel'));
     }
 
     // ── wizard steps: trail, back navigation, progress ───────────────────
@@ -3226,9 +3226,9 @@ class BotHandlers
         if (self::wizardWorkAtRisk($user) >= 3) {
             $bot->editMessageText(
                 text: "⚠️ لغو کردن، پاسخ‌هایی که تا این‌جا داده‌اید را پاک می‌کند.\nمطمئنید؟",
-                reply_markup: InlineKeyboardMarkup::make()->addRow(
-                    InlineKeyboardButton::make('❌ بله، لغو کن', callback_data: 'cancelyes'),
-                    InlineKeyboardButton::make('↩️ ادامه می‌دهم', callback_data: 'cancelkeep'),
+                reply_markup: new InlineKeyboardMarkup()->addRow(
+                    new InlineKeyboardButton('❌ بله، لغو کن', callback_data: 'cancelyes'),
+                    new InlineKeyboardButton('↩️ ادامه می‌دهم', callback_data: 'cancelkeep'),
                 ),
             );
             $bot->answerCallbackQuery();
@@ -3447,8 +3447,8 @@ class BotHandlers
             $bot->sendMessage(
                 text: '👋 برای استفاده از ربات، آن را در چت خصوصی باز کنید.',
                 chat_id: $bot->chatId(),
-                reply_markup: InlineKeyboardMarkup::make()->addRow(
-                    InlineKeyboardButton::make('🤖 باز کردن ربات', url: "https://t.me/{$username}"),
+                reply_markup: new InlineKeyboardMarkup()->addRow(
+                    new InlineKeyboardButton('🤖 باز کردن ربات', url: "https://t.me/{$username}"),
                 ),
                 ephemeral_message_parameters: new EphemeralMessageParameters(receiver_user_id: (int) $user),
             );
@@ -3760,7 +3760,7 @@ class BotHandlers
     /** A one-button "back to X" keyboard. */
     protected static function backTo(string $callback): InlineKeyboardMarkup
     {
-        return InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: $callback));
+        return new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: $callback));
     }
 
     // ── Custom service builder (سرویس دلخواه) ────────────────────────────

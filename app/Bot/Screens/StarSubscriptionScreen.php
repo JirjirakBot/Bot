@@ -56,9 +56,9 @@ final class StarSubscriptionScreen extends BotScreen
                 'هر وقت خواستید از همین ربات (یا تنظیمات استارز تلگرام) لغوش کنید؛ دورهٔ پرداخت‌شده تا آخرش کار می‌کند.',
                 'اولین پرداخت، همین حالا سرویس را تمدید می‌کند.',
             ),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('⭐ پرداخت و فعال‌سازی', url: (string) $link, style: Ui::CONFIRM))
-                ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "svcmore:{$account->id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('⭐ پرداخت و فعال‌سازی', url: (string) $link, style: Ui::CONFIRM))
+                ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "svcmore:{$account->id}")),
             parse_mode: 'HTML',
         );
         $context->bot->answerCallbackQuery();
@@ -101,7 +101,7 @@ final class StarSubscriptionScreen extends BotScreen
                 payload: StarSubscriptions::payload((int) $tenant->id, (int) $account->id),
                 provider_token: '',
                 currency: Stars::CURRENCY,
-                prices: [LabeledPrice::make(label: mb_substr($title, 0, 32), amount: $quote['stars'])],
+                prices: [new LabeledPrice(label: mb_substr($title, 0, 32), amount: $quote['stars'])],
                 subscription_period: StarSubscriptions::PERIOD,
             );
         } catch (Throwable $e) {
@@ -132,9 +132,9 @@ final class StarSubscriptionScreen extends BotScreen
                 '',
                 'پس از لغو، دیگر استارزی برداشته نمی‌شود و سرویس خودکار تمدید نمی‌شود. دورهٔ فعلی تا آخرش کار می‌کند.',
             ),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، لغو شود', callback_data: "svcstarsubxok:{$account->id}", style: Ui::DESTRUCTIVE))
-                ->addRow(InlineKeyboardButton::make('🔙 نه، بماند', callback_data: "svcmore:{$account->id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، لغو شود', callback_data: "svcstarsubxok:{$account->id}", style: Ui::DESTRUCTIVE))
+                ->addRow(new InlineKeyboardButton('🔙 نه، بماند', callback_data: "svcmore:{$account->id}")),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -484,7 +484,7 @@ final class StarSubscriptionScreen extends BotScreen
             $context->bot->sendMessage(
                 text: $text,
                 chat_id: $chatId,
-                reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('📦 سرویس‌های من', callback_data: 'menu:services')),
+                reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('📦 سرویس‌های من', callback_data: 'menu:services')),
             );
         } catch (Throwable $e) {
             report($e);

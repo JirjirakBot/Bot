@@ -198,7 +198,7 @@ class PaymentReviewTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant);
         $hydrator = (new \ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => 771,
             'callback_query' => [
                 'id' => '1', 'chat_instance' => '1', 'data' => "reject:{$payment->id}",
@@ -209,7 +209,7 @@ class PaymentReviewTest extends TestCase
                     'from' => ['id' => 9001, 'is_bot' => false, 'first_name' => 'A'],
                 ],
             ],
-        ], Update::class));
+        ]));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $call) {
@@ -328,7 +328,7 @@ class PaymentReviewTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant);
         $hydrator = (new \ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => random_int(1000, 99999),
             'callback_query' => [
                 'id' => '1', 'chat_instance' => '1', 'data' => $data,
@@ -339,7 +339,7 @@ class PaymentReviewTest extends TestCase
                     'from' => ['id' => $from, 'is_bot' => false, 'first_name' => 'Admin'],
                 ],
             ],
-        ], Update::class));
+        ]));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {

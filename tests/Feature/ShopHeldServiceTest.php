@@ -103,7 +103,7 @@ class ShopHeldServiceTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $this->tenant->fresh());
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => random_int(1000, 99999),
             'callback_query' => [
                 'id' => '1', 'chat_instance' => '1', 'data' => $data,
@@ -114,7 +114,7 @@ class ShopHeldServiceTest extends TestCase
                     'from' => ['id' => self::CUSTOMER, 'is_bot' => false, 'first_name' => 'A'],
                 ],
             ],
-        ], Update::class));
+        ]));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {
@@ -126,7 +126,7 @@ class ShopHeldServiceTest extends TestCase
         return $out;
     }
 
-                            // ── 🧩 تغییر لوکیشن ──────────────────────────────────────────────────
+    // ── 🧩 تغییر لوکیشن ──────────────────────────────────────────────────
 
     public function test_a_metered_suspended_service_cannot_be_moved_back_to_life(): void
     {
@@ -148,5 +148,4 @@ class ShopHeldServiceTest extends TestCase
         $this->assertNull(Order::where('type', 'migrate')->first());
         $this->assertSame('disabled', $account->fresh()->status);
     }
-
-        }
+}

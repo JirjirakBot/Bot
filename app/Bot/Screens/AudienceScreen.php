@@ -107,16 +107,16 @@ class AudienceScreen extends BotScreen
 
         [, , , $back] = self::CONSUMERS[$for];
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (self::KINDS as $kind => $spec) {
             $count = $spec['model']::where('tenant_id', $context->tenant->id)->when(isset($spec['where']), fn ($q) => $q->where($spec['where']))->count();
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 $spec['title'].' ('.Num::persian((string) $count).')',
                 callback_data: "audk:{$for}:{$kind}",
             ));
         }
 
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: $back));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: $back));
         $this->addCancel($kb, $for);
 
         $lines = ['به‌جای «همه کاربران»، دقیقاً همان گروهی را انتخاب کنید که این پیام برایشان معنی دارد.', ''];
@@ -145,20 +145,20 @@ class AudienceScreen extends BotScreen
         $page = Pager::clamp($page, $total);
         $rows = $base->orderBy('id')->offset(Pager::offset($page))->limit(Pager::PER_PAGE)->get();
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($rows as $row) {
             $seg = $spec['prefix'].$row->id;
             // Counted per row rather than in one query: these lists are a page long by construction
             // (Pager::PER_PAGE), and the alternative is a different aggregate per kind — four
             // hand-written joins to save a handful of counts on a screen an admin opens by choice.
             $people = Segment::users($context->tenant, $seg)->count();
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 Ui::label((string) $row->name, 34).' · '.Num::persian((string) $people).' نفر',
                 callback_data: "audp:{$for}:{$kind}:{$row->id}",
             ));
         }
         Pager::addNav($kb, $total, $page, fn (int $pg) => "audkp:{$for}:{$kind}:{$pg}");
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "aud:{$for}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "aud:{$for}"));
         $this->addCancel($kb, $for);
 
         $context->bot->editMessageText(
@@ -178,7 +178,7 @@ class AudienceScreen extends BotScreen
     {
         $cancel = self::CONSUMERS[$for][4] ?? null;
         if ($cancel !== null) {
-            $kb->addRow(InlineKeyboardButton::make('❌ لغو (بازگشت به پیش‌نمایش)', callback_data: $cancel));
+            $kb->addRow(new InlineKeyboardButton('❌ لغو (بازگشت به پیش‌نمایش)', callback_data: $cancel));
         }
     }
 

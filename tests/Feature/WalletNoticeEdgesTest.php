@@ -213,7 +213,7 @@ class WalletNoticeEdgesTest extends TestCase
         $this->assertStringContainsString(UserAdminScreen::DEBIT_REASON, $this->sends()[0]['text'] ?? '');
     }
 
-        // ── harness ─────────────────────────────────────────────────────────
+    // ── harness ─────────────────────────────────────────────────────────
 
     private function tap(Tenant $tenant, string $data, int $from = self::OWNER): string
     {
@@ -242,7 +242,7 @@ class WalletNoticeEdgesTest extends TestCase
         $preflight->setAccessible(true);
         $preflight->invoke($bot);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $update = $hydrator->hydrate(array_merge(['update_id' => random_int(1000, 999999)], $payload), Update::class);
+        $update = $hydrator->hydrate(Update::class, array_merge(['update_id' => random_int(1000, 999999)], $payload));
         TenantContext::for($tenant, fn () => $bot->processUpdate($update));
 
         $out = '';

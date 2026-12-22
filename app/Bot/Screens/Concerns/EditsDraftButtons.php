@@ -284,12 +284,12 @@ trait EditsDraftButtons
         }
         $pfx = $this->buttonPrefix();
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (BroadcastButton::offered($context->tenant) as $id => $label) {
-            $kb->addRow(InlineKeyboardButton::make($label, callback_data: "{$pfx}btn:{$id}"));
+            $kb->addRow(new InlineKeyboardButton($label, callback_data: "{$pfx}btn:{$id}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔗 دکمه با لینک دلخواه', callback_data: "{$pfx}btnurl"))
-            ->addRow(InlineKeyboardButton::make('❌ لغو', callback_data: "{$pfx}button"));
+        $kb->addRow(new InlineKeyboardButton('🔗 دکمه با لینک دلخواه', callback_data: "{$pfx}btnurl"))
+            ->addRow(new InlineKeyboardButton('❌ لغو', callback_data: "{$pfx}button"));
 
         $context->bot->editMessageText(
             text: Ui::screen('➕ افزودن دکمه',
@@ -486,12 +486,12 @@ trait EditsDraftButtons
             "{$pfx}btn_wizard" => ['button' => BroadcastButton::normalize($button)],
         ])]);
 
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(
-                InlineKeyboardButton::make('↔️ کنار ردیف آخر', callback_data: "{$pfx}btnplace:same"),
-                InlineKeyboardButton::make('⤵️ ردیف جدید', callback_data: "{$pfx}btnplace:new"),
+                new InlineKeyboardButton('↔️ کنار ردیف آخر', callback_data: "{$pfx}btnplace:same"),
+                new InlineKeyboardButton('⤵️ ردیف جدید', callback_data: "{$pfx}btnplace:new"),
             )
-            ->addRow(InlineKeyboardButton::make('❌ لغو', callback_data: "{$pfx}button"));
+            ->addRow(new InlineKeyboardButton('❌ لغو', callback_data: "{$pfx}button"));
 
         $this->say($context, $edit, Ui::screen('📐 جای دکمه',
             'دکمهٔ «'.PremiumEmoji::strip((string) $button['label']).'» کجا قرار بگیرد؟',
@@ -609,7 +609,7 @@ trait EditsDraftButtons
         $list = BroadcastButton::normalizeList($p['button'] ?? null);
         $full = count($list) >= BroadcastButton::MAX_BUTTONS;
 
-        $kb = InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make(
+        $kb = new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton(
             $full ? '➕ افزودن دکمه (سقف پر است)' : '➕ افزودن دکمه',
             callback_data: "{$pfx}btnadd",
             style: Ui::PRIMARY,
@@ -617,22 +617,22 @@ trait EditsDraftButtons
 
         foreach ($list as $i => $button) {
             $row = [
-                InlineKeyboardButton::make('🗑 '.Num::persian($i + 1).'. '.$button['label'], callback_data: "{$pfx}btnrm:".($button['uid'] ?? $i)),
+                new InlineKeyboardButton('🗑 '.Num::persian($i + 1).'. '.$button['label'], callback_data: "{$pfx}btnrm:".($button['uid'] ?? $i)),
                 // Wears the colour it sets, so the list itself shows what each button will look like.
-                InlineKeyboardButton::make('🎨', callback_data: "{$pfx}btnclr:".($button['uid'] ?? $i), style: $button['style'] ?? null),
+                new InlineKeyboardButton('🎨', callback_data: "{$pfx}btnclr:".($button['uid'] ?? $i), style: $button['style'] ?? null),
             ];
             if ($i > 0 && ! empty($button['same_row'])) {
-                $row[] = InlineKeyboardButton::make('⤵️ ردیف جدید', callback_data: "{$pfx}btnrow:".($button['uid'] ?? $i));
+                $row[] = new InlineKeyboardButton('⤵️ ردیف جدید', callback_data: "{$pfx}btnrow:".($button['uid'] ?? $i));
             } elseif ($i > 0 && $this->rowHasRoomBefore($list, $i)) {
-                $row[] = InlineKeyboardButton::make('⤴️ کنار قبلی', callback_data: "{$pfx}btnrow:".($button['uid'] ?? $i));
+                $row[] = new InlineKeyboardButton('⤴️ کنار قبلی', callback_data: "{$pfx}btnrow:".($button['uid'] ?? $i));
             }
             $kb->addRow(...$row);
         }
 
         if ($list !== []) {
-            $kb->addRow(InlineKeyboardButton::make('🧹 حذف همهٔ دکمه‌ها', callback_data: "{$pfx}btnnone", style: Ui::DESTRUCTIVE));
+            $kb->addRow(new InlineKeyboardButton('🧹 حذف همهٔ دکمه‌ها', callback_data: "{$pfx}btnnone", style: Ui::DESTRUCTIVE));
         }
-        $kb->addRow(InlineKeyboardButton::make($this->buttonBackLabel(), callback_data: "{$pfx}preview"));
+        $kb->addRow(new InlineKeyboardButton($this->buttonBackLabel(), callback_data: "{$pfx}preview"));
 
         $lines = [$this->buttonIntro(), ''];
         $rows = BroadcastButton::rows($list);
@@ -710,8 +710,8 @@ trait EditsDraftButtons
 
     private function backToButtons(): InlineKeyboardMarkup
     {
-        return InlineKeyboardMarkup::make()->addRow(
-            InlineKeyboardButton::make('🔙 بازگشت', callback_data: $this->buttonPrefix().'button'),
+        return new InlineKeyboardMarkup()->addRow(
+            new InlineKeyboardButton('🔙 بازگشت', callback_data: $this->buttonPrefix().'button'),
         );
     }
 

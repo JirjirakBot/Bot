@@ -38,14 +38,14 @@ class MassZeroScreen extends BotScreen
         if (! $this->requireOwner($context, 'finance')) {
             return;
         }
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('👥 همه کاربران', callback_data: 'mzeroseg:all'))
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('👥 همه کاربران', callback_data: 'mzeroseg:all'))
             ->addRow(
-                InlineKeyboardButton::make('🟢 دارای سرویس فعال', callback_data: 'mzeroseg:active'),
-                InlineKeyboardButton::make('⚪️ بدون سرویس فعال', callback_data: 'mzeroseg:noactive'),
+                new InlineKeyboardButton('🟢 دارای سرویس فعال', callback_data: 'mzeroseg:active'),
+                new InlineKeyboardButton('⚪️ بدون سرویس فعال', callback_data: 'mzeroseg:noactive'),
             )
-            ->addRow(InlineKeyboardButton::make('↩️ خریداران قبلی بدون سرویس فعال', callback_data: 'mzeroseg:lapsed'))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:masscredit'));
+            ->addRow(new InlineKeyboardButton('↩️ خریداران قبلی بدون سرویس فعال', callback_data: 'mzeroseg:lapsed'))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:masscredit'));
         $context->bot->editMessageText(
             text: Ui::screen('🗑 صفر کردن همگانی کیف پول',
                 'موجودی کیف پول همهٔ کاربرانِ یک گروه صفر می‌شود؛ هر کیف پول با یک ردیف «تعدیل / انتقال» در گردش کیف پولش.',
@@ -74,7 +74,7 @@ class MassZeroScreen extends BotScreen
         [$giftCount, $giftSum] = MassWalletZeroJob::figures($context->tenant, $seg, 'gift');
         $ownCount = $allCount - $giftCount;
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $lines = [
             Ui::field('👥', 'گروه', Segment::label($seg)),
             Ui::field('👛', 'دارای موجودی', number_format($allCount).' نفر · جمع '.Ui::toman($allSum)),
@@ -90,14 +90,14 @@ class MassZeroScreen extends BotScreen
                     .'پولی هست که هدیهٔ فروشگاه نبوده یا معلوم نیست از کجا آمده: شارژ، بازپرداخت، انتقال از کاربر دیگر، '
                     .'افزایش دستی اعتبار، کد هدیه یا موجودی منتقل‌شده از ربات قبلی. ممکن است بخشی از آن پول خودشان باشد.';
                 if ($giftCount > 0) {
-                    $kb->addRow(InlineKeyboardButton::make('🎁 فقط موجودیِ هدیه ('.number_format($giftCount).' نفر)', callback_data: "mzeroscope:{$seg}:gift"));
+                    $kb->addRow(new InlineKeyboardButton('🎁 فقط موجودیِ هدیه ('.number_format($giftCount).' نفر)', callback_data: "mzeroscope:{$seg}:gift"));
                 }
             }
-            $kb->addRow(InlineKeyboardButton::make('👥 همهٔ دارای موجودی ('.number_format($allCount).' نفر)', callback_data: "mzeroscope:{$seg}:all"));
+            $kb->addRow(new InlineKeyboardButton('👥 همهٔ دارای موجودی ('.number_format($allCount).' نفر)', callback_data: "mzeroscope:{$seg}:all"));
             $lines[] = '';
             $lines[] = 'کیف پول کدام کاربران صفر شود؟';
         }
-        $kb->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: 'mzeroask'));
+        $kb->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: 'mzeroask'));
 
         $context->bot->editMessageText(text: Ui::screen('🗑 صفر کردن همگانی کیف پول (۱ از ۲)', ...$lines), reply_markup: $kb, parse_mode: 'HTML');
         $context->bot->answerCallbackQuery();
@@ -123,10 +123,10 @@ class MassZeroScreen extends BotScreen
             return;
         }
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('🔕 صفر کن، بدون پیام', callback_data: "mzerogo:{$seg}:{$scope}:0"))
-            ->addRow(InlineKeyboardButton::make('🔔 صفر کن و به کاربران خبر بده', callback_data: "mzerogo:{$seg}:{$scope}:1"))
-            ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "mzeroseg:{$seg}"));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('🔕 صفر کن، بدون پیام', callback_data: "mzerogo:{$seg}:{$scope}:0"))
+            ->addRow(new InlineKeyboardButton('🔔 صفر کن و به کاربران خبر بده', callback_data: "mzerogo:{$seg}:{$scope}:1"))
+            ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: "mzeroseg:{$seg}"));
 
         $context->bot->editMessageText(
             text: Ui::screen('🗑 تأیید صفر کردن همگانی (۲ از ۲)',
@@ -201,7 +201,7 @@ class MassZeroScreen extends BotScreen
         MassWalletZeroJob::dispatch($context->tenant->id, $seg, $scope, $notify, (int) $context->bot->userId(), $batch);
         $context->bot->editMessageText(
             text: '⏳ صفر کردن همگانی کیف پول آغاز شد. پس از پایان، گزارش نتیجه برای شما ارسال می‌شود.',
-            reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:masscredit')),
+            reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:masscredit')),
         );
         $context->bot->answerCallbackQuery();
     }

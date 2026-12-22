@@ -161,14 +161,14 @@ class CryptoRailScreen extends BotScreen
             $lines[] = Ui::field('📡', 'منبع نرخ', $source);
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($spec['fields'] as $key => [$label]) {
-            $kb->addRow(InlineKeyboardButton::make('✏️ '.$label, callback_data: "cryset:{$rail}:{$key}"));
+            $kb->addRow(new InlineKeyboardButton('✏️ '.$label, callback_data: "cryset:{$rail}:{$key}"));
         }
 
         if ($spec['sandbox'] ?? false) {
             $sandbox = ! empty($config['sandbox']);
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 $sandbox ? '🧪 حالت تست: روشن' : '🚀 حالت تست: خاموش',
                 callback_data: "crysandbox:{$rail}",
                 style: $sandbox ? Ui::DESTRUCTIVE : Ui::CONFIRM,
@@ -176,7 +176,7 @@ class CryptoRailScreen extends BotScreen
         }
 
         if (isset($spec['health'])) {
-            $kb->addRow(InlineKeyboardButton::make('🩺 تست اتصال', callback_data: "crytest:{$rail}", style: Ui::PRIMARY));
+            $kb->addRow(new InlineKeyboardButton('🩺 تست اتصال', callback_data: "crytest:{$rail}", style: Ui::PRIMARY));
         }
 
         $kb->addRow(SettingsScreen::railBack($tenant, $rail));

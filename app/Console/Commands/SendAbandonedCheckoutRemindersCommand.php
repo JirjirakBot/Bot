@@ -165,14 +165,14 @@ class SendAbandonedCheckoutRemindersCommand extends Command
                         }
                     }
 
-                    $kb = InlineKeyboardMarkup::make();
+                    $kb = new InlineKeyboardMarkup;
                     CopyButton::addTo($kb, $copy);
                     // «ادامه پرداخت» is the button this reminder exists to get tapped, and it opened
                     // the payment screen with editMessageText — ON this message, over the code it had
                     // just offered. The customer came back for the discount, did the one thing asked
                     // of them, and watched it disappear on the way to the invoice it was for.
                     $kb->addRow(NoticeAction::button('✅ ادامه پرداخت', "orderback:{$order->id}"))
-                        ->addRow(InlineKeyboardButton::make('❌ دیگر یادآوری نکن', callback_data: "abstop:{$order->id}"));
+                        ->addRow(new InlineKeyboardButton('❌ دیگر یادآوری نکن', callback_data: "abstop:{$order->id}"));
 
                     $outcome = TelegramSender::toTenantChat(
                         $tenant,

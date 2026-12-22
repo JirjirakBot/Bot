@@ -161,14 +161,14 @@ class CatalogButtonColorTest extends TestCase
         $this->plan($cat, 'p');
 
         $bot = Nutgram::fake();
-        $bot->processUpdate((new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot)->hydrate([
+        $bot->processUpdate((new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot)->hydrate(Update::class, [
             'update_id' => random_int(1000, 99999),
             'message' => [
                 'message_id' => 1, 'date' => 1000, 'text' => 'hi',
                 'chat' => ['id' => self::CUSTOMER, 'type' => 'private'],
                 'from' => ['id' => self::CUSTOMER, 'is_bot' => false, 'first_name' => 'C'],
             ],
-        ], Update::class));
+        ]));
 
         $keyboard = app(ReplyNav::class)->install(new BotContext($bot, $this->tenant->fresh()), "buyp:{$this->panel->id}");
 
@@ -198,14 +198,14 @@ class CatalogButtonColorTest extends TestCase
         $this->plan($cat, 'موجود', ['button_style' => 'success', 'price_retail' => 2000]);
 
         $bot = Nutgram::fake();
-        $bot->processUpdate((new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot)->hydrate([
+        $bot->processUpdate((new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot)->hydrate(Update::class, [
             'update_id' => random_int(1000, 99999),
             'message' => [
                 'message_id' => 1, 'date' => 1000, 'text' => 'hi',
                 'chat' => ['id' => self::CUSTOMER, 'type' => 'private'],
                 'from' => ['id' => self::CUSTOMER, 'is_bot' => false, 'first_name' => 'C'],
             ],
-        ], Update::class));
+        ]));
         $keyboard = app(ReplyNav::class)->install(new BotContext($bot, $this->tenant->fresh()), "buypc:{$this->panel->id}:{$cat->id}");
 
         $styles = [];
@@ -271,7 +271,7 @@ class CatalogButtonColorTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $this->tenant->fresh());
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => random_int(1000, 999999),
             'callback_query' => [
                 'id' => '1', 'chat_instance' => '1', 'data' => $data,
@@ -282,7 +282,7 @@ class CatalogButtonColorTest extends TestCase
                     'from' => ['id' => $from, 'is_bot' => false, 'first_name' => 'A'],
                 ],
             ],
-        ], Update::class));
+        ]));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {

@@ -104,8 +104,8 @@ class NestedProductGroupsTest extends TestCase
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
         $bot->processUpdate($hydrator->hydrate(
-            array_merge(['update_id' => random_int(1000, 99999)], $payload),
             Update::class,
+            array_merge(['update_id' => random_int(1000, 99999)], $payload),
         ));
 
         $out = '';
@@ -204,7 +204,7 @@ class NestedProductGroupsTest extends TestCase
         $this->assertStringContainsString('چت‌جی‌پی‌تی تکی', $body);
     }
 
-        /** A VPN category is never asked, because the server above it is already the grouping. */
+    /** A VPN category is never asked, because the server above it is already the grouping. */
     public function test_a_vpn_category_is_not_asked_where_it_sits(): void
     {
         $tenant = $this->shop();
@@ -213,7 +213,7 @@ class NestedProductGroupsTest extends TestCase
         $this->assertStringNotContainsString('کجا بنشیند', $this->tap($tenant, 'catkind:vpn'));
     }
 
-            /**
+    /**
      * The picker that attaches a product to a shelf shows which shelf is which.
      *
      * A flat list of «هوش مصنوعی» and «جمنای» side by side reads identically, and picking the group
@@ -232,7 +232,7 @@ class NestedProductGroupsTest extends TestCase
         $this->assertStringContainsString('↳ 🛍 جمنای', $body, 'the brand is shown as sitting inside its group');
     }
 
-        /**
+    /**
      * A product's category is editable, which it never was.
      *
      * Every other answer the create wizard asks for could be changed afterwards; this one was chosen
@@ -272,7 +272,7 @@ class NestedProductGroupsTest extends TestCase
         $this->assertSame($here->id, (int) $plan->fresh()->category_id);
     }
 
-            /** The delete confirmation says what happens to the shelves inside, not only to the plans. */
+    /** The delete confirmation says what happens to the shelves inside, not only to the plans. */
     public function test_deleting_a_group_warns_that_its_children_rise_rather_than_vanish(): void
     {
         $tenant = $this->shop();
@@ -288,5 +288,4 @@ class NestedProductGroupsTest extends TestCase
         $lonely = $this->group($tenant, 'تنها');
         $this->assertStringNotContainsString('دستهٔ داخلی', $this->tap($tenant, "catdelask:{$lonely->id}"));
     }
-
-    }
+}

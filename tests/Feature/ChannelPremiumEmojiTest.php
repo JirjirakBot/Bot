@@ -19,6 +19,7 @@ use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Common\Update;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
+use Tests\Support\TelegramAnswers;
 use Tests\Support\TelegramRequests;
 use Tests\TestCase;
 
@@ -64,7 +65,7 @@ class ChannelPremiumEmojiTest extends TestCase
     /** @return array<string,mixed> */
     private function request(Tenant $tenant, string $label, string $text = 'سلام '.self::TAG): array
     {
-        $markup = InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make($label, url: 'https://t.me/x'));
+        $markup = new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton($label, url: 'https://t.me/x'));
 
         return PremiumEmoji::normalizeRequest(['json' => ['text' => $text, 'reply_markup' => $markup]], 'sendMessage', $tenant)['json'];
     }
@@ -160,7 +161,7 @@ class ChannelPremiumEmojiTest extends TestCase
 
     public function test_the_published_post_carries_the_glyph_on_its_button(): void
     {
-        $bot = $this->runJob($this->shop(), [$this->ok(['id' => self::CHANNEL, 'type' => 'channel', 'title' => 'ک'])]);
+        $bot = $this->runJob($this->shop(), [$this->ok(TelegramAnswers::getChat(['id' => self::CHANNEL, 'type' => 'channel', 'title' => 'ک']))]);
 
         $button = $this->postedButton($bot);
         $this->assertSame('🔥 کانال ما', $button['text']);
@@ -174,7 +175,7 @@ class ChannelPremiumEmojiTest extends TestCase
      */
     public function test_a_supergroup_target_keeps_the_premium_icon(): void
     {
-        $bot = $this->runJob($this->shop(), [$this->ok(['id' => self::CHANNEL, 'type' => 'supergroup', 'title' => 'گروه', 'is_forum' => true])]);
+        $bot = $this->runJob($this->shop(), [$this->ok(TelegramAnswers::getChat(['id' => self::CHANNEL, 'type' => 'supergroup', 'title' => 'گروه', 'is_forum' => true]))]);
 
         $button = $this->postedButton($bot);
         $this->assertSame('کانال ما', $button['text']);
@@ -318,7 +319,7 @@ class ChannelPremiumEmojiTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => random_int(1000, 99999),
             'callback_query' => [
                 'id' => '1', 'chat_instance' => '1', 'data' => $data,
@@ -329,7 +330,7 @@ class ChannelPremiumEmojiTest extends TestCase
                     'from' => ['id' => self::ADMIN, 'is_bot' => false, 'first_name' => 'A'],
                 ],
             ],
-        ], Update::class));
+        ]));
 
         return array_values(array_filter($bot->getRequestHistory(), fn ($r) => isset($r['request'])));
     }

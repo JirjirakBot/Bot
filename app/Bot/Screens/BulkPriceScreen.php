@@ -90,8 +90,8 @@ class BulkPriceScreen extends BotScreen
         if (! $this->requireOwner($context, 'catalog')) {
             return;
         }
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('📦 همهٔ پلن‌ها ('.Num::persian((string) $context->tenant->plans()->count()).')', callback_data: 'bpscope:0'));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('📦 همهٔ پلن‌ها ('.Num::persian((string) $context->tenant->plans()->count()).')', callback_data: 'bpscope:0'));
 
         // Only categories that hold a plan: a category with none would preview «۰ پلن» and change nothing.
         $counts = $context->tenant->plans()->whereNotNull('category_id')
@@ -99,12 +99,12 @@ class BulkPriceScreen extends BotScreen
         $categories = Category::where('tenant_id', $context->tenant->id)->whereIn('id', $counts->keys())
             ->orderBy('sort_order')->orderBy('id')->get();
         foreach ($categories as $category) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '🗂 '.self::categoryName($category, 30).' ('.Num::persian((string) $counts[$category->id]).')',
                 callback_data: "bpscope:{$category->id}",
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:plans'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:plans'));
 
         $context->bot->editMessageText(
             text: "💱 تغییر گروهی قیمت\n━━━━━━━━━━━━━━\nقیمت کدام پلن‌ها تغییر کند؟\nهمهٔ پلن‌های فروشگاه، یا فقط پلن‌های یک دسته:",
@@ -126,19 +126,19 @@ class BulkPriceScreen extends BotScreen
             return;
         }
         $c = (int) $categoryId;
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(
-                InlineKeyboardButton::make('➕ درصدی', callback_data: "bpopc:incpct:{$c}"),
-                InlineKeyboardButton::make('➖ درصدی', callback_data: "bpopc:decpct:{$c}"),
+                new InlineKeyboardButton('➕ درصدی', callback_data: "bpopc:incpct:{$c}"),
+                new InlineKeyboardButton('➖ درصدی', callback_data: "bpopc:decpct:{$c}"),
             )
             ->addRow(
-                InlineKeyboardButton::make('➕ مبلغ ثابت', callback_data: "bpopc:incfix:{$c}"),
-                InlineKeyboardButton::make('➖ مبلغ ثابت', callback_data: "bpopc:decfix:{$c}"),
+                new InlineKeyboardButton('➕ مبلغ ثابت', callback_data: "bpopc:incfix:{$c}"),
+                new InlineKeyboardButton('➖ مبلغ ثابت', callback_data: "bpopc:decfix:{$c}"),
             )
             // A different kind of change: not «move every price by this much» but «price every plan
             // from its volume» — one rate per duration, see GbPriceScreen.
-            ->addRow(InlineKeyboardButton::make('📏 بر اساس قیمت هر گیگ', callback_data: "gbp:{$c}"))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'bulkprice'));
+            ->addRow(new InlineKeyboardButton('📏 بر اساس قیمت هر گیگ', callback_data: "gbp:{$c}"))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'bulkprice'));
         $context->bot->editMessageText(
             text: "💱 تغییر گروهی قیمت\n━━━━━━━━━━━━━━\n".'🎯 '.$this->scopeLabel($scope)."\n\nنوع تغییر را انتخاب کنید:\n"
                 .'📏 «بر اساس قیمت هر گیگ»: قیمت هر پلن = حجم × قیمت هر گیگ، با قیمت جدا برای هر مدت (یک ماهه، دو ماهه، …).',
@@ -317,9 +317,9 @@ class BulkPriceScreen extends BotScreen
         $lines[] = '';
         $lines[] = '⚠️ این تغییر بازگشت خودکار ندارد؛ «−۱۰٪» پس از «+۱۰٪» قیمت اول را برنمی‌گرداند.';
 
-        $kb = InlineKeyboardMarkup::make()->addRow(
-            InlineKeyboardButton::make('✅ اعمال', callback_data: "bpgoc:{$op}:{$value}:{$c}", style: Ui::CONFIRM),
-            InlineKeyboardButton::make('❌ انصراف', callback_data: 'admin:plans'),
+        $kb = new InlineKeyboardMarkup()->addRow(
+            new InlineKeyboardButton('✅ اعمال', callback_data: "bpgoc:{$op}:{$value}:{$c}", style: Ui::CONFIRM),
+            new InlineKeyboardButton('❌ انصراف', callback_data: 'admin:plans'),
         );
         $context->bot->sendMessage(text: Ui::screen('💱 تأیید تغییر گروهی قیمت', ...$lines), reply_markup: $kb);
     }
@@ -436,6 +436,6 @@ class BulkPriceScreen extends BotScreen
         }
 
         $context->bot->answerCallbackQuery(text: 'اعمال شد ✅');
-        $context->bot->editMessageText(text: "✅ قیمت {$n} پلن به‌روزرسانی شد.".($scope ? "\n🎯 ".$this->scopeLabel($scope) : ''), reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:plans')));
+        $context->bot->editMessageText(text: "✅ قیمت {$n} پلن به‌روزرسانی شد.".($scope ? "\n🎯 ".$this->scopeLabel($scope) : ''), reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:plans')));
     }
 }

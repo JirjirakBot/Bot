@@ -375,7 +375,7 @@ class OrderService
                         .RefundService::clawbackNote(['clawed' => $clawed])."\n"
                         .'👛 می‌توانید دوباره برای خرید اقدام کنید.',
                     chat_id: (int) $buyer->telegram_id,
-                    reply_markup: InlineKeyboardMarkup::make()->addRow(
+                    reply_markup: new InlineKeyboardMarkup()->addRow(
                         NoticeAction::button('🛒 خرید دوباره', 'menu:buy'),
                         NoticeAction::button('🆘 پشتیبانی', 'menu:support'),
                     ),
@@ -747,7 +747,7 @@ class OrderService
             .'💰 مبلغ: '.number_format($principal).' تومان · '.e(Payment::railLabel($payment?->rail))."\n"
             .'👛 موجودی جدید: '.number_format((int) ($u?->fresh()?->wallet_balance ?? 0))." تومان\n"
             .'🏷 کد پیگیری: <code>'.e((string) $order->tracking_number).'</code>',
-            InlineKeyboardMarkup::make()->addRow(NoticeAction::button('👤 مشتری', 'auser:'.(int) $order->bot_user_id)),
+            new InlineKeyboardMarkup()->addRow(NoticeAction::button('👤 مشتری', 'auser:'.(int) $order->bot_user_id)),
             'sales');
     }
 
@@ -1216,7 +1216,7 @@ class OrderService
 
         // «بررسی کنید» — on the reseller's own page, where the credit, the settlement and the
         // suspend button all are. The alert named an id and stopped there.
-        AdminNotifier::send($parent, $text, InlineKeyboardMarkup::make()->addRow(
+        AdminNotifier::send($parent, $text, new InlineKeyboardMarkup()->addRow(
             NoticeAction::button('🤝 پروندهٔ نماینده', "adminres:{$reseller->id}"),
         ), 'resellers');
     }
@@ -1447,7 +1447,7 @@ class OrderService
                 '',
                 $why,
                 'مبلغ نقدی جایگزین هم صفر است، پس چیزی پرداخت نشد. تا اصلاح تنظیمات، این اتفاق برای هر معرفی تکرار می‌شود.',
-            ), InlineKeyboardMarkup::make()->addRow(
+            ), new InlineKeyboardMarkup()->addRow(
                 NoticeAction::button('🎁 پاداش معرف', 'admin:refreward'),
             ), stream: 'ops');
         } catch (Throwable $e) {
@@ -1667,7 +1667,7 @@ class OrderService
                     // «پشتیبانی پیگیری می‌کند» is a promise the customer cannot check on, and this
                     // is the message they will re-read at midnight. The door to support belongs on
                     // it — a person whose money is gone should not have to go looking for the menu.
-                    reply_markup: InlineKeyboardMarkup::make()->addRow(
+                    reply_markup: new InlineKeyboardMarkup()->addRow(
                         NoticeAction::button('🆘 پشتیبانی', 'menu:support'),
                         NoticeAction::button('🧾 سفارش‌های من', 'menu:orders'),
                     ),
@@ -1683,9 +1683,9 @@ class OrderService
                 $alert .= "\n🐞 خطا: ".mb_substr($error->getMessage(), 0, 300);
             }
             // Let the admin act straight from the alert: refund to wallet, or retry after fixing the cause.
-            $kb = InlineKeyboardMarkup::make()->addRow(
-                InlineKeyboardButton::make('💸 عودت به کیف پول', callback_data: "ffrefund:{$order->id}"),
-                InlineKeyboardButton::make('🔄 تلاش مجدد', callback_data: "ffretry:{$order->id}"),
+            $kb = new InlineKeyboardMarkup()->addRow(
+                new InlineKeyboardButton('💸 عودت به کیف پول', callback_data: "ffrefund:{$order->id}"),
+                new InlineKeyboardButton('🔄 تلاش مجدد', callback_data: "ffretry:{$order->id}"),
             );
             // The tracking number is what they will paste into a search or a support reply.
             CopyButton::addTo($kb, CopyButton::for('📋 کپی کد پیگیری', $order->tracking_number));

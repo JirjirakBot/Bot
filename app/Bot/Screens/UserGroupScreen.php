@@ -96,7 +96,7 @@ class UserGroupScreen extends BotScreen
                 .($pct === 0
                     ? "\nاز این پس اعضای این گروه قیمت کامل را می‌پردازند."
                     : "\n".$group->users()->count().' مشتری در این گروه هستند و مبلغ سفارش‌هایشان '.$pct.'٪ کمتر حساب می‌شود.'),
-            reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('👥 گروه‌های کاربری', callback_data: 'admin:groups')),
+            reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('👥 گروه‌های کاربری', callback_data: 'admin:groups')),
         );
     }
 
@@ -117,7 +117,7 @@ class UserGroupScreen extends BotScreen
         $groups = (clone $all)->withCount('users')->orderBy('sort_order')->orderBy('id')
             ->offset(Pager::offset($page))->limit(Pager::PER_PAGE)->get();
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($groups as $g) {
             $star = $g->is_default ? '⭐ ' : '';
             $label = "{$star}{$g->name} · {$g->discount_percent}٪ · {$g->users_count}👤";
@@ -125,21 +125,21 @@ class UserGroupScreen extends BotScreen
             // one a seller comes here to change. It used to open the DELETE confirmation, which is a
             // strange thing for a group's own name to do and left the discount uneditable.
             $kb->addRow(
-                InlineKeyboardButton::make($label, callback_data: "ugdisc:{$g->id}"),
-                InlineKeyboardButton::make('💰 قیمت پلن‌ها', callback_data: "ugpr:{$g->id}"),
+                new InlineKeyboardButton($label, callback_data: "ugdisc:{$g->id}"),
+                new InlineKeyboardButton('💰 قیمت پلن‌ها', callback_data: "ugpr:{$g->id}"),
             );
             // Paired on one row on purpose: this is a LIST, and giving every group three rows
             // would push a handful of groups off-screen. Safe against mis-taps because 🗑 opens
             // a confirmation screen (ugdelask) rather than deleting outright.
             $row = [];
             if (! $g->is_default) {
-                $row[] = InlineKeyboardButton::make('⭐ پیش‌فرض', callback_data: "ugdefault:{$g->id}");
+                $row[] = new InlineKeyboardButton('⭐ پیش‌فرض', callback_data: "ugdefault:{$g->id}");
             }
-            $row[] = InlineKeyboardButton::make('🗑 حذف', callback_data: "ugdelask:{$g->id}", style: Ui::DESTRUCTIVE);
+            $row[] = new InlineKeyboardButton('🗑 حذف', callback_data: "ugdelask:{$g->id}", style: Ui::DESTRUCTIVE);
             $kb->addRow(...$row);
         }
         Pager::addNav($kb, $total, $page, fn (int $pg) => "ugpage:{$pg}");
-        $kb->addRow(InlineKeyboardButton::make('➕ گروه جدید', callback_data: 'ugadd'));
+        $kb->addRow(new InlineKeyboardButton('➕ گروه جدید', callback_data: 'ugadd'));
         $kb->addRow(AdminNav::sectionBack($context->tenant, 'admin:people'));
 
         // The default group's percent, spelled out. This screen showed «⭐ عباس · ۱۵٪ · ۲۰👤» and
@@ -221,9 +221,9 @@ class UserGroupScreen extends BotScreen
         unset($meta['group_wizard']);
         $admin->update(['meta' => $meta]);
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('👥 گروه‌های کاربری', callback_data: 'admin:groups'))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:menu'));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('👥 گروه‌های کاربری', callback_data: 'admin:groups'))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:menu'));
         $context->bot->sendMessage(text: "✅ گروه «{$name}» با تخفیف {$pct}٪ ساخته شد.".($isFirst ? "\n⭐ به‌عنوان گروه پیش‌فرض تنظیم شد." : ''), reply_markup: $kb);
     }
 
@@ -283,12 +283,12 @@ class UserGroupScreen extends BotScreen
             .($group->plan_prices_count > 0 ? "\n\n⚠️ {$group->plan_prices_count} قیمت اختصاصی پلن این گروه در هر دو حالت پاک می‌شود." : '')
             .($group->is_default ? "\n\n⭐ این گروه پیش‌فرض است: گروه مقصد پیش‌فرض می‌شود؛ با «بدون گروه» مشتری تازه در هیچ گروهی قرار نمی‌گیرد." : '');
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($others as $other) {
-            $kb->addRow(InlineKeyboardButton::make('↪️ انتقال به «'.Ui::label((string) $other->name, 30).'» و حذف', callback_data: "ugdel:{$group->id}:{$other->id}"));
+            $kb->addRow(new InlineKeyboardButton('↪️ انتقال به «'.Ui::label((string) $other->name, 30).'» و حذف', callback_data: "ugdel:{$group->id}:{$other->id}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('➖ بدون گروه و حذف', callback_data: "ugdel:{$group->id}:0", style: Ui::DESTRUCTIVE))
-            ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: 'admin:groups'));
+        $kb->addRow(new InlineKeyboardButton('➖ بدون گروه و حذف', callback_data: "ugdel:{$group->id}:0", style: Ui::DESTRUCTIVE))
+            ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: 'admin:groups'));
 
         $context->bot->editMessageText(text: $text, reply_markup: $kb);
         $context->bot->answerCallbackQuery();
@@ -407,19 +407,19 @@ class UserGroupScreen extends BotScreen
         $page = Pager::clamp($page, $total);
         $rows = $rows->slice(Pager::offset($page), Pager::PER_PAGE);
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('➕ افزودن قیمت اختصاصی', callback_data: "ugpradd:{$group->id}", style: Ui::PRIMARY));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('➕ افزودن قیمت اختصاصی', callback_data: "ugpradd:{$group->id}", style: Ui::PRIMARY));
         foreach ($rows as $row) {
             $kb->addRow(
-                InlineKeyboardButton::make(
+                new InlineKeyboardButton(
                     '✏️ '.Ui::label((string) $row->plan->name, 26).' · '.number_format((int) $row->price).' ت',
                     callback_data: "ugprset:{$group->id}:{$row->plan_id}",
                 ),
-                InlineKeyboardButton::make('🗑', callback_data: "ugprdelask:{$group->id}:{$row->plan_id}", style: Ui::DESTRUCTIVE),
+                new InlineKeyboardButton('🗑', callback_data: "ugprdelask:{$group->id}:{$row->plan_id}", style: Ui::DESTRUCTIVE),
             );
         }
         Pager::addNav($kb, $total, $page, fn (int $pg) => "ugprpg:{$group->id}:{$pg}");
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:groups'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:groups'));
 
         $lines = [];
         foreach ($rows as $row) {
@@ -488,10 +488,10 @@ class UserGroupScreen extends BotScreen
 
         $priced = PlanGroupPrice::mapFor((int) $context->tenant->id, (int) $group->id);
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($plans as $plan) {
             $mark = isset($priced[(int) $plan->id]) ? '✅ ' : '';
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 $mark.$this->planRow($plan),
                 callback_data: "ugprset:{$group->id}:{$plan->id}",
             ));
@@ -499,9 +499,9 @@ class UserGroupScreen extends BotScreen
         Pager::addNav($kb, $count, $page, fn (int $pg) => "ugprpick:{$group->id}:{$cat}:{$pg}");
         $kb->addRow(
             $cat !== 'a'
-                ? InlineKeyboardButton::make('🔙 بازگشت', callback_data: "ugpradd:{$group->id}")
-                : InlineKeyboardButton::make('🔙 بازگشت', callback_data: "ugpr:{$group->id}"),
-            InlineKeyboardButton::make('❌ لغو', callback_data: "ugpr:{$group->id}"),
+                ? new InlineKeyboardButton('🔙 بازگشت', callback_data: "ugpradd:{$group->id}")
+                : new InlineKeyboardButton('🔙 بازگشت', callback_data: "ugpr:{$group->id}"),
+            new InlineKeyboardButton('❌ لغو', callback_data: "ugpr:{$group->id}"),
         );
 
         $context->bot->editMessageText(
@@ -516,17 +516,17 @@ class UserGroupScreen extends BotScreen
     /** @param list<int|null> $categoryIds */
     private function drawCategoryPicker(BotContext $context, UserGroup $group, array $categoryIds): void
     {
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $categories = $this->source($context)->categories()
             ->whereIn('id', array_values(array_filter($categoryIds)))
             ->orderBy('sort_order')->orderBy('id')->get();
         foreach ($categories as $c) {
-            $kb->addRow(InlineKeyboardButton::make('📂 '.Ui::label((string) $c->name, 40), callback_data: "ugprpick:{$group->id}:{$c->id}:0"));
+            $kb->addRow(new InlineKeyboardButton('📂 '.Ui::label((string) $c->name, 40), callback_data: "ugprpick:{$group->id}:{$c->id}:0"));
         }
         if (in_array(null, $categoryIds, true)) {
-            $kb->addRow(InlineKeyboardButton::make('📂 بدون دسته', callback_data: "ugprpick:{$group->id}:n:0"));
+            $kb->addRow(new InlineKeyboardButton('📂 بدون دسته', callback_data: "ugprpick:{$group->id}:n:0"));
         }
-        $kb->addRow(InlineKeyboardButton::make('❌ لغو', callback_data: "ugpr:{$group->id}"));
+        $kb->addRow(new InlineKeyboardButton('❌ لغو', callback_data: "ugpr:{$group->id}"));
 
         $context->bot->editMessageText(
             text: '💰 قیمت اختصاصی برای گروه «'.$group->name."»\n".Ui::RULE."\nپلن در کدام دسته است؟",
@@ -607,9 +607,9 @@ class UserGroupScreen extends BotScreen
         $context->bot->sendMessage(
             text: '✅ اعضای گروه «'.$group->name.'» از این پس «'.Ui::label((string) $plan->name, 40).'» را '
                 .Ui::toman($price).' می‌خرند.'.$note,
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('💰 قیمت‌های این گروه', callback_data: "ugpr:{$group->id}"))
-                ->addRow(InlineKeyboardButton::make('➕ پلن دیگر', callback_data: "ugpradd:{$group->id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('💰 قیمت‌های این گروه', callback_data: "ugpr:{$group->id}"))
+                ->addRow(new InlineKeyboardButton('➕ پلن دیگر', callback_data: "ugpradd:{$group->id}")),
         );
     }
 
@@ -630,9 +630,9 @@ class UserGroupScreen extends BotScreen
         $context->bot->editMessageText(
             text: '🗑 قیمت اختصاصی «'.Ui::label((string) ($row->plan?->name ?? ''), 40).'» برای گروه «'.$group->name.'» برداشته شود؟'
                 ."\nاز این پس اعضای این گروه برای این پلن قیمت پلن را با درصد تخفیف گروه (".(int) $group->discount_percent.'٪) می‌پردازند.',
-            reply_markup: InlineKeyboardMarkup::make()->addRow(
-                InlineKeyboardButton::make('✅ بله، بردار', callback_data: "ugprdel:{$group->id}:{$planId}", style: Ui::DESTRUCTIVE),
-                InlineKeyboardButton::make('❌ انصراف', callback_data: "ugpr:{$group->id}"),
+            reply_markup: new InlineKeyboardMarkup()->addRow(
+                new InlineKeyboardButton('✅ بله، بردار', callback_data: "ugprdel:{$group->id}:{$planId}", style: Ui::DESTRUCTIVE),
+                new InlineKeyboardButton('❌ انصراف', callback_data: "ugpr:{$group->id}"),
             ),
         );
         $context->bot->answerCallbackQuery();

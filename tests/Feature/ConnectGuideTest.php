@@ -190,14 +190,14 @@ class ConnectGuideTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant->fresh());
         $h = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($h->hydrate([
+        $bot->processUpdate($h->hydrate(Update::class, [
             'update_id' => random_int(1000, 99999),
             'callback_query' => [
                 'id' => '1', 'chat_instance' => '1', 'data' => $data,
                 'from' => ['id' => $from, 'is_bot' => false, 'first_name' => 'A'],
                 'message' => ['message_id' => 1, 'date' => 1000, 'chat' => ['id' => $from, 'type' => 'private'], 'from' => ['id' => $from, 'is_bot' => false, 'first_name' => 'A'], 'text' => 'x'],
             ],
-        ], Update::class));
+        ]));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {

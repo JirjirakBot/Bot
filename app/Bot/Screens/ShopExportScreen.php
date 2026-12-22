@@ -89,9 +89,9 @@ class ShopExportScreen extends BotScreen
 
         $context->bot->editMessageText(
             text: Ui::screen('📦 خروجی کامل اطلاعات', ...$lines),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('📦 ساخت خروجی', callback_data: 'dxask', style: Ui::PRIMARY))
-                ->addRow(InlineKeyboardButton::make(
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('📦 ساخت خروجی', callback_data: 'dxask', style: Ui::PRIMARY))
+                ->addRow(new InlineKeyboardButton(
                     $auto['enabled']
                         ? '⏱ بکاپ خودکار: هر '.Num::persian((string) $auto['every_hours']).' ساعت'
                         : '⏱ بکاپ خودکار: خاموش',
@@ -109,12 +109,12 @@ class ShopExportScreen extends BotScreen
             return;
         }
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('✅ بله، بساز', callback_data: 'dxgo', style: Ui::CONFIRM));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('✅ بله، بساز', callback_data: 'dxgo', style: Ui::CONFIRM));
         if (ExportPackager::supportsEncryption()) {
-            $kb->addRow(InlineKeyboardButton::make('🔐 با رمز فایل', callback_data: 'dxpass'));
+            $kb->addRow(new InlineKeyboardButton('🔐 با رمز فایل', callback_data: 'dxpass'));
         }
-        $kb->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: 'admin:dataexport'));
+        $kb->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: 'admin:dataexport'));
 
         $context->bot->editMessageText(
             text: Ui::screen(
@@ -243,18 +243,18 @@ class ShopExportScreen extends BotScreen
         $last = ExportSchedule::lastRun($tenant);
         $next = ExportSchedule::nextRun($tenant);
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (array_chunk(ExportSchedule::HOURS, 3) as $row) {
-            $kb->addRow(...array_map(fn (int $h) => InlineKeyboardButton::make(
+            $kb->addRow(...array_map(fn (int $h) => new InlineKeyboardButton(
                 ($s['enabled'] && $s['every_hours'] === $h ? '✅ ' : '').'هر '.Num::persian((string) $h).' ساعت',
                 callback_data: "dxautoset:{$h}",
             ), $row));
         }
         if ($s['enabled']) {
-            $kb->addRow(InlineKeyboardButton::make('🔴 خاموش کردن بکاپ خودکار', callback_data: 'dxautooff', style: Ui::DESTRUCTIVE));
+            $kb->addRow(new InlineKeyboardButton('🔴 خاموش کردن بکاپ خودکار', callback_data: 'dxautooff', style: Ui::DESTRUCTIVE));
         }
-        $kb->addRow(InlineKeyboardButton::make('📡 تعیین کانال بکاپ', callback_data: 'ncstream:backups'))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:dataexport'));
+        $kb->addRow(new InlineKeyboardButton('📡 تعیین کانال بکاپ', callback_data: 'ncstream:backups'))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:dataexport'));
 
         $context->bot->editMessageText(
             text: Ui::screen(
@@ -425,9 +425,9 @@ class ShopExportScreen extends BotScreen
 
     private function passwordKeyboard(): InlineKeyboardMarkup
     {
-        return InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('📦 بدون رمز', callback_data: 'dxgo'))
-            ->addRow(InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel'));
+        return new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('📦 بدون رمز', callback_data: 'dxgo'))
+            ->addRow(new InlineKeyboardButton('❌ لغو', callback_data: 'cancel'));
     }
 
     private function back(BotContext $context): InlineKeyboardButton

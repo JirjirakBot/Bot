@@ -18,7 +18,6 @@ use App\Support\ServiceView;
 use App\Support\Switches;
 use App\Support\Ui;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Collection;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
 
@@ -47,7 +46,7 @@ class MyServicesScreen extends BotScreen
         // and could not tell which button was the service they were actually using.
         $labels = Ui::accountLabels($accounts);
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
 
         self::addServiceRows($kb, $accounts, $labels, Switches::enabled($context->tenant, self::TWO_PER_ROW));
         Pager::addNav($kb, $total, $page, fn (int $p) => "svcpage:{$p}");
@@ -55,19 +54,19 @@ class MyServicesScreen extends BotScreen
         // all three; a reseller holding forty is paging through them looking for «the one I called
         // ali-office», which is a search, and until now the only way to do it was to page.
         if ($total > Pager::PER_PAGE) {
-            $kb->addRow(InlineKeyboardButton::make('🔍 جستجوی سرویس', callback_data: 'svcfind'));
+            $kb->addRow(new InlineKeyboardButton('🔍 جستجوی سرویس', callback_data: 'svcfind'));
         }
         // Out of time or out of volume: one tap clears them, instead of a confirm per service.
         $finished = $user->accounts()->whereIn('status', ServiceScreen::FINISHED)->count();
         if ($finished > 0) {
-            $kb->addRow(InlineKeyboardButton::make('🧹 حذف سرویس‌های تمام‌شده ('.Num::persian((string) $finished).')', callback_data: 'svcclean'));
+            $kb->addRow(new InlineKeyboardButton('🧹 حذف سرویس‌های تمام‌شده ('.Num::persian((string) $finished).')', callback_data: 'svcclean'));
         }
         // Let the customer adopt a config they already own (created outside the bot) so they
         // can renew/manage it here.
         if ($context->tenant->switch('import_config', true)) {
-            $kb->addRow(InlineKeyboardButton::make('➕ افزودن سرویس قبلی', callback_data: 'svcimport'));
+            $kb->addRow(new InlineKeyboardButton('➕ افزودن سرویس قبلی', callback_data: 'svcimport'));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'menu:main'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'menu:main'));
 
         $text = $accounts->isEmpty()
             ? BotText::get($context->tenant, 'services_empty')
@@ -107,7 +106,7 @@ class MyServicesScreen extends BotScreen
         $waiting = null;
         foreach ($accounts as $a) {
             $label = $labels[$a->id];
-            $button = InlineKeyboardButton::make(Ui::accountDot($a).' '.$label, callback_data: "svc:{$a->id}");
+            $button = new InlineKeyboardButton(Ui::accountDot($a).' '.$label, callback_data: "svc:{$a->id}");
 
             if (! $pair || mb_strlen($label) > self::PAIR_MAX) {
                 if ($waiting !== null) {
@@ -176,13 +175,13 @@ class MyServicesScreen extends BotScreen
             $lines[] = "📄 {$nav}";
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         Pager::addNav($kb, $total, $page, fn (int $p) => "ordpage:{$p}");
         // A date range, with totals and a file — see PurchaseReportScreen.
         if ($total > 0) {
-            $kb->addRow(InlineKeyboardButton::make('🧾 گزارش بازهٔ زمانی', callback_data: 'ordrep'));
+            $kb->addRow(new InlineKeyboardButton('🧾 گزارش بازهٔ زمانی', callback_data: 'ordrep'));
         }
-        $kb->addRow(InlineKeyboardButton::make('🏠 منوی اصلی', callback_data: 'menu:main'));
+        $kb->addRow(new InlineKeyboardButton('🏠 منوی اصلی', callback_data: 'menu:main'));
 
         $context->bot->editMessageText(text: implode("\n", $lines), reply_markup: $kb);
         $context->bot->answerCallbackQuery();
@@ -321,11 +320,11 @@ class MyServicesScreen extends BotScreen
             ->offset(Pager::offset($page))->limit(Pager::PER_PAGE)->get();
 
         $labels = Ui::accountLabels($accounts);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         self::addServiceRows($kb, $accounts, $labels, Switches::enabled($context->tenant, self::TWO_PER_ROW));
         Pager::addNav($kb, $total, $page, fn (int $p) => "svcfindpage:{$p}", Pager::PER_PAGE);
-        $kb->addRow(InlineKeyboardButton::make('🔍 جستجوی دیگر', callback_data: 'svcfind'))
-            ->addRow(InlineKeyboardButton::make('📦 همهٔ سرویس‌ها', callback_data: 'menu:services'));
+        $kb->addRow(new InlineKeyboardButton('🔍 جستجوی دیگر', callback_data: 'svcfind'))
+            ->addRow(new InlineKeyboardButton('📦 همهٔ سرویس‌ها', callback_data: 'menu:services'));
 
         $lines = [Ui::field('🔍', 'جستجو', $term)];
         if ($total === 0) {

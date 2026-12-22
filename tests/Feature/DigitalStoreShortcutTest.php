@@ -87,7 +87,7 @@ class DigitalStoreShortcutTest extends TestCase
             (new \ReflectionMethod(Nutgram::class, 'preflight'))->invoke($bot);
         }
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(['update_id' => random_int(1000, 99999), 'callback_query' => [
+        $bot->processUpdate($hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 99999), 'callback_query' => [
             'id' => '1', 'chat_instance' => '1', 'data' => $data,
             'from' => ['id' => $from, 'is_bot' => false, 'first_name' => 'A'],
             'message' => [
@@ -95,7 +95,7 @@ class DigitalStoreShortcutTest extends TestCase
                 'chat' => ['id' => $from, 'type' => 'private'],
                 'from' => ['id' => $from, 'is_bot' => false, 'first_name' => 'A'],
             ],
-        ]], Update::class));
+        ]]));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {
@@ -417,11 +417,11 @@ class DigitalStoreShortcutTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant->fresh());
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(['update_id' => random_int(1000, 99999), 'message' => [
+        $bot->processUpdate($hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 99999), 'message' => [
             'message_id' => 3, 'date' => 1000, 'text' => '/start '.MenuShortcuts::payload('store'),
             'chat' => ['id' => self::CUSTOMER, 'type' => 'private'],
             'from' => ['id' => self::CUSTOMER, 'is_bot' => false, 'first_name' => 'C'],
-        ]], Update::class));
+        ]]));
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {
             if (isset($r['request'])) {
@@ -540,7 +540,7 @@ class DigitalStoreShortcutTest extends TestCase
         $this->assertStringContainsString('menu:store', $buy);
     }
 
-        /** The admin flips it on the shortcut's own screen; a customer cannot. */
+    /** The admin flips it on the shortcut's own screen; a customer cannot. */
     public function test_the_admin_flips_it_on_the_shortcuts_screen_and_a_customer_cannot(): void
     {
         $tenant = $this->turnOn($this->shop());
@@ -563,11 +563,11 @@ class DigitalStoreShortcutTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant->fresh());
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(['update_id' => random_int(1000, 99999), 'message' => [
+        $bot->processUpdate($hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 99999), 'message' => [
             'message_id' => random_int(2, 9999), 'date' => 1000, 'text' => $label,
             'chat' => ['id' => self::CUSTOMER, 'type' => 'private'],
             'from' => ['id' => self::CUSTOMER, 'is_bot' => false, 'first_name' => 'C'],
-        ]], Update::class));
+        ]]));
 
         $keyboard = [];
         foreach ($bot->getRequestHistory() as $r) {
@@ -610,5 +610,4 @@ class DigitalStoreShortcutTest extends TestCase
         $this->assertContains('🛍 سرویس‌های آماده', $home, 'and the shelf climbs to the main menu');
         $this->assertContains('🛒 خرید سرویس', $home);
     }
-
-    }
+}

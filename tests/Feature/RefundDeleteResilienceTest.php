@@ -98,7 +98,7 @@ class RefundDeleteResilienceTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => random_int(1000, 99999),
             'callback_query' => [
                 'id' => '1', 'chat_instance' => '1', 'data' => $data,
@@ -109,7 +109,7 @@ class RefundDeleteResilienceTest extends TestCase
                     'from' => ['id' => 900, 'is_bot' => false, 'first_name' => 'Admin'],
                 ],
             ],
-        ], Update::class));
+        ]));
     }
 
     public function test_the_service_row_is_removed_even_when_the_panel_delete_fails(): void

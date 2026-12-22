@@ -68,16 +68,16 @@ final class PanelPolicyScreen extends BotScreen
         }
 
         $current = DeviceMode::of($p);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $lines = ["📱 محدودیت دستگاه پنل «{$p->name}»", '━━━━━━━━━━━━━━'];
         foreach (DeviceMode::MODES as $mode => $label) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 ($mode === $current ? '✅ ' : '⬜️ ').$label,
                 callback_data: "paneldevset:{$p->id}:{$mode}",
             ));
             $lines[] = ($mode === $current ? '✅ ' : '• ').$label.' — '.DeviceMode::help($mode);
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "apaneladv:{$p->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "apaneladv:{$p->id}"));
 
         $lines[] = '';
         $lines[] = 'عدد «حداکثر کاربر/دستگاه» پلن همان یک عدد است؛ این تنظیم فقط می‌گوید پنل آن را چطور بشمارد. '
@@ -153,9 +153,9 @@ final class PanelPolicyScreen extends BotScreen
                 .'رزرو شده: '.($r['plan_name'] ?? 'پلن').' — '.NextPlanRenewal::describe($r)."\n\n"
                 ."«پلن بعدی» از پنل پاسارگارد برداشته می‌شود و تمدید دیگر شروع نمی‌شود.\n"
                 .'پولی که مشتری داده برنمی‌گردد؛ اگر لازم است از سفارشش «بازپرداخت» بزنید (آن کار خودش رزرو را هم لغو می‌کند).',
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، لغو کن', callback_data: "asvcnpok:{$a->id}", style: Ui::DESTRUCTIVE))
-                ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "asvc:{$a->id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، لغو کن', callback_data: "asvcnpok:{$a->id}", style: Ui::DESTRUCTIVE))
+                ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: "asvc:{$a->id}")),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -174,7 +174,7 @@ final class PanelPolicyScreen extends BotScreen
         $context->bot->answerCallbackQuery(text: $note ?? 'تمدید رزروی لغو شد ✅', show_alert: $note !== null);
         $context->bot->editMessageText(
             text: '🗓 تمدید رزروی لغو شد.'.($note ? "\n⚠️ ".$note : ''),
-            reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "asvc:{$a->id}")),
+            reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "asvc:{$a->id}")),
         );
     }
 
@@ -194,16 +194,16 @@ final class PanelPolicyScreen extends BotScreen
         }
 
         $current = NextPlanRenewal::of($p);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $lines = ["🗓 تمدید رزروی پنل «{$p->name}»", '━━━━━━━━━━━━━━'];
         foreach (NextPlanRenewal::MODES as $mode => $label) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 ($mode === $current ? '✅ ' : '⬜️ ').$label,
                 callback_data: "panelnextset:{$p->id}:{$mode}",
             ));
             $lines[] = ($mode === $current ? '✅ ' : '• ').$label.' — '.NextPlanRenewal::help($mode);
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "apaneladv:{$p->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "apaneladv:{$p->id}"));
 
         $lines[] = '';
         $lines[] = NextPlanRenewal::NOTE;

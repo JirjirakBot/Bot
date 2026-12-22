@@ -43,7 +43,7 @@ class NotificationScreen extends BotScreen
         if (! $this->requireOwner($context, 'settings')) {
             return;
         }
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (Switches::NOTIFY_USER as $key => $label) {
             $kb->addRow(Switches::button($context->tenant, $key, $label));
         }
@@ -52,10 +52,10 @@ class NotificationScreen extends BotScreen
         }
         // «🚧 تعمیرات» is not here: announcing an outage is not a notification setting, it is an
         // outage. It lives in «🧰 ابزارها و نگهداری».
-        $kb->addRow(InlineKeyboardButton::make('🎚 آستانه‌ها و مقادیر اعلان‌ها', callback_data: 'admin:notifythresholds'))
+        $kb->addRow(new InlineKeyboardButton('🎚 آستانه‌ها و مقادیر اعلان‌ها', callback_data: 'admin:notifythresholds'))
             ->addRow(
-                InlineKeyboardButton::make('📡 مقصد اعلان‌ها', callback_data: 'admin:notifychannels'),
-                InlineKeyboardButton::make('📍 مقصد رسیدها', callback_data: 'ncrcpt'),
+                new InlineKeyboardButton('📡 مقصد اعلان‌ها', callback_data: 'admin:notifychannels'),
+                new InlineKeyboardButton('📍 مقصد رسیدها', callback_data: 'ncrcpt'),
             )
             ->addRow(AdminNav::sectionBack($context->tenant, 'admin:config'));
 
@@ -86,17 +86,17 @@ class NotificationScreen extends BotScreen
             return;
         }
         $s = NotificationSettings::forTenant($context->tenant);
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('📉 آستانه موجودی کم: '.$s['low_stock_threshold'], callback_data: 'nfset:low_stock_threshold'))
-            ->addRow(InlineKeyboardButton::make('📦 آستانه ظرفیت: '.$s['capacity_threshold'].'٪', callback_data: 'nfset:capacity_threshold'))
-            ->addRow(InlineKeyboardButton::make('⏰ مهلت پاسخ تیکت: '.$s['ticket_sla_hours'].' ساعت', callback_data: 'nfset:ticket_sla_hours'))
-            ->addRow(InlineKeyboardButton::make('🧹 بستن خودکار تیکت‌های بی‌حرکت: '.($s['ticket_autoclose_days'] > 0 ? $s['ticket_autoclose_days'].' روز' : 'خاموش'), callback_data: 'nfset:ticket_autoclose_days'))
-            ->addRow(InlineKeyboardButton::make('🗄 آرشیو خودکار تیکت‌های پاسخ‌داده‌شده: '.($s['ticket_autoarchive_days'] > 0 ? $s['ticket_autoarchive_days'].' روز' : 'خاموش'), callback_data: 'nfset:ticket_autoarchive_days'))
-            ->addRow(InlineKeyboardButton::make('📈 آستانه افت فروش: '.$s['sales_drop_percent'].'٪', callback_data: 'nfset:sales_drop_percent'))
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('📉 آستانه موجودی کم: '.$s['low_stock_threshold'], callback_data: 'nfset:low_stock_threshold'))
+            ->addRow(new InlineKeyboardButton('📦 آستانه ظرفیت: '.$s['capacity_threshold'].'٪', callback_data: 'nfset:capacity_threshold'))
+            ->addRow(new InlineKeyboardButton('⏰ مهلت پاسخ تیکت: '.$s['ticket_sla_hours'].' ساعت', callback_data: 'nfset:ticket_sla_hours'))
+            ->addRow(new InlineKeyboardButton('🧹 بستن خودکار تیکت‌های بی‌حرکت: '.($s['ticket_autoclose_days'] > 0 ? $s['ticket_autoclose_days'].' روز' : 'خاموش'), callback_data: 'nfset:ticket_autoclose_days'))
+            ->addRow(new InlineKeyboardButton('🗄 آرشیو خودکار تیکت‌های پاسخ‌داده‌شده: '.($s['ticket_autoarchive_days'] > 0 ? $s['ticket_autoarchive_days'].' روز' : 'خاموش'), callback_data: 'nfset:ticket_autoarchive_days'))
+            ->addRow(new InlineKeyboardButton('📈 آستانه افت فروش: '.$s['sales_drop_percent'].'٪', callback_data: 'nfset:sales_drop_percent'))
             // Quiet hours sit with the thresholds rather than on a screen of their own: both answer
             // «چقدر و کِی به من خبر بده», and a seller tuning one is tuning the other.
-            ->addRow(InlineKeyboardButton::make('🌙 ساعات سکوت: '.StaffQuietHours::label($context->tenant), callback_data: 'admin:quiethours'))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:notifications'));
+            ->addRow(new InlineKeyboardButton('🌙 ساعات سکوت: '.StaffQuietHours::label($context->tenant), callback_data: 'admin:quiethours'))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:notifications'));
         $context->bot->editMessageText(
             text: Ui::screen('🎚 آستانه‌های اعلان',
                 'هر هشدار از چه عددی به بعد فرستاده شود.',
@@ -124,16 +124,16 @@ class NotificationScreen extends BotScreen
 
         $s = StaffQuietHours::forTenant($context->tenant);
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make(
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton(
                 $s['enabled'] ? '🔴 خاموش کردن سکوت شبانه' : '🟢 روشن کردن سکوت شبانه',
                 callback_data: 'quiettoggle',
             ))
             ->addRow(
-                InlineKeyboardButton::make('🌙 شروع: '.Num::persian((string) $s['from']), callback_data: 'quietset:from'),
-                InlineKeyboardButton::make('☀️ پایان: '.Num::persian((string) $s['to']), callback_data: 'quietset:to'),
+                new InlineKeyboardButton('🌙 شروع: '.Num::persian((string) $s['from']), callback_data: 'quietset:from'),
+                new InlineKeyboardButton('☀️ پایان: '.Num::persian((string) $s['to']), callback_data: 'quietset:to'),
             )
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:notifythresholds'));
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:notifythresholds'));
 
         $context->bot->editMessageText(
             text: Ui::screen('🌙 ساعات سکوت',
@@ -207,8 +207,8 @@ class NotificationScreen extends BotScreen
 
         $context->bot->sendMessage(
             text: '✅ ساعات سکوت: '.StaffQuietHours::label($context->tenant->fresh()),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('🌙 ساعات سکوت', callback_data: 'admin:quiethours')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('🌙 ساعات سکوت', callback_data: 'admin:quiethours')),
         );
     }
 
@@ -252,7 +252,7 @@ class NotificationScreen extends BotScreen
             return;
         }
         NotificationSettings::save($context->tenant, [$key => $number]);
-        $context->bot->sendMessage(text: '✅ ذخیره شد.', reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:notifythresholds')));
+        $context->bot->sendMessage(text: '✅ ذخیره شد.', reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:notifythresholds')));
     }
 
     // ── Planned maintenance ─────────────────────────────────────────────

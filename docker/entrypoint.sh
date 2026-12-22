@@ -4,14 +4,14 @@ set -e
 : "${DB_PORT:=3306}"
 
 # ── OPcache staleness policy, from the environment ────────────────────
-# Not in docker/php.ini because the right value is opposite per environment. In production the code
-# inside the image never changes, so re-stat'ing every file on every request is pure waste. In
+# For the web workers only (see docker/php-web.ini); the command line always checks. In production the
+# code inside the image never changes, so re-stat'ing every file on every request is pure waste. In
 # development the source is bind-mounted and the same setting would serve the last edit forever.
-if [ "${APP_ENV:-production}" = "production" ]; then
-  echo 'opcache.validate_timestamps=0' >/usr/local/etc/php/conf.d/99-opcache-env.ini
-else
-  echo 'opcache.validate_timestamps=1' >/usr/local/etc/php/conf.d/99-opcache-env.ini
-fi
+[ "${APP_ENV:-production}" = "production" ] && check_files=0 || check_files=1
+{
+  cat /usr/local/etc/php/php-web.ini
+  echo "opcache.validate_timestamps=${check_files}"
+} >/usr/local/etc/php/php-frankenphp.ini
 
 # ── Wait for the database to accept connections ───────────────────────
 #

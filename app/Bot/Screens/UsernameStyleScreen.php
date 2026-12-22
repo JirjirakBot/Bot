@@ -39,16 +39,16 @@ class UsernameStyleScreen extends BotScreen
         $namesUsed = UsernameStyle::asksName($tenant);
         $asksName = $tenant->switch('service_name', true);
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (UsernameStyle::all() as $style) {
             $mark = $style === $current ? '✅ ' : '';
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 $mark.UsernameStyle::label($style).' — '.UsernameStyle::example($tenant, $style),
                 callback_data: "unstyle:{$style}",
                 style: $style === $current ? Ui::CONFIRM : null,
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make(
+        $kb->addRow(new InlineKeyboardButton(
             '🏷 پیشوند فروشگاه: '.UsernameStyle::prefix($tenant),
             callback_data: 'unprefix',
         ));
@@ -60,13 +60,13 @@ class UsernameStyleScreen extends BotScreen
         if ($own && $current === UsernameStyle::RANDOM) {
             $kb->addRow(
                 Switches::flag(UsernameStyle::randomPrefixed($tenant), 'پیشوند قبل از کد', 'unrndpfx'),
-                InlineKeyboardButton::make('📏 طول کد: '.Num::persian((string) UsernameStyle::randomLength($tenant)), callback_data: 'unrndlen'),
+                new InlineKeyboardButton('📏 طول کد: '.Num::persian((string) UsernameStyle::randomLength($tenant)), callback_data: 'unrndlen'),
             );
         }
         if ($own && $current === UsernameStyle::SEQUENTIAL) {
-            $kb->addRow(InlineKeyboardButton::make('🔢 تعداد رقم: '.Num::persian((string) UsernameStyle::padding($tenant)), callback_data: 'unseqpad'));
+            $kb->addRow(new InlineKeyboardButton('🔢 تعداد رقم: '.Num::persian((string) UsernameStyle::padding($tenant)), callback_data: 'unseqpad'));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:features'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:features'));
 
         $lines = [
             'نام اشتراک روی پنل شما با این الگو ساخته می‌شود.',

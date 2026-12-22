@@ -210,8 +210,8 @@ class ApplyVisionFlowJob implements ShouldBeUnique, ShouldQueue
 
     private function tell(Panel $panel, Location $location, string $text): void
     {
-        $keyboard = InlineKeyboardMarkup::make()->addRow(
-            InlineKeyboardButton::make('🔐 Vision همین اینباند', callback_data: "locvision:{$location->id}"),
+        $keyboard = new InlineKeyboardMarkup()->addRow(
+            new InlineKeyboardButton('🔐 Vision همین اینباند', callback_data: "locvision:{$location->id}"),
         );
 
         if ($this->requestedBy !== null) {

@@ -493,9 +493,9 @@ final class ReceiptNotice
         ])]);
         $caption = self::caption($payment->fresh(), $local ? 'مینی‌اپ' : null)
             ."\n\n<b>🚨 هشدار خودکار: این تصویر قبلاً روی یک پرداخت تأییدشده استفاده شده است.</b>";
-        $kb = InlineKeyboardMarkup::make()->addRow(
-            InlineKeyboardButton::make('❌ رد با علت تکراری', callback_data: "prej:{$payment->id}:duplicate"),
-            InlineKeyboardButton::make('⛔ رد + بلاک فوری', callback_data: "prejban:{$payment->id}:duplicate", style: Ui::DESTRUCTIVE),
+        $kb = new InlineKeyboardMarkup()->addRow(
+            new InlineKeyboardButton('❌ رد با علت تکراری', callback_data: "prej:{$payment->id}:duplicate"),
+            new InlineKeyboardButton('⛔ رد + بلاک فوری', callback_data: "prejban:{$payment->id}:duplicate", style: Ui::DESTRUCTIVE),
         );
 
         $reviewBot = TelegramSender::bot($tenant);

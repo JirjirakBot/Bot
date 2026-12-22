@@ -17,7 +17,7 @@ use App\Support\ReplyMenu;
 use App\Support\Stars;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
-use SergiX44\Nutgram\Hydrator\Hydrator;
+use SergiX44\Hydrator\Hydrator;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Common\Update;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\ReplyKeyboardMarkup;
@@ -375,7 +375,7 @@ class BottomMenuAndStarsTest extends TestCase
         ];
 
         /** @var Update $update */
-        $update = $bot->getContainer()->get(Hydrator::class)->hydrate($payload, Update::class);
+        $update = $bot->getContainer()->get(Hydrator::class)->hydrate(Update::class, $payload);
 
         $this->assertSame('menu:wallet', $update->callback_query->data);
         $this->assertSame(7, $update->callback_query->message->message_id);
@@ -562,7 +562,7 @@ class BottomMenuAndStarsTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant);
         $hydrator = (new \ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => random_int(1000, 99999),
             'callback_query' => [
                 'id' => '1', 'chat_instance' => '1', 'data' => $data,
@@ -573,7 +573,7 @@ class BottomMenuAndStarsTest extends TestCase
                     'from' => ['id' => $from, 'is_bot' => false, 'first_name' => 'A'],
                 ],
             ],
-        ], Update::class));
+        ]));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {
@@ -631,7 +631,7 @@ class BottomMenuAndStarsTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant);
         $hydrator = (new \ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate([
+        $bot->processUpdate($hydrator->hydrate(Update::class, [
             'update_id' => random_int(1000, 99999),
             'message' => [
                 'message_id' => 2, 'date' => 1000,
@@ -643,7 +643,7 @@ class BottomMenuAndStarsTest extends TestCase
                     ? [['type' => 'bot_command', 'offset' => 0, 'length' => mb_strlen($text)]]
                     : [],
             ],
-        ], Update::class));
+        ]));
 
         $out = '';
         foreach ($bot->getRequestHistory() as $r) {

@@ -79,7 +79,7 @@ class ResellerApplyScreen extends BotScreen
             return;
         }
         $text = ResellerProgram::introText($tenant);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $last = ResellerApplications::latest($tenant, $user);
 
         if ($last?->blocksReapply()) {
@@ -91,9 +91,9 @@ class ResellerApplyScreen extends BotScreen
             if ($questions > 0) {
                 $text .= "\n\n📝 پیش از ثبت، ".Num::persian((string) $questions).' سؤال کوتاه از شما پرسیده می‌شود.';
             }
-            $kb->addRow(InlineKeyboardButton::make('📝 ثبت درخواست نمایندگی', callback_data: 'reseller:request', style: Ui::PRIMARY));
+            $kb->addRow(new InlineKeyboardButton('📝 ثبت درخواست نمایندگی', callback_data: 'reseller:request', style: Ui::PRIMARY));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'menu:main'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'menu:main'));
 
         $edit
             ? $context->bot->editMessageText(text: $text, reply_markup: $kb)
@@ -122,10 +122,10 @@ class ResellerApplyScreen extends BotScreen
 
         $context->bot->editMessageText(
             text: implode("\n", $lines),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('💬 گفتگو با مدیر', callback_data: 'rappmsg', style: Ui::PRIMARY))
-                ->addRow(InlineKeyboardButton::make('↩️ پس گرفتن درخواست', callback_data: 'rappwd'))
-                ->addRow(InlineKeyboardButton::make('🏠 منوی اصلی', callback_data: 'menu:main')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('💬 گفتگو با مدیر', callback_data: 'rappmsg', style: Ui::PRIMARY))
+                ->addRow(new InlineKeyboardButton('↩️ پس گرفتن درخواست', callback_data: 'rappwd'))
+                ->addRow(new InlineKeyboardButton('🏠 منوی اصلی', callback_data: 'menu:main')),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -154,9 +154,9 @@ class ResellerApplyScreen extends BotScreen
 
         $context->bot->editMessageText(
             text: "↩️ درخواست نمایندگی را پس می‌گیرید؟\n\nدرخواست و گفتگوی آن بسته می‌شود. بعداً هر وقت خواستید می‌توانید دوباره درخواست بدهید.",
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، پس می‌گیرم', callback_data: 'rappwdok', style: Ui::DESTRUCTIVE))
-                ->addRow(InlineKeyboardButton::make('🔙 نه، بماند', callback_data: 'rapphome')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، پس می‌گیرم', callback_data: 'rappwdok', style: Ui::DESTRUCTIVE))
+                ->addRow(new InlineKeyboardButton('🔙 نه، بماند', callback_data: 'rapphome')),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -295,7 +295,7 @@ class ResellerApplyScreen extends BotScreen
         $question = $wizard ? $this->questionAt($context, $wizard, (int) $wizard['q_pos']) : null;
         if ($wizard === null || $question === null) {
             $this->wizard->clear($user);
-            $context->bot->sendMessage(text: '⌛ فرم درخواست منقضی شده بود. دوباره «📝 ثبت درخواست نمایندگی» را بزنید.', reply_markup: ReplyKeyboardRemove::make(true));
+            $context->bot->sendMessage(text: '⌛ فرم درخواست منقضی شده بود. دوباره «📝 ثبت درخواست نمایندگی» را بزنید.', reply_markup: new ReplyKeyboardRemove(true));
 
             return;
         }
@@ -303,13 +303,13 @@ class ResellerApplyScreen extends BotScreen
         if ($question->type === ResellerApplicationQuestion::PHONE) {
             if ($text === self::QUIT) {
                 $this->wizard->clear($user);
-                $context->bot->sendMessage(text: 'فرم درخواست لغو شد.', reply_markup: ReplyKeyboardRemove::make(true));
+                $context->bot->sendMessage(text: 'فرم درخواست لغو شد.', reply_markup: new ReplyKeyboardRemove(true));
                 $this->intro($context, edit: false);
 
                 return;
             }
             if ($text === self::SKIP && ! $question->is_required) {
-                $context->bot->sendMessage(text: '⏭ رد شد.', reply_markup: ReplyKeyboardRemove::make(true));
+                $context->bot->sendMessage(text: '⏭ رد شد.', reply_markup: new ReplyKeyboardRemove(true));
                 $this->advance($context, $user, $wizard, $question, null, null, edit: false);
 
                 return;
@@ -353,7 +353,7 @@ class ResellerApplyScreen extends BotScreen
             return false;
         }
 
-        $context->bot->sendMessage(text: '✅ شماره ثبت شد.', reply_markup: ReplyKeyboardRemove::make(true));
+        $context->bot->sendMessage(text: '✅ شماره ثبت شد.', reply_markup: new ReplyKeyboardRemove(true));
         $this->advance($context, $user->fresh() ?? $user, $wizard, $question, $phone, null, edit: false);
 
         return true;
@@ -397,9 +397,9 @@ class ResellerApplyScreen extends BotScreen
 
         $context->bot->editMessageText(
             text: "✅ درخواست نمایندگی شما ثبت شد و به مدیر رسید.\n\nاگر مدیر سؤالی داشته باشد همین‌جا پیام می‌گیرید؛ شما هم هر وقت خواستید از «💬 گفتگو با مدیر» پیام بدهید.",
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('💬 گفتگو با مدیر', callback_data: 'rappmsg'))
-                ->addRow(InlineKeyboardButton::make('🏠 منوی اصلی', callback_data: 'menu:main')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('💬 گفتگو با مدیر', callback_data: 'rappmsg'))
+                ->addRow(new InlineKeyboardButton('🏠 منوی اصلی', callback_data: 'menu:main')),
         );
         $context->bot->answerCallbackQuery();
 
@@ -466,33 +466,33 @@ class ResellerApplyScreen extends BotScreen
                 }
                 $context->bot->answerCallbackQuery();
             }
-            $keyboard = ReplyKeyboardMarkup::make(resize_keyboard: true, one_time_keyboard: true)
-                ->addRow(KeyboardButton::make(self::SHARE, request_contact: true));
+            $keyboard = new ReplyKeyboardMarkup(resize_keyboard: true, one_time_keyboard: true)
+                ->addRow(new KeyboardButton(self::SHARE, request_contact: true));
             if (! $question->is_required) {
-                $keyboard->addRow(KeyboardButton::make(self::SKIP));
+                $keyboard->addRow(new KeyboardButton(self::SKIP));
             }
-            $keyboard->addRow(KeyboardButton::make(self::QUIT));
+            $keyboard->addRow(new KeyboardButton(self::QUIT));
             $context->bot->sendMessage(text: $header."\n\n👇 با دکمهٔ «".self::SHARE.'» در پایین صفحه بفرستید.', reply_markup: $keyboard);
 
             return;
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         if ($question->type === ResellerApplicationQuestion::CHOICE) {
             foreach ($question->choices() as $i => $choice) {
-                $kb->addRow(InlineKeyboardButton::make($choice, callback_data: "rappopt:{$pos}:{$i}"));
+                $kb->addRow(new InlineKeyboardButton($choice, callback_data: "rappopt:{$pos}:{$i}"));
             }
         } else {
             $header .= "\n\n✍️ جواب را بنویسید و بفرستید.";
         }
         if (! $question->is_required) {
-            $kb->addRow(InlineKeyboardButton::make(self::SKIP, callback_data: "rappskip:{$pos}"));
+            $kb->addRow(new InlineKeyboardButton(self::SKIP, callback_data: "rappskip:{$pos}"));
         }
         $nav = [];
         if ($wizard['q_trail'] !== []) {
-            $nav[] = InlineKeyboardButton::make('🔙 سؤال قبل', callback_data: 'rappprev');
+            $nav[] = new InlineKeyboardButton('🔙 سؤال قبل', callback_data: 'rappprev');
         }
-        $nav[] = InlineKeyboardButton::make(self::QUIT, callback_data: 'cancel');
+        $nav[] = new InlineKeyboardButton(self::QUIT, callback_data: 'cancel');
         $kb->addRow(...$nav);
 
         if ($edit) {
@@ -515,13 +515,13 @@ class ResellerApplyScreen extends BotScreen
         }
         $text = Ui::screen('🤝 فرم درخواست نمایندگی', 'پاسخ‌های شما:', '', ...$lines)
             ."\n\nاگر درست است «✅ ارسال درخواست» را بزنید.";
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('✅ ارسال درخواست', callback_data: 'rappsend', style: Ui::CONFIRM))
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('✅ ارسال درخواست', callback_data: 'rappsend', style: Ui::CONFIRM))
             ->addRow(
-                InlineKeyboardButton::make('🔙 سؤال قبل', callback_data: 'rappprev'),
-                InlineKeyboardButton::make('🔄 از اول', callback_data: 'rappredo'),
+                new InlineKeyboardButton('🔙 سؤال قبل', callback_data: 'rappprev'),
+                new InlineKeyboardButton('🔄 از اول', callback_data: 'rappredo'),
             )
-            ->addRow(InlineKeyboardButton::make(self::QUIT, callback_data: 'cancel'));
+            ->addRow(new InlineKeyboardButton(self::QUIT, callback_data: 'cancel'));
 
         if ($edit) {
             $context->bot->editMessageText(text: Ui::clip($text, 4000), reply_markup: $kb);

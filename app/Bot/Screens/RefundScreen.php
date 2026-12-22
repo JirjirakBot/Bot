@@ -135,15 +135,15 @@ class RefundScreen extends BotScreen
             // What was ordered, in the customer's own words — an admin deciding whether to refund a
             // «شارژ بازی» wants to see which account it was for.
             .implode('', array_map(fn (string $line): string => "\n".$line, FormAnswers::lines($order->meta['answers'] ?? null)));
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         if ($refundable && RefundService::addOnOf($order) !== null) {
             // An add-on has no service of its own to switch off or delete; its refund takes the
             // add-on back off the service it was bought for, so that is the one button — two that
             // promised «غیرفعال‌سازی» and «حذف کامل» would both be describing something else.
-            $kb->addRow(InlineKeyboardButton::make('♻️ بازپرداخت + پس‌گرفتن افزودنی از سرویس', callback_data: "refund:{$order->id}"));
+            $kb->addRow(new InlineKeyboardButton('♻️ بازپرداخت + پس‌گرفتن افزودنی از سرویس', callback_data: "refund:{$order->id}"));
         } elseif ($refundable) {
-            $kb->addRow(InlineKeyboardButton::make('♻️ بازپرداخت + غیرفعال‌سازی سرویس', callback_data: "refund:{$order->id}"));
-            $kb->addRow(InlineKeyboardButton::make('🗑 بازپرداخت + حذف کامل سرویس', callback_data: "refunddel:{$order->id}"));
+            $kb->addRow(new InlineKeyboardButton('♻️ بازپرداخت + غیرفعال‌سازی سرویس', callback_data: "refund:{$order->id}"));
+            $kb->addRow(new InlineKeyboardButton('🗑 بازپرداخت + حذف کامل سرویس', callback_data: "refunddel:{$order->id}"));
         } else {
             $text .= "\n\n(".($refusal ?? 'این سفارش قابل بازپرداخت نیست').')';
         }

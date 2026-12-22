@@ -326,9 +326,9 @@ class ShopExportJob implements ShouldBeEncrypted, ShouldQueue
             '',
             'ربات را دوباره در کانال ادمین کنید (یا در «📡 مقصد اعلان‌ها» مقصد «💾 بکاپ اطلاعات» را عوض کنید)، سپس بکاپ خودکار را از «📦 خروجی کامل اطلاعات» روشن کنید.',
         );
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('📡 مقصد اعلان‌ها', callback_data: 'admin:notifychannels'))
-            ->addRow(InlineKeyboardButton::make('📦 خروجی کامل اطلاعات', callback_data: 'admin:dataexport'));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('📡 مقصد اعلان‌ها', callback_data: 'admin:notifychannels'))
+            ->addRow(new InlineKeyboardButton('📦 خروجی کامل اطلاعات', callback_data: 'admin:dataexport'));
 
         foreach (ExportSchedule::fullAdminChats($tenant) as $id) {
             AdminNotifier::sendTo($tenant, $id, $text, $kb);
@@ -389,8 +389,8 @@ class ShopExportJob implements ShouldBeEncrypted, ShouldQueue
     /** Edit the «⏳ در حال آماده‌سازی…» message into the outcome, or send one if it is gone. */
     private function status(Tenant $tenant, string $text): void
     {
-        $keyboard = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:dataexport'));
+        $keyboard = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:dataexport'));
 
         $edited = $this->statusMessageId !== null
             ? TelegramSender::toTenantChat($tenant, $this->chatId, fn (Nutgram $bot) => $bot->editMessageText(

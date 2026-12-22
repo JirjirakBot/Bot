@@ -55,12 +55,12 @@ class StartPayloadEdgeTest extends TestCase
         $preflight->invoke($bot);
 
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(['update_id' => random_int(1000, 99999), 'message' => [
+        $bot->processUpdate($hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 99999), 'message' => [
             'message_id' => 3, 'date' => 1000, 'text' => $text,
             'chat' => ['id' => $chat ?? $from, 'type' => $type] + ($type === 'private' ? [] : ['title' => 'Shop group']),
             'from' => ['id' => $from, 'is_bot' => false, 'first_name' => 'C'],
             'entities' => [['type' => 'bot_command', 'offset' => 0, 'length' => strlen(explode(' ', $text)[0])]],
-        ]], Update::class));
+        ]]));
 
         $out = [];
         foreach ($bot->getRequestHistory() as $r) {
@@ -177,11 +177,11 @@ class StartPayloadEdgeTest extends TestCase
         $bot = Nutgram::fake();
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
-        $bot->processUpdate($hydrator->hydrate(['update_id' => random_int(1000, 99999), 'callback_query' => [
+        $bot->processUpdate($hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 99999), 'callback_query' => [
             'id' => '1', 'chat_instance' => '1', 'data' => 'menu:main',
             'from' => ['id' => self::NEWCOMER, 'is_bot' => false, 'first_name' => 'C'],
             'message' => ['message_id' => 9, 'date' => 1000, 'text' => 'old', 'chat' => ['id' => self::NEWCOMER, 'type' => 'private']],
-        ]], Update::class));
+        ]]));
         $tapped = json_encode(array_map(fn ($r) => TelegramRequests::decode($r['request'] ?? null), $bot->getRequestHistory()), JSON_UNESCAPED_UNICODE);
         $this->assertStringNotContainsString('menu:buy', $tapped, 'nor does an old «🔙 منوی اصلی»');
 

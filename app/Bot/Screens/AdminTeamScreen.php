@@ -52,23 +52,23 @@ class AdminTeamScreen extends BotScreen
         }
         $admins = $context->tenant->branding['admin_ids'] ?? [];
         $owner = $this->lockedOwnerId($context->tenant);
-        $kb = InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('➕ افزودن ادمین', callback_data: 'admadd'));
+        $kb = new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('➕ افزودن ادمین', callback_data: 'admadd'));
         foreach ($admins as $id) {
             $scopes = $this->guards->scopesFor($context->tenant, (int) $id);
             $badge = count($scopes) === count(Guards::SCOPES)
                 ? 'دسترسی کامل'
                 : Num::persian((string) count($scopes)).' از '.Num::persian((string) count(Guards::SCOPES)).' بخش';
             $isOwner = $owner !== null && (int) $id === $owner;
-            $row = [InlineKeyboardButton::make(($isOwner ? '🔒 ' : '🔑 ')."{$id} · {$badge}", callback_data: "admscopes:{$id}")];
+            $row = [new InlineKeyboardButton(($isOwner ? '🔒 ' : '🔑 ')."{$id} · {$badge}", callback_data: "admscopes:{$id}")];
             // No 🗑 for the owner: the tap would be refused anyway, and a button that always says no
             // reads as a bug rather than as a rule.
             if (! $isOwner) {
-                $row[] = InlineKeyboardButton::make('🗑', callback_data: "admdelask:{$id}");
+                $row[] = new InlineKeyboardButton('🗑', callback_data: "admdelask:{$id}");
             }
             $kb->addRow(...$row);
         }
         // The audit trail of what the team took for free (see ExemptionScreen).
-        $kb->addRow(InlineKeyboardButton::make('🆓 خریدهای معاف', callback_data: 'exmlog:0'));
+        $kb->addRow(new InlineKeyboardButton('🆓 خریدهای معاف', callback_data: 'exmlog:0'));
         $kb->addRow(AdminNav::sectionBack($context->tenant, 'admin:people'));
         $context->bot->editMessageText(
             text: "🛡 ادمین‌ها و دسترسی‌ها\n━━━━━━━━━━━━━━\n"
@@ -97,10 +97,10 @@ class AdminTeamScreen extends BotScreen
         }
 
         $held = $this->guards->scopesFor($context->tenant, $id);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (Guards::SCOPES as $scope => $label) {
             $on = in_array($scope, $held, true);
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 ($on ? '🟢 ' : '🔴 ').$label,
                 callback_data: "admscope:{$id}:{$scope}",
             ));
@@ -108,12 +108,12 @@ class AdminTeamScreen extends BotScreen
 
         $isSelf = $id === (int) $context->bot->userId();
         if (count($held) !== count(Guards::SCOPES)) {
-            $kb->addRow(InlineKeyboardButton::make('🔑 دسترسی کامل', callback_data: "admscopeall:{$id}"));
+            $kb->addRow(new InlineKeyboardButton('🔑 دسترسی کامل', callback_data: "admscopeall:{$id}"));
             // Which panels' sales they may see. Only for a limited admin: a full one can edit the
             // admins, their own entry included, so a limit on them would be decoration.
             $allowed = AdminPanelScope::panelsFor($context->tenant, $id);
             $shopPanels = AdminPanelScope::shopPanels($context->tenant)->pluck('id')->map(fn ($v) => (int) $v)->all();
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '🖥 پنل‌های قابل مشاهده: '.($allowed === null
                     ? 'همه'
                     : Num::persian((string) count(array_intersect($allowed, $shopPanels))).' از '.Num::persian((string) count($shopPanels))),
@@ -125,12 +125,12 @@ class AdminTeamScreen extends BotScreen
         // own bot — there the parent shop decides, on the reseller.
         if ($context->tenant->type !== 'reseller') {
             $exempt = count(Exemptions::forAdmin($context->tenant, $id));
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '🆓 معافیت از پرداخت ('.Num::persian((string) $exempt).' از '.Num::persian((string) count(Exemptions::KINDS)).')',
                 callback_data: "admexm:{$id}",
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:admins'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:admins'));
 
         $note = $isSelf
             ? "\n\n⚠️ این حساب خودتان است. اگر «تنظیمات ربات» یا بخش‌های دیگر را خاموش کنید، خودتان هم دسترسی‌شان را از دست می‌دهید."
@@ -251,18 +251,18 @@ class AdminTeamScreen extends BotScreen
 
         $allowed = AdminPanelScope::panelsFor($context->tenant, $id);
         $panels = AdminPanelScope::shopPanels($context->tenant);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($panels as $panel) {
             $on = $allowed === null || in_array((int) $panel->id, $allowed, true);
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 ($on ? '🟢 ' : '🔴 ').(string) $panel->name,
                 callback_data: "admpnlt:{$id}:{$panel->id}",
             ));
         }
         if ($allowed !== null) {
-            $kb->addRow(InlineKeyboardButton::make('👁 همهٔ پنل‌ها', callback_data: "admpnla:{$id}"));
+            $kb->addRow(new InlineKeyboardButton('👁 همهٔ پنل‌ها', callback_data: "admpnla:{$id}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 دسترسی‌ها', callback_data: "admscopes:{$id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 دسترسی‌ها', callback_data: "admscopes:{$id}"));
 
         $context->bot->editMessageText(
             text: "🖥 پنل‌های قابل مشاهدهٔ ادمین {$id}\n━━━━━━━━━━━━━━\n"
@@ -408,7 +408,7 @@ class AdminTeamScreen extends BotScreen
         }
         $branding['admin_ids'] = array_values($admins);
         $context->tenant->update(['branding' => $branding]);
-        $context->bot->sendMessage(text: "✅ ادمین {$id} اضافه شد.", reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:admins')));
+        $context->bot->sendMessage(text: "✅ ادمین {$id} اضافه شد.", reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:admins')));
     }
 
     /**
@@ -441,9 +441,9 @@ class AdminTeamScreen extends BotScreen
 
         $context->bot->editMessageText(
             text: "⚠️ حذف ادمین {$id}\n\nاین شخص دیگر به مدیریت ربات دسترسی نخواهد داشت. مطمئنید؟{$self}",
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، حذف کن', callback_data: "admdel:{$id}"))
-                ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: 'admin:admins')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، حذف کن', callback_data: "admdel:{$id}"))
+                ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: 'admin:admins')),
         );
         $context->bot->answerCallbackQuery();
     }

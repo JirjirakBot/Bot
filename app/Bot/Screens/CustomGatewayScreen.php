@@ -53,7 +53,7 @@ class CustomGatewayScreen extends BotScreen
         $gateways = CustomGateways::all($context->tenant);
         $on = $context->tenant->switch('payment_customgw', true);
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($gateways as $i => $gateway) {
             $ready = ($gateway['pay_url'] ?? '') !== '';
             $mark = match (true) {
@@ -61,21 +61,21 @@ class CustomGatewayScreen extends BotScreen
                 ! $gateway['enabled'] => '🔴',
                 default => '🟢',
             };
-            $row = [InlineKeyboardButton::make(
+            $row = [new InlineKeyboardButton(
                 $mark.' '.CustomGateways::label($gateway),
                 callback_data: "cg:{$gateway['id']}",
             )];
             if ($i > 0) {
-                $row[] = InlineKeyboardButton::make('⬆️', callback_data: "cgmove:{$gateway['id']}:up");
+                $row[] = new InlineKeyboardButton('⬆️', callback_data: "cgmove:{$gateway['id']}:up");
             }
             if ($i < count($gateways) - 1) {
-                $row[] = InlineKeyboardButton::make('⬇️', callback_data: "cgmove:{$gateway['id']}:down");
+                $row[] = new InlineKeyboardButton('⬇️', callback_data: "cgmove:{$gateway['id']}:down");
             }
             $kb->addRow(...$row);
         }
 
         if (count($gateways) < CustomGateways::MAX) {
-            $kb->addRow(InlineKeyboardButton::make('➕ افزودن درگاه', callback_data: 'cgadd', style: $gateways === [] ? Ui::PRIMARY : null));
+            $kb->addRow(new InlineKeyboardButton('➕ افزودن درگاه', callback_data: 'cgadd', style: $gateways === [] ? Ui::PRIMARY : null));
         }
         $kb->addRow(SettingsScreen::railBack($context->tenant, 'customgw'));
 
@@ -141,29 +141,29 @@ class CustomGatewayScreen extends BotScreen
                 .'<code>hmac_sha256("{شناسه پرداخت}:{مبلغ}", کلید امنیتی)</code> است — این توکن باید روی سرور شما ساخته شود، نه در مرورگر.',
         ];
 
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(
-                InlineKeyboardButton::make('✏️ نام', callback_data: "cgset:name:{$id}"),
-                InlineKeyboardButton::make('😀 آیکون', callback_data: "cgset:emoji:{$id}"),
-                InlineKeyboardButton::make('🎨 رنگ', callback_data: "cgcolor:{$id}"),
+                new InlineKeyboardButton('✏️ نام', callback_data: "cgset:name:{$id}"),
+                new InlineKeyboardButton('😀 آیکون', callback_data: "cgset:emoji:{$id}"),
+                new InlineKeyboardButton('🎨 رنگ', callback_data: "cgcolor:{$id}"),
             )
             ->addRow(
-                InlineKeyboardButton::make('🔗 لینک پرداخت', callback_data: "cgset:pay_url:{$id}"),
-                InlineKeyboardButton::make('✅ لینک تأیید', callback_data: "cgset:verify_url:{$id}"),
+                new InlineKeyboardButton('🔗 لینک پرداخت', callback_data: "cgset:pay_url:{$id}"),
+                new InlineKeyboardButton('✅ لینک تأیید', callback_data: "cgset:verify_url:{$id}"),
             )
-            ->addRow(InlineKeyboardButton::make('🔐 کلید امنیتی', callback_data: "cgset:secret:{$id}"))
+            ->addRow(new InlineKeyboardButton('🔐 کلید امنیتی', callback_data: "cgset:secret:{$id}"))
             ->addRow(
-                InlineKeyboardButton::make('🧩 گزینه‌های فرعی', callback_data: "cgx:{$id}"),
-                InlineKeyboardButton::make('📋 هدرها', callback_data: "cgh:{$id}"),
+                new InlineKeyboardButton('🧩 گزینه‌های فرعی', callback_data: "cgx:{$id}"),
+                new InlineKeyboardButton('📋 هدرها', callback_data: "cgh:{$id}"),
             )
-            ->addRow(InlineKeyboardButton::make('🌐 پروکسی ساکس', callback_data: "cgset:proxy:{$id}"))
-            ->addRow(InlineKeyboardButton::make(
+            ->addRow(new InlineKeyboardButton('🌐 پروکسی ساکس', callback_data: "cgset:proxy:{$id}"))
+            ->addRow(new InlineKeyboardButton(
                 $gateway['enabled'] ? '🔴 غیرفعال کردن' : '🟢 فعال کردن',
                 callback_data: "cgon:{$id}",
                 style: $gateway['enabled'] ? Ui::DESTRUCTIVE : Ui::CONFIRM,
             ))
-            ->addRow(InlineKeyboardButton::make('🗑 حذف درگاه', callback_data: "cgdelask:{$id}"))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:customgw'));
+            ->addRow(new InlineKeyboardButton('🗑 حذف درگاه', callback_data: "cgdelask:{$id}"))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:customgw'));
 
         $context->bot->editMessageText(
             text: Ui::screen('🏧 '.CustomGateways::label($gateway), ...$lines),
@@ -296,9 +296,9 @@ class CustomGatewayScreen extends BotScreen
                 '✅ درگاه اضافه شد',
                 'حالا می‌توانید رنگ دکمه، لینک تأیید، گزینه‌های فرعی و پروکسی را تنظیم کنید.',
             ),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('⚙️ تنظیمات این درگاه', callback_data: "cg:{$id}", style: Ui::PRIMARY))
-                ->addRow(InlineKeyboardButton::make('🏧 درگاه‌های سفارشی', callback_data: 'admin:customgw')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('⚙️ تنظیمات این درگاه', callback_data: "cg:{$id}", style: Ui::PRIMARY))
+                ->addRow(new InlineKeyboardButton('🏧 درگاه‌های سفارشی', callback_data: 'admin:customgw')),
         );
     }
 
@@ -373,7 +373,7 @@ class CustomGatewayScreen extends BotScreen
 
         $context->bot->sendMessage(
             text: '✅ ذخیره شد.',
-            reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('⚙️ تنظیمات درگاه', callback_data: "cg:{$id}")),
+            reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('⚙️ تنظیمات درگاه', callback_data: "cg:{$id}")),
         );
     }
 
@@ -395,19 +395,19 @@ class CustomGatewayScreen extends BotScreen
             return;
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (CustomGateways::COLORS as $value => $label) {
             $current = (string) $gateway['color'] === (string) $value;
             // «none» rather than an empty segment: callback data is split on colons, so an empty one
             // would make `cgcolorset::7` — a route with a missing field, which nothing matches.
             $choice = $value === '' ? 'none' : $value;
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 ($current ? '✅ ' : '').$label,
                 callback_data: "cgcolorset:{$choice}:{$id}",
                 style: $value === '' ? null : $value,
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "cg:{$id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "cg:{$id}"));
 
         $context->bot->editMessageText(
             text: Ui::screen(
@@ -493,10 +493,10 @@ class CustomGatewayScreen extends BotScreen
             return;
         }
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('✅ بله، حذف کن', callback_data: "cgdel:{$id}", style: Ui::DESTRUCTIVE))
-            ->addRow(InlineKeyboardButton::make('🔴 فقط غیرفعالش کن', callback_data: "cgon:{$id}"))
-            ->addRow(InlineKeyboardButton::make('↩️ انصراف', callback_data: "cg:{$id}"));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('✅ بله، حذف کن', callback_data: "cgdel:{$id}", style: Ui::DESTRUCTIVE))
+            ->addRow(new InlineKeyboardButton('🔴 فقط غیرفعالش کن', callback_data: "cgon:{$id}"))
+            ->addRow(new InlineKeyboardButton('↩️ انصراف', callback_data: "cg:{$id}"));
 
         $context->bot->editMessageText(
             text: Ui::screen(
@@ -655,7 +655,7 @@ class CustomGatewayScreen extends BotScreen
         $back = $kind === 'extra' ? "cgx:{$id}" : "cgh:{$id}";
         $context->bot->sendMessage(
             text: '✅ ذخیره شد.',
-            reply_markup: InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make(
+            reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton(
                 $kind === 'extra' ? '🧩 گزینه‌های فرعی' : '📋 هدرها',
                 callback_data: $back,
             )),
@@ -710,7 +710,7 @@ class CustomGatewayScreen extends BotScreen
         $isExtra = $kind === 'extra';
         $pairs = $gateway[$kind] ?? [];
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $i = 0;
         foreach ($pairs as $key => $value) {
             $shown = mb_strlen((string) $value) > 18 ? mb_substr((string) $value, 0, 18).'…' : (string) $value;
@@ -724,23 +724,23 @@ class CustomGatewayScreen extends BotScreen
             // exists to notice one.
             if ($isExtra) {
                 $kb->addRow(
-                    InlineKeyboardButton::make("{$key} = {$shown}", callback_data: "cgx:{$id}"),
-                    InlineKeyboardButton::make('🗑', callback_data: "cgxdel:{$id}:{$i}"),
+                    new InlineKeyboardButton("{$key} = {$shown}", callback_data: "cgx:{$id}"),
+                    new InlineKeyboardButton('🗑', callback_data: "cgxdel:{$id}:{$i}"),
                 );
             } else {
                 $kb->addRow(
-                    InlineKeyboardButton::make("{$key} = {$shown}", callback_data: "cgh:{$id}"),
-                    InlineKeyboardButton::make('🗑', callback_data: "cghdel:{$id}:{$i}"),
+                    new InlineKeyboardButton("{$key} = {$shown}", callback_data: "cgh:{$id}"),
+                    new InlineKeyboardButton('🗑', callback_data: "cghdel:{$id}:{$i}"),
                 );
             }
             $i++;
         }
-        $kb->addRow(InlineKeyboardButton::make(
+        $kb->addRow(new InlineKeyboardButton(
             $isExtra ? '➕ افزودن گزینه' : '➕ افزودن هدر',
             callback_data: $isExtra ? "cgxadd:{$id}" : "cghadd:{$id}",
             style: $pairs === [] ? Ui::PRIMARY : null,
         ));
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "cg:{$id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "cg:{$id}"));
 
         $lines = $isExtra
             ? [

@@ -28,15 +28,15 @@ class TransferLimitScreen extends BotScreen
         }
         $set = TransferLimits::forTenant($context->tenant);
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make(
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton(
                 ($set['enabled'] ? '🟢 ' : '🔴 ').'انتقال موجودی بین کاربران',
                 callback_data: 'xferlimtog',
                 style: $set['enabled'] ? Ui::CONFIRM : Ui::DESTRUCTIVE,
             ))
-            ->addRow(InlineKeyboardButton::make('✏️ سقف انتقال روزانه‌ی هر نفر', callback_data: 'xferlimcap'))
-            ->addRow(InlineKeyboardButton::make('✏️ هشدار جمع شدن پول', callback_data: 'xferlimpool'))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:payrules'));
+            ->addRow(new InlineKeyboardButton('✏️ سقف انتقال روزانه‌ی هر نفر', callback_data: 'xferlimcap'))
+            ->addRow(new InlineKeyboardButton('✏️ هشدار جمع شدن پول', callback_data: 'xferlimpool'))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:payrules'));
 
         $context->bot->editMessageText(
             text: Ui::screen('🔁 انتقال بین کاربران',

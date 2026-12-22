@@ -99,7 +99,7 @@ class PanelScreen extends BotScreen
             ->groupBy('locations.panel_id')
             ->pluck('aggregate', 'panel_id');
 
-        $kb = InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('➕ افزودن پنل', callback_data: 'panelnew'));
+        $kb = new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('➕ افزودن پنل', callback_data: 'panelnew'));
         $down = 0;
         $idle = 0;
 
@@ -127,7 +127,7 @@ class PanelScreen extends BotScreen
             // problems to go and fix rather than the same panel tallied twice.
             $idle += ($note !== '' && $dot !== '🔴') ? 1 : 0;
 
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 "{$dot} ".Ui::clip($p->name, 24)." · {$locs} لوکیشن · {$plans} پلن{$note}",
                 callback_data: "apanel:{$p->id}",
             ));
@@ -407,10 +407,10 @@ class PanelScreen extends BotScreen
         $admin->update(['meta' => array_merge($admin->meta ?? [], ['panel_wizard' => []])]);
         // Derived from PanelType, so an adapter added to the factory is selectable the same day.
         // A hardcoded row of buttons is how `marzneshin` shipped fully implemented and unpickable.
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $row = [];
         foreach (PanelType::LABELS as $value => $label) {
-            $row[] = InlineKeyboardButton::make($label, callback_data: "paneltype:{$value}");
+            $row[] = new InlineKeyboardButton($label, callback_data: "paneltype:{$value}");
             if (count($row) === 2) {
                 $kb->addRow(...$row);
                 $row = [];
@@ -419,7 +419,7 @@ class PanelScreen extends BotScreen
         if ($row !== []) {
             $kb->addRow(...$row);
         }
-        $kb->addRow(InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel'));
+        $kb->addRow(new InlineKeyboardButton('❌ لغو', callback_data: 'cancel'));
         $context->bot->editMessageText(
             text: "🖥 افزودن پنل جدید\n━━━━━━━━━━━━━━\n"
                 ."نوع پنل خود را انتخاب کنید:\n\n"
@@ -633,10 +633,10 @@ class PanelScreen extends BotScreen
                     .'با رمز عبورِ ادمین عوض‌شونده از کار نمی‌افتد.',
                 '👤 <b>نام کاربری و رمز</b> — همان چیزی که با آن وارد پنل می‌شوید.',
             ),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('🔑 کلید API', callback_data: 'panelcred:token', style: Ui::PRIMARY))
-                ->addRow(InlineKeyboardButton::make('👤 نام کاربری و رمز', callback_data: 'panelcred:pass'))
-                ->addRow(InlineKeyboardButton::make('❌ لغو', callback_data: 'cancel')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('🔑 کلید API', callback_data: 'panelcred:token', style: Ui::PRIMARY))
+                ->addRow(new InlineKeyboardButton('👤 نام کاربری و رمز', callback_data: 'panelcred:pass'))
+                ->addRow(new InlineKeyboardButton('❌ لغو', callback_data: 'cancel')),
             parse_mode: 'HTML',
         );
     }
@@ -905,9 +905,9 @@ class PanelScreen extends BotScreen
                     .'ثبت دوبارهٔ یک حساب، لوکیشن‌ها را تکراری می‌کند و چیزی به فروشگاه اضافه نمی‌کند. '
                     ."اگر رمز یا توکن عوض شده، از همان پنل «✏️ ویرایش» را بزنید.\n\n"
                     .'اگر می‌خواهید حساب ادمین «دیگری» از همین پنل را اضافه کنید، نام کاربری متفاوتی بدهید.',
-                reply_markup: InlineKeyboardMarkup::make()
-                    ->addRow(InlineKeyboardButton::make('🖥 مشاهدهٔ همان پنل', callback_data: "apanel:{$twin->id}"))
-                    ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:panels')),
+                reply_markup: new InlineKeyboardMarkup()
+                    ->addRow(new InlineKeyboardButton('🖥 مشاهدهٔ همان پنل', callback_data: "apanel:{$twin->id}"))
+                    ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:panels')),
             );
 
             return;
@@ -1069,8 +1069,8 @@ class PanelScreen extends BotScreen
 
         $context->bot->sendMessage(
             text: "✅ پنل «{$panel->name}» اضافه شد.\n\n⏳ در حال شناسایی لوکیشن‌های آن؛ نتیجه را در پیام بعدی می‌فرستیم.".$note,
-            reply_markup: InlineKeyboardMarkup::make()->addRow(
-                InlineKeyboardButton::make('🔙 بازگشت', callback_data: "apanel:{$panel->id}"),
+            reply_markup: new InlineKeyboardMarkup()->addRow(
+                new InlineKeyboardButton('🔙 بازگشت', callback_data: "apanel:{$panel->id}"),
             ),
         );
     }
@@ -1206,9 +1206,9 @@ class PanelScreen extends BotScreen
                 ->implode("\n");
             $context->bot->sendMessage(
                 text: Ui::screen('✅ ترتیب نمایش سرورها', 'سرورها حالا به این ترتیب به مشتری نشان داده می‌شوند:', '', $names),
-                reply_markup: InlineKeyboardMarkup::make()
+                reply_markup: new InlineKeyboardMarkup()
                     ->addRow($this->fieldBack($field, $panel))
-                    ->addRow(InlineKeyboardButton::make('🖥 لیست پنل‌ها', callback_data: 'admin:panels')),
+                    ->addRow(new InlineKeyboardButton('🖥 لیست پنل‌ها', callback_data: 'admin:panels')),
             );
 
             return;
@@ -1241,8 +1241,8 @@ class PanelScreen extends BotScreen
                 text: $clear
                     ? '✅ آدرس سرور پاک شد؛ از این پس در پیام اطلاعات اتصال نمایش داده نمی‌شود.'
                     : "✅ آدرس سرور ثبت شد: {$value}\nاز این پس همراه نام کاربری و رمز برای مشتری فرستاده می‌شود (سرویس‌های قبلی هم هنگام «دریافت اطلاعات اتصال» آن را می‌بینند).",
-                reply_markup: InlineKeyboardMarkup::make()->addRow(
-                    InlineKeyboardButton::make('🔙 تنظیمات پیشرفته', callback_data: "apaneladv:{$panel->id}"),
+                reply_markup: new InlineKeyboardMarkup()->addRow(
+                    new InlineKeyboardButton('🔙 تنظیمات پیشرفته', callback_data: "apaneladv:{$panel->id}"),
                 ),
             );
 
@@ -1262,8 +1262,8 @@ class PanelScreen extends BotScreen
 
             $context->bot->sendMessage(
                 text: '✅ از این پس درخواست‌های ربات به این پنل از پروکسی '.self::proxyLabel($value).' می‌گذرد.',
-                reply_markup: InlineKeyboardMarkup::make()->addRow(
-                    InlineKeyboardButton::make('🔙 بازگشت', callback_data: "apaneladv:{$panel->id}"),
+                reply_markup: new InlineKeyboardMarkup()->addRow(
+                    new InlineKeyboardButton('🔙 بازگشت', callback_data: "apaneladv:{$panel->id}"),
                 ),
             );
 
@@ -1316,8 +1316,8 @@ class PanelScreen extends BotScreen
                 text: $gb > 0
                     ? '✅ سهمیهٔ فروش این سرور: '.Ui::gb(round($gb, 3)).' گیگ (تا حالا '.Ui::gb(PanelQuota::soldGb($panel->fresh())).' گیگ فروخته‌شده).'
                     : '✅ سهمیهٔ فروش این سرور برداشته شد؛ محدودیتی اعمال نمی‌شود.',
-                reply_markup: InlineKeyboardMarkup::make()->addRow(
-                    InlineKeyboardButton::make('🔙 بازگشت', callback_data: "panelquota:{$panel->id}"),
+                reply_markup: new InlineKeyboardMarkup()->addRow(
+                    new InlineKeyboardButton('🔙 بازگشت', callback_data: "panelquota:{$panel->id}"),
                 ),
             );
 
@@ -1346,7 +1346,7 @@ class PanelScreen extends BotScreen
             AuditLog::record($context->tenant->id, 'panel.location_change_multiplier', (int) $admin->telegram_id, $panel, ['location_change_multiplier' => $meta['location_change_multiplier'] ?? null]);
             $context->bot->sendMessage(
                 text: '✅ ضریب هزینهٔ تغییر لوکیشن به «'.$panel->name.'»: '.Num::persian((string) $panel->fresh()->locationChangeMultiplier()),
-                reply_markup: InlineKeyboardMarkup::make()->addRow($this->fieldBack($field, $panel)),
+                reply_markup: new InlineKeyboardMarkup()->addRow($this->fieldBack($field, $panel)),
             );
 
             return;
@@ -1366,7 +1366,7 @@ class PanelScreen extends BotScreen
                 text: isset($meta['shelf_note'])
                     ? "✅ توضیح پلن‌های «{$panel->name}» ذخیره شد. مشتری بالای فهرست پلن‌های این سرور می‌بیند:\n\n📝 ".$meta['shelf_note']
                     : "✅ توضیح پلن‌های «{$panel->name}» پاک شد.",
-                reply_markup: InlineKeyboardMarkup::make()->addRow($this->fieldBack($field, $panel)),
+                reply_markup: new InlineKeyboardMarkup()->addRow($this->fieldBack($field, $panel)),
             );
 
             return;
@@ -1398,9 +1398,9 @@ class PanelScreen extends BotScreen
 
             $context->bot->sendMessage(
                 text: '✅ قیمت «'.CustomServiceName::of($context->tenant).'» روی این سرور به‌روزرسانی شد.',
-                reply_markup: InlineKeyboardMarkup::make()
+                reply_markup: new InlineKeyboardMarkup()
                     ->addRow($this->fieldBack($field, $panel))
-                    ->addRow(InlineKeyboardButton::make('🖥 سرورهای '.Ui::label(CustomServiceName::of($context->tenant), 24), callback_data: 'cspanels')),
+                    ->addRow(new InlineKeyboardButton('🖥 سرورهای '.Ui::label(CustomServiceName::of($context->tenant), 24), callback_data: 'cspanels')),
             );
 
             return;
@@ -1431,7 +1431,7 @@ class PanelScreen extends BotScreen
 
             $context->bot->sendMessage(
                 text: '✅ قیمت این پنل به‌روزرسانی شد.',
-                reply_markup: InlineKeyboardMarkup::make()->addRow($this->fieldBack($field, $panel)),
+                reply_markup: new InlineKeyboardMarkup()->addRow($this->fieldBack($field, $panel)),
             );
 
             return;
@@ -1446,7 +1446,7 @@ class PanelScreen extends BotScreen
                 text: "⛔ Key ID عوض نشد.\n\n"
                     ."این پنل سرویس فعال دارد و هر کلید API فقط سرویس‌هایی را می‌بیند که خودش ساخته؛ با کلید دیگر، همهٔ سرویس‌های فعلی از دید ربات «ناپدید» می‌شوند.\n\n"
                     .'برای عوض کردن رمز کلید، در پنل همین کلید را rotate کنید و Secret جدید را از «🔒 Secret» بدهید.',
-                reply_markup: InlineKeyboardMarkup::make()->addRow($this->fieldBack($field, $panel)),
+                reply_markup: new InlineKeyboardMarkup()->addRow($this->fieldBack($field, $panel)),
             );
 
             return;
@@ -1480,7 +1480,7 @@ class PanelScreen extends BotScreen
 
         $context->bot->sendMessage(
             text: '✅ پنل به‌روزرسانی شد.'.$this->oviraEditCheck($panel, $field),
-            reply_markup: InlineKeyboardMarkup::make()->addRow($this->fieldBack($field, $panel)),
+            reply_markup: new InlineKeyboardMarkup()->addRow($this->fieldBack($field, $panel)),
         );
     }
 
@@ -1582,16 +1582,16 @@ class PanelScreen extends BotScreen
         // wall to read and a mis-tap away from «🗑 حذف پنل». What an admin comes here to do — check
         // it, sync it, open its locations, fix a credential — is above the fold; the five toggles
         // that are set once and then left alone live one tap down.
-        $kb = InlineKeyboardMarkup::make()
+        $kb = new InlineKeyboardMarkup()
             ->addRow(
-                InlineKeyboardButton::make('🔌 تست اتصال', callback_data: "paneltest:{$p->id}"),
-                InlineKeyboardButton::make('🔄 همگام‌سازی', callback_data: "paneldisc:{$p->id}"),
+                new InlineKeyboardButton('🔌 تست اتصال', callback_data: "paneltest:{$p->id}"),
+                new InlineKeyboardButton('🔄 همگام‌سازی', callback_data: "paneldisc:{$p->id}"),
             )
             // «لوکیشن‌های سرور», not «لوکیشن‌ها»: the plan screen has a button by that name too and
             // they are different questions — this one is what EXISTS on the server and may be sold
             // at all; the plan's is which of them that product is made of. Two identical labels in
             // one admin panel is how «مگه همین نیست که من انتخاب کردم توی پنل؟» happens.
-            ->addRow(InlineKeyboardButton::make(
+            ->addRow(new InlineKeyboardButton(
                 '🧩 لوکیشن‌های سرور ('.$p->locations()->count().')',
                 callback_data: "panelloc:{$p->id}",
             ));
@@ -1599,7 +1599,7 @@ class PanelScreen extends BotScreen
         // «🧹 مانده روی پنل» — only while there is something on it: services the bot deleted and the
         // panel kept (PanelLeftovers). An empty list is not worth a row on this screen.
         if (($leftovers = PanelLeftovers::count($p)) > 0) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '🧹 مانده روی پنل ('.Num::persian((string) $leftovers).')',
                 callback_data: "plo:{$p->id}",
                 style: Ui::DESTRUCTIVE,
@@ -1608,15 +1608,15 @@ class PanelScreen extends BotScreen
 
         $kb
             ->addRow(
-                InlineKeyboardButton::make('✏️ نام', callback_data: "peset:name:{$p->id}"),
-                InlineKeyboardButton::make('🌐 آدرس', callback_data: "peset:url:{$p->id}"),
+                new InlineKeyboardButton('✏️ نام', callback_data: "peset:name:{$p->id}"),
+                new InlineKeyboardButton('🌐 آدرس', callback_data: "peset:url:{$p->id}"),
             );
 
         // Straight into the plan list, filtered to this server — PlanScreen::setServerFilter(). Only for
         // an admin who may open that list: this screen is `panels`, the list is `catalog`, and a
         // button that answers «دسترسی ندارید» teaches an operator to distrust the ones beside it.
         if ($this->guards->hasScope($context->tenant, $context->telegramId(), 'catalog')) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '📦 پلن‌های این سرور ('.$planCount.')',
                 callback_data: "aplansrv:{$p->id}",
             ));
@@ -1624,19 +1624,19 @@ class PanelScreen extends BotScreen
 
         // WGPanel's instant notifications (webhook) — its state, and the way to set it up or retry.
         if ($p->type === 'wgpanel') {
-            $kb->addRow(InlineKeyboardButton::make('🔔 اعلان لحظه‌ای'.(WgPanelWebhooks::active($p) ? ' ✅' : ''), callback_data: "pwh:{$p->id}"));
+            $kb->addRow(new InlineKeyboardButton('🔔 اعلان لحظه‌ای'.(WgPanelWebhooks::active($p) ? ' ✅' : ''), callback_data: "pwh:{$p->id}"));
         }
 
         // PasarGuard gets BOTH: it accepts either credential, and a seller who added the panel with a
         // login must be able to move it onto a service key later without deleting and re-adding it
         // (which would take every service record on the panel with it).
         if (PanelType::acceptsToken($p->type)) {
-            $kb->addRow(InlineKeyboardButton::make('🔑 توکن API', callback_data: "peset:token:{$p->id}"));
+            $kb->addRow(new InlineKeyboardButton('🔑 توکن API', callback_data: "peset:token:{$p->id}"));
         }
         if (! PanelType::tokenOnly($p->type)) {
             $kb->addRow(
-                InlineKeyboardButton::make(PanelType::keyPair($p->type) ? '🔑 Key ID' : '👤 نام کاربری', callback_data: "peset:user:{$p->id}"),
-                InlineKeyboardButton::make(PanelType::keyPair($p->type) ? '🔒 Secret' : '🔒 رمز', callback_data: "peset:pass:{$p->id}"),
+                new InlineKeyboardButton(PanelType::keyPair($p->type) ? '🔑 Key ID' : '👤 نام کاربری', callback_data: "peset:user:{$p->id}"),
+                new InlineKeyboardButton(PanelType::keyPair($p->type) ? '🔒 Secret' : '🔒 رمز', callback_data: "peset:pass:{$p->id}"),
             );
         }
 
@@ -1647,11 +1647,11 @@ class PanelScreen extends BotScreen
         // The three numbers a seller reaches for most, straight on the card: the add-on prices (what a
         // customer pays per extra GB / day on this server) and what a free test here gives.
         $kb->addRow(
-            InlineKeyboardButton::make(
+            new InlineKeyboardButton(
                 '➕ قیمت هر گیگ: '.($p->price_per_gb === null ? 'پیرو فروشگاه' : Ui::toman((int) $p->price_per_gb)),
                 callback_data: "peset:pergb:{$p->id}",
             ),
-            InlineKeyboardButton::make(
+            new InlineKeyboardButton(
                 '📅 قیمت هر روز: '.($p->price_per_day === null ? 'پیرو فروشگاه' : Ui::toman((int) $p->price_per_day)),
                 callback_data: "peset:perday:{$p->id}",
             ),
@@ -1661,22 +1661,22 @@ class PanelScreen extends BotScreen
             $own = TrialPolicy::forPanel($this->source($context), $p);
             $cardQuota = Ui::gb($own['gb']).' گیگ · '.Ui::duration($own['days'], $own['hours']);
         }
-        $kb->addRow(InlineKeyboardButton::make(
+        $kb->addRow(new InlineKeyboardButton(
             '🎁 سهمیهٔ تست: '.($cardQuota ?? 'پیش‌فرض'),
             callback_data: "attpq:{$p->id}",
         ));
-        $kb->addRow(InlineKeyboardButton::make('💵 فروش و هزینهٔ این سرور', callback_data: "panelsale:{$p->id}"));
+        $kb->addRow(new InlineKeyboardButton('💵 فروش و هزینهٔ این سرور', callback_data: "panelsale:{$p->id}"));
 
-        $kb->addRow(InlineKeyboardButton::make('⚙️ تنظیمات پیشرفته', callback_data: "apaneladv:{$p->id}"))
-            ->addRow(InlineKeyboardButton::make(
+        $kb->addRow(new InlineKeyboardButton('⚙️ تنظیمات پیشرفته', callback_data: "apaneladv:{$p->id}"))
+            ->addRow(new InlineKeyboardButton(
                 $p->status === 'active' ? '🔴 غیرفعال کن' : '🟢 فعال کن',
                 // The state the tap asks FOR, not «flip it»: a second tap, or a tap on an older copy
                 // of this card, used to turn a panel the owner had just switched off back on.
                 callback_data: $p->status === 'active' ? "paneloff:{$p->id}" : "panelon:{$p->id}",
             ))
             // Alone on its row, and last: it cascades every service record on the panel.
-            ->addRow(InlineKeyboardButton::make('🗑 حذف پنل', callback_data: "paneldelask:{$p->id}", style: Ui::DESTRUCTIVE))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:panels'));
+            ->addRow(new InlineKeyboardButton('🗑 حذف پنل', callback_data: "paneldelask:{$p->id}", style: Ui::DESTRUCTIVE))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:panels'));
 
         $context->bot->editMessageText(text: $text, reply_markup: $kb);
         $context->bot->answerCallbackQuery();
@@ -1696,8 +1696,8 @@ class PanelScreen extends BotScreen
     private function fieldBack(?string $field, Panel $panel): InlineKeyboardButton
     {
         return in_array($field, self::SALE_FIELDS, true)
-            ? InlineKeyboardButton::make('🔙 بازگشت', callback_data: "panelsale:{$panel->id}")
-            : InlineKeyboardButton::make('🔙 بازگشت', callback_data: "apanel:{$panel->id}");
+            ? new InlineKeyboardButton('🔙 بازگشت', callback_data: "panelsale:{$panel->id}")
+            : new InlineKeyboardButton('🔙 بازگشت', callback_data: "apanel:{$panel->id}");
     }
 
     public function sale(BotContext $context, int $id): void
@@ -1712,18 +1712,18 @@ class PanelScreen extends BotScreen
             return;
         }
         $transferRules = PanelTransferRule::where('tenant_id', $context->tenant->id)->where('from_panel_id', $p->id)->count();
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
 
         // And whether those two add-ons are sold here at all. Directly under their prices, because
         // the price is what makes a seller close one: on an unlimited service a day costs
         // `price_per_day` while the volume it extends is worth the plan's whole price.
         $kb->addRow(
-            InlineKeyboardButton::make(
+            new InlineKeyboardButton(
                 ($p->sellsExtraGb() ? '🟢' : '🔴').' فروش حجم اضافه',
                 callback_data: "panelxgb:{$p->id}",
                 style: $p->sellsExtraGb() ? Ui::CONFIRM : Ui::DESTRUCTIVE,
             ),
-            InlineKeyboardButton::make(
+            new InlineKeyboardButton(
                 ($p->sellsExtraDays() ? '🟢' : '🔴').' فروش زمان اضافه',
                 callback_data: "panelxday:{$p->id}",
                 style: $p->sellsExtraDays() ? Ui::CONFIRM : Ui::DESTRUCTIVE,
@@ -1734,18 +1734,18 @@ class PanelScreen extends BotScreen
         // whether or not the shop-wide switch is on, so a seller preparing the feature can set the
         // servers up first; the list of all servers at once is «🖥 سرورهای سرویس دلخواه».
         $customName = Ui::label(CustomServiceName::of($context->tenant), 24);
-        $kb->addRow(InlineKeyboardButton::make(
+        $kb->addRow(new InlineKeyboardButton(
             ($p->sellsCustom() ? '🟢' : '🔴').' '.$customName.' روی این سرور',
             callback_data: "panelcustom:{$p->id}",
             style: $p->sellsCustom() ? Ui::CONFIRM : Ui::DESTRUCTIVE,
         ));
         if ($p->sellsCustom()) {
             $kb->addRow(
-                InlineKeyboardButton::make(
+                new InlineKeyboardButton(
                     '🛠 گیگ: '.($p->customPerGb() === null ? 'پیرو پله‌ها' : Ui::toman($p->customPerGb())),
                     callback_data: "peset:cgb:{$p->id}",
                 ),
-                InlineKeyboardButton::make(
+                new InlineKeyboardButton(
                     '🛠 روز: '.($p->customPerDay() === null ? 'پیرو پله‌ها' : Ui::toman($p->customPerDay())),
                     callback_data: "peset:cday:{$p->id}",
                 ),
@@ -1755,12 +1755,12 @@ class PanelScreen extends BotScreen
         // The two actions a per-user-licensed server cannot honour. Separate from the add-ons above
         // because closing «حجم اضافه» explicitly leaves renewal on offer — see Panel::allowsRenew().
         $kb->addRow(
-            InlineKeyboardButton::make(
+            new InlineKeyboardButton(
                 ($p->allowsRenew() ? '🟢' : '🔴').' امکان تمدید',
                 callback_data: "panelnorenew:{$p->id}",
                 style: $p->allowsRenew() ? Ui::CONFIRM : Ui::DESTRUCTIVE,
             ),
-            InlineKeyboardButton::make(
+            new InlineKeyboardButton(
                 ($p->allowsMoveIn() ? '🟢' : '🔴').' انتقال به این سرور',
                 callback_data: "panelmovein:{$p->id}",
                 style: $p->allowsMoveIn() ? Ui::CONFIRM : Ui::DESTRUCTIVE,
@@ -1770,19 +1770,19 @@ class PanelScreen extends BotScreen
         // The mirror of «انتقال به این سرور», and the per-route rules that outrank both — a one-way
         // route, or a coefficient on what a moved service keeps. See App\Support\TransferRules.
         $kb->addRow(
-            InlineKeyboardButton::make(
+            new InlineKeyboardButton(
                 ($p->allowsMoveOut() ? '🟢' : '🔴').' خروج از این سرور',
                 callback_data: "panelmoveout:{$p->id}",
                 style: $p->allowsMoveOut() ? Ui::CONFIRM : Ui::DESTRUCTIVE,
             ),
-            InlineKeyboardButton::make(
+            new InlineKeyboardButton(
                 '🔀 قوانین انتقال'.($transferRules > 0 ? ' ('.$transferRules.')' : ''),
                 callback_data: "ptrlist:{$p->id}",
             ),
         );
 
         // How this server's button looks where customers pick it (the free test, the buy list).
-        $kb->addRow(InlineKeyboardButton::make(
+        $kb->addRow(new InlineKeyboardButton(
             '🎨 نمایش برای مشتری: '.PanelDisplay::label($p, 16),
             callback_data: "paneldisp:{$p->id}",
             style: PanelDisplay::style($p),
@@ -1791,7 +1791,7 @@ class PanelScreen extends BotScreen
         // has no position to move to.
         [$at, $of] = PanelOrder::position($p);
         if ($of > 1) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '↕️ ترتیب نمایش: '.Num::persian((string) $at).' از '.Num::persian((string) $of),
                 callback_data: "peset:sort:{$p->id}",
             ));
@@ -1799,11 +1799,11 @@ class PanelScreen extends BotScreen
 
         // The line shown above this server's plans in the buy menu, and the colour of «سرویس دلخواه» on it.
         $kb->addRow(
-            InlineKeyboardButton::make(
+            new InlineKeyboardButton(
                 '📝 توضیح پلن‌ها'.($p->shelfNote() !== null ? ' ✅' : ''),
                 callback_data: "peset:note:{$p->id}",
             ),
-            InlineKeyboardButton::make(
+            new InlineKeyboardButton(
                 '🛠 رنگ دکمهٔ سرویس دلخواه',
                 callback_data: "pcsc:{$p->id}",
                 style: CustomServiceName::style($context->tenant, $p),
@@ -1811,28 +1811,28 @@ class PanelScreen extends BotScreen
         );
         // Only people who joined the bot after this was switched on are offered the server (PanelNewCustomers).
         $newSince = PanelNewCustomers::since($p);
-        $kb->addRow(InlineKeyboardButton::make(
+        $kb->addRow(new InlineKeyboardButton(
             '🆕 فقط مشتری‌های جدید: '.($newSince !== null ? 'روشن، از '.Jalali::date($newSince) : 'خاموش'),
             callback_data: "pnewc:{$p->id}",
         ));
         // A newcomer's first purchase is offered on this server only; afterwards every server (PanelFirstPurchase).
         $firstSince = PanelFirstPurchase::since($p);
-        $kb->addRow(InlineKeyboardButton::make(
+        $kb->addRow(new InlineKeyboardButton(
             '🎯 ویژهٔ خرید اول: '.($firstSince !== null ? 'روشن، از '.Jalali::date($firstSince) : 'خاموش'),
             callback_data: "pfirst:{$p->id}",
         ));
         // What a «تغییر لوکیشن» onto this server costs, as a factor on the shop's fee (1 = unchanged).
-        $kb->addRow(InlineKeyboardButton::make(
+        $kb->addRow(new InlineKeyboardButton(
             '🧩 ضریب هزینهٔ تغییر لوکیشن: '.Num::persian((string) $p->locationChangeMultiplier()),
             callback_data: "peset:lcmul:{$p->id}",
         ));
         // The lowest reseller level that is offered this server (Support\ResellerTrust::gatedPanels).
         $needLevel = (int) ($p->meta[ResellerTrust::PANEL_KEY] ?? 0);
-        $kb->addRow(InlineKeyboardButton::make(
+        $kb->addRow(new InlineKeyboardButton(
             '🎖 حداقل سطح نماینده: '.($needLevel > 0 ? Ui::clip((string) (ResellerLevel::whereKey($needLevel)->value('name') ?? '—'), 18) : 'بدون شرط'),
             callback_data: "pmlvl:{$p->id}",
         ));
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "apanel:{$p->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "apanel:{$p->id}"));
 
         $context->bot->editMessageText(
             text: "💵 فروش و هزینهٔ سرور «{$p->name}»\n━━━━━━━━━━━━━━\n"
@@ -1862,14 +1862,14 @@ class PanelScreen extends BotScreen
         }
 
         $current = (string) (($p->meta ?? [])['display_color'] ?? '');
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make(PanelDisplay::label($p), callback_data: "paneldisp:{$p->id}", style: PanelDisplay::style($p)));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton(PanelDisplay::label($p), callback_data: "paneldisp:{$p->id}", style: PanelDisplay::style($p)));
         foreach (array_chunk(PanelDisplay::COLORS, 2, true) as $pair) {
             $row = [];
             foreach ($pair as $value => $label) {
                 // «none» rather than an empty segment — see CustomGatewayScreen::colors().
                 $choice = $value === '' ? 'none' : $value;
-                $row[] = InlineKeyboardButton::make(
+                $row[] = new InlineKeyboardButton(
                     ($current === (string) $value ? '✅ ' : '').$label,
                     callback_data: "pdcolor:{$choice}:{$p->id}",
                     style: $value === '' ? null : $value,
@@ -1877,14 +1877,14 @@ class PanelScreen extends BotScreen
             }
             $kb->addRow(...$row);
         }
-        $kb->addRow(InlineKeyboardButton::make(PanelDisplay::emoji($p) !== null ? '😀 تغییر ایموجی' : '😀 انتخاب ایموجی', callback_data: "pdemoji:{$p->id}"));
+        $kb->addRow(new InlineKeyboardButton(PanelDisplay::emoji($p) !== null ? '😀 تغییر ایموجی' : '😀 انتخاب ایموجی', callback_data: "pdemoji:{$p->id}"));
         if (! PanelDisplay::hidesEmoji($p)) {
-            $kb->addRow(InlineKeyboardButton::make('🚫 بدون ایموجی', callback_data: "pdemojinone:{$p->id}"));
+            $kb->addRow(new InlineKeyboardButton('🚫 بدون ایموجی', callback_data: "pdemojinone:{$p->id}"));
         }
         if (PanelDisplay::emoji($p) !== null || PanelDisplay::hidesEmoji($p)) {
-            $kb->addRow(InlineKeyboardButton::make('🗑 برگرداندن به '.PanelDisplay::DEFAULT_EMOJI, callback_data: "pdemojiclear:{$p->id}"));
+            $kb->addRow(new InlineKeyboardButton('🗑 برگرداندن به '.PanelDisplay::DEFAULT_EMOJI, callback_data: "pdemojiclear:{$p->id}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "apanel:{$p->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "apanel:{$p->id}"));
 
         $context->bot->editMessageText(
             text: Ui::screen('🎨 نمایش سرور برای مشتری',
@@ -1932,14 +1932,14 @@ class PanelScreen extends BotScreen
         }
 
         $own = CustomServiceName::panelStyle($p);
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make(CustomServiceName::button($context->tenant), callback_data: "pcsc:{$p->id}", style: CustomServiceName::style($context->tenant, $p)));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton(CustomServiceName::button($context->tenant), callback_data: "pcsc:{$p->id}", style: CustomServiceName::style($context->tenant, $p)));
         foreach (array_chunk(PanelDisplay::COLORS, 2, true) as $pair) {
             $row = [];
             foreach ($pair as $value => $label) {
                 $choice = $value === '' ? 'none' : $value;
                 $selected = $value === '' ? $own === null : $own === $value;
-                $row[] = InlineKeyboardButton::make(
+                $row[] = new InlineKeyboardButton(
                     ($selected ? '✅ ' : '').$label,
                     callback_data: "pcscs:{$choice}:{$p->id}",
                     style: $value === '' ? null : $value,
@@ -1947,8 +1947,8 @@ class PanelScreen extends BotScreen
             }
             $kb->addRow(...$row);
         }
-        $kb->addRow(InlineKeyboardButton::make(($own === false ? '✅ ' : '').'♻️ پیش‌فرض فروشگاه', callback_data: "pcscs:shop:{$p->id}"));
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "panelsale:{$p->id}"));
+        $kb->addRow(new InlineKeyboardButton(($own === false ? '✅ ' : '').'♻️ پیش‌فرض فروشگاه', callback_data: "pcscs:shop:{$p->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "panelsale:{$p->id}"));
 
         $context->bot->editMessageText(
             text: Ui::screen('🛠 رنگ دکمهٔ «'.CustomServiceName::of($context->tenant).'»',
@@ -2096,82 +2096,82 @@ class PanelScreen extends BotScreen
         $subOn = $delOverride ? (bool) ($meta['send_sub'] ?? true) : in_array($dmode, ['sublink', 'both'], true);
         $cfgOn = $delOverride ? (bool) ($meta['send_config'] ?? true) : in_array($dmode, ['configs', 'both'], true);
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make(
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton(
                 '👥 دسترسی: '.($audienceLabels[$p->audience] ?? $p->audience),
                 callback_data: "panelaud:{$p->id}",
             ))
-            ->addRow(InlineKeyboardButton::make(
+            ->addRow(new InlineKeyboardButton(
                 ($meta['verify_tls'] ?? true) ? '🔐 بررسی SSL: روشن' : '🔓 بررسی SSL: خاموش',
                 callback_data: "panelverify:{$p->id}",
             ));
         $proxy = (string) ($meta['proxy'] ?? '');
         $kb->addRow(...array_filter([
-            InlineKeyboardButton::make('✏️ پروکسی', callback_data: "peset:proxy:{$p->id}"),
-            $proxy !== '' ? InlineKeyboardButton::make('🗑 حذف پروکسی', callback_data: "panelproxyclear:{$p->id}") : null,
+            new InlineKeyboardButton('✏️ پروکسی', callback_data: "peset:proxy:{$p->id}"),
+            $proxy !== '' ? new InlineKeyboardButton('🗑 حذف پروکسی', callback_data: "panelproxyclear:{$p->id}") : null,
         ]));
 
         if (ConnectAddress::applies($p)) {
             $host = ConnectAddress::of($p);
             $kb->addRow(...array_filter([
-                InlineKeyboardButton::make('🌐 آدرس سرور: '.($host !== null ? Ui::label($host, 28) : 'ثبت نشده'), callback_data: "peset:host:{$p->id}"),
-                $host !== null ? InlineKeyboardButton::make('🗑', callback_data: "panelhostclear:{$p->id}") : null,
+                new InlineKeyboardButton('🌐 آدرس سرور: '.($host !== null ? Ui::label($host, 28) : 'ثبت نشده'), callback_data: "peset:host:{$p->id}"),
+                $host !== null ? new InlineKeyboardButton('🗑', callback_data: "panelhostclear:{$p->id}") : null,
             ]));
         }
 
         if ($p->supportsAllNodes()) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '📡 لوکیشن سرویس: '.InboundMode::summary($p),
                 callback_data: "panelallib:{$p->id}",
             ));
         }
         if (PanelServiceSync::locationsSupported($p)) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 (PanelServiceSync::autoEnabled($p) ? '🟢' : '🔴').' تیک تازهٔ پلن → سرویس‌های فعلی',
                 callback_data: "panelautoloc:{$p->id}",
             ));
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 (PanelServiceSync::autoDetachEnabled($p) ? '🟢' : '🔴').' برداشتن تیک پلن → سرویس‌های فعلی',
                 callback_data: "panelautodet:{$p->id}",
             ));
         }
         if (ClientGroup::supports($p)) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '🏷 گروه کاربری: '.(ClientGroup::nameFor($p) !== null ? Ui::label((string) ClientGroup::nameFor($p), 28) : 'خاموش'),
                 callback_data: "panelgrp:{$p->id}",
             ));
         }
 
         $kb->addRow(
-            InlineKeyboardButton::make(($subOn ? '🟢' : '🔴').' ارسال ساب', callback_data: "panelsub:{$p->id}"),
-            InlineKeyboardButton::make(($cfgOn ? '🟢' : '🔴').' ارسال کانفیگ', callback_data: "panelcfg:{$p->id}"),
+            new InlineKeyboardButton(($subOn ? '🟢' : '🔴').' ارسال ساب', callback_data: "panelsub:{$p->id}"),
+            new InlineKeyboardButton(($cfgOn ? '🟢' : '🔴').' ارسال کانفیگ', callback_data: "panelcfg:{$p->id}"),
         );
         // Two switches, kept apart on purpose — see the text below.
         $kb->addRow(
-            InlineKeyboardButton::make(($p->sellsInShop() ? '🟢' : '🔴').' نمایش در فروشگاه', callback_data: "panelshop:{$p->id}"),
-            InlineKeyboardButton::make(($trialOn ? '🟢' : '🔴').' تست از این پنل', callback_data: "paneltrial:{$p->id}"),
+            new InlineKeyboardButton(($p->sellsInShop() ? '🟢' : '🔴').' نمایش در فروشگاه', callback_data: "panelshop:{$p->id}"),
+            new InlineKeyboardButton(($trialOn ? '🟢' : '🔴').' تست از این پنل', callback_data: "paneltrial:{$p->id}"),
         );
-        $kb->addRow(InlineKeyboardButton::make(
+        $kb->addRow(new InlineKeyboardButton(
             '📉 سهمیهٔ فروش: '.self::quotaLabel($p),
             callback_data: "panelquota:{$p->id}",
         ));
-        $kb->addRow(InlineKeyboardButton::make(
+        $kb->addRow(new InlineKeyboardButton(
             '🔄 نوع تمدید: '.RenewMode::label($renew),
             callback_data: "panelrenew:{$p->id}",
         ));
         if (NextPlanRenewal::supported($p)) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '🗓 تمدید رزروی: '.NextPlanRenewal::label(NextPlanRenewal::of($p)),
                 callback_data: "panelnext:{$p->id}",
             ));
         }
         if (DeviceMode::supported($p)) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '📱 محدودیت دستگاه: '.DeviceMode::label(DeviceMode::of($p)),
                 callback_data: "paneldev:{$p->id}",
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "apanel:{$p->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "apanel:{$p->id}"));
 
         $context->bot->editMessageText(
             text: "⚙️ تنظیمات پیشرفتهٔ پنل «{$p->name}»\n━━━━━━━━━━━━━━\n"
@@ -2281,16 +2281,16 @@ class PanelScreen extends BotScreen
         }
 
         $name = ClientGroup::nameFor($p);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         if ($name !== null) {
-            $kb->addRow(InlineKeyboardButton::make('✏️ تغییر نام گروه', callback_data: "peset:group:{$p->id}"));
-            $kb->addRow(InlineKeyboardButton::make('🔗 گروه دادن به کلاینت‌های قبلی', callback_data: "svcsync:{$p->id}"));
+            $kb->addRow(new InlineKeyboardButton('✏️ تغییر نام گروه', callback_data: "peset:group:{$p->id}"));
+            $kb->addRow(new InlineKeyboardButton('🔗 گروه دادن به کلاینت‌های قبلی', callback_data: "svcsync:{$p->id}"));
         }
-        $kb->addRow(InlineKeyboardButton::make(
+        $kb->addRow(new InlineKeyboardButton(
             $name !== null ? '🔴 خاموش کردن گروه کاربری' : '🟢 روشن کردن گروه کاربری',
             callback_data: "panelgrptog:{$p->id}",
         ));
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "apaneladv:{$p->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "apaneladv:{$p->id}"));
 
         $context->bot->editMessageText(
             text: Ui::screen('🏷 گروه کاربری کلاینت‌ها در پنل',
@@ -2331,11 +2331,11 @@ class PanelScreen extends BotScreen
     private function groupSaved(BotContext $context, Panel $panel): void
     {
         $name = ClientGroup::nameFor($panel);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         if ($name !== null && PanelServiceSync::groupsSupported($panel)) {
-            $kb->addRow(InlineKeyboardButton::make('🔗 اعمال روی کلاینت‌های قبلی', callback_data: "svcsync:{$panel->id}"));
+            $kb->addRow(new InlineKeyboardButton('🔗 اعمال روی کلاینت‌های قبلی', callback_data: "svcsync:{$panel->id}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "panelgrp:{$panel->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "panelgrp:{$panel->id}"));
 
         $context->bot->sendMessage(
             text: '✅ گروه کاربری کلاینت‌های جدید این سرور: «'.($name ?? '—')."»\n"
@@ -2448,17 +2448,17 @@ class PanelScreen extends BotScreen
         $sold = PanelQuota::soldGb($p);
         $remaining = PanelQuota::remainingGb($p);
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('✏️ تعیین سهمیه', callback_data: "peset:quota:{$p->id}"));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('✏️ تعیین سهمیه', callback_data: "peset:quota:{$p->id}"));
 
         if ($limit !== null) {
-            $kb->addRow(InlineKeyboardButton::make('♾ برداشتن سهمیه', callback_data: "panelqclear:{$p->id}"));
+            $kb->addRow(new InlineKeyboardButton('♾ برداشتن سهمیه', callback_data: "panelqclear:{$p->id}"));
         }
         if ($sold > 0) {
-            $kb->addRow(InlineKeyboardButton::make('♻️ صفر کردن مصرف', callback_data: "panelqresetask:{$p->id}"));
+            $kb->addRow(new InlineKeyboardButton('♻️ صفر کردن مصرف', callback_data: "panelqresetask:{$p->id}"));
         }
 
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "apaneladv:{$p->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "apaneladv:{$p->id}"));
 
         $lines = [
             '🖥 سرور: '.Ui::label((string) $p->name, 32),
@@ -2520,9 +2520,9 @@ class PanelScreen extends BotScreen
             text: "♻️ صفر کردن مصرف «{$p->name}»؟\n".Ui::RULE."\n"
                 .'شمارنده از '.Ui::gb(PanelQuota::soldGb($p))." گیگ به صفر برمی‌گردد.\n"
                 .'این کار را وقتی بزنید که واقعاً حجم تازه خریده‌اید — وگرنه فروش روی سروری ادامه پیدا می‌کند که حجمش تمام شده است.',
-            reply_markup: InlineKeyboardMarkup::make()->addRow(
-                InlineKeyboardButton::make('✅ بله، صفر کن', callback_data: "panelqreset:{$p->id}"),
-                InlineKeyboardButton::make('❌ انصراف', callback_data: "panelquota:{$p->id}"),
+            reply_markup: new InlineKeyboardMarkup()->addRow(
+                new InlineKeyboardButton('✅ بله، صفر کن', callback_data: "panelqreset:{$p->id}"),
+                new InlineKeyboardButton('❌ انصراف', callback_data: "panelquota:{$p->id}"),
             ),
         );
         $context->bot->answerCallbackQuery();
@@ -2568,16 +2568,16 @@ class PanelScreen extends BotScreen
         }
 
         $current = RenewMode::of($p);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         $lines = ["🔄 نوع تمدید پنل «{$p->name}»", '━━━━━━━━━━━━━━'];
         foreach (RenewMode::MODES as $mode => $label) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 ($mode === $current ? '✅ ' : '⬜️ ').$label,
                 callback_data: "panelrenewset:{$p->id}:{$mode}",
             ));
             $lines[] = ($mode === $current ? '✅ ' : '• ').$label.' — '.RenewMode::help($mode);
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "apaneladv:{$p->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "apaneladv:{$p->id}"));
 
         $lines[] = '';
         // The worked example, because the labels alone left one question open and it is the question
@@ -2645,14 +2645,14 @@ class PanelScreen extends BotScreen
             .'وضعیت: '.$this->webhookLabel($p)."\n\n"
             .($active ? '' : (WgPanelWebhooks::hint($status) ?? 'برای فعال‌سازی «ثبت روی پنل» را بزنید. اگر کلید API دسترسی «webhooks» ندارد، آن را در صفحهٔ «کلیدهای API» پنل اضافه کنید.')."\n");
 
-        $kb = InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make(
+        $kb = new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton(
             $active ? '🔄 ثبت دوباره' : ($status === null ? '✅ ثبت روی پنل' : '🔄 تلاش مجدد'),
             callback_data: "pwhgo:{$p->id}",
         ));
         if (WgPanelWebhooks::webhookId($p) !== null) {
-            $kb->addRow(InlineKeyboardButton::make('🗑 غیرفعال‌کردن اعلان لحظه‌ای', callback_data: "pwhask:{$p->id}"));
+            $kb->addRow(new InlineKeyboardButton('🗑 غیرفعال‌کردن اعلان لحظه‌ای', callback_data: "pwhask:{$p->id}"));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "apanel:{$p->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "apanel:{$p->id}"));
 
         $context->bot->editMessageText(text: $text, reply_markup: $kb);
         $context->bot->answerCallbackQuery();
@@ -2693,9 +2693,9 @@ class PanelScreen extends BotScreen
 
         $context->bot->editMessageText(
             text: "🗑 اعلان لحظه‌ای «{$p->name}» غیرفعال شود؟\n\nوب‌هوک از روی پنل وایرگارد برداشته می‌شود و هشدار حجم و انقضا فقط با بررسی دوره‌ای (هر چند دقیقه) ارسال می‌شود. هر وقت خواستید دوباره ثبتش کنید.",
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('✅ بله، غیرفعال شود', callback_data: "pwhoff:{$p->id}"))
-                ->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "pwh:{$p->id}")),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، غیرفعال شود', callback_data: "pwhoff:{$p->id}"))
+                ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: "pwh:{$p->id}")),
         );
         $context->bot->answerCallbackQuery();
     }
@@ -2890,9 +2890,9 @@ class PanelScreen extends BotScreen
 
         $current = InboundMode::of($p);
         $modes = InboundMode::MODES;
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($modes as $mode => $label) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 ($mode === $current ? '✅ ' : '').$label,
                 // The seller's own two need something chosen first, so they open their screen
                 // (PanelPlacementScreen) rather than switching on empty.
@@ -2903,7 +2903,7 @@ class PanelScreen extends BotScreen
                 },
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "apaneladv:{$p->id}"));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "apaneladv:{$p->id}"));
 
         $lines = [];
         foreach ($modes as $mode => $label) {
@@ -3261,9 +3261,9 @@ class PanelScreen extends BotScreen
             // is its own flow, which spells out what it costs before anything is confirmed — offered
             // only to an admin who may take it (mayForceDelete).
             $may = $this->mayForceDelete($context);
-            $kb = InlineKeyboardMarkup::make();
+            $kb = new InlineKeyboardMarkup;
             if ($may) {
-                $kb->addRow(InlineKeyboardButton::make('⚠️ حذف بدون انتقال سرویس‌ها', callback_data: "paneldelf:{$id}:1", style: Ui::DESTRUCTIVE));
+                $kb->addRow(new InlineKeyboardButton('⚠️ حذف بدون انتقال سرویس‌ها', callback_data: "paneldelf:{$id}:1", style: Ui::DESTRUCTIVE));
             }
             $context->bot->editMessageText(
                 text: Ui::screen('⚠️ حذف پنل «'.e($panel->name).'»', ...[
@@ -3277,7 +3277,7 @@ class PanelScreen extends BotScreen
                             .'«حذف بدون انتقال سرویس‌ها» را بزنید؛ پیش از حذف، همهٔ پیامدهایش را می‌بینید.'
                         : 'حذف بدون انتقال سرویس‌ها فقط از دست ادمینی برمی‌آید که به «'.Guards::SCOPES['users'].'» هم دسترسی دارد.',
                 ]),
-                reply_markup: $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "apanel:{$id}")),
+                reply_markup: $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "apanel:{$id}")),
                 parse_mode: 'HTML',
             );
             $context->bot->answerCallbackQuery();
@@ -3285,22 +3285,22 @@ class PanelScreen extends BotScreen
             return;
         }
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('✅ بله، فقط پنل و سرویس‌ها', callback_data: "paneldel:{$id}"));
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('✅ بله، فقط پنل و سرویس‌ها', callback_data: "paneldel:{$id}"));
         if ($what['plans'] > 0) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 "✅ بله، + محصولات ({$what['plans']})",
                 callback_data: "paneldelx:{$id}:plans",
             ));
         }
         if ($what['orders'] > 0) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 "✅ بله، + سفارش‌ها ({$what['orders']})".($what['plans'] > 0 ? ' و محصولات' : ''),
                 callback_data: "paneldelx:{$id}:all",
                 style: Ui::DESTRUCTIVE,
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "apanel:{$id}"));
+        $kb->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: "apanel:{$id}"));
 
         $lines = [
             Ui::field('📦', 'سرویس‌های این پنل', $what['accounts'].' مورد ('.$what['active'].' فعال)'),
@@ -3482,23 +3482,23 @@ class PanelScreen extends BotScreen
         }
 
         $n = $notify ? 1 : 0;
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make(
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton(
                 $notify ? '📣 اطلاع به مشتریان: روشن' : '🔕 اطلاع به مشتریان: خاموش',
                 callback_data: "paneldelf:{$id}:".($notify ? 0 : 1),
             ))
-            ->addRow(InlineKeyboardButton::make('✅ بله، پنل و سرویس‌هایش', callback_data: "paneldelfx:{$id}:panel:{$n}", style: Ui::DESTRUCTIVE));
+            ->addRow(new InlineKeyboardButton('✅ بله، پنل و سرویس‌هایش', callback_data: "paneldelfx:{$id}:panel:{$n}", style: Ui::DESTRUCTIVE));
         if ($what['plans'] > 0) {
-            $kb->addRow(InlineKeyboardButton::make("✅ بله، + محصولات ({$what['plans']})", callback_data: "paneldelfx:{$id}:plans:{$n}", style: Ui::DESTRUCTIVE));
+            $kb->addRow(new InlineKeyboardButton("✅ بله، + محصولات ({$what['plans']})", callback_data: "paneldelfx:{$id}:plans:{$n}", style: Ui::DESTRUCTIVE));
         }
         if ($what['orders'] > 0) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 "✅ بله، + سفارش‌ها ({$what['orders']})".($what['plans'] > 0 ? ' و محصولات' : ''),
                 callback_data: "paneldelfx:{$id}:all:{$n}",
                 style: Ui::DESTRUCTIVE,
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('❌ انصراف', callback_data: "apanel:{$id}"));
+        $kb->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: "apanel:{$id}"));
 
         $lines = [
             Ui::field('📦', 'سرویس‌های فعالی که حذف می‌شوند', $force['live'].' مورد، از '.$force['customers'].' مشتری'),

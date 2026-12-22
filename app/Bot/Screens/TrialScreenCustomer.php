@@ -79,7 +79,7 @@ class TrialScreenCustomer extends BotScreen
             return;
         }
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($panels as $panel) {
             $done = in_array((int) $panel->id, $tested, true);
             $own = TrialPolicy::forPanel($source, $panel);
@@ -93,13 +93,13 @@ class TrialScreenCustomer extends BotScreen
                 : '';
             // The seller's colour and emoji for this server («پشتیبانی از نام رنگی پنل در بخش تست») —
             // except on one already tested, where ✅ is the thing the customer needs to read.
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 ($done ? '✅ '.Ui::label((string) $panel->name, 28) : PanelDisplay::label($panel, 28)).($done ? ' (تست‌شده)' : $note),
                 callback_data: "trialpanel:{$panel->id}",
                 style: $done ? null : PanelDisplay::style($panel, $context->tenant),
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'menu:main'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'menu:main'));
 
         $remaining = $state['remaining'];
         $tailored = $panels->contains(fn (Panel $panel) => TrialPolicy::panelEffectivelyDiffers($source, $panel));
@@ -356,11 +356,11 @@ class TrialScreenCustomer extends BotScreen
      */
     private function pickLocation(BotContext $context, Panel $panel, Collection $pool): void
     {
-        $kb = ButtonGrid::addTo(InlineKeyboardMarkup::make(), $pool->map(fn ($location) => InlineKeyboardButton::make(
+        $kb = ButtonGrid::addTo(new InlineKeyboardMarkup, $pool->map(fn ($location) => new InlineKeyboardButton(
             '📍 '.Ui::label((string) $location->name, 30),
             callback_data: "trialloc:{$panel->id}:{$location->id}",
         ))->values()->all());
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'menu:trial'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'menu:trial'));
 
         $context->bot->editMessageText(
             text: Ui::screen(

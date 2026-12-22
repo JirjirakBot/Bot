@@ -6,6 +6,7 @@ use App\Bot\Kernel\BotContext;
 use App\Bot\Kernel\BotScreen;
 use App\Bot\Kernel\SyntheticTap;
 use App\Models\BotUser;
+use App\Models\Tenant;
 use App\Models\Ticket;
 use App\Support\BotText;
 use App\Support\BuyGate;
@@ -79,7 +80,7 @@ class HomeScreen extends BotScreen
         ]);
         $isAdmin = $this->guards->isAdmin($context->tenant, (int) $context->bot->userId());
         [$buttons, $miniAppUrl] = $this->menu($context, $layout, $isAdmin);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (MainMenuLayout::visibleRows($layout, array_keys($buttons)) as $row) {
             $kb->addRow(...array_map(fn (string $id): InlineKeyboardButton => $buttons[$id], $row));
         }
@@ -90,11 +91,11 @@ class HomeScreen extends BotScreen
         // who answered the earlier ones.
         $reseller = $user->reseller;
         if ($reseller && $reseller->status === 'active') {
-            $kb->addRow(InlineKeyboardButton::make('🤝 مدیریت نمایندگی', callback_data: 'reseller:menu'));
+            $kb->addRow(new InlineKeyboardButton('🤝 مدیریت نمایندگی', callback_data: 'reseller:menu'));
         }
 
         if ($isAdmin) {
-            $kb->addRow(InlineKeyboardButton::make('🔧 مدیریت ربات', callback_data: 'admin:menu'));
+            $kb->addRow(new InlineKeyboardButton('🔧 مدیریت ربات', callback_data: 'admin:menu'));
         }
 
         // The bottom keyboard is kept in step on BOTH paths. It used to be installed only on a fresh
@@ -278,33 +279,33 @@ class HomeScreen extends BotScreen
         $name = fn (string $id): string => $labels[$id] ?? (MainMenuLayout::BUTTONS[$id] ?? $id);
 
         $buttons = [
-            'buy' => InlineKeyboardButton::make($name('buy'), callback_data: 'menu:buy', style: $style('buy')),
-            'services' => InlineKeyboardButton::make($name('services'), callback_data: 'menu:services', style: $style('services')),
-            'wallet' => InlineKeyboardButton::make($name('wallet'), callback_data: 'menu:wallet', style: $style('wallet')),
-            'invite' => InlineKeyboardButton::make($name('invite'), callback_data: 'menu:invite', style: $style('invite')),
-            'support' => InlineKeyboardButton::make($name('support').$this->unreadBadge($context), callback_data: 'menu:support', style: $style('support')),
-            'account' => InlineKeyboardButton::make($name('account'), callback_data: 'menu:account', style: $style('account')),
+            'buy' => new InlineKeyboardButton($name('buy'), callback_data: 'menu:buy', style: $style('buy')),
+            'services' => new InlineKeyboardButton($name('services'), callback_data: 'menu:services', style: $style('services')),
+            'wallet' => new InlineKeyboardButton($name('wallet'), callback_data: 'menu:wallet', style: $style('wallet')),
+            'invite' => new InlineKeyboardButton($name('invite'), callback_data: 'menu:invite', style: $style('invite')),
+            'support' => new InlineKeyboardButton($name('support').$this->unreadBadge($context), callback_data: 'menu:support', style: $style('support')),
+            'account' => new InlineKeyboardButton($name('account'), callback_data: 'menu:account', style: $style('account')),
         ];
 
         // «📚 راهنما» opens a screen that says «nothing here yet» for a shop with neither a FAQ nor an
         // app link — a door to an empty room. Drawn only when there is something behind it.
         if (self::helpAvailable($context->tenant)) {
-            $buttons['help'] = InlineKeyboardButton::make($name('help'), callback_data: 'menu:help', style: $style('help'));
+            $buttons['help'] = new InlineKeyboardButton($name('help'), callback_data: 'menu:help', style: $style('help'));
         }
         if ($context->tenant->switch('trial', true)) {
-            $buttons['trial'] = InlineKeyboardButton::make($name('trial'), callback_data: 'menu:trial', style: $style('trial'));
+            $buttons['trial'] = new InlineKeyboardButton($name('trial'), callback_data: 'menu:trial', style: $style('trial'));
         }
         if (OfferCode::source($context->tenant)->branding['lottery']['enabled'] ?? false) {
-            $buttons['lottery'] = InlineKeyboardButton::make($name('lottery'), callback_data: 'menu:lottery', style: $style('lottery'));
+            $buttons['lottery'] = new InlineKeyboardButton($name('lottery'), callback_data: 'menu:lottery', style: $style('lottery'));
         }
         // Telegram Mini-App. MiniApp::url() is null unless the shop offers it AND there is a public
         // HTTPS address to load it from — the same question the page controller and the bot's own menu
         // button ask, so the three cannot disagree about whether this shop has one.
         $miniAppUrl = MiniApp::url($context->tenant);
         if ($miniAppUrl !== null) {
-            $buttons['miniapp'] = InlineKeyboardButton::make(
+            $buttons['miniapp'] = new InlineKeyboardButton(
                 $name('miniapp'),
-                web_app: WebAppInfo::make(url: $miniAppUrl),
+                web_app: new WebAppInfo(url: $miniAppUrl),
                 style: $style('miniapp'),
             );
         }
@@ -318,7 +319,7 @@ class HomeScreen extends BotScreen
         // to be left out. Dropping it from the map changes nothing drawn — visibleRows() would have
         // dropped it anyway.
         if (MainMenuLayout::isVisible($layout, 'store') && app(BuyScreen::class)->storeOffered($context->tenant, $context->user())) {
-            $buttons['store'] = InlineKeyboardButton::make($name('store'), callback_data: 'menu:store', style: $style('store'));
+            $buttons['store'] = new InlineKeyboardButton($name('store'), callback_data: 'menu:store', style: $style('store'));
         }
 
         // The shop's own buttons, last in the map and placed by the layout like everything else.
@@ -326,15 +327,15 @@ class HomeScreen extends BotScreen
         // that looks the message up — callback data is 64 bytes and a paragraph is not.
         foreach (CustomMenuButtons::of($context->tenant) as $id => $custom) {
             $buttons[$id] = $custom['kind'] === 'url'
-                ? InlineKeyboardButton::make($custom['label'], url: $custom['value'], style: $style($id))
-                : InlineKeyboardButton::make($custom['label'], callback_data: "cbtn:{$id}", style: $style($id));
+                ? new InlineKeyboardButton($custom['label'], url: $custom['value'], style: $style($id))
+                : new InlineKeyboardButton($custom['label'], callback_data: "cbtn:{$id}", style: $style($id));
         }
 
         return [$buttons, $miniAppUrl];
     }
 
     /** Does the help screen have anything to show — a question, or an app with a link? */
-    public static function helpAvailable(\App\Models\Tenant $tenant): bool
+    public static function helpAvailable(Tenant $tenant): bool
     {
         $src = OfferCode::source($tenant);
 
@@ -365,9 +366,9 @@ class HomeScreen extends BotScreen
         if ($custom['kind'] === 'url') {
             $context->bot->sendMessage(
                 text: Ui::screen($custom['label'], $custom['value']),
-                reply_markup: InlineKeyboardMarkup::make()
-                    ->addRow(InlineKeyboardButton::make($custom['label'], url: $custom['value']))
-                    ->addRow(InlineKeyboardButton::make('🏠 منوی اصلی', callback_data: 'menu:main')),
+                reply_markup: new InlineKeyboardMarkup()
+                    ->addRow(new InlineKeyboardButton($custom['label'], url: $custom['value']))
+                    ->addRow(new InlineKeyboardButton('🏠 منوی اصلی', callback_data: 'menu:main')),
             );
             $context->bot->answerCallbackQuery();
 
@@ -406,7 +407,7 @@ class HomeScreen extends BotScreen
             // had one, which is every customer of every shop that has never used this feature.
             if (! ReplyMenu::wasNeverInstalled($user)) {
                 try {
-                    $context->bot->sendMessage(text: '⌨️ منوی دکمه‌ای پایین غیرفعال شد.', reply_markup: ReplyKeyboardRemove::make(true));
+                    $context->bot->sendMessage(text: '⌨️ منوی دکمه‌ای پایین غیرفعال شد.', reply_markup: new ReplyKeyboardRemove(true));
                 } catch (Throwable $e) {
                     report($e);
                 }
@@ -446,9 +447,9 @@ class HomeScreen extends BotScreen
         $label = MainMenuLayout::buttonsFor($context->tenant)['miniapp'] ?? MainMenuLayout::BUTTONS['miniapp'];
         $context->bot->sendMessage(
             text: Ui::screen($label, 'برای باز کردن مینی‌اپ، دکمهٔ زیر را بزنید 👇'),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make($label, web_app: WebAppInfo::make(url: $url)))
-                ->addRow(InlineKeyboardButton::make('🏠 منوی اصلی', callback_data: 'menu:main')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton($label, web_app: new WebAppInfo(url: $url)))
+                ->addRow(new InlineKeyboardButton('🏠 منوی اصلی', callback_data: 'menu:main')),
         );
     }
 
@@ -456,8 +457,8 @@ class HomeScreen extends BotScreen
     {
         $context->bot->sendMessage(
             text: 'این بخش در حال حاضر در دسترس نیست.',
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('🏠 منوی اصلی', callback_data: 'menu:main')),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('🏠 منوی اصلی', callback_data: 'menu:main')),
         );
     }
 
@@ -481,18 +482,18 @@ class HomeScreen extends BotScreen
         $apps = $src->branding['apps'] ?? [];
         [$items, $total, $page] = $this->helpPage($context, $page);
 
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach ($items as $item) {
             // By the entry's id where it has one (Support\HelpEntries): this message stays in the
             // chat, and a position names another question once the admin deletes one above it.
             $kb->addRow(match ($item['kind']) {
-                'faq' => InlineKeyboardButton::make('❓ '.PremiumEmoji::truncate((string) ($item['entry']['q'] ?? ''), 50), callback_data: 'faq:'.$item['ref']),
-                'cat' => InlineKeyboardButton::make(
+                'faq' => new InlineKeyboardButton('❓ '.PremiumEmoji::truncate((string) ($item['entry']['q'] ?? ''), 50), callback_data: 'faq:'.$item['ref']),
+                'cat' => new InlineKeyboardButton(
                     PremiumEmoji::truncate(HelpEntries::categoryLabel($item['entry']), 44).' ('.Num::persian((string) $item['entry']['count']).')',
                     callback_data: 'helpcat:'.$item['ref'],
                     style: HelpEntries::style($item['entry']),
                 ),
-                default => InlineKeyboardButton::make(
+                default => new InlineKeyboardButton(
                     self::appIcon($item['entry']).' '.($item['entry']['name'] ?? 'App'),
                     url: $item['entry']['url'],
                     style: HelpEntries::style($item['entry']),
@@ -500,7 +501,7 @@ class HomeScreen extends BotScreen
             });
         }
         Pager::addNav($kb, $total, $page, fn (int $pg) => "helppg:{$pg}", self::HELP_PER_PAGE);
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'menu:main'));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'menu:main'));
 
         $text = (empty($faqs) && empty($apps))
             ? BotText::get($context->tenant, 'help_empty')
@@ -574,12 +575,12 @@ class HomeScreen extends BotScreen
 
         $total = count($questions);
         $page = Pager::clamp($page, $total, self::HELP_PER_PAGE);
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (array_slice($questions, Pager::offset($page, self::HELP_PER_PAGE), self::HELP_PER_PAGE) as $item) {
-            $kb->addRow(InlineKeyboardButton::make('❓ '.PremiumEmoji::truncate((string) ($item['entry']['q'] ?? ''), 50), callback_data: 'faq:'.$item['ref']));
+            $kb->addRow(new InlineKeyboardButton('❓ '.PremiumEmoji::truncate((string) ($item['entry']['q'] ?? ''), 50), callback_data: 'faq:'.$item['ref']));
         }
         Pager::addNav($kb, $total, $page, fn (int $pg) => "helpcatpg:{$ref}:{$pg}", self::HELP_PER_PAGE);
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: $this->helpPageOf($context, 'cat', $ref)));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: $this->helpPageOf($context, 'cat', $ref)));
 
         $context->bot->editMessageText(
             text: Ui::screen(HelpEntries::categoryLabel($category), 'سؤال خود را انتخاب کنید:')
@@ -616,7 +617,7 @@ class HomeScreen extends BotScreen
             $back = $this->helpPageOf($context, 'faq', $f);
         }
 
-        $kb = InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: $back));
+        $kb = new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: $back));
         $context->bot->editMessageText(text: "❓ {$f['q']}\n\n{$f['a']}", reply_markup: $kb);
         $context->bot->answerCallbackQuery();
     }

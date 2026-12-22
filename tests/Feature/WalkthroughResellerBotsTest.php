@@ -8,6 +8,7 @@ use App\Models\Reseller;
 use App\Models\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use SergiX44\Nutgram\Nutgram;
+use Tests\Support\TelegramAnswers;
 use Tests\Support\WalksBot;
 use Tests\TestCase;
 
@@ -60,7 +61,7 @@ class WalkthroughResellerBotsTest extends TestCase
     {
         BotFactory::fakeUsing(function () use ($username) {
             $bot = Nutgram::fake();
-            $bot->willReceive(['id' => crc32($username), 'is_bot' => true, 'first_name' => 'Child', 'username' => $username]);
+            $bot->willReceive(TelegramAnswers::getMe(['id' => crc32($username), 'is_bot' => true, 'first_name' => 'Child', 'username' => $username]));
 
             return $bot;
         });

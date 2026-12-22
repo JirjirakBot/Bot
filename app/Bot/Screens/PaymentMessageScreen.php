@@ -35,14 +35,14 @@ class PaymentMessageScreen extends BotScreen
         $deleted = BotMessageExpiry::where('tenant_id', $tenant->id)->where('outcome', 'deleted')
             ->where('done_at', '>=', now()->subDay())->count();
 
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make(
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton(
                 $on ? '🟢 حذف خودکار: روشن' : '🔴 حذف خودکار: خاموش',
                 callback_data: 'paymsgtoggle',
                 style: $on ? Ui::CONFIRM : Ui::DESTRUCTIVE,
             ))
-            ->addRow(InlineKeyboardButton::make('⏱ پس از '.Num::persian((string) $hours).' ساعت (تغییر)', callback_data: 'paymsghours'))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:payrules'));
+            ->addRow(new InlineKeyboardButton('⏱ پس از '.Num::persian((string) $hours).' ساعت (تغییر)', callback_data: 'paymsghours'))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:payrules'));
 
         $context->bot->editMessageText(
             text: Ui::screen('🧹 حذف خودکار پیام‌های پرداخت',

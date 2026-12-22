@@ -45,7 +45,7 @@ class PriceTierScreen extends BotScreen
         $custom = $context->tenant->switch('custom_service', false);
         $name = CustomServiceName::of($context->tenant);
 
-        $keyboard = InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make(
+        $keyboard = new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton(
             ($custom ? '🟢' : '🔴').' '.Ui::label($name, 30).' برای مشتری',
             callback_data: 'admin:toggle:custom_service',
         ));
@@ -53,19 +53,19 @@ class PriceTierScreen extends BotScreen
         // beside the price list rather than in it. The name is a bot text (CustomServiceName), so
         // its button opens that text's own editor.
         $keyboard->addRow(
-            InlineKeyboardButton::make('✏️ نام و دکمه', callback_data: 'txtedit:bot:'.CustomServiceName::NAME_KEY),
-            InlineKeyboardButton::make('🖥 سرورها', callback_data: 'cspanels'),
+            new InlineKeyboardButton('✏️ نام و دکمه', callback_data: 'txtedit:bot:'.CustomServiceName::NAME_KEY),
+            new InlineKeyboardButton('🖥 سرورها', callback_data: 'cspanels'),
         );
         $keyboard->addRow(
-            InlineKeyboardButton::make('👥 تعداد کاربر هنگام خرید', callback_data: 'admin:usercount'),
+            new InlineKeyboardButton('👥 تعداد کاربر هنگام خرید', callback_data: 'admin:usercount'),
             // Drawn in its own colour, so the button is its own preview — as on a plan's card.
-            InlineKeyboardButton::make('🎨 رنگ دکمه', callback_data: 'customcolor', style: CustomServiceName::style($context->tenant)),
+            new InlineKeyboardButton('🎨 رنگ دکمه', callback_data: 'customcolor', style: CustomServiceName::style($context->tenant)),
         );
 
         foreach ($tiers as $tier) {
             $group = $tier->group?->name ?? 'همه گروه‌ها';
             $panelType = $tier->panel_type ?: 'همه پنل‌ها';
-            $keyboard->addRow(InlineKeyboardButton::make(
+            $keyboard->addRow(new InlineKeyboardButton(
                 "≥{$tier->min_gb}GB · {$group} · {$panelType} · گیگ "
                     .number_format($tier->price_per_gb).' روز '.number_format($tier->price_per_day),
                 callback_data: "tierdel:{$tier->id}",
@@ -73,9 +73,9 @@ class PriceTierScreen extends BotScreen
         }
 
         // The other half of the custom-build price list: how small and how large a build may be.
-        $keyboard->addRow(InlineKeyboardButton::make('📏 محدودهٔ حجم و مدت مجاز', callback_data: 'cslimits'));
+        $keyboard->addRow(new InlineKeyboardButton('📏 محدودهٔ حجم و مدت مجاز', callback_data: 'cslimits'));
 
-        $keyboard->addRow(InlineKeyboardButton::make('➕ افزودن پله قیمت', callback_data: 'tieradd'))
+        $keyboard->addRow(new InlineKeyboardButton('➕ افزودن پله قیمت', callback_data: 'tieradd'))
             ->addRow(AdminNav::sectionBack($context->tenant, 'admin:vpn'));
 
         $context->bot->editMessageText(
@@ -96,12 +96,12 @@ class PriceTierScreen extends BotScreen
         }
 
         $groups = UserGroup::where('tenant_id', $context->tenant->id)->orderBy('name')->take(20)->get();
-        $keyboard = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('♾ همه گروه‌ها', callback_data: 'tiergrp:0'));
+        $keyboard = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('♾ همه گروه‌ها', callback_data: 'tiergrp:0'));
         foreach ($groups as $group) {
-            $keyboard->addRow(InlineKeyboardButton::make($group->name, callback_data: "tiergrp:{$group->id}"));
+            $keyboard->addRow(new InlineKeyboardButton($group->name, callback_data: "tiergrp:{$group->id}"));
         }
-        $keyboard->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'admin:tiers'));
+        $keyboard->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:tiers'));
 
         $context->bot->editMessageText(
             text: '📊 پله جدید (۱ از ۵) — گروه کاربری هدف را انتخاب کنید:',
@@ -122,10 +122,10 @@ class PriceTierScreen extends BotScreen
             'tier_wizard' => ['group_id' => $groupId > 0 ? $groupId : null],
         ])]);
 
-        $keyboard = InlineKeyboardMarkup::make();
+        $keyboard = new InlineKeyboardMarkup;
         $row = [];
         foreach (PanelType::LABELS as $value => $label) {
-            $row[] = InlineKeyboardButton::make($label, callback_data: "tierpt:{$value}");
+            $row[] = new InlineKeyboardButton($label, callback_data: "tierpt:{$value}");
             if (count($row) === 2) {
                 $keyboard->addRow(...$row);
                 $row = [];
@@ -134,8 +134,8 @@ class PriceTierScreen extends BotScreen
         if ($row !== []) {
             $keyboard->addRow(...$row);
         }
-        $keyboard->addRow(InlineKeyboardButton::make('♾ همه پنل‌ها', callback_data: 'tierpt:any'))
-            ->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'tieradd'));
+        $keyboard->addRow(new InlineKeyboardButton('♾ همه پنل‌ها', callback_data: 'tierpt:any'))
+            ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'tieradd'));
 
         $context->bot->editMessageText(
             text: '📊 پله جدید (۲ از ۵) — نوع پنل را انتخاب کنید:',
@@ -255,8 +255,8 @@ class PriceTierScreen extends BotScreen
 
         $context->bot->sendMessage(
             text: '✅ پله قیمت اضافه شد.',
-            reply_markup: InlineKeyboardMarkup::make()->addRow(
-                InlineKeyboardButton::make('📊 قیمت پلکانی', callback_data: 'admin:tiers'),
+            reply_markup: new InlineKeyboardMarkup()->addRow(
+                new InlineKeyboardButton('📊 قیمت پلکانی', callback_data: 'admin:tiers'),
             ),
         );
     }

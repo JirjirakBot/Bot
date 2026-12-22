@@ -4,7 +4,7 @@ namespace App\Bot\Kernel;
 
 use App\Models\BotUser;
 use App\Models\Tenant;
-use SergiX44\Nutgram\Hydrator\Hydrator;
+use SergiX44\Hydrator\Hydrator;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Common\Update;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
@@ -152,7 +152,7 @@ final class TypedShortcut
         if ($markup instanceof InlineKeyboardMarkup) {
             $copy = clone $markup;
             $copy->inline_keyboard = $bot->getContainer()->get(Hydrator::class)
-                ->hydrate(['inline_keyboard' => array_values($grid)], InlineKeyboardMarkup::class)->inline_keyboard;
+                ->hydrate(InlineKeyboardMarkup::class, ['inline_keyboard' => array_values($grid)])->inline_keyboard;
             $fields['reply_markup'] = $copy;
         } else {
             $fields['reply_markup'] = ['inline_keyboard' => array_values($grid)] + (array) $markup;
@@ -179,7 +179,7 @@ final class TypedShortcut
         }
         $bot->answerCallbackQuery();
 
-        $update = $bot->getContainer()->get(Hydrator::class)->hydrate([
+        $update = $bot->getContainer()->get(Hydrator::class)->hydrate(Update::class, [
             'update_id' => (int) ($bot->update()?->update_id ?? 0),
             'message' => [
                 'message_id' => (int) ($bot->callbackQuery()?->message?->message_id ?? 0),
@@ -188,7 +188,7 @@ final class TypedShortcut
                 'from' => ['id' => $from->id, 'is_bot' => false, 'first_name' => $from->first_name ?? ''],
                 'text' => $typed,
             ],
-        ], Update::class);
+        ]);
         $bot->processUpdate($update);
     }
 

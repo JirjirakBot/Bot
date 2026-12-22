@@ -381,7 +381,7 @@ final class PaymentKeyboard
     public static function forOrder(Tenant $tenant, int $orderId, string $back, ?string $group = null): InlineKeyboardMarkup
     {
         // Only show a rail if its master switch is on (and, for the gateways, configured).
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
 
         $order = Order::where('tenant_id', $tenant->id)->find($orderId); // scope to tenant, like every other lookup
         // Wallet confirmation and discount entry are separate screens. Remember the invoice's
@@ -417,7 +417,7 @@ final class PaymentKeyboard
         // invoice outlives the setting that drew this button. The rails stay below it — an exempt
         // admin may still choose to pay, to test a rail or to keep their figures honest.
         if ($order && Exemptions::forOrder($tenant, $order, $buyer) !== null) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '✅ دریافت رایگان (معاف)',
                 callback_data: "payexempt:{$orderId}",
                 style: Ui::CONFIRM,
@@ -427,7 +427,7 @@ final class PaymentKeyboard
         // «👥 تعداد کاربر» — on a plan the seller opened it on, on a server that enforces the cap. Above
         // the rails because it changes the number they are about.
         if ($order && ($users = UserCount::planChoice($tenant, $order)) !== null) {
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 '👥 تعداد کاربر: '.Num::persian((string) (UserCount::chosen($order) ?? $users['base'])).' (تغییر)',
                 callback_data: "ousers:{$orderId}",
             ));
@@ -442,12 +442,12 @@ final class PaymentKeyboard
         $reseller = $buyer?->reseller;
         if (! $isWalletTopup && $reseller?->isTrading() && ! ($order->meta['trial'] ?? false)) {
             $spendable = (int) $reseller->credit - $reseller->creditFloor();
-            $rails['rcredit'] = InlineKeyboardButton::make('🤝 پرداخت از اعتبار نمایندگی ('.number_format($spendable).' ت)', callback_data: "pay:{$orderId}:rcredit");
+            $rails['rcredit'] = new InlineKeyboardButton('🤝 پرداخت از اعتبار نمایندگی ('.number_format($spendable).' ت)', callback_data: "pay:{$orderId}:rcredit");
         }
 
         if (! $isWalletTopup && $tenant->switch('payment_wallet', true) && $show('wallet')) {
             // Route through a confirm step so the user sees the deduction before it happens.
-            $rails['wallet'] = InlineKeyboardButton::make('👛 پرداخت از کیف پول', callback_data: "wconfirm:{$orderId}");
+            $rails['wallet'] = new InlineKeyboardButton('👛 پرداخت از کیف پول', callback_data: "wconfirm:{$orderId}");
         }
         // The «🎁 +۱۲٬۰۰۰ ت» a rail carries when a cashback rule covers it. Shown for PURCHASES as
         // well as top-ups now that a rule can cover both — the preview and the credit ask the same
@@ -467,7 +467,7 @@ final class PaymentKeyboard
             return $preview ? $base.' · 🎁 +'.number_format($preview['amount']).' ت' : $base;
         };
         if ($tenant->switch('payment_card', true) && self::railReady($tenant, 'card', buyer: $buyer) && $show('card')) {
-            $rails['card'] = InlineKeyboardButton::make($cashbackLabel('💳 کارت‌به‌کارت', 'card'), callback_data: "pay:{$orderId}:card");
+            $rails['card'] = new InlineKeyboardButton($cashbackLabel('💳 کارت‌به‌کارت', 'card'), callback_data: "pay:{$orderId}:card");
         }
 
         // Whether the shop HAS the credential is asked of railReady(), not spelled out again here.
@@ -476,7 +476,7 @@ final class PaymentKeyboard
         // still on that key was offered the gateway button by this method and marked «روشن ولی
         // تنظیم نشده» by the settings screen at the same time.
         if (self::railReady($tenant, 'gateway', buyer: $buyer) && $tenant->switch('payment_gateway', true) && $gatewaysAllowed && $show('gateway')) {
-            $rails['gateway'] = InlineKeyboardButton::make($cashbackLabel('🏦 درگاه پرداخت', 'gateway'), callback_data: "pay:{$orderId}:gateway");
+            $rails['gateway'] = new InlineKeyboardButton($cashbackLabel('🏦 درگاه پرداخت', 'gateway'), callback_data: "pay:{$orderId}:gateway");
         }
         // The shop's custom gateways — as many as it has configured, in the order it arranged them.
         // They share one rail (and therefore one slot in railOrder, one master switch and one entry
@@ -485,7 +485,7 @@ final class PaymentKeyboard
         $customButtons = [];
         if ($tenant->switch('payment_customgw', true) && $gatewaysAllowed && $show('customgw')) {
             foreach (CustomGateways::enabled($tenant) as $gateway) {
-                $customButtons[] = InlineKeyboardButton::make(
+                $customButtons[] = new InlineKeyboardButton(
                     $cashbackLabel(CustomGateways::label($gateway), 'customgw'),
                     callback_data: "paycg:{$orderId}:{$gateway['id']}",
                     style: CustomGateways::style($gateway),
@@ -494,13 +494,13 @@ final class PaymentKeyboard
         }
         // The MERCHANT CREDENTIALS, not merely «the crypto block exists»: railReady() is where that rule lives.
         if (self::railReady($tenant, 'crypto', buyer: $buyer) && $tenant->switch('payment_crypto', true) && $gatewaysAllowed && $show('crypto')) {
-            $rails['crypto'] = InlineKeyboardButton::make($cashbackLabel('🪙 پرداخت ارز دیجیتال', 'crypto'), callback_data: "pay:{$orderId}:crypto");
+            $rails['crypto'] = new InlineKeyboardButton($cashbackLabel('🪙 پرداخت ارز دیجیتال', 'crypto'), callback_data: "pay:{$orderId}:crypto");
         }
         if (self::railReady($tenant, 'nowpay', buyer: $buyer) && $tenant->switch('payment_nowpay', true) && $gatewaysAllowed && $show('nowpay')) {
-            $rails['nowpay'] = InlineKeyboardButton::make($cashbackLabel('🪙 ارز دیجیتال (NowPayments)', 'nowpay'), callback_data: "pay:{$orderId}:nowpay");
+            $rails['nowpay'] = new InlineKeyboardButton($cashbackLabel('🪙 ارز دیجیتال (NowPayments)', 'nowpay'), callback_data: "pay:{$orderId}:nowpay");
         }
         if (self::railReady($tenant, 'plisio', buyer: $buyer) && $tenant->switch('payment_plisio', true) && $gatewaysAllowed && $show('plisio')) {
-            $rails['plisio'] = InlineKeyboardButton::make($cashbackLabel('🪙 ارز دیجیتال (Plisio)', 'plisio'), callback_data: "pay:{$orderId}:plisio");
+            $rails['plisio'] = new InlineKeyboardButton($cashbackLabel('🪙 ارز دیجیتال (Plisio)', 'plisio'), callback_data: "pay:{$orderId}:plisio");
         }
         // The two Iranian card gateways. OFF by default (Switches::OFF_BY_DEFAULT), hence
         // Switches::enabled and not `switch(…, true)`, which would offer them to every shop that
@@ -529,7 +529,7 @@ final class PaymentKeyboard
                 // Said, not payable: it must not count as a way to pay (see the fallback below).
                 $inert[$rail] = true;
             } else {
-                $rails[$rail] = InlineKeyboardButton::make($cashbackLabel('🏦 درگاه '.$name, $rail), callback_data: "pay:{$orderId}:{$rail}");
+                $rails[$rail] = new InlineKeyboardButton($cashbackLabel('🏦 درگاه '.$name, $rail), callback_data: "pay:{$orderId}:{$rail}");
             }
         }
         // Coins sent by hand to one of the shop's own wallets and approved by a person from the receipt queue. Like
@@ -539,7 +539,7 @@ final class PaymentKeyboard
             OfflineCrypto::alertStale($tenant);   // a no-op unless a market-priced wallet has gone stale (throttled)
         }
         if (self::railReady($tenant, 'offlinecrypto', buyer: $buyer) && Switches::enabled($tenant, 'payment_offlinecrypto') && $show('offlinecrypto')) {
-            $rails['offlinecrypto'] = InlineKeyboardButton::make($cashbackLabel('💎 ارز دیجیتال (واریز دستی)', 'offlinecrypto'), callback_data: "pay:{$orderId}:offlinecrypto");
+            $rails['offlinecrypto'] = new InlineKeyboardButton($cashbackLabel('💎 ارز دیجیتال (واریز دستی)', 'offlinecrypto'), callback_data: "pay:{$orderId}:offlinecrypto");
         }
         // Telegram Stars. Priced here rather than «⭐ پرداخت با استارز», because the whole appeal of
         // this rail is that the customer already knows what a star costs them — and because the
@@ -547,7 +547,7 @@ final class PaymentKeyboard
         // Stars::forToman answers null and the button is simply not offered.
         $stars = $order ? Stars::forToman($tenant, (int) $order->amount) : null;
         if ($stars !== null && $tenant->switch('payment_stars', true) && $show('stars')) {
-            $rails['stars'] = InlineKeyboardButton::make(
+            $rails['stars'] = new InlineKeyboardButton(
                 $cashbackLabel('⭐ پرداخت با استارز تلگرام · '.Stars::label($stars), 'stars'),
                 callback_data: "pay:{$orderId}:stars",
             );
@@ -611,7 +611,7 @@ final class PaymentKeyboard
 
         // «🪙 ارز دیجیتال» / «🏦 درگاه آنلاین» opened: only that group's buttons, then the way back.
         if ($group !== null && isset($grouped[$group])) {
-            $sub = InlineKeyboardMarkup::make();
+            $sub = new InlineKeyboardMarkup;
             foreach (self::railOrder($tenant) as $rail) {
                 if (in_array($rail, $grouped[$group]['rails'], true)) {
                     foreach ($rowsOf($rail) as $button) {
@@ -619,7 +619,7 @@ final class PaymentKeyboard
                     }
                 }
             }
-            $sub->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: "paygrp:{$orderId}:main"));
+            $sub->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "paygrp:{$orderId}:main"));
 
             return $sub;
         }
@@ -631,7 +631,7 @@ final class PaymentKeyboard
             if (($g = $groupOf($rail)) !== null) {
                 if (! isset($drawnGroups[$g]) && self::groupHas($rowsOf, $grouped[$g]['rails'])) {
                     $drawnGroups[$g] = true;
-                    $kb->addRow(InlineKeyboardButton::make($grouped[$g]['label'], callback_data: "paygrp:{$orderId}:{$g}"));
+                    $kb->addRow(new InlineKeyboardButton($grouped[$g]['label'], callback_data: "paygrp:{$orderId}:{$g}"));
                 }
 
                 continue;
@@ -647,7 +647,7 @@ final class PaymentKeyboard
         // A disabled «under its floor» row is not a way to pay: a shop whose only rail is a gateway with a floor, on
         // a 15 000 top-up, still needs the way to support.
         if (array_diff_key($rails, $inert) === [] && $customButtons === [] && ! ($order && Exemptions::forOrder($tenant, $order, $buyer) !== null)) {
-            $kb->addRow(InlineKeyboardButton::make('⚠️ فعلاً روش پرداختی فعال نیست — پشتیبانی', callback_data: 'menu:support'));
+            $kb->addRow(new InlineKeyboardButton('⚠️ فعلاً روش پرداختی فعال نیست — پشتیبانی', callback_data: 'menu:support'));
         }
         // Codes can be closed for the whole order, whatever code is typed: a wallet top-up, or a
         // reseller the seller switched codes off for (their own purchases here, or every customer of
@@ -657,22 +657,22 @@ final class PaymentKeyboard
         if ($codesClosed && $order?->discount_code && ! $isWalletTopup) {
             // A code applied before the switch went off: it comes off at the charge anyway, but the
             // buyer is offered to take it off now rather than being surprised at «پرداخت».
-            $kb->addRow(InlineKeyboardButton::make('❌ حذف تخفیف', callback_data: "discrm:{$orderId}"));
+            $kb->addRow(new InlineKeyboardButton('❌ حذف تخفیف', callback_data: "discrm:{$orderId}"));
         } elseif (! $codesClosed) {
             // Once a code is on the order, offer to take it OFF. A code could only ever be
             // REPLACED before — apply the wrong one and the buyer was stuck with it, while its
             // reservation stayed held against the code's cap until the stale-order purge ran.
             if ($order?->discount_code) {
                 $kb->addRow(
-                    InlineKeyboardButton::make('🎟 کد دیگر', callback_data: "discount:{$orderId}"),
-                    InlineKeyboardButton::make('❌ حذف تخفیف', callback_data: "discrm:{$orderId}"),
+                    new InlineKeyboardButton('🎟 کد دیگر', callback_data: "discount:{$orderId}"),
+                    new InlineKeyboardButton('❌ حذف تخفیف', callback_data: "discrm:{$orderId}"),
                 );
             } else {
-                $kb->addRow(InlineKeyboardButton::make('🎟 کد تخفیف', callback_data: "discount:{$orderId}"));
+                $kb->addRow(new InlineKeyboardButton('🎟 کد تخفیف', callback_data: "discount:{$orderId}"));
             }
         }
 
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: $back));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: $back));
 
         return $kb;
     }

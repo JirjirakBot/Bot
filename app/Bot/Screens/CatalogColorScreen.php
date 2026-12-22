@@ -160,16 +160,16 @@ class CatalogColorScreen extends BotScreen
     /** @param  callable(string): string  $callback */
     private function keyboard(?string $current, callable $callback, string $back): InlineKeyboardMarkup
     {
-        $kb = InlineKeyboardMarkup::make();
+        $kb = new InlineKeyboardMarkup;
         foreach (ButtonColor::choices() as $key => $label) {
             $style = ButtonColor::fromKey($key);
-            $kb->addRow(InlineKeyboardButton::make(
+            $kb->addRow(new InlineKeyboardButton(
                 ($style === $current ? '✅ ' : '').$label,
                 callback_data: $callback($key),
                 style: $style ?: null,
             ));
         }
-        $kb->addRow(InlineKeyboardButton::make('🔙 بازگشت', callback_data: $back));
+        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: $back));
 
         return $kb;
     }

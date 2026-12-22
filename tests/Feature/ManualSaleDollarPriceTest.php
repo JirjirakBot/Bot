@@ -5,10 +5,11 @@ namespace Tests\Feature;
 use App\Bot\BotHandlers;
 use App\Models\BotUser;
 use App\Models\Category;
+use App\Models\Panel;
 use App\Models\Plan;
 use App\Models\PlatformSetting;
 use App\Models\Tenant;
-use App\Support\ForeignPrice;
+use App\Support\PlanStock;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use ReflectionProperty;
 use SergiX44\Nutgram\Nutgram;
@@ -86,8 +87,8 @@ class ManualSaleDollarPriceTest extends TestCase
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
         $bot->processUpdate($hydrator->hydrate(
-            array_merge(['update_id' => random_int(1000, 99999)], $payload),
             Update::class,
+            array_merge(['update_id' => random_int(1000, 99999)], $payload),
         ));
 
         $out = '';
@@ -206,7 +207,7 @@ class ManualSaleDollarPriceTest extends TestCase
     public function test_a_server_card_has_no_monthly_cost(): void
     {
         $tenant = $this->shop();
-        $panel = \App\Models\Panel::create([
+        $panel = Panel::create([
             'tenant_id' => $tenant->id, 'name' => 'P', 'type' => 'marzban', 'base_url' => 'https://p.test',
             'status' => 'active', 'audience' => 'all',
         ]);
@@ -229,8 +230,8 @@ class ManualSaleDollarPriceTest extends TestCase
         // …which are all on «⚙️ تنظیمات سرویس‌های آماده».
         $settings = $this->tap($tenant, 'vssettings');
         $this->assertStringContainsString('vsmenubtn', $settings);
-        $this->assertStringContainsString('admin:toggle:'.\App\Support\PlanStock::SCARCITY_SWITCH, $settings);
-        $this->assertStringContainsString('admin:toggle:'.\App\Support\PlanStock::SOLDOUT_SWITCH, $settings);
+        $this->assertStringContainsString('admin:toggle:'.PlanStock::SCARCITY_SWITCH, $settings);
+        $this->assertStringContainsString('admin:toggle:'.PlanStock::SOLDOUT_SWITCH, $settings);
     }
 
     public function test_the_category_picker_explains_itself_without_the_old_internet_service_wording(): void

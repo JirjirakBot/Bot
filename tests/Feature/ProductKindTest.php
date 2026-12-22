@@ -123,8 +123,8 @@ class ProductKindTest extends TestCase
         BotHandlers::register($bot, $tenant);
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
         $bot->processUpdate($hydrator->hydrate(
-            array_merge(['update_id' => random_int(1000, 99999)], $payload),
             Update::class,
+            array_merge(['update_id' => random_int(1000, 99999)], $payload),
         ));
 
         $out = '';
@@ -137,7 +137,7 @@ class ProductKindTest extends TestCase
         return $out;
     }
 
-        /** A product is never asked for a gigabyte figure; a VPN plan always is. */
+    /** A product is never asked for a gigabyte figure; a VPN plan always is. */
     public function test_each_kind_is_asked_only_what_applies_to_it(): void
     {
         $tenant = $this->shop();
@@ -152,7 +152,7 @@ class ProductKindTest extends TestCase
         $this->assertTrue(ProductKind::asks($product, 'warranty'), 'which is the field a product does have');
     }
 
-                            // ── 🛍 the customer's card ─────────────────────────────────────────
+    // ── 🛍 the customer's card ─────────────────────────────────────────
 
     /**
      * The card a VPN plan gets is wrong for a product.
@@ -297,7 +297,7 @@ class ProductKindTest extends TestCase
         $this->assertStringNotContainsString('buyproducts', $this->tap($tenant, 'menu:buy', from: self::BUYER));
     }
 
-        public function test_the_plan_wizard_still_walks_a_vpn_category(): void
+    public function test_the_plan_wizard_still_walks_a_vpn_category(): void
     {
         $tenant = $this->shop();
         $vpn = $this->category($tenant, 'یک ماهه');

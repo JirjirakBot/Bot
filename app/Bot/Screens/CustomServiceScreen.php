@@ -9,6 +9,7 @@ use App\Models\Location;
 use App\Models\Order;
 use App\Models\Reseller;
 use App\Models\Tenant;
+use App\Panels\MikroTik\MikroTikAdapter;
 use App\Services\PricingService;
 use App\Support\ButtonGrid;
 use App\Support\CustomServiceLimits;
@@ -189,7 +190,7 @@ class CustomServiceScreen extends BotScreen
      */
     private function backButton(): InlineKeyboardButton
     {
-        return InlineKeyboardButton::make('🔙 بازگشت', callback_data: 'wizback');
+        return new InlineKeyboardButton('🔙 بازگشت', callback_data: 'wizback');
     }
 
     /** The wizard is headed with the shop's own button wording — «🛠 سرویس دلخواه» by default. */
@@ -229,7 +230,7 @@ class CustomServiceScreen extends BotScreen
             // custom size would be recorded by the bot and not given by the router. Per-account mode is the exception.
             ->where(fn ($q) => $q
                 ->whereDoesntHave('panel', fn ($p) => $p->where('type', 'mikrotik'))
-                ->orWhere('locations.external_ref', \App\Panels\MikroTik\MikroTikAdapter::OWN))
+                ->orWhere('locations.external_ref', MikroTikAdapter::OWN))
             ->with('panel');
     }
 
@@ -377,12 +378,12 @@ class CustomServiceScreen extends BotScreen
         $wiz = array_merge($user->meta['custom_wizard'] ?? [], ['days' => $days]);
         // Step 3: let the buyer name the service (or take a random name).
         $user->update(['meta' => array_merge($user->meta ?? [], ['awaiting' => 'customname', 'custom_wizard' => $wiz])]);
-        $kb = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('🎲 نام تصادفی', callback_data: 'customrand'))
+        $kb = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('🎲 نام تصادفی', callback_data: 'customrand'))
             // Back re-asks the days (the trail's tail); a typo there no longer costs the whole build.
             ->addRow(
-                InlineKeyboardButton::make('◀️ مرحله قبل', callback_data: 'wizback'),
-                InlineKeyboardButton::make('❌ لغو', callback_data: 'menu:buy'),
+                new InlineKeyboardButton('◀️ مرحله قبل', callback_data: 'wizback'),
+                new InlineKeyboardButton('❌ لغو', callback_data: 'menu:buy'),
             );
         $context->bot->sendMessage(
             text: $this->title($context).' (۳ از '.Num::persian((string) $this->totalSteps($user)).")\nیک نام دلخواه برای سرویس بفرستید، یا «نام تصادفی» را بزنید:",
@@ -430,10 +431,10 @@ class CustomServiceScreen extends BotScreen
         // Same duplicate-name problem as the buy flow, same fix — see Ui::locationLabels.
         $labels = Ui::locationLabels($locations);
 
-        $kb = ButtonGrid::addTo(InlineKeyboardMarkup::make(), $locations->map(
-            fn ($l) => InlineKeyboardButton::make($labels[$l->id], callback_data: "customloc:{$l->id}"),
+        $kb = ButtonGrid::addTo(new InlineKeyboardMarkup, $locations->map(
+            fn ($l) => new InlineKeyboardButton($labels[$l->id], callback_data: "customloc:{$l->id}"),
         )->values()->all());
-        $kb->addRow(InlineKeyboardButton::make('❌ لغو', callback_data: 'menu:buy'));
+        $kb->addRow(new InlineKeyboardButton('❌ لغو', callback_data: 'menu:buy'));
 
         $name = $user->meta['custom_wizard']['name'] ?? '';
         $text = $this->title($context).' (۴ از ۴)'.($name !== '' ? "\n🏷 نام: {$name}" : '')."\nلوکیشن را انتخاب کنید:";
@@ -486,11 +487,11 @@ class CustomServiceScreen extends BotScreen
     {
         $range = UserCount::range($context->tenant);
         $per = UserCount::perUser($context->tenant);
-        $kb = ButtonGrid::addTo(InlineKeyboardMarkup::make(), array_map(
-            fn (int $n) => InlineKeyboardButton::make(Num::persian((string) $n).' کاربر', callback_data: "customusr:{$n}"),
+        $kb = ButtonGrid::addTo(new InlineKeyboardMarkup, array_map(
+            fn (int $n) => new InlineKeyboardButton(Num::persian((string) $n).' کاربر', callback_data: "customusr:{$n}"),
             UserCount::choices($range['min'], $range['max']),
         ));
-        $kb->addRow(InlineKeyboardButton::make('❌ لغو', callback_data: 'menu:buy'));
+        $kb->addRow(new InlineKeyboardButton('❌ لغو', callback_data: 'menu:buy'));
 
         $text = $this->title($context)." — 👥 تعداد کاربر\n"
             ."چند دستگاه هم‌زمان از این سرویس استفاده کنند؟\n"

@@ -101,6 +101,38 @@ class WebhookControllerTest extends TestCase
         $this->assertDatabaseHas('bot_users', ['tenant_id' => $tenant->id, 'telegram_id' => 5001]);
     }
 
+    /** Nutgram throws on a rich paragraph that is one formatted piece, and the update went with it. */
+    public function test_an_update_carrying_a_fully_formatted_rich_message_is_still_processed(): void
+    {
+        $tenant = $this->tenant();
+        $update = $this->update();
+        $update['message']['reply_to_message'] = [
+            'message_id' => 77, 'date' => time(), 'chat' => $update['message']['chat'],
+            'rich_message' => ['blocks' => [['type' => 'paragraph', 'text' => ['type' => 'bold', 'text' => 'Sale']]]],
+        ];
+
+        $this->deliver($tenant, $update)->assertNoContent();
+
+        $this->assertDatabaseHas('bot_users', ['tenant_id' => $tenant->id, 'telegram_id' => 5001]);
+    }
+
+    /** Telegram dates a message it no longer shows us 0; its buttons must go on editing it. */
+    public function test_a_tap_on_a_message_telegram_no_longer_shows_still_edits_that_message(): void
+    {
+        $tenant = $this->tenant();
+        $this->deliver($tenant, $this->update());
+
+        $this->deliver($tenant, ['update_id' => 2, 'callback_query' => [
+            'id' => '1', 'chat_instance' => '1', 'data' => 'menu:main',
+            'from' => ['id' => 5001, 'is_bot' => false, 'first_name' => 'Ali'],
+            'message' => ['message_id' => 4321, 'date' => 0, 'chat' => ['id' => 5001, 'type' => 'private']],
+        ]])->assertNoContent();
+
+        $edited = array_filter($this->fakeBot->getRequestHistory(), fn (array $r): bool => str_contains((string) $r['request']->getUri(), 'editMessageText')
+            && (TelegramRequests::decodeOf($r)['message_id'] ?? null) === 4321);
+        $this->assertNotEmpty($edited);
+    }
+
     /** The URL secret alone is not enough: Telegram echoes it back in a header, and both must match. */
     public function test_an_update_without_the_secret_header_is_refused(): void
     {
