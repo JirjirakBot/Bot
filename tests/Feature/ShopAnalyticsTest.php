@@ -455,6 +455,23 @@ class ShopAnalyticsTest extends TestCase
 
     // ── what is safe to cache ───────────────────────────────────────────────────────────────
 
+    public function test_plans_that_share_a_name_are_told_apart_by_their_duration(): void
+    {
+        $shop = $this->shop();
+        $month = $this->plan($shop, '50 گیگ');
+        $quarter = $this->plan($shop, '50 گیگ');
+        $quarter->update(['duration_days' => 90]);
+        $alone = $this->plan($shop, 'نامحدود');
+        foreach ([[$month, 300], [$quarter, 200], [$alone, 100]] as [$plan, $amount]) {
+            $this->order($shop, $amount, ['plan_id' => $plan->id]);
+        }
+
+        $this->assertSame(
+            ['50 گیگ · '.$month->fresh()->durationLabel(), '50 گیگ · '.$quarter->fresh()->durationLabel(), 'نامحدود'],
+            array_column(ShopAnalytics::forTenant($shop)->salesByPlan($this->last30()), 'label'),
+        );
+    }
+
     public function test_every_figure_is_plain_data_that_survives_serialization(): void
     {
         $shop = $this->shop();

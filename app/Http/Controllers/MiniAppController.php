@@ -85,6 +85,7 @@ use App\Support\ServiceTargets;
 use App\Support\ShopRules;
 use App\Support\StarSubscriptions;
 use App\Support\SubscriptionLinks;
+use App\Support\SupportContact;
 use App\Support\Switches;
 use App\Support\TelegramSender;
 use App\Support\TelegramWebAppAuth;
@@ -93,6 +94,7 @@ use App\Support\TopUpHandoff;
 use App\Support\TransferLimits;
 use App\Support\TransferRules;
 use App\Support\TrustedCustomers;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -137,6 +139,16 @@ class MiniAppController
         };
 
         return view('miniapp', $this->shell($tenant, $slug) + ['start' => $start]);
+    }
+
+    /** @return array{amount: int}|null the customer's newest top-up whose receipt waits for the shop */
+    private function pendingTopupReceipt(Tenant $tenant, BotUser $user): ?array
+    {
+        $payment = Payment::where('tenant_id', $tenant->id)->awaitingReview()
+            ->whereHas('order', fn ($q) => $q->where('bot_user_id', $user->id)->where('type', 'topup')->where('status', 'pending'))
+            ->with('order:id,amount')->latest('id')->first();
+
+        return $payment?->order ? ['amount' => (int) $payment->order->amount] : null;
     }
 
     /** @return array<string, bool> the optional sections this customer can open */
@@ -297,6 +309,10 @@ class MiniAppController
             'services' => $services,
             'servicesMore' => $servicesMore,
             'servicesTotal' => $servicesTotal,
+            // `services` is only their first page, so the page itself cannot count «سرویس فعال».
+            'servicesActive' => $this->ownServices($user)->where('status', 'active')
+                ->where('missing_strikes', '<', Account::VANISHED_STRIKES)
+                ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))->count(),
             'transactions' => $txns,
             'txnsMore' => $txnsMore,
             'txnsTotal' => $txnsTotal,
@@ -315,7 +331,10 @@ class MiniAppController
             'uid' => (string) $user->telegram_id,
             // «➕ افزودن سرویس قبلی»: shown only where the shop has it on (ImportServiceScreen).
             'importOn' => $tenant->switch('import_config', true),
-            'support' => $b['support'] ?? null,
+            // «پیام مستقیم به پشتیبانی» is the shop's own switch (SupportContact), not just a filled-in name.
+            'support' => SupportContact::offered($tenant) ? ($b['support'] ?? null) : null,
+            // A card receipt the shop has not judged yet, so the wallet can say it is being looked at.
+            'pendingReceipt' => $this->pendingTopupReceipt($tenant, $user),
             'trialOn' => $tenant->switch('trial', true),
             // Whether to draw the admin tab at all. The flag only decides the UI — every admin
             // endpoint re-checks it, because a client that lies about this is the obvious attack.
@@ -654,6 +673,19 @@ class MiniAppController
     }
 
     /**
+     * A digital purchase (a gift card, an account, a store product's delivery) is held in an Account
+     * too, with no panel behind it. It is not a service: drawn as one it showed a 0 GB ring and a
+     * «تمدید» that can only refuse. It lives in the store's «سفارش‌ها» instead.
+     *
+     * @return Builder<Account>
+     */
+    private function ownServices(BotUser $user): Builder
+    {
+        return Account::where('bot_user_id', $user->id)
+            ->where(fn ($q) => $q->whereNotNull('panel_id')->orWhereDoesntHave('order.plan', fn ($p) => $p->where('is_manual', true)));
+    }
+
+    /**
      * One page of the customer's services, in the exact shape the client renders.
      *
      * Shared by `me` (the bootstrap) and `services` (load-more) so the two can never drift into
@@ -664,14 +696,9 @@ class MiniAppController
     private function servicePage(BotUser $user, int $page): array
     {
         $page = max(0, $page);
-        // A digital purchase (a gift card, an account, a store product's delivery) is held in an
-        // Account too, with no panel behind it. It is not a service: drawn as one it showed a 0 GB
-        // ring and a «تمدید» that can only refuse. It lives in the store's «سفارش‌ها» instead.
-        $services = fn () => Account::where('bot_user_id', $user->id)
-            ->where(fn ($q) => $q->whereNotNull('panel_id')->orWhereDoesntHave('order.plan', fn ($p) => $p->where('is_manual', true)));
-        $total = $services()->count();
+        $total = $this->ownServices($user)->count();
 
-        $rows = $services()->with('order.plan', 'tenant', 'panel', 'botUser')->latest('id')
+        $rows = $this->ownServices($user)->with('order.plan', 'tenant', 'panel', 'botUser')->latest('id')
             ->offset($page * self::PER_PAGE)->limit(self::PER_PAGE)->get()
             ->map(fn (Account $a) => [
                 'id' => $a->id,

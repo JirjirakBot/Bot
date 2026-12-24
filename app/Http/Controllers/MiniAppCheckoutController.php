@@ -180,15 +180,15 @@ class MiniAppCheckoutController extends MiniAppController
             return $this->deny($request, $slug);
         }
         [$tenant, $user] = $auth;
-        if (! $tenant->switch('sales', true)) {
-            return response()->json(['error' => 'فروش موقتاً بسته است.'], 403);
-        }
-
         $orderId = self::scalar($request, 'order');
         // The doors are the order KIND's own, as the bot asks them (BuyScreen::phoneSectionOf): a
         // renewal asks the rules only — an existing customer who left the channel can still renew
         // (InvoiceScreen::renewable) — and is not behind the invite-only door.
         $kind = $this->ownOrder($tenant, $user, $orderId);
+        // «فروش سرویس» closes new sales; renewals have their own switch, asked where the invoice is opened.
+        if ($kind?->type !== 'renew' && ! $tenant->switch('sales', true)) {
+            return response()->json(['error' => 'فروش موقتاً بسته است.'], 403);
+        }
         $refusal = $kind?->type === 'renew'
             ? $this->gateRefusal($tenant, $user, rulesOnly: true, section: 'renew')
             : ($this->inviteRefusal($tenant, $user) ?? $this->gateRefusal($tenant, $user, section: $this->sectionOf($kind)));

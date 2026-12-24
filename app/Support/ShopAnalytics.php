@@ -259,7 +259,13 @@ final class ShopAnalytics
         }
 
         $rows = $query->get();
-        $names = Plan::whereIn('id', $rows->pluck('plan_id')->filter())->pluck('name', 'id');
+        $plans = Plan::whereIn('id', $rows->pluck('plan_id')->filter())->get()->keyBy('id');
+        // Shops name a plan by its volume and sell it for one, three and six months: rows that would read
+        // the same carry the duration too.
+        $shared = $plans->countBy('name')->filter(fn (int $count): bool => $count > 1);
+        $names = $plans->map(fn (Plan $plan): string => $shared->has($plan->name)
+            ? $plan->name.' · '.$plan->durationLabel()
+            : (string) $plan->name);
 
         return $rows->map(fn ($r): array => [
             'key' => 'plan-'.($r->plan_id ?? 'none'),

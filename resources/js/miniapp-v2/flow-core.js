@@ -9,16 +9,16 @@
   JK.route('loading', () => ui.page(
     ui.header(brand(), 'در حال دریافت اطلاعات…', 'Home'),
     ui.skel(232, 'xl') +
-    '<div class="jk-around" style="padding:0 12px">' + [0, 1, 2, 3].map(() => ui.skel(56, 'full', ';width:56px')).join('') + '</div>' +
+    ui.skel(104, 'xl') +
     ui.skel(88, 'xl') + ui.skel(140),
     '', { gap: 14 }));
 
   /** home-06 «خطای اتصال». */
   JK.route('offline', () => ui.page(
     ui.header(brand(), 'اتصال برقرار نشد', 'Plain'),
-    C.StateCard({ Tone: 'Surface', Art: 'error', Title: 'این بار نشد وصل بشیم', Body: 'اینترنت یا سرور موقتاً در دسترس نیست. اطلاعاتت سر جایش است.', _cls: '' }),
+    C.StateCard({ Tone: 'Surface', Art: 'disconnected', Title: 'این بار نشد وصل بشیم', Body: 'اینترنت یا سرور موقتاً در دسترس نیست. اطلاعاتت سر جایش است.', _cls: '' }),
     ui.actions(JK.btn('تلاش دوباره', { act: 'retry-boot' }), JK.btn('بازگشت به ربات', { act: 'open-bot' }, { type: 'Secondary' }))));
-  JK.on('retry-boot', (el) => { const done = JK.busy(el); return JK.loadMe().then(() => JK.root('home'), (e) => { done(); JK.fail(e); }); });
+  JK.on('retry-boot', (el) => { const done = JK.busy(el); return JK.loadMe().then(() => { const to = JK.entry || { name: 'home' }; return JK.root(to.name, to.params); }, (e) => { done(); JK.fail(e); }); });
   JK.on('open-bot', () => JK.openBot());
 
   /** home-07 «تأیید شماره»: the shop asks for a number, which only the bot can collect. */
@@ -60,9 +60,9 @@
    */
   JK.route('gate', (p) => {
     const g = p.gate || {};
-    const rules = g.rules ? '<div class="jk-card jk-canvas"><span class="jk-sub" style="white-space:pre-line">' + JK.esc(fmt.text(g.rules.text)) + '</span></div>' : '';
+    const rules = g.rules ? '<div class="jk-card"><span class="jk-sub" style="white-space:pre-line">' + JK.esc(fmt.text(g.rules.text)) + '</span></div>' : '';
     const channels = (g.channels || []).length ? '<div class="jk-list">' + g.channels.map((c, i) => (i ? C.Divider({ _cls: '' }) : '') +
-      C.ListItem({ Tone: 'Lavender', Trailing: 'Chevron', Icon: 'link', Title: c.title, Subtitle: 'عضو شو، بعد «بررسی» را بزن', _attrs: JK.act_('gate-join', { url: c.url || '' }), _cls: '' })).join('') + '</div>' : '';
+      C.ListItem({ Tone: 'Lavender', Trailing: 'Chevron', Icon: 'send', Title: c.title, Subtitle: 'عضو شو، بعد «بررسی» را بزن', _attrs: JK.act_('gate-join', { url: c.url || '' }), _cls: '' })).join('') + '</div>' : '';
     return ui.page(ui.header(g.rules ? 'قوانین فروشگاه' : 'عضویت در کانال', g.rules ? 'پیش از ادامه، یک بار.' : 'برای ادامه لازم است.', 'Back'),
       rules + channels + (p.error ? C.Note({ Tone: 'Rose', Title: 'هنوز کامل نشده', Body: fmt.text(p.error), _cls: '' }) : ''),
       ui.actions(JK.btn(g.rules ? 'می‌پذیرم؛ بررسی و ادامه' : 'عضو شدم؛ بررسی کن', { act: 'gate-accept', data: { v: g.rules ? g.rules.version : 0 } }),

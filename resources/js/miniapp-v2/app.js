@@ -44,14 +44,20 @@
     /** Server text in Persian digits: «25,000 تومان» → «۲۵٬۰۰۰ تومان» (separators inside numbers only).
      *  Digit groups split by spaces — a card number «6037 9918 1234 5678» in the shop's card-to-card
      *  wording — are held left-to-right: inside a Persian sentence the browser lays such groups out
-     *  right to left, and the customer read the card number backwards. */
-    text: s => String(s == null ? '' : s).replace(/(\d),(?=\d{3})/g, '$1٬').replace(/\d/g, d => FA[+d])
+     *  right to left, and the customer read the card number backwards.
+     *  A run with a Latin letter in it — «V2rayNG», «N2», «TRC20», a link — is a name and keeps its digits. */
+    text: s => String(s == null ? '' : s).replace(/(\d),(?=\d{3})/g, '$1٬').replace(/[A-Za-z0-9](?:[\w.\-:\/?=&%#@+~]*[A-Za-z0-9])?/g, w => /[A-Za-z]/.test(w) ? w : w.replace(/\d/g, d => FA[+d]))
       .replace(/[۰-۹]{2,}(?:[ \u00a0]+[۰-۹]{2,})+/g, m => '\u2066' + m + '\u2069'),
   };
 
   /* ── API ────────────────────────────────────────────────────────── */
   JK.initData = () => (tg && tg.initData) || CFG.initData || '';
-  JK.api = function (path, body, opts) {
+  /** A money call the shop guards with a fingerprint is proved on the phone and sent once more (JK.biometric). */
+  JK.api = (path, body, opts) => send(path, body, opts).catch(e => {
+    if (!e || (e.code !== 'biometric_setup' && e.code !== 'biometric_required') || (body && body.biometricGrant)) return Promise.reject(e);
+    return JK.biometric(e.code).then(biometricGrant => JK.api(path, Object.assign({}, body, { biometricGrant }), opts));
+  });
+  function send(path, body, opts) {
     opts = opts || {};
     if (window.JK_FIXTURE) return JK.fixture(path, body);
     const url = '/app/' + encodeURIComponent(CFG.slug) + '/api/' + path;
@@ -63,17 +69,52 @@
       init = { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify(Object.assign({ initData: JK.initData() }, body || {})) };
     }
-    return fetch(url, init).then(r => r.json().then(j => ({ r, j: j && typeof j === 'object' ? j : null }), () => ({ r, j: null })).then(({ r, j }) => {
+    // A stalled connection ends as «no answer», not as a page that loads forever; an upload gets longer.
+    let timer = null;
+    if (window.AbortController) { const stop = new AbortController(); init.signal = stop.signal; timer = setTimeout(() => stop.abort(), opts.timeout || (body instanceof FormData ? 120000 : 45000)); }
+    const settled = () => clearTimeout(timer);
+    const answer = fetch(url, init).then(r => r.json().then(j => ({ r, j: j && typeof j === 'object' ? j : null }), () => ({ r, j: null })).then(({ r, j }) => {
       // A 200 whose body is not JSON is a failure too: a handler would otherwise read fields off nothing.
+      if (r.status === 429 && !(j && j.error)) return Promise.reject({ status: 429, code: 'throttled', error: 'کمی آهسته‌تر؛ چند لحظه‌ی دیگر دوباره امتحان کن.' });
       if (!j) return Promise.reject({ status: r.status, code: 'bad_response', error: 'پاسخ نامعتبر از سرور.' });
       if (r.ok) return j;
       j.status = r.status;
       if (!opts.raw) JK.shared(j);
       return Promise.reject(j);
     }), () => Promise.reject({ status: 0, code: 'network', error: 'اتصال برقرار نشد.' }));
+    answer.then(settled, settled);
+    return answer;
+  }
+  /**
+   * The phone's half of Support\MiniAppBiometric: register this device once, then trade a fingerprint
+   * (or face) for a one-time grant. Everything the phone can refuse is asked BEFORE the server makes a
+   * secret, so a phone that cannot keep one never locks the customer out.
+   */
+  JK.biometric = function (code) {
+    const no = (error) => Promise.reject({ status: 403, code: 'biometric', error });
+    const bm = tg && tg.BiometricManager;
+    if (!bm || (tg.isVersionAtLeast && !tg.isVersionAtLeast('7.2'))) return no('این کار تأیید با اثر انگشت می‌خواهد؛ تلگرام را به‌روز کن یا از گوشی انجامش بده.');
+    const ask = (fn) => new Promise(res => fn(res));
+    const reason = { reason: 'برای تأیید این کار' };
+    return (bm.isInited ? Promise.resolve() : ask(res => bm.init(() => res()))).then(() => {
+      if (!bm.isBiometricAvailable) return no('اثر انگشت یا تشخیص چهره روی این گوشی فعال نیست.');
+      if (bm.isAccessGranted) return null;
+      if (bm.isAccessRequested) return no('در تنظیمات همین ربات در تلگرام، اجازه‌ی اثر انگشت را روشن کن.');
+      return ask(res => bm.requestAccess(reason, ok => res(ok))).then(ok => ok ? null : no('بدون اجازه‌ی اثر انگشت این کار انجام نمی‌شود.'));
+    }).then(() => {
+      if (code === 'biometric_required') return bm.isBiometricTokenSaved ? null : no('تأیید این حساب روی گوشی دیگری ثبت شده؛ برای بازنشانی به پشتیبانی پیام بده.');
+      return send('biometricRegister', {}, { raw: true }).then(r => ask(res => bm.updateBiometricToken(r.secret, ok => res(ok))))
+        .then(ok => ok ? null : no('ثبت اثر انگشت روی گوشی انجام نشد؛ به پشتیبانی پیام بده.'));
+    }).then(() => ask(res => bm.authenticate(reason, (ok, token) => res(ok && token))))
+      .then(secret => secret ? send('biometricProof', { secret }, { raw: true }) : no('تأیید نشد؛ چیزی جابه‌جا نشده.'))
+      .then(r => r.grant || '');
   };
-  /** Refusals every screen answers the same way. */
+  /** Refusals every screen answers the same way. A sheet over the page goes too: the refusal is about all of it. */
   JK.shared = function (j) {
+    if (j.code === 'phone' || j.status === 401 || j.error === 'auth_failed' || j.error === 'no_user' || j.code === 'inactive') {
+      sheetClose = null; JK.sheet.close();
+      const at = JK.current(); if (at && !GATES[at.name]) JK.entry = { name: at.name, params: at.params };   // «دوباره بررسی کن» returns here
+    }
     if (j.code === 'phone') JK.replace('phone', { phone: j.phone });
     else if (j.status === 401 || j.error === 'auth_failed') JK.replace('outside');
     else if (j.error === 'no_user') JK.replace('outside', { noUser: true });
@@ -88,7 +129,7 @@
 
   /* ── me (the shared payload) ────────────────────────────────────── */
   JK.me = null;
-  JK.loadMe = () => JK.api('me').then(d => { JK.me = d; return d; });
+  JK.loadMe = () => JK.api('me', null, { timeout: 25000 }).then(d => { JK.me = d; return d; });
 
   /* ── haptics, toast ─────────────────────────────────────────────── */
   JK.haptic = (kind) => { try { if (!tg || !tg.HapticFeedback) return; if (kind === 'tap') tg.HapticFeedback.selectionChanged(); else tg.HapticFeedback.notificationOccurred(kind); } catch (e) { /* older clients */ } };
@@ -144,36 +185,70 @@
    */
   JK.route = (name, render, opts) => { routes[name] = Object.assign({ render }, opts || {}); };
   JK.current = () => stack[stack.length - 1] || null;
-  JK.go = (name, params) => { stack.push({ name, params: params || {} }); return show(); };
-  JK.replace = (name, params) => { stack.pop(); stack.push({ name, params: params || {} }); return show(); };
-  JK.root = (name, params) => { stack.length = 0; stack.push({ name, params: params || {} }); return show(); };
-  JK.back = () => { if (JK.sheet.isOpen()) return JK.sheet.close(); if (stack.length > 1) { stack.pop(); return show(); } if (tg) tg.close(); };
+  /** Taken before a request, asked after it: is the customer still on the page that made it? */
+  JK.here = () => { const at = JK.current(); return () => JK.current() === at; };
+  // How the next page comes in (miniapp-v2.css «motion»): go — from ahead, back — from behind, root — up, ready — in place.
+  let nav = 'root';
+  // Where the customer was on a page, so «back» returns to that row and not to the top of a long list.
+  JK.go = (name, params) => { const c = JK.current(); if (c) c.y = window.scrollY; nav = 'go'; stack.push({ name, params: params || {} }); return show(); };
+  JK.replace = (name, params) => { nav = 'ready'; stack.pop(); stack.push({ name, params: params || {} }); return show(); };
+  JK.root = (name, params) => { nav = 'root'; stack.length = 0; stack.push({ name, params: params || {} }); return show(); };
+  /** Pages that stand in for the whole app: there is nothing behind them to go back to. */
+  const GATES = { loading: 1, offline: 1, phone: 1, outside: 1, closed: 1 };
+  /** A page with nothing under it (a link opened it, or it replaced a tab) goes back to Home, not out of the app. */
+  const lonely = () => { const c = JK.current(); return !!(c && stack.length === 1 && routes[c.name] && !routes[c.name].root && !GATES[c.name]); };
+  const canBack = () => { const c = JK.current(), r = c && routes[c.name]; return lonely() || (stack.length > 1 && !(r && r.root)); };
+  JK.back = () => { if (JK.sheet.isOpen()) return JK.sheet.close(); if (stack.length > 1) { nav = 'back'; stack.pop(); return show(false, JK.current().y); } if (lonely()) return JK.root('home'); if (tg) tg.close(); };
   JK.refresh = () => show(true);
+  /** Draw the open route again with new params, in place: no jump to the top, no entrance animation. */
+  JK.repaint = (params) => { const c = JK.current(); if (c && params) c.params = params; return show(true, 0, true); };
   let renderSeq = 0;
-  function show(keepScroll) {
+  function show(keepScroll, returnTo, quiet) {
     const top = JK.current();
     const route = top && routes[top.name];
     const seq = ++renderSeq;
     if (!route) { mount(JK.screens.missing()); return Promise.resolve(); }
-    if (tg && tg.BackButton) { if (stack.length > 1 && !route.root) tg.BackButton.show(); else tg.BackButton.hide(); }
-    const y = window.scrollY;
+    if (tg && tg.BackButton) { if (canBack() || JK.sheet.isOpen()) tg.BackButton.show(); else tg.BackButton.hide(); }
+    const y = keepScroll ? window.scrollY : (returnTo || 0);
+    const host = document.getElementById('app'); if (host && host.classList) { host.classList.toggle('jk-still', !!keepScroll); host.setAttribute('data-nav', nav); nav = 'ready'; }
     let out;
     try { out = route.render(top.params); } catch (e) { console.error(e); out = JK.screens.error(e); }
     if (out && typeof out.then === 'function') {
-      if (route.loading) mount(route.loading(top.params));
-      return out.then(html => { if (seq === renderSeq) { mount(html); if (keepScroll) window.scrollTo(0, y); } },
+      if (route.loading && !quiet) { mount(route.loading(top.params)); window.scrollTo(0, keepScroll ? y : 0); }
+      return out.then(html => { if (seq === renderSeq) {
+        // The skeleton already made the entrance; what replaces it only fades in.
+        if (route.loading && !quiet && host && host.setAttribute) host.setAttribute('data-nav', 'ready');
+        mount(html); if (y || !route.loading) window.scrollTo(0, y); }
+        // The page this answer was for is gone: what it wanted to do once drawn must not run on another one.
+        else JK._after.length = 0; },
         e => { console.error('route', top.name, e); if (seq === renderSeq) mount(JK.screens.error(e)); });
     }
-    mount(out); if (keepScroll) window.scrollTo(0, y); else window.scrollTo(0, 0);
+    mount(out); window.scrollTo(0, y);
     return Promise.resolve();
   }
+  let settle = null;
   function mount(html) {
     const app = document.getElementById('app');
     app.innerHTML = html;
     JK.decorate(app);
+    // The entrance plays once: whatever a page redraws on its own afterwards (a poll, a filter) appears in place.
+    clearTimeout(settle); settle = setTimeout(() => app.classList && app.classList.add('jk-still'), 900);
     const after = JK._after.splice(0);
     after.forEach(fn => { try { fn(app); } catch (e) { console.error(e); } });
   }
+  /** Roll a number shown in `el` from one value to another: money that changed is seen changing. */
+  JK.roll = (el, from, to, text) => {
+    const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!el || from === to || still || !window.requestAnimationFrame) { if (el) el.textContent = text(to); return; }
+    const run = el._roll = {}, start = performance.now(), ms = 420;
+    const step = (now) => {
+      if (el._roll !== run) return;   // a newer change took over
+      const k = Math.min(1, (now - start) / ms), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = text(Math.round(from + (to - from) * e));
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  };
   JK._after = [];
   /** Run once the markup a screen just returned is in the document (to start a timer, focus a field). */
   JK.after = (fn) => { JK._after.push(fn); };
@@ -192,8 +267,13 @@
     ev.preventDefault();
     JK.haptic('tap');
     if (el === act) {
+      // One tap, one request: whatever the control looks like, it is deaf until its own action has answered.
       const fn = actions[el.getAttribute('data-act')];
-      if (fn) Promise.resolve(fn(el, ev)).catch(JK.fail);
+      if (!fn || el._running) return;
+      el._running = true;
+      const free = () => { el._running = false; };
+      let out; try { out = fn(el, ev); } catch (e) { free(); throw e; }
+      Promise.resolve(out).then(free, e => { free(); JK.fail(e); });
       return;
     }
     const target = el.getAttribute('data-go');
@@ -242,14 +322,13 @@
       const after = JK._after.splice(0); after.forEach(fn => fn(ov.firstChild));
       return ov.firstChild;
     },
-    update(html) { const ov = document.getElementById('jk-ov'); if (ov) { ov.firstChild.innerHTML = html; const after = JK._after.splice(0); after.forEach(fn => fn(ov.firstChild)); } },
+    update(html) { const ov = document.getElementById('jk-ov'); if (ov) { ov.firstChild.innerHTML = html; JK.decorate(ov.firstChild); const after = JK._after.splice(0); after.forEach(fn => fn(ov.firstChild)); } },
     /** `{leaving: true}`: the page behind is being left, so a hook flagged `.redraw` (repaint that page) is skipped. */
     close(opts) {
       const ov = document.getElementById('jk-ov'); if (!ov) return;
       sheetSeq++; ov.classList.remove('open');
       const cb = sheetClose; sheetClose = null; if (cb && !(opts && opts.leaving && cb.redraw)) cb();
-      const top = JK.current(); const route = top && routes[top.name];
-      if (tg && tg.BackButton && (stack.length <= 1 || (route && route.root))) tg.BackButton.hide();
+      if (tg && tg.BackButton && !canBack()) tg.BackButton.hide();
     },
     isOpen() { const ov = document.getElementById('jk-ov'); return !!(ov && ov.classList.contains('open')); },
   };
@@ -294,7 +373,7 @@
     const me = JK.me || {};
     const unread = +me.unread || 0;
     const props = { Unread: unread > 0, Count: fmt.id(unread > 9 ? '9+' : unread), _cls: '', _attrs: 'role="navigation" aria-label="ناوبری اصلی"' };
-    return C.TabBar(Object.assign({ Shop: 'Standard', Active: active }, props));
+    return C.TabBar(Object.assign({ Shop: 'Standard', Active: active }, props)).replace('data-l="Tab/' + active + '"', 'data-l="Tab/' + active + '" data-lit');
   };
   ui.page = (top, body, bottom, opts) => '<div class="jk-page">' + '<div class="jk-top">' + top + '<div class="jk-body' + (opts && opts.gap ? ' jk-gap-' + opts.gap : '') + '">' + body + '</div></div>' + (bottom || '') + '</div>';
   /** The sticky actions under a page: the custom CTA bar. */
@@ -332,6 +411,7 @@
       el.setAttribute('role', 'button'); el.setAttribute('tabindex', '0');
       const l = label(el); if (l) el.setAttribute('aria-label', l);
     }));
+    if (JK.wc && JK.wc.fitAll) JK.wc.fitAll(root);
     // The active tab announces itself (not by its tint alone): the tab whose root the current route belongs to.
     const cur = JK.current();
     const rootName = cur && routes[cur.name] && routes[cur.name].root ? cur.name : (stack.find(e => routes[e.name] && routes[e.name].root) || {}).name;
@@ -344,7 +424,8 @@
     JK.applyTheme();
     if (tg) {
       try { tg.ready(); tg.expand(); tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch (e) { /* older clients */ }
-      tg.onEvent && tg.onEvent('themeChanged', () => { JK.applyTheme(); JK.refresh(); });
+      // The theme is CSS alone (data-theme): redrawing the page here would throw away whatever is being typed.
+      tg.onEvent && tg.onEvent('themeChanged', () => JK.applyTheme());
       tg.BackButton && tg.BackButton.onClick(() => JK.back());
     }
     if (!JK.initData() && !window.JK_FIXTURE) { JK.root('outside'); return; }
@@ -355,6 +436,7 @@
       let m;
       if ((m = /^raffle_(\d+)$/.exec(sp))) { first = 'raffle'; params = { id: +m[1] }; }
     }
+    JK.entry = { name: first, params };   // a retry after a failed start still goes where the link pointed
     JK.root('loading');
     JK.loadMe().then(() => JK.root(first, params), e => {
       // A shop that keeps the web app from its customers answers `me` with 404; the admin's own

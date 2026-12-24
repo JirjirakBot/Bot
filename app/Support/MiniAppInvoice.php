@@ -6,6 +6,7 @@ use App\Models\Account;
 use App\Models\BotUser;
 use App\Models\Location;
 use App\Models\Order;
+use App\Models\Payment;
 
 /**
  * An order as the mini app shows it — on the checkout sheet, the status page and the order history.
@@ -67,7 +68,15 @@ final class MiniAppInvoice
         $pending = $order->status === 'pending';
         $spendable = (int) $user->wallet_balance;
 
-        return self::summary($order) + [
+        // The card receipt of a split payment sits on the TOP-UP raised for this invoice, not on the
+        // invoice: without looking there the page says «unpaid» while a transfer is being reviewed.
+        $stage = self::stage($order);
+        if ($stage === 'open' && ($topup = (int) ($order->meta['hybrid_topup_order'] ?? 0)) > 0
+            && Payment::where('order_id', $topup)->awaitingReview()->exists()) {
+            $stage = 'review';
+        }
+
+        return ['stage' => $stage] + self::summary($order) + [
             'plan' => $plan === null ? null : [
                 'id' => (int) $plan->id,
                 'name' => PremiumEmoji::strip((string) $plan->name),
@@ -87,6 +96,8 @@ final class MiniAppInvoice
             'wallet' => $spendable,
             'short' => $pending ? max(0, $amount - $spendable) : 0,
             'canPay' => $pending && $spendable >= $amount,
+            // An invoice the bot drew is paid in the bot; the checkout endpoints answer only for the app's own.
+            'inApp' => self::minted($order),
             'payInBot' => $pending && $amount > 0 && $order->tenant && Switches::enabled($order->tenant, MiniApp::PAY_IN_BOT),
             // The service this order became, once there is one to connect to.
             'account' => Account::where('order_id', $order->id)->where('bot_user_id', $user->id)->value('id'),

@@ -9,7 +9,7 @@
   const JK = window.JK, C = JK.C, ui = JK.ui, fmt = JK.fmt, esc = JK.esc, T = JK.fmt.text, escT = (s) => JK.esc(JK.fmt.text(s));
 
   const fail = (e, title, back) => ui.page(ui.header(title || 'مشکلی پیش آمد', '', back || 'Back'),
-    C.StateCard({ Tone: 'Surface', Art: 'error', Title: 'این صفحه باز نشد', Body: T((e && e.error) || 'دوباره امتحان کن.'), _cls: '' }),
+    C.StateCard({ Tone: 'Surface', Art: 'disconnected', Title: 'این صفحه باز نشد', Body: T((e && e.error) || 'دوباره امتحان کن.'), _cls: '' }),
     ui.actions(JK.btn('تلاش دوباره', { act: 'reload-route' }), JK.btn('بازگشت', { go: 'back' }, { type: 'Secondary' })));
   const off = (title, text) => ui.page(ui.header(title, '', 'Back'), C.StateCard({ Tone: 'Surface', Art: 'sleep', Title: 'این بخش فعلاً در دسترس نیست', Body: T(text || 'این بخش در حال حاضر غیرفعال است.'), _cls: '' }), ui.actions(JK.btn('بازگشت', { go: 'back' })));
   const skel = (title) => ui.page(ui.header(title, '', 'Back'), ui.skel(56, 'full') + ui.skel(120, 'xl') + ui.skel(120, 'xl'), '');
@@ -34,18 +34,18 @@
     if (!rows.length) return '<span class="jk-muted jk-center" style="display:block">در این دسته سفارشی نیست.</span>';
     return '<div class="jk-list">' + rows.map(o => {
       const b = BADGE[o.stage] || ['Neutral', o.stage];
-      return '<div class="jk-row jk-g12" style="padding:12px 0" ' + JK.go_('order', { id: o.id }) + '><div class="jk-col jk-grow"><span class="jk-label">' + escT(o.title) + '</span><span class="jk-muted">سفارش ' + esc(fmt.id(o.tracking || o.id)) + fmt.sep + esc(o.atJ || '') + fmt.sep + (o.amount ? fmt.toman(o.amount) : 'رایگان') + '</span></div>' + C.Badge({ Tone: b[0], Label: T(b[1]), _cls: '' }) + '</div>';
+      return '<div class="jk-row jk-g12" style="padding:12px 0" ' + JK.go_(o.kind === 'store' && o.stage !== 'open' ? 'store-order' : 'order', { id: o.id }) + '><div class="jk-col jk-grow"><span class="jk-label">' + escT(o.title) + '</span><span class="jk-muted">سفارش ' + esc(fmt.id(o.tracking || o.id)) + fmt.sep + esc(o.atJ || '') + fmt.sep + (o.amount ? fmt.toman(o.amount) : 'رایگان') + '</span></div>' + C.Badge({ Tone: b[0], Label: T(b[1]), _cls: '' }) + '</div>';
     }).join(C.Divider()) + '</div>' + (H.more ? JK.btn('نمایش بیشتر', { act: 'orders-hist-more' }, { type: 'Secondary' }) : '');
   }
   function histPage() {
     const top = ui.header('سوابق خرید', H.total ? fmt.n(H.total) + ' سفارش' : 'هنوز خریدی نداری', 'Back');
-    if (!H.rows.length) return ui.page(top, C.StateCard({ Tone: 'Surface', Art: 'empty', Title: 'هنوز خریدی ثبت نشده', Body: 'اولین خریدت را که انجام بدهی، با شماره‌ی پیگیری همین‌جا می‌بینی.', _cls: '' }), ui.actions(JK.btn('دیدن پلن‌ها', { go: 'buy' })));
+    if (!H.rows.length) return ui.page(top, C.StateCard({ Tone: 'Surface', Art: 'receipt', Title: 'هنوز خریدی ثبت نشده', Body: 'اولین خریدت را که انجام بدهی، با شماره‌ی پیگیری همین‌جا می‌بینی.', _cls: '' }), ui.actions(JK.btn('دیدن پلن‌ها', { go: 'buy' })));
     return ui.page(top, '<div class="jk-filters">' + FILTERS.map(f => C.FilterChip({ State: H.filter === f[0] ? 'On' : 'Off', Label: T(f[1]), _attrs: JK.act_('orders-hist-filter', { v: f[0] }) })).join('') + '</div><div id="jk-hist">' + histRows() + '</div>' + JK.btn('گزارش خرید در یک بازه', { act: 'report-open' }, { type: 'Secondary' }), '');
   }
   const histLoad = () => { H.page = 0; H.filter = 'all'; return JK.api('orders', { page: 0 }).then(d => { H.rows = d.orders || []; H.more = !!d.more; H.total = d.total || 0; return histPage(); }, e => fail(e, 'سوابق خرید')); };
   JK.route('orders', histLoad, { loading: () => skel('سوابق خرید') });
-  JK.on('orders-hist-filter', (el) => { H.filter = el.getAttribute('data-v'); JK.refresh(); });
-  JK.on('orders-hist-more', (el) => { const done = JK.busy(el); H.page++; return JK.api('orders', { page: H.page }).then(d => { H.rows = H.rows.concat(d.orders || []); H.more = !!d.more; JK.refresh(); }, (e) => { H.page--; done(); JK.fail(e); }); });
+  JK.on('orders-hist-filter', (el) => { H.filter = el.getAttribute('data-v'); JK.wc.mount(histPage()); });
+  JK.on('orders-hist-more', (el) => { const done = JK.busy(el); H.page++; return JK.api('orders', { page: H.page }).then(d => { H.rows = H.rows.concat(d.orders || []); H.more = !!d.more; if (JK.current() && JK.current().name === 'orders') JK.wc.mount(histPage()); }, (e) => { H.page--; done(); JK.fail(e); }); });
 
   const R = { preset: 'month', from: '', to: '', data: null };
   const ymd = (d) => d.getFullYear() + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + String(d.getDate()).padStart(2, '0');
@@ -58,16 +58,19 @@
     }
     const d = R.data;
     if (R.error) out += C.Note({ Tone: 'Rose', Title: T(R.error), Body: '', _cls: '' });
+    else if (!d && R.preset === 'custom' && !R.from) out += '<span class="jk-muted jk-center">تاریخ شروع را بنویس و «نمایش گزارش» را بزن.</span>';
     else if (!d) out += ui.skel(120, 'lg');
     else out += '<div class="jk-card jk-canvas jk-g8">' + kv('از', d.range.fromJ) + kv('تا', d.range.toJ) + C.Divider() + kv('تعداد خرید', fmt.n(d.count)) + kv('جمع پرداخت', fmt.toman(d.paid), 'Primary') + (d.topups ? kv('شارژ کیف پول', fmt.toman(d.topups)) : '') + '</div>';
     const csv = d && d.csvUrl ? JK.btn('دریافت فایل CSV', { act: 'rw-link', data: { url: d.csvUrl } }) : JK.btn('دریافت فایل CSV', null, { disabled: true });
     return out + csv + closeBtn('بستن', 'Secondary');
   }
+  let reportSeq = 0;
   function reportLoad() {
+    const mine = ++reportSeq;   // presets tapped in a row: only the last one's answer is drawn
     R.error = ''; R.data = null; paintReport();
     const body = R.preset === 'month' || R.preset === 'prev' ? { preset: R.preset } : R.preset === '3m' ? { from: ymd(new Date(Date.now() - 89 * 86400000)), to: ymd(new Date()) } : { from: R.from, to: R.to };
     if (R.preset === 'custom' && !R.from) { return; }
-    return JK.api('purchaseReport', body, { raw: true }).then(d => { R.data = d; paintReport(); }, (e) => { JK.shared(e); R.error = (e && e.error) || 'گزارش گرفته نشد.'; paintReport(); });
+    return JK.api('purchaseReport', body, { raw: true }).then(d => { if (mine !== reportSeq) return; R.data = d; paintReport(); }, (e) => { if (mine !== reportSeq) return; JK.shared(e); R.error = (e && e.error) || 'گزارش گرفته نشد.'; paintReport(); });
   }
   const paintReport = () => JK.sheet.update(C.SheetHeader({ Title: 'گزارش بازه‌ی زمانی', Subtitle: 'جمع پرداخت‌ها و فایل خروجی', _cls: '' }) + reportBody());
   function reportOpen() { R.preset = 'month'; R.from = R.to = ''; sheet('گزارش بازه‌ی زمانی', 'جمع پرداخت‌ها و فایل خروجی', reportBody()); return reportLoad(); }
@@ -157,16 +160,16 @@
     const note = res.kind === 'code' ? '<span class="jk-muted jk-center" style="display:block">' + escT((res.expiresLabel ? 'تا ' + res.expiresLabel + ' معتبر است؛ ' : '') + 'موقع پرداخت «کد تخفیف دارم» را بزن.') + '</span>'
       : r.message ? '<span class="jk-muted jk-center" style="display:block">' + escT(r.message) + '</span>' : '';
     const main = res.kind === 'code' ? JK.btn('استفاده در خرید', { root: 'buy' }) : res.kind === 'service' && res.orderId ? JK.btn('دیدن سفارش', { go: 'order', params: { id: res.orderId } }) : '';
-    sheet('تبریک! 🎉', res.label || '', art('success', 140) + code + note + main + closeBtn('بستن', main ? 'Secondary' : 'Primary'), redrawPage);
+    sheet('تبریک!', res.label || '', art(res.kind === 'code' ? 'gift' : res.kind === 'wallet' ? 'wallet' : 'success', 140) + code + note + main + closeBtn('بستن', main ? 'Secondary' : 'Primary'), redrawPage);
   }
 
   /* ── raffle (rewards-07, rewards-08) ───────────────────────────── */
   let raffles = [];
   JK.route('raffle', (p) => JK.api('raffles', { page: 0 }).then(d => {
     raffles = d.raffles || [];
-    if (!raffles.length) return ui.page(ui.header('قرعه‌کشی', 'فعلاً قرعه‌کشی فعالی نیست', 'Back'), C.StateCard({ Tone: 'Surface', Art: 'empty', Title: 'قرعه‌کشی فعالی نیست', Body: 'وقتی قرعه‌کشی تازه‌ای شروع شود، همین‌جا می‌بینی.', _cls: '' }), ui.actions(JK.btn('بازگشت', { go: 'back' })));
+    if (!raffles.length) return ui.page(ui.header('قرعه‌کشی', 'فعلاً قرعه‌کشی فعالی نیست', 'Back'), C.StateCard({ Tone: 'Surface', Art: 'raffle', Title: 'قرعه‌کشی فعالی نیست', Body: 'وقتی قرعه‌کشی تازه‌ای شروع شود، همین‌جا می‌بینی.', _cls: '' }), ui.actions(JK.btn('بازگشت', { go: 'back' })));
     const pick = p && p.id ? raffles.find(x => x.id === p.id) : raffles.length === 1 ? raffles[0] : null;
-    return pick ? raffleDetail(pick) : ui.page(ui.header('قرعه‌کشی', fmt.n(raffles.length) + ' قرعه‌کشی فعال', 'Back'), '<div class="jk-list">' + raffles.map(x => C.ListItem({ Tone: 'Peach', Title: T(x.title), Subtitle: T((x.endsLabel || '') + fmt.sep + fmt.n((x.prizes || []).length) + ' برنده'), _attrs: JK.go_('raffle', { id: x.id }), _cls: '' })).join(C.Divider()) + '</div>', '');
+    return pick ? raffleDetail(pick) : ui.page(ui.header('قرعه‌کشی', fmt.n(raffles.length) + ' قرعه‌کشی فعال', 'Back'), '<div class="jk-list">' + raffles.map(x => C.ListItem({ Tone: 'Peach', Icon: 'ticket', Title: T(x.title), Subtitle: T((x.endsLabel || '') + fmt.sep + fmt.n((x.prizes || []).length) + ' برنده'), _attrs: JK.go_('raffle', { id: x.id }), _cls: '' })).join(C.Divider()) + '</div>', '');
   }, e => fail(e, 'قرعه‌کشی')), { loading: () => skel('قرعه‌کشی') });
   function raffleDetail(x) {
     const prizes = (x.prizes || []).map(p => (p.rankLabel || '') + ': ' + p.label).join('؛ ');
@@ -174,7 +177,7 @@
     if (x.needsChannels) steps += C.Step({ State: 'Current', Title: 'عضویت در کانال', Subtitle: 'برای شرکت باید عضو کانال‌های فروشگاه باشی', _cls: '' });
     if (x.refusal) steps += C.Step({ State: 'Current', Title: 'شرط شرکت', Subtitle: T(x.refusal), _cls: '' });
     if (x.joined) steps += C.Step({ State: 'Done', Title: 'ثبت‌نام شدی', Subtitle: 'نتیجه را اعلام می‌کنیم', _cls: '' });
-    const body = C.Hero({ Tone: 'Peach', Title: T(x.title), Body: T(prizes), _cls: '' }) + (steps ? '<span class="jk-label">شرایط شرکت</span><div class="jk-card jk-g12">' + steps + '</div>' : '') +
+    const body = C.Hero({ Tone: 'Peach', Art: 'raffle', Title: T(x.title), Body: T(prizes), _cls: '' }) + (steps ? '<span class="jk-label">شرایط شرکت</span><div class="jk-card jk-g12">' + steps + '</div>' : '') +
       '<span class="jk-micro jk-center" style="display:block">' + fmt.n(x.entries) + ' نفر تا حالا ثبت‌نام کرده‌اند</span>';
     const can = x.canJoin && !x.joined;
     const bar = ui.actions(JK.btn(x.joined ? 'ثبت‌نام شدی' : 'شرکت در قرعه‌کشی', can ? { act: 'raffle-join', data: { id: x.id } } : null, { disabled: !can }), !can && !x.joined && x.refusal ? '<span class="jk-micro jk-center" style="display:block">' + escT(x.needsChannels ? 'اول شرایط بالا را کامل کن.' : x.refusal) + '</span>' : '');
@@ -192,7 +195,7 @@
   let club = null;
   JK.route('invite', () => JK.api('referralClub').then(d => { club = d; return clubPage(d); }, e => fail(e, 'دعوت دوستان')), { loading: () => skel('دعوت دوستان') });
   function clubPage(d) {
-    let body = C.InviteCard({ Title: 'دوستت رو دعوت کن', Body: T('هر دعوت موفق ' + d.reward + ' پاداش' + fmt.sep + 'تا حالا ' + fmt.n(d.count) + ' دعوت'), Label: 'ارسال لینک دعوت', Label2: 'کپی لینک', _cls: '' });
+    let body = C.InviteCard({ Art: 'friends', Title: 'دوستت رو دعوت کن', Body: T('هر دعوت موفق ' + d.reward + ' پاداش' + fmt.sep + 'تا حالا ' + fmt.n(d.count) + ' دعوت'), Label: 'ارسال لینک دعوت', Label2: 'کپی لینک', _cls: '' });
     if (d.welcomeCode) body += C.Note({ Tone: 'Mint', Title: T('کد خوش‌آمد دوستانت: ' + d.welcomeCode.code), Body: T(d.welcomeCode.expiresLabel ? 'تا ' + d.welcomeCode.expiresLabel + ' معتبر است.' : ''), _cls: '' });
     return ui.page(ui.header('دعوت دوستان', 'دعوت کن، جایزه بگیر', 'Back'), body, '');
   }
@@ -210,11 +213,11 @@
   JK.route('reseller', () => JK.api('reseller').then(d => { rs = d; return resellerPage(d); }, e => fail(e, 'نمایندگی')), { loading: () => skel('نمایندگی') });
   const answers = {};
   function question(q) {
-    const label = q.label + (q.required ? '' : ' (اختیاری)');
+    const label = q.label + (q.required || /اختیاری/.test(q.label) ? '' : ' (اختیاری)');
     if (q.type === 'choice') return '<span class="jk-label">' + escT(label) + '</span><div class="jk-chips">' + (q.options || []).map(o => C.Chip({ State: answers[q.id] === o ? 'On' : 'Off', Label: T(o), _attrs: JK.act_('rs-choice', { id: q.id, v: o }) })).join('') + '</div>';
     if (q.type === 'phone' && rs.needsPhone) return C.Note({ Tone: 'Peach', Title: 'شماره‌ات را از ربات تأیید کن', Body: 'فقط ربات دکمه‌ی ارسال شماره را دارد.', _attrs: JK.act_('rw-link', { url: rs.botLink }), _cls: '' });
     const area = q.type === 'text' || q.type === 'textarea' || q.type === 'long';
-    if (area) return '<span class="jk-label">' + escT(label) + '</span>' + C.TextArea({ _html: { Value: '<textarea class="jk-input" data-q="' + q.id + '" rows="3" maxlength="' + (rs.answerMax || 500) + '" aria-label="' + esc(q.label) + '" placeholder="' + esc(q.label) + '">' + escT(answers[q.id] || '') + '</textarea>' }, _cls: '' });
+    if (area) return '<span class="jk-label">' + escT(label) + '</span>' + C.TextArea({ _html: { Value: '<textarea class="jk-input" data-q="' + q.id + '" rows="3" maxlength="' + (rs.answerMax || 500) + '" aria-label="' + esc(q.label) + '" placeholder="اینجا بنویس">' + escT(answers[q.id] || '') + '</textarea>' }, _cls: '' });
     return C.Field({ Label: label, 'Show hint': false, _html: { Value: '<input class="jk-input" data-q="' + q.id + '" inputmode="' + (q.type === 'phone' ? 'tel' : 'text') + '" maxlength="' + (rs.answerMax || 500) + '" aria-label="' + esc(q.label) + '" value="' + esc(answers[q.id] || '') + '">' }, _cls: '' });
   }
   JK.on('rs-choice', (el) => { readAns(); answers[el.getAttribute('data-id')] = el.getAttribute('data-v'); JK.refresh(); });
@@ -231,7 +234,7 @@
     if (d.state === 'approved') return panel(d);
     // can_apply
     const blocked = d.blocker || !d.canApply;
-    let body = C.Hero({ Title: 'نماینده‌ی ' + String((JK.me && JK.me.brand) || '').replace(/^فروشگاه\s+/, '') + ' شو', Body: T(d.intro || ''), Art: 'welcome', _cls: '' }) + (d.blocker ? C.Note({ Tone: 'Peach', Title: T(d.blocker.text), Body: '', _cls: '' }) : '') + (d.questions || []).map(question).join('');
+    let body = C.Hero({ Title: 'نماینده‌ی ' + String((JK.me && JK.me.brand) || '').replace(/^فروشگاه\s+/, '') + ' شو', Body: T(botText(d.intro)), Art: 'partner', _cls: '' }) + (d.blocker ? C.Note({ Tone: 'Peach', Title: T(d.blocker.text), Body: '', _cls: '' }) : '') + (d.questions || []).map(question).join('');
     return ui.page(ui.header(TITLE, 'با قیمت همکار بخر و بفروش', 'Back'), body, ui.actions(JK.btn('ثبت درخواست نمایندگی', blocked ? null : { act: 'rs-apply' }, { disabled: !!blocked }), JK.btn('گفت‌وگو با مدیر', { root: 'support' }, { type: 'Secondary' })));
   }
   JK.on('rs-apply', (el) => {
@@ -261,15 +264,15 @@
   JK.on('rs-level', () => sheet('سطح من', rs.tier.label, '<div class="jk-card jk-g12">' + (rs.capabilities || []).map(c => C.Step({ State: c.on ? 'Done' : 'Todo', Title: T(c.label), Subtitle: T(c.detail || ''), _cls: '' })).join('') + '</div>' + closeBtn('بستن', 'Secondary')));
   JK.on('rs-bots', () => {
     const b = rs.subBots || {};
-    const list = (b.bots || []).length ? '<div class="jk-list">' + b.bots.map(x => C.ListItem({ Tone: 'Peach', Title: T('@' + x.username), Subtitle: T(x.stateLabel), _cls: '' })).join(C.Divider()) + '</div>' : C.StateCard({ Tone: 'Surface', Art: 'empty', Title: T(b.offered ? 'هنوز رباتی نساخته‌ای' : 'ربات اختصاصی در سطح تو نیست'), Body: T(b.offered ? 'ساخت ربات از داخل ربات اصلی انجام می‌شود.' : ''), _cls: '' });
+    const list = (b.bots || []).length ? '<div class="jk-list">' + b.bots.map(x => C.ListItem({ Tone: 'Peach', Icon: 'send', Title: T('@' + x.username), Subtitle: T(x.stateLabel), _cls: '' })).join(C.Divider()) + '</div>' : C.StateCard({ Tone: 'Surface', Art: 'empty', Title: T(b.offered ? 'هنوز رباتی نساخته‌ای' : 'ربات اختصاصی در سطح تو نیست'), Body: T(b.offered ? 'ساخت ربات از داخل ربات اصلی انجام می‌شود.' : ''), _cls: '' });
     sheet('ربات من', b.offered ? fmt.n(b.count) + ' از ' + fmt.n(b.max) : '', list + (b.offered && b.botLink ? JK.btn('باز کردن ربات', { act: 'rw-link', data: { url: b.botLink } }) : '') + closeBtn('بستن', 'Secondary'));
   });
   function creditBody(extra) {
     return '<span class="jk-muted">از ' + fmt.toman(rs.creditMin) + ' تا ' + fmt.toman(rs.creditMax) + '</span>' + '<div class="jk-chips">' + (rs.creditSteps || []).map(v => C.Chip({ State: 'Off', Label: fmt.n(v), _attrs: JK.act_('rs-credit-pick', { v }) })).join('') + '</div>' +
-      C.AmountInput({ Label: 'مبلغ شارژ', _html: { Value: '<input id="jk-credit" class="jk-input" inputmode="numeric" autocomplete="off" aria-label="مبلغ شارژ" style="font:inherit;text-align:inherit">' }, _cls: '' }) + (extra || '') + JK.btn('ادامه', { act: 'rs-credit-go' });
+      C.AmountInput({ Label: 'مبلغ شارژ', _html: { Value: '<input id="jk-credit" class="jk-input" inputmode="numeric" autocomplete="off" aria-label="مبلغ شارژ" placeholder="۰">' }, _cls: '' }) + (extra || '') + JK.btn('ادامه', { act: 'rs-credit-go' });
   }
   JK.on('rs-credit', () => sheet('شارژ اعتبار', 'پرداخت از داخل ربات انجام می‌شود', creditBody()));
-  JK.on('rs-credit-pick', (el) => { const i = document.getElementById('jk-credit'); if (i) i.value = fmt.n(el.getAttribute('data-v')); });
+  JK.on('rs-credit-pick', (el) => { const i = document.getElementById('jk-credit'); if (i) { i.value = fmt.n(el.getAttribute('data-v')); JK.wc.fit(i); } });
   JK.on('rs-credit-go', (el) => {
     const done = JK.busy(el), amount = fmt.num(document.getElementById('jk-credit').value);
     return JK.api('resellerCreditOrder', { amount }, { raw: true }).then(d => {
@@ -286,16 +289,19 @@
     if (!rows.length) return '<span class="jk-muted jk-center" style="display:block">' + (q ? 'چیزی پیدا نشد.' : 'پرسشی ثبت نشده.') + '</span>';
     return rows.map(x => C.FaqItem({ State: HP.open === x.id ? 'Open' : 'Closed', Question: T(x.question), a: T(x.answer), _attrs: JK.act_('help-open', { id: x.id }), _cls: '' })).join('');
   }
+  /** The shop's bot text without the title it opens with and the rule under it: the page has its own header. */
+  const botText = (s) => String(s || '').replace(/^[^\n]*\n[━─—_=-]{4,}[ \t]*(?:\n|$)/, '').replace(/^[━─—_=-]{4,}[ \t]*$/gm, '').trim();
   function helpPage() {
     const d = HP.d;
-    if (d.empty && !(d.appGroups || []).length) return ui.page(ui.header('راهنما و آموزش', '', 'Back'), C.StateCard({ Tone: 'Surface', Art: 'empty', Title: 'هنوز راهنمایی نوشته نشده', Body: T(d.text || 'از پشتیبانی بپرس.'), _cls: '' }), ui.actions(JK.btn('نوشتن تیکت', { root: 'support' })));
+    if (d.empty && !(d.appGroups || []).length) return ui.page(ui.header('راهنما و آموزش', '', 'Back'), C.StateCard({ Tone: 'Surface', Art: 'support', Title: 'هنوز راهنمایی نوشته نشده', Body: T(botText(d.text) || 'از پشتیبانی بپرس.'), _cls: '' }), ui.actions(JK.btn('نوشتن تیکت', { root: 'support' })));
     const cats = d.usesCategories ? '<div class="jk-filters">' + C.FilterChip({ State: HP.cat === null ? 'On' : 'Off', Label: 'همه', _attrs: JK.act_('help-cat', { id: '' }) }) + (d.categories || []).map(c => C.FilterChip({ State: HP.cat === c.id ? 'On' : 'Off', Label: T((c.emoji ? c.emoji + ' ' : '') + c.name), _attrs: JK.act_('help-cat', { id: c.id }) })).join('') + '</div>' : '';
-    const links = C.ListItem({ Title: 'برنامه‌های اتصال', Subtitle: 'نصب و راهنما', _attrs: JK.act_('help-apps'), _cls: '' }) + C.Divider() + C.ListItem({ Tone: 'Mint', Title: 'جوابم اینجا نبود', Subtitle: 'نوشتن تیکت', _attrs: JK.go_('support'), _cls: '' });
-    const text = d.text ? '<span class="jk-muted">' + escT(d.text) + '</span>' : '';
-    return ui.page(ui.header('راهنما و آموزش', 'پرسش‌های متداول و برنامه‌ها', 'Back'), text + C.Field({ Label: '', 'Show hint': false, _html: { Value: '<input id="jk-help-q" class="jk-input" inputmode="search" aria-label="جست‌وجو در راهنما" placeholder="جست‌وجو در راهنما" value="' + esc(HP.q) + '">' }, _cls: '' }) + cats + '<div id="jk-faq" class="jk-body" style="padding:0;gap:12px">' + faqs() + '</div><div class="jk-list">' + ((d.appGroups || []).length ? links : C.ListItem({ Tone: 'Mint', Title: 'جوابم اینجا نبود', Subtitle: 'نوشتن تیکت', _attrs: JK.go_('support'), _cls: '' })) + '</div>', '');
+    const links = C.ListItem({ Icon: 'download', Title: 'برنامه‌های اتصال', Subtitle: 'نصب و راهنما', _attrs: JK.act_('help-apps'), _cls: '' }) + C.Divider() + C.ListItem({ Tone: 'Mint', Icon: 'message', Title: 'جوابم اینجا نبود', Subtitle: 'نوشتن تیکت', _attrs: JK.go_('support'), _cls: '' });
+    const intro = botText(d.text), text = intro ? '<span class="jk-muted">' + escT(intro) + '</span>' : '';
+    return ui.page(ui.header('راهنما و آموزش', 'پرسش‌های متداول و برنامه‌ها', 'Back'), text + C.Field({ Label: '', 'Show hint': false, _html: { Value: '<input id="jk-help-q" class="jk-input" inputmode="search" aria-label="جست‌وجو در راهنما" placeholder="جست‌وجو در راهنما" value="' + esc(HP.q) + '">' }, _cls: '' }) + cats + '<div id="jk-faq" class="jk-body" style="padding:0;gap:12px">' + faqs() + '</div><div class="jk-list">' + ((d.appGroups || []).length ? links : C.ListItem({ Tone: 'Mint', Icon: 'message', Title: 'جوابم اینجا نبود', Subtitle: 'نوشتن تیکت', _attrs: JK.go_('support'), _cls: '' })) + '</div>', '');
   }
   document.addEventListener('input', (ev) => { if (ev.target.id === 'jk-help-q' && HP.d) { HP.q = ev.target.value; const f = document.getElementById('jk-faq'); if (f) f.innerHTML = faqs(); } });
-  JK.on('help-open', (el) => { const id = +el.getAttribute('data-id'); HP.open = HP.open === id ? null : id; document.getElementById('jk-faq').innerHTML = faqs(); });
-  JK.on('help-cat', (el) => { const v = el.getAttribute('data-id'); HP.cat = v === '' ? null : +v; JK.refresh(); });
-  JK.on('help-apps', () => sheet('برنامه‌های اتصال', 'نصب و راهنما', HP.d.appGroups.map(g => C.SectionHeader({ Title: g.label, Side: '', _cls: '' }) + '<div class="jk-list">' + g.apps.map(a => C.ListItem({ Tone: 'Lavender', Title: T(a.name), Subtitle: 'باز کردن لینک', _attrs: JK.act_('rw-link', { url: a.url }), _cls: '' })).join(C.Divider()) + '</div>').join('') + closeBtn('بستن', 'Secondary')));
+  JK.on('help-open', (el) => { const id = el.getAttribute('data-id');   // a string: HelpEntries::ref
+    HP.open = HP.open === id ? null : id; document.getElementById('jk-faq').innerHTML = faqs(); });
+  JK.on('help-cat', (el) => { const v = el.getAttribute('data-id'); HP.cat = v === '' ? null : v; JK.wc.mount(helpPage()); });
+  JK.on('help-apps', () => sheet('برنامه‌های اتصال', 'نصب و راهنما', HP.d.appGroups.map(g => C.SectionHeader({ Title: g.label, Side: '', _cls: '' }) + '<div class="jk-list">' + g.apps.map(a => C.ListItem({ Tone: 'Lavender', Icon: 'download', Title: T(a.name), Subtitle: 'باز کردن لینک', _attrs: JK.act_('rw-link', { url: a.url }), _cls: '' })).join(C.Divider()) + '</div>').join('') + closeBtn('بستن', 'Secondary')));
 })();

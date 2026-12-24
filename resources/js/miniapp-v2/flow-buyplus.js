@@ -17,7 +17,7 @@
 
   /* ═══════════════════════════ trial ═══════════════════════════ */
   /** «۲۴ ساعت» / «۳۰ روز»: a trial under a day is counted in hours. */
-  const span = (t) => t.hours > 0 ? fmt.n(t.hours) + ' ساعت' : fmt.n(t.days) + ' روز';
+  const span = (t) => [t.days > 0 || !(t.hours > 0) ? fmt.n(t.days) + ' روز' : '', t.hours > 0 ? fmt.n(t.hours) + ' ساعت' : ''].filter(Boolean).join(' و ');
   const tail = (t) => (t.gb ? fmt.gb(t.gb) : 'نامحدود') + fmt.sep + span(t);
 
   JK.route('trial', (p) => {
@@ -39,13 +39,13 @@
         const prices = ((c && c.panels) || []).flatMap((x) => (x.categories || []).flatMap((y) => y.plans.map((z) => z.price))).filter((v) => v > 0);
         const from = prices.length ? ' پلن‌ها از ' + fmt.toman(Math.min.apply(null, prices)) + ' شروع می‌شوند.' : '';
         return stateFrame(ui.header('تست رایگان', r.perServer ? 'از هر سرور یک تست' : brand(), 'Back'),
-          C.StateCard({ Tone: 'Surface', Art: 'empty', Title: 'تست‌هایت را استفاده کرده‌ای', Body: r.refusal ? fmt.text(r.refusal) : 'از هر سرور یک بار می‌شود تست گرفت.' + from, _cls: '' }), [plans()]);
+          C.StateCard({ Tone: 'Surface', Art: 'trial', Title: 'تست‌هایت را استفاده کرده‌ای', Body: r.refusal ? fmt.text(r.refusal) : 'از هر سرور یک بار می‌شود تست گرفت.' + from, _cls: '' }), [plans()]);
       });
     }
-    const rows = servers.map((s) => C.ListItem({ Tone: s.done ? 'Mint' : 'Lavender', Title: s.name, Subtitle: s.done ? 'تست‌شده' : tail(s), _cls: '',
+    const rows = servers.map((s) => C.ListItem({ Tone: s.done ? 'Mint' : 'Lavender', Icon: s.done ? 'check' : 'server', Title: s.name, Subtitle: s.done ? 'تست‌شده' : tail(s), _cls: '',
       _attrs: s.done ? '' : JK.act_('trial-pick', { id: s.id }) })).join(C.Divider({ _cls: '' }));
     const sub = r.perServer ? 'از هر سرور یک تست' : r.exempt ? 'بدون محدودیت' : brand();
-    const body = C.Hero({ Tone: 'Mint', Art: 'secure', Title: 'اول امتحان کن', Body: 'یک سرور را انتخاب کن؛ کانفیگ تست همین‌جا ساخته می‌شود.', _cls: '' }) +
+    const body = C.Hero({ Tone: 'Mint', Art: 'trial', Title: 'اول امتحان کن', Body: 'یک سرور را انتخاب کن؛ کانفیگ تست همین‌جا ساخته می‌شود.', _cls: '' }) +
       '<div class="jk-list">' + rows + '</div>' + (r.remaining != null ? U().micro('تست باقی‌مانده: ' + fmt.n(r.remaining) + (r.max ? ' از ' + fmt.n(r.max) : '')) : '');
     trialState = r;
     return ui.page(ui.header('تست رایگان', sub, 'Back'), body);
@@ -61,7 +61,7 @@
   function trialSheet(s) {
     pick = { server: s, location: pick.server && pick.server.id === s.id ? pick.location : null, error: '' };
     const locs = (s.locations || []).length ? U().section('کدام موقعیت؟') + '<div class="jk-chips">' + s.locations.map((l) => C.Chip({ State: pick.location === l.id ? 'On' : 'Off', Label: l.name, _tag: 'button', _attrs: 'data-act="trial-loc" data-id="' + l.id + '" type="button"' })).join('') + '</div>' : '';
-    JK.sheet.open(C.SheetHeader({ Title: 'تست رایگان ' + s.name, Subtitle: (s.gb ? fmt.gb(s.gb) : 'نامحدود') + ' برای ' + span(s), _cls: '' }) + U().art('secure', 120) +
+    JK.sheet.open(C.SheetHeader({ Title: 'تست رایگان ' + s.name, Subtitle: (s.gb ? fmt.gb(s.gb) : 'نامحدود') + ' برای ' + span(s), _cls: '' }) + U().art('trial', 120) +
       '<div class="jk-card jk-canvas jk-g8">' + kv('حجم تست', s.gb ? fmt.gb(s.gb) : 'نامحدود') + kv('مدت تست', span(s)) + kv('بعد از تست', 'بدون تمدید خودکار') + '</div>' +
       locs + (pick.error ? U().hint(pick.error) : '') +
       JK.btn('ساخت سرویس تست', { act: 'trial-claim' }) + JK.btn('انصراف', { act: 'sheet-close' }, { type: 'Secondary' }));
@@ -76,7 +76,7 @@
     }, (e) => {
       done(); JK.shared(e);
       if (e && (e.code === 'pick_location' || e.code === 'location_gone') && e.locations) { s.locations = e.locations; pick.location = null; pick.error = fmt.text(e.error || ''); return trialSheet(s); }
-      if (e && e.code === 'gate' && e.gate) { JK.sheet.close(); JK.toast(fmt.text(e.error), 'Warning'); return; }
+      if (e && e.code === 'gate' && e.gate) { JK.sheet.close(); JK.go('gate', { gate: e.gate }); return; }
       JK.fail(Object.assign({}, e, { error: fmt.text(e && e.error) }));
     });
   });
@@ -85,10 +85,11 @@
   let readyTimer = null;
   function trialReady(r) {
     clearInterval(readyTimer);
-    const sub = (r.server || '') + (r.server ? fmt.sep : '') + span(r);
+    const server = r.server && r.server.name || (typeof r.server === 'string' ? r.server : '');
+    const sub = server + (server ? fmt.sep : '') + span(r);
     const prepared = r.accountId != null;
     const body = C.StateCard({ Tone: 'Mint', Art: 'success', Title: prepared ? 'سرویس تستت آماده است' : 'سرویس تستت در حال ساخته شدن است',
-      Body: (r.gb ? fmt.gb(r.gb) : 'نامحدود') + (r.hours === 24 ? ' تا فردا همین ساعت' : ' برای ' + span(r)) + '. اگر خوشت آمد، همان را با یک لمس به پلن کامل تبدیل کن.', _cls: '' });
+      Body: (r.gb ? fmt.gb(r.gb) : 'نامحدود') + ((r.days === 1 && !r.hours) || (r.hours === 24 && !r.days) ? ' تا فردا همین ساعت' : ' برای ' + span(r)) + '. اگر خوشت آمد، همان را با یک لمس به پلن کامل تبدیل کن.', _cls: '' });
     if (!prepared && r.orderId) {
       let n = 0;
       JK.after(() => { readyTimer = setInterval(() => {
@@ -103,9 +104,10 @@
 
   /* ═══════════════════════════ custom service ═══════════════════════════ */
   const DAY_PRESETS = [30, 60, 90, 180], GB_PRESETS = [20, 40, 100];
-  const legal = (r, v) => v >= r.min && v <= r.max && ((v - r.min) % (r.step || 1) === 0);
+  const legal = (r, v) => v >= r.min && v <= r.max && (() => { const k = (v - r.min) / (r.step || 1); return Math.abs(k - Math.round(k)) < 1e-6; })();
   JK.route('custom', (p) => {
     p = p || {};
+    if (p.q && customLimits) { JK.after(quote); return customPage(customLimits, p.q); }   // a change of choice redraws at once; the limits are known
     return api('customLimits').then((L) => {
       if (!L.offered) return stateFrame(ui.header(L.name || 'سرویس دلخواه', brand(), 'Back'), C.StateCard({ Tone: 'Surface', Art: 'empty', Title: 'سرویس دلخواه فعلاً در دسترس نیست', Body: 'از پلن‌های آماده انتخاب کن.', _cls: '' }), [plans()]);
       customLimits = L;
@@ -113,10 +115,10 @@
         days: DAY_PRESETS.find((d) => legal(L.days, d)) || L.days.min, users: L.users.min, name: '', price: null, error: '' };
       JK.after(quote);
       return customPage(L, q);
-    }, (e) => stateFrame(ui.header('سرویس دلخواه', brand(), 'Back'), C.StateCard({ Tone: 'Lavender', Art: 'error', Title: 'فروشگاه در دسترس نیست', Body: fmt.text((e && e.error) || 'کمی بعد دوباره تلاش کن یا از پشتیبانی بپرس.'), _cls: '' }), [JK.btn('بررسی دوباره', { act: 'custom-retry' }), support()]));
+    }, (e) => stateFrame(ui.header('سرویس دلخواه', brand(), 'Back'), C.StateCard({ Tone: 'Lavender', Art: 'disconnected', Title: 'فروشگاه در دسترس نیست', Body: fmt.text((e && e.error) || 'کمی بعد دوباره تلاش کن یا از پشتیبانی بپرس.'), _cls: '' }), [JK.btn('بررسی دوباره', { act: 'custom-retry' }), support()]));
   }, { loading: () => ui.page(ui.header('سرویس دلخواه', '', 'Back'), ui.skel(123, 'md') + ui.skel(120) + ui.skel(52)) });
   let customLimits = null;
-  JK.on('custom-retry', () => JK.refresh());
+  JK.on('custom-retry', () => { customLimits = null; return JK.refresh(); });
 
   const countLabel = (n) => fmt.users(n);
   function customPage(L, q) {
@@ -159,7 +161,7 @@
   document.addEventListener('input', (ev) => {
     const el = ev.target;
     if (el && el.id === 'cu-gb' && JK.current() && JK.current().name === 'custom') {
-      const raw = String(el.value).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/٫/g, '.').replace(/[^\d.]/g, '');
+      const raw = JK.wc.dec(el.value);
       const q = q_(); const v = parseFloat(raw);
       if (!isNaN(v)) { q.volume = v; q.unlimited = v === 0 && customLimits.volume.unlimited; quote(); } else { q.price = null; redrawBar(); }
     }

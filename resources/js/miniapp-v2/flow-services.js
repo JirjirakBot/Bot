@@ -106,13 +106,13 @@
   };
 
   /* ── a service on a card (list) ────────────────────────────────── */
-  const CARD_BADGE = { Active: 'فعال', Expiring: 'رو به پایان', Limited: 'اتمام حجم', Expired: 'منقضی', Held: 'آماده' };
+  const CARD_BADGE = { Active: 'فعال', Expiring: 'رو به پایان', Limited: 'اتمام حجم', Expired: 'منقضی', Held: 'آماده', Paused: 'متوقف' };
   /** The card state: the pass states plus «Limited» — the volume is gone while time remains. */
   K.cardState = (s) => { const st = svc().state(s); if (st === 'Expired' && s.status === 'limited' && s.left) return 'Limited'; return st; };
   K.card = (s) => {
     const st = K.cardState(s);
     const limit = s.limitGb, used = s.usedGb || 0;
-    const p = { State: st, Name: s.label, Label: CARD_BADGE[st], _attrs: JK.go_('service', { id: s.id }), _cls: '' };
+    const p = { State: st === 'Paused' ? 'Expiring' : st, Name: s.label, Label: CARD_BADGE[st], _attrs: JK.go_('service', { id: s.id }), _cls: '' };
     if (st !== 'Held') {
       p.use = s.fairUse ? fmt.gb(used) + ' مصرف \u200F·\u200F نامحدود' : limit ? fmt.d(used) + ' از ' + fmt.gb(limit) : fmt.gb(used) + ' مصرف';
       if (st === 'Expired') p.rem = 'برای تمدید بزن';
@@ -125,7 +125,7 @@
     let html = C.ServiceCard(p);
     // The bar's fill is a fixed-width layer in the component; its width is the share of the volume used.
     const pct = s.fairUse || !limit ? 100 : Math.max(0, Math.min(100, used / limit * 100));
-    if (st === 'Active' || st === 'Expiring') html = html.replace('data-l="fill">', 'data-l="fill" style="width:' + pct.toFixed(1) + '%">');
+    if (st === 'Active' || st === 'Expiring' || st === 'Paused') html = html.replace('data-l="fill">', 'data-l="fill" style="width:' + pct.toFixed(1) + '%">');
     return html;
   };
 
@@ -136,7 +136,7 @@
   const visible = () => (L.q ? (L.res ? L.res.rows : []) : L.rows).filter(s => {
     if (L.filter === 'all') return true;
     const st = svc().state(s);
-    return L.filter === 'active' ? st === 'Active' || st === 'Held' : L.filter === 'expiring' ? st === 'Expiring' : st === 'Expired';
+    return L.filter === 'active' ? st === 'Active' || st === 'Held' || st === 'Paused' : L.filter === 'expiring' ? st === 'Expiring' : st === 'Expired';
   });
   const moreOf = () => (L.q ? !!(L.res && L.res.more) : L.more);
   const subtitle = () => {
@@ -147,14 +147,15 @@
     return active ? base + ' \u200F·\u200F ' + fmt.n(active) + ' فعال' : base;
   };
   const chips = () => FILTERS.map(([k, label]) => C.FilterChip({ State: L.filter === k ? 'On' : 'Off', Label: label, _attrs: JK.act_('svc-filter', { f: k }) + ' aria-pressed="' + (L.filter === k) + '"' })).join('');
+  const MORE = '<div id="jk-svc-more" class="jk-center jk-muted" aria-hidden="true"></div>';
   const cards = () => {
     const rows = visible();
     if (!rows.length) {
-      if (moreOf()) return '';
+      if (moreOf()) return ui.skel(112) + MORE;   // none on the pages read so far: the rest is on its way
       return L.q ? C.StateCard({ Art: 'search', Title: 'نتیجه‌ای پیدا نشد', Body: 'نام یا یادداشت دیگری را امتحان کن.', _cls: '' })
         : C.StateCard({ Art: 'empty', Title: 'سرویسی در این دسته نیست', Body: 'فیلتر دیگری را امتحان کن.', _cls: '' });
     }
-    return rows.map(K.card).join('') + (moreOf() ? '<div id="jk-svc-more" class="jk-center jk-muted" aria-hidden="true"></div>' : '');
+    return rows.map(K.card).join('') + (moreOf() ? MORE : '');
   };
   const searchField = () => C.Field({ State: 'Focused', Label: '', 'Show hint': false, _cls: '',
     _html: { Value: K.field('id="jk-svc-q" type="search" enterkeyhint="search" autocomplete="off" aria-label="جست‌وجوی سرویس" placeholder="جست‌وجوی نام یا یادداشت" value="' + esc(L.q) + '"') } });
@@ -165,16 +166,17 @@
   };
   const foot = (inner) => '<div class="jk-stack-foot" style="position:sticky;bottom:0;z-index:10;background:linear-gradient(to top,var(--jk-canvas) 55%,transparent);padding-bottom:env(safe-area-inset-bottom)">' + inner + ui.tabs('Services') + '</div>'; // the page's own sticky pair (button over the tab bar), as drawn in services-01
 
+  const importOn = () => !!(JK.me && JK.me.importOn);
   function listPage() {
     const top = ui.header('سرویس‌ها', subtitle(), 'Home');
     if (!L.total) {
       return ui.page(top, C.StateCard({ Art: 'empty', Title: 'اینجا هنوز خالی است', Body: 'اولین سرویس را که بخری، مصرف و اعتبارش همین‌جا دیده می‌شود.', _cls: '' }),
-        foot('<div class="jk-body" style="padding:0 20px 4px">' + JK.btn('انتخاب پلن', { go: 'buy' }) + '</div>'), { gap: 14 });
+        foot('<div class="jk-body" style="padding:0 20px 4px">' + JK.btn('انتخاب پلن', { go: 'buy' }) + (importOn() ? JK.btn('افزودن سرویس قبلی', { go: 'import' }, { type: 'Secondary' }) : '') + '</div>'), { gap: 14 });
     }
     const searchOn = L.total > SEARCH_FROM;
     const body = (searchOn ? searchField() : '') + '<div class="jk-filters" id="jk-svc-chips">' + chips() + '</div>' +
       '<div id="jk-svc-cards" class="jk-contents">' + cards() + '</div>' +
-      (searchOn ? JK.btn('افزودن سرویس قبلی', { go: 'import' }, { type: 'Secondary' }) : JK.btn('خرید سرویس تازه', { go: 'buy' }, { type: 'Secondary' }));
+      JK.btn('خرید سرویس تازه', { go: 'buy' }, { type: 'Secondary' }) + (importOn() ? JK.btn('افزودن سرویس قبلی', { go: 'import' }, { type: 'Secondary' }) : '');
     JK.after(wire);
     return ui.page(top, body, ui.tabs('Services'));
   }
@@ -274,14 +276,15 @@
   const autoRenewRow = (s) => '<div class="jk-list">' + item({ Trailing: s.autoRenew ? 'SwitchOn' : 'SwitchOff', Icon: 'refresh', Title: 'تمدید خودکار',
     Subtitle: s.nextPlan ? 'رزرو بعدی ثبت شده است' : 'بعد از پایان، از کیف پول تمدید می‌شود',
     _attrs: JK.act_('svc-autorenew', { id: s.id }, 'aria-pressed="' + !!s.autoRenew + '"') }) +
-    (s.starSub ? C.Divider({ _cls: '' }) + item({ Tone: s.starSub === 'active' ? 'Mint' : 'Cream', Icon: 'gift', Title: '⭐ اشتراک ماهانه',
+    (s.starSub ? C.Divider({ _cls: '' }) + item({ Tone: s.starSub === 'active' ? 'Mint' : 'Cream', Icon: 'star', Title: 'اشتراک ماهانه',
       Subtitle: s.starSub === 'active' ? 'فعال؛ هر ماه خودکار تمدید می‌شود' : s.starSub === 'resume' ? 'لغو شده؛ تا پایان این ماه می‌شود ادامه داد' : 'هر ماه خودکار با استارز تمدید شود',
       _attrs: JK.go_('starsub', { id: s.id }) }) : '') + '</div>';
+  /** What the shop's customer rarely needs, at the very end of the page: rename, a fresh link, delete. */
   const manageRows = (s, withRotate) => {
     const rows = [item({ Icon: 'edit', Subtitle: '', 'Show subtitle': false, Title: 'تغییر نام سرویس', _attrs: JK.act_('svc-rename', { id: s.id }) })];
     if (withRotate && s.hasPanel !== false) rows.push(item({ Tone: 'Cream', Icon: 'refresh', Title: 'تعویض لینک اتصال', Subtitle: 'لینک قبلی از کار می‌افتد', _attrs: JK.act_('svc-rotate', { id: s.id }) }));
     rows.push(item({ Tone: 'Rose', Icon: 'trash', Title: 'حذف سرویس', Subtitle: 'قابل برگشت نیست', _attrs: JK.act_('svc-delete', { id: s.id }) }));
-    return '<div class="jk-list">' + rows.join(C.Divider({ _cls: '' })) + '</div>';
+    return '<span class="jk-label">تنظیمات سرویس</span><div class="jk-list">' + rows.join(C.Divider({ _cls: '' })) + '</div>';
   };
 
   /** The page of a service. `ex` is what flow-addons.js read for the add-on rows (or null). */
@@ -305,9 +308,11 @@
       body += manageRows(s, false);
       return ui.page(head, body);
     }
-    if (s.nextPlan) body += C.Note({ Tone: 'Mint', Title: '🗓 تمدید رزرو شده', Body: s.nextPlan.name + ' — ' + fmt.text(s.nextPlan.text) + ' بعد از پایان زمان یا حجم فعلی، خودکار شروع می‌شود.', _cls: '' });
-    body += tiles(s) + details(s, usageRows(s)) + autoRenewRow(s) + manageRows(s, true);
+    if (st === 'Paused') body += C.Note({ Tone: 'Cream', Title: 'این سرویس متوقف است', Body: 'اتصال بسته است و اعتبارش می‌ماند. از داخل ربات می‌توانی دوباره وصلش کنی.', _cls: '' });
+    if (s.nextPlan) body += C.Note({ Tone: 'Mint', Title: 'تمدید رزرو شده', Body: s.nextPlan.name + ' — ' + fmt.text(s.nextPlan.text) + ' بعد از پایان زمان یا حجم فعلی، خودکار شروع می‌شود.', _cls: '' });
+    body += tiles(s) + details(s, usageRows(s)) + autoRenewRow(s);
     if (K.extrasBody) body += K.extrasBody(s, ex);
+    body += manageRows(s, true);
     return ui.page(head, body);
   };
   K.detailSkeleton = () => ui.page(ui.header('در حال دریافت…', 'جزئیات و مدیریت سرویس', 'Plain'),
@@ -403,7 +408,7 @@
   const appRows = (s, apps) => '<div class="jk-list">' + apps.map(a => item({ Icon: 'download', Title: a.label, Subtitle: a.platforms, _attrs: JK.act_('svc-open-app', { id: s.id, key: a.key }) })).join(C.Divider({ _cls: '' })) + '</div>';
   K.connectSheet = (s) => {
     const apps = s.apps || [];
-    let html = K.sheetHead('اتصال به سرویس', s.label) + K.art('secure');
+    let html = K.sheetHead('اتصال به سرویس', s.label) + K.art('connect');
     if (apps.length) {
       html += JK.btn('افزودن به ' + apps[0].label, { act: 'svc-open-app', data: { id: s.id, key: apps[0].key } });
       if (apps.length > 1) html += '<span class="jk-label">برنامه‌ی دیگری داری؟</span>' + appRows(s, apps.slice(1));
@@ -417,7 +422,7 @@
   JK.on('svc-open-app', (el) => {
     const s = K.cache[el.getAttribute('data-id')]; const app = ((s && s.apps) || []).find(a => a.key === el.getAttribute('data-key'));
     if (!app) return;
-    JK.sheet.update(K.sheetHead('در حال بازکردن برنامه', 'لینک اشتراک به ' + app.label + ' فرستاده می‌شود.') + K.art('secure', 110) +
+    JK.sheet.update(K.sheetHead('در حال بازکردن برنامه', 'لینک اشتراک به ' + app.label + ' فرستاده می‌شود.') + K.art('connect', 110) +
       '<span class="jk-muted jk-center">اگر برنامه باز نشد، لینک را کپی کن و دستی اضافه‌اش کن.</span>' +
       JK.btn('برنامه باز شد', { act: 'sheet-close' }) +
       JK.btn('باز نشد؛ کپی لینک', { act: 'svc-copy-link', data: { id: s.id } }, { type: 'Secondary' }) +
@@ -443,7 +448,7 @@
       return s.subLinks ? JK.btn('دریافت کانفیگ‌ها از لینک اشتراک', { act: 'svc-sublinks', data: { id: s.id } }, { type: 'Secondary' }) : '';
     }
     return '<div class="jk-card jk-g10"><div class="jk-row jk-g10"><span class="jk-label jk-grow">کانفیگ‌ها</span>' +
-      '<span class="jk-label" style="color:var(--jk-primary)" ' + JK.act_('svc-cfg-all') + '>کپی همه</span></div>' + cfgRows(Q.cfgs) + '</div>';
+      '<span class="jk-label jk-tap" role="button" tabindex="0" style="color:var(--jk-primary)" ' + JK.act_('svc-cfg-all') + '>کپی همه</span></div>' + cfgRows(Q.cfgs) + '</div>';
   };
   K.qrSheet = (s) => {
     Q.id = s.id;
@@ -519,7 +524,7 @@
     return html + JK.btn('انصراف', { act: 'sheet-close' }, { type: 'Secondary' });
   };
   const reserved = (s) => K.sheetHead('تمدید سرویس', s.label) +
-    C.Note({ Tone: 'Mint', Title: '🗓 تمدید رزرو شده', Body: s.nextPlan.name + ' — ' + fmt.text(s.nextPlan.text) + '.', _cls: '' }) +
+    K.art('calendar') + C.Note({ Tone: 'Mint', Title: 'تمدید رزرو شده', Body: s.nextPlan.name + ' — ' + fmt.text(s.nextPlan.text) + '.', _cls: '' }) +
     '<span class="jk-muted jk-center">بعد از پایان زمان یا حجم فعلی، خودکار شروع می‌شود.</span>' + JK.btn('متوجه شدم', { act: 'sheet-close' });
   const refused = (s, e) => K.sheetHead('تمدید سرویس', s.label) + C.Note({ Tone: 'Cream', Title: 'تمدید الان ممکن نیست', Body: fmt.text((e && e.error) || 'دوباره امتحان کن.'), _cls: '' }) + JK.btn('متوجه شدم', { act: 'sheet-close' });
   const choosePlan = (s, e) => K.sheetHead('تمدید سرویس', s.label) + C.Note({ Tone: 'Cream', Title: 'کدام پلن؟', Body: fmt.text(e.error), _cls: '' }) +
@@ -527,7 +532,7 @@
     JK.btn('انصراف', { act: 'sheet-close' }, { type: 'Secondary' });
   K.renewOpen = (s, plan) => {
     if (s.nextPlan) return Promise.resolve(reserved(s));
-    return JK.api('renewOpen', plan ? { id: s.id, plan } : { id: s.id }, { raw: true }).then(r => { R.noHybrid = false; R.id = s.id; R.alts = r.alternatives || []; return K.renewSheet(s, r.order); }, (e) => {
+    return JK.api('renewOpen', plan ? { id: s.id, plan } : { id: s.id }, { raw: true }).then(r => { R.noHybrid = false; R.amount = 0; R.id = s.id; R.alts = r.alternatives || []; return K.renewSheet(s, r.order); }, (e) => {
       if (e && e.code === 'choose_plan' && e.plans) return choosePlan(s, e);
       JK.shared(e); return refused(s, e);
     });
@@ -546,10 +551,10 @@
       refused: () => { R.noHybrid = true; JK.sheet.update(K.renewSheet(K.cache[id], o, { title: 'پرداخت ترکیبی ممکن نیست', body: 'همین مبلغ را یک‌جا شارژ کن؛ بعد از شارژ، تمدید با یک تأیید انجام می‌شود.' })); } });
   });
   JK.on('svc-renew-pay', (el) => {
-    const s = K.cache[R.id], o = R.order, onPaid = () => { JK.loadMe().then(() => { if (JK.current() && JK.current().name !== 'service') JK.refresh(); }, () => {}); };
+    const s = K.cache[R.id], o = R.order, onPaid = (paid) => JK.go('order', { id: (paid || o).id });   // «تمدید انجام شد», or its progress; the service page behind it reads itself again
     if (JK.checkout && JK.checkout.open) { JK.sheet.close(); return JK.checkout.open(o, { onPaid }); }
     const done = JK.busy(el);
-    return K.checkout(o, () => { JK.sheet.close(); JK.toast('سرویس تمدید شد'); onPaid(); }, (n, why) => { done(); JK.sheet.update(K.renewSheet(s, n, why)); }).catch(() => done());
+    return K.checkout(o, (paid) => { JK.sheet.close(); onPaid(paid); }, (n, why) => { done(); JK.sheet.update(K.renewSheet(s, n, why)); }).catch(() => done());
   });
 
   /* ── rename (services-06, 17) ──────────────────────────────────── */
@@ -586,7 +591,7 @@
   /* ── rotate the link (services-07) ─────────────────────────────── */
   JK.on('svc-rotate', (el) => {
     const id = +el.getAttribute('data-id');
-    JK.sheet.open(K.sheetHead('تعویض لینک اتصال', 'لینک قبلی دیگر کار نمی‌کند.') + '<div class="jk-art">' + C.IconBox({ Tone: 'Peach', Size: 'lg', Icon: 'refresh', _cls: '' }) + '</div>' +
+    JK.sheet.open(K.sheetHead('تعویض لینک اتصال', 'لینک قبلی دیگر کار نمی‌کند.') + '<div class="jk-art">' + C.IconBox({ Tone: 'Peach', Size: 'lg', Icon: 'refresh' }) + '</div>' +
       C.Note({ Tone: 'Cream', Title: 'بعدش چه می‌شود؟', Body: 'یک لینک تازه می‌گیری و باید آن را دوباره به برنامه‌ی اتصال اضافه کنی. دستگاه‌هایی که لینک قبلی را دارند قطع می‌شوند.', _cls: '' }) +
       JK.btn('تعویض و گرفتن لینک تازه', { act: 'svc-rotate-do', data: { id } }) + JK.btn('همین لینک بماند', { act: 'sheet-close' }, { type: 'Secondary' }));
   });
@@ -602,7 +607,7 @@
   const deleteHtml = (s, state, why) => {
     const gone = K.remaining(s);
     const body = (gone ? gone + ' مانده از بین می‌رود و ' : '') + 'لینک اتصال از کار می‌افتد. برای قطع موقت، حذف نکن.';
-    const head = K.sheetHead('حذف سرویس', 'این کار برگشت ندارد.') + '<div class="jk-art">' + C.IconBox({ Tone: 'Rose', Size: 'lg', Icon: 'trash', _cls: '' }) + '</div>';
+    const head = K.sheetHead('حذف سرویس', 'این کار برگشت ندارد.') + '<div class="jk-art">' + C.IconBox({ Tone: 'Rose', Size: 'lg', Icon: 'trash' }) + '</div>';
     if (state === 'busy') return head + JK.btn('در حال حذف…', null, { type: 'Danger', busy: true });
     return head + (why ? C.Note({ Tone: 'Cream', Title: 'حذف انجام نشد', Body: fmt.text(why), _cls: '' }) : C.Note({ Tone: 'Rose', Title: '«' + s.label + '» حذف می‌شود', Body: body, _cls: '' })) +
       JK.btn('بله، حذف شود', { act: 'svc-delete-do', data: { id: s.id } }, { type: 'Danger' }) + JK.btn('نه، نگهش دار', { act: 'sheet-close' }, { type: 'Secondary' });

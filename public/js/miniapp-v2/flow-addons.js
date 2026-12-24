@@ -49,6 +49,10 @@
   K.notes = K.notes || {};
   const noteOf = (s) => (K.notes[s.id] !== undefined ? K.notes[s.id] : s.note) || '';
 
+  /** One thing that can be added: a tile of its own, with its price — or, greyed, why it cannot be bought. */
+  const addTile = (tone, icon, title, sub, on, attrs) => '<div class="jk-add' + (on ? '' : ' off') + '" role="button" tabindex="0" ' + attrs + '>' +
+    C.IconBox({ Tone: tone, Size: 'sm', Icon: icon }) + '<div class="jk-col"><span class="t">' + esc(title) + '</span><span class="s">' + esc(sub) + '</span></div></div>';
+
   /** The sections of addons-00: «افزودن به همین سرویس» and «سلامت و پشتیبانی». */
   K.extrasBody = (s, ex) => {
     ex = ex || {};
@@ -57,14 +61,14 @@
     const go = (route, params) => JK.go_(route, Object.assign({ id: s.id }, params || {}));
     if (a) {
       const sub = (o, unit) => o.offered ? unit + toman(o.unitPrice) : fmt.text(o.reason || '');
-      add.push(item({ Tone: 'Mint', Icon: 'plus', Title: 'حجم اضافه', Subtitle: sub(a.volume, kinds.gb.per), _attrs: go('addon', { kind: 'gb' }) }));
-      add.push(item({ Icon: 'calendar', Title: 'زمان اضافه', Subtitle: sub(a.days, kinds.days.per), _attrs: go('addon', { kind: 'days' }) }));
-      add.push(item({ Tone: 'Peach', Icon: 'account', Title: a.users.noun === 'دستگاه' ? 'دستگاه اضافه' : 'کاربر اضافه', Subtitle: sub(a.users, 'هر ' + a.users.noun + ' '), _attrs: go('addon', { kind: 'users' }) }));
+      add.push(addTile('Mint', 'plus', 'حجم اضافه', sub(a.volume, kinds.gb.per), a.volume.offered, go('addon', { kind: 'gb' })));
+      add.push(addTile('Lavender', 'calendar', 'زمان اضافه', sub(a.days, kinds.days.per), a.days.offered, go('addon', { kind: 'days' })));
+      add.push(addTile('Peach', 'account', a.users.noun === 'دستگاه' ? 'دستگاه اضافه' : 'کاربر اضافه', sub(a.users, 'هر ' + a.users.noun + ' '), a.users.offered, go('addon', { kind: 'users' })));
     }
     const m = ex.move;
     if (m && (m.offered || m.reason)) {
-      add.push(item({ Tone: 'Cream', Icon: 'globe', Title: 'تغییر لوکیشن',
-        Subtitle: m.offered ? (m.cap > 0 ? fmt.n(Math.max(0, m.cap - m.used)) + ' بار دیگر می‌توانی' : '') : fmt.text(m.reason), 'Show subtitle': !(m.offered && !(m.cap > 0)), _attrs: go('move') }));
+      add.push(addTile('Cream', 'globe', 'تغییر لوکیشن',
+        m.offered ? (m.cap > 0 ? fmt.n(Math.max(0, m.cap - m.used)) + ' بار دیگر می‌توانی' : 'رفتن به سرور دیگر') : fmt.text(m.reason), m.offered, go('move')));
     }
     const note = noteOf(s);
     care.push(item({ Trailing: 'Value', Icon: 'edit', Value: note ? 'ویرایش' : 'افزودن', Title: 'یادداشت من', Subtitle: note || 'فقط خودت می‌بینی', _attrs: go('note') }));
@@ -77,7 +81,7 @@
     if (rp && rp.offered) {
       care.push(item({ Tone: 'Peach', Icon: 'refresh', Title: 'درخواست تعویض', Subtitle: rp.pending ? 'در انتظار بررسی است' : rp.daysLeft != null ? fmt.n(rp.daysLeft) + ' روز گارانتی مانده' : '', 'Show subtitle': rp.pending || rp.daysLeft != null, _attrs: go('replacement') }));
     }
-    return (add.length ? label('افزودن به همین سرویس') + list(add) : '') + label('سلامت و پشتیبانی') + list(care);
+    return (add.length ? label('افزودن به همین سرویس') + '<div class="jk-adds">' + add.join('') + '</div>' : '') + label('سلامت و پشتیبانی') + list(care);
   };
 
   /* ── an add-on: volume, days, users (addons-01 … 04) ───────────── */
@@ -145,7 +149,7 @@
     Object.assign(A, { s, kind, info, amount: kind === 'users' ? 1 : (info.presets && info.presets.length > 1 ? info.presets[1] : (info.presets || [info.min || 1])[0]), order: null });
     return addonPage();
   })), { loading: () => ui.page(ui.header('در حال دریافت…', '', 'Back'), ui.skel(76) + ui.skel(120) + ui.skel(44) + ui.skel(110) + ui.skel(70)) });
-  JK.on('ad-preset', (el) => { A.amount = +el.getAttribute('data-n'); const n = document.getElementById('jk-ad-n'); if (n) n.value = fmt.id(A.amount); repaint(); });
+  JK.on('ad-preset', (el) => { A.amount = +el.getAttribute('data-n'); const n = document.getElementById('jk-ad-n'); if (n) { n.value = fmt.id(A.amount); JK.wc.fit(n); } repaint(); });
   document.addEventListener('click', (ev) => {
     const b = ev.target.closest && ev.target.closest('.c-Stepper[data-stepper] [data-l="btn"]');
     if (!b || !A.info) return;
@@ -159,8 +163,9 @@
     return JK.api('addonOrder', { service: A.s.id, kind: A.kind, amount: A.amount }).then(r => {
       done();
       const back = (o, why) => { if (why) JK.toast(why, 'Warning'); K.checkout(o, paid, back); };
-      const paid = () => JK.loadMe().then(() => {}, () => {});
-      if (JK.checkout && JK.checkout.open) JK.checkout.open(r.order, { onPaid: paid }); else K.checkout(r.order, () => { paid(); JK.toast('افزودنی اعمال شد'); JK.back(); }, back);
+      // The form is done with: its place is taken by the order, so neither «back» nor a second tap buys it again.
+      const paid = (o) => JK.replace('order', { id: (o || r.order).id });
+      if (JK.checkout && JK.checkout.open) JK.checkout.open(r.order, { onPaid: paid }); else K.checkout(r.order, paid, back);
     }, e => { done(); JK.fail(e); });
   });
 
@@ -169,7 +174,8 @@
   const flagCard = (t, on) => C.LocationCard({ Country: K.country(t.name), State: on ? 'Selected' : 'Default', n: t.name, p: t.extra > 0 ? '+' + fmt.n(Math.round(t.extra / 1000)) + ' هزار' : t.dearer ? 'گران‌تر' : 'بدون هزینه',
     _attrs: JK.act_('mv-pick', { loc: t.location }) + ' aria-pressed="' + on + '"', _cls: '' });
   const afterCard = () => {
-    const pv = M.pv; if (!pv) return ui.skel(146);
+    const pv = M.pv; if (!pv && M.err) return C.Note({ Tone: 'Rose', Title: 'هزینه و مانده گرفته نشد', Body: M.err, _cls: '' }) + JK.btn('تلاش دوباره', { act: 'mv-retry' }, { type: 'Secondary' });
+    if (!pv) return ui.skel(146);
     const rows = [];
     if (pv.capGb != null) rows.push(kv('حجم', 'نامحدود ← ' + fmt.gb(pv.after.gb)));
     else if (pv.before.gb != null) rows.push(kv('حجم مانده', fmt.gb(pv.before.gb) + ' ← ' + fmt.gb(pv.after.gb)));
@@ -184,12 +190,13 @@
   const moveBar = () => { const t = M.st.targets[M.sel]; return ui.actions(JK.btn(t ? 'تأیید انتقال به ' + t.name : 'تأیید انتقال', { act: 'mv-go' }, { disabled: !M.pv })); };
   const movePage = () => ui.page(ui.header('تغییر لوکیشن', M.s.label, 'Back'), movePageBody(), moveBar());
   function preview(i) {
-    M.sel = i; M.pv = null;
+    M.sel = i; M.pv = null; M.err = '';
     const d = document.getElementById('jk-mv'); if (d) d.innerHTML = afterCard();
     const t = M.st.targets[i];
-    return JK.api('movePreview', { service: M.s.id, location: t.location }, { raw: true }).then(r => { if (M.sel === i) M.pv = r; }, e => { M.pv = null; JK.fail(e); })
+    return JK.api('movePreview', { service: M.s.id, location: t.location }, { raw: true }).then(r => { if (M.sel === i) M.pv = r; }, e => { if (M.sel === i) { M.pv = null; M.err = fmt.text((e && e.error) || 'دوباره امتحان کن.'); } })
       .then(() => { if (M.sel !== i) return; const x = document.getElementById('jk-mv'); if (x) x.innerHTML = afterCard(); const bar = document.querySelector('.jk-page > .jk-actions'); if (bar) bar.outerHTML = moveBar(); });
   }
+  JK.on('mv-retry', () => preview(M.sel));
   const refusalPage = (s, st) => {
     const cap = st.cap > 0 && st.used >= st.cap;
     return ui.page(ui.header('تغییر لوکیشن', s.label, 'Back'),
@@ -202,14 +209,14 @@
     const failed = stage === 'closed' || stage === 'refunded', done = stage === 'ready';
     JK.after(() => poll(s, mv));
     return ui.page(ui.header('تغییر لوکیشن', (mv.from ? mv.from + ' ← ' : 'به ') + dest, 'Plain'),
-      '<div class="jk-art">' + '<img src="' + JK.art + 'waiting.svg" width="150" height="150" alt="">' + '</div>' + // 150 = the art frame of addons-06
+      '<div class="jk-art">' + ui.art('move', 150) + '</div>' + // 150 = the art frame of addons-06
       '<span class="jk-title jk-center">' + (done ? 'سرویس منتقل شد' : failed ? 'انتقال انجام نشد' : 'در حال انتقال سرویس') + '</span>' +
       '<div class="jk-card" id="jk-mv-steps">' +
         C.Step({ State: 'Done', Title: 'تأیید تو', Subtitle: dest + ' \u200F·\u200F ' + (mv.free ? 'بدون هزینه' : toman(mv.total)), _cls: '' }) +
         C.Step({ State: done ? 'Done' : failed ? 'Failed' : 'Current', Title: 'ساخت سرویس روی ' + dest, Subtitle: failed ? 'انجام نشد' : done ? 'انجام شد' : 'چند ثانیه', _cls: '' }) +
         C.Step({ State: done ? 'Done' : 'Todo', Title: 'لینک تازه', Subtitle: 'همین‌جا و در ربات', _cls: '' }) +
       '</div>',
-      ui.actions(JK.btn('بازگشت به سرویس', { root: 'service', params: { id: s.id } }, { type: 'Secondary' })), { gap: 14 });
+      ui.actions(JK.btn('بازگشت به سرویس', { act: 'back' }, { type: 'Secondary' })), { gap: 14 });
   };
   let pollTimer = null;
   function poll(s, mv) {
@@ -220,7 +227,7 @@
       JK.api('order', { id: mv.order }, { raw: true }).then(r => {
         const now = JK.current(); if (!now || now.name !== 'move') return;
         mv.stage = r.order.stage; if (mv.stage === 'ready') JK.loadMe().catch(() => {});
-        JK.replace('move', { id: s.id, moving: mv });
+        JK.repaint({ id: s.id, moving: mv });
       }, () => poll(s, mv));
     }, 3000);
   }
@@ -228,8 +235,8 @@
     if (p.moving) return movingPage(s, p.moving);
     return JK.api('moveTargets', { service: s.id }).then(st => {
       if (!st.offered || !st.targets.length) return refusalPage(s, st);
-      Object.assign(M, { s, st, sel: 0, pv: null });
-      return JK.api('movePreview', { service: s.id, location: st.targets[0].location }, { raw: true }).then(r => { M.pv = r; }, () => { M.pv = null; }).then(movePage);
+      Object.assign(M, { s, st, sel: 0, pv: null, err: '' });
+      return JK.api('movePreview', { service: s.id, location: st.targets[0].location }, { raw: true }).then(r => { M.pv = r; }, (e) => { M.pv = null; M.err = fmt.text((e && e.error) || 'دوباره امتحان کن.'); }).then(movePage);
     });
   }), { loading: () => ui.page(ui.header('تغییر لوکیشن', '', 'Back'), ui.skel(20, 'sm') + '<div class="jk-split">' + ui.skel(122) + ui.skel(122) + '</div>' + ui.skel(20, 'sm') + ui.skel(146)) });
   JK.on('mv-pick', (el) => { const i = M.st.targets.findIndex(t => t.location === +el.getAttribute('data-loc')); if (i < 0) return; document.querySelectorAll('.jk-page .c-LocationCard').forEach((c, n) => { c.outerHTML = flagCard(M.st.targets[n], n === i); }); return preview(i); });

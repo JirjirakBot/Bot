@@ -16,6 +16,7 @@ use App\Models\WalletTransaction;
 use App\Panels\PanelAdapterFactory;
 use App\Services\OrderService;
 use App\Services\WalletService;
+use App\Support\MiniAppInvoice;
 use App\Support\PaymentKeyboard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -305,6 +306,10 @@ class MiniAppCheckoutTest extends TestCase
         $this->api('checkoutPay', ['order' => $bots->id])->assertStatus(404);
 
         $this->assertSame(450000, $this->wallet());
+
+        // The page is told so, and sends the customer to the bot instead of drawing a pay button.
+        $this->assertFalse($this->api('order', ['id' => $bots->id])->assertOk()->json('order.inApp'));
+        $this->assertTrue($this->open()->json('order.inApp'));
     }
 
     public function test_a_closed_shop_draws_no_invoice_and_takes_no_payment(): void
@@ -435,7 +440,7 @@ class MiniAppCheckoutTest extends TestCase
         $this->assertSame(450000, $this->wallet());
     }
 
-            public function test_the_wallet_debit_refuses_an_order_whose_receipt_is_under_review(): void
+    public function test_the_wallet_debit_refuses_an_order_whose_receipt_is_under_review(): void
     {
         $id = $this->open()->json('order.id');
         Payment::create([
@@ -460,5 +465,32 @@ class MiniAppCheckoutTest extends TestCase
 
         $this->assertContains(Order::find($order['id'])->status, Order::PAID_STATES);
         $this->assertSame(450000, $this->wallet());
+    }
+
+    public function test_a_renewal_invoice_is_still_payable_while_new_sales_are_closed(): void
+    {
+        $id = $this->open()->json('order.id');
+        Order::whereKey($id)->update(['type' => 'renew']);
+        $this->tenant->update(['switches' => array_merge($this->tenant->switches ?? [], ['sales' => false])]);
+
+        $reply = $this->api('checkoutPay', ['order' => $id]);
+
+        $this->assertNotSame('فروش موقتاً بسته است.', $reply->json('error'));
+        $this->assertNotSame(403, $reply->status());
+    }
+
+    public function test_a_split_payments_receipt_under_review_shows_on_the_invoice(): void
+    {
+        $this->cardShop();
+        $this->plan->update(['price_retail' => 490000]);
+        $id = $this->open()->json('order.id');
+        $topup = $this->api('topup', ['order' => $id])->assertOk()->json('topup');
+        $this->assertSame('open', MiniAppInvoice::view(Order::find($id), $this->user)['stage']);
+
+        $payment = Payment::where('order_id', $topup)->first() ?? Payment::create(['tenant_id' => $this->tenant->id, 'order_id' => $topup,
+            'rail' => 'card', 'amount' => 40000, 'currency' => 'IRT', 'status' => 'pending']);
+        $payment->update(['receipt_path' => 'receipts/x.jpg']);
+
+        $this->assertSame('review', MiniAppInvoice::view(Order::find($id), $this->user)['stage']);
     }
 }

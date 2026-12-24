@@ -33,6 +33,7 @@
   /** Redraw the open page in place; the scroll stays. */
   wc.mount = (html) => {
     const app = wc.app(), y = window.scrollY;
+    app.classList && app.classList.add('jk-still');
     app.innerHTML = html; JK.decorate(app);
     JK._after.splice(0).forEach((fn) => { try { fn(app); } catch (e) { console.error(e); } });
     window.scrollTo(0, y);
@@ -102,6 +103,9 @@
     const cs = getComputedStyle(el); ctx.font = cs.font || (cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily);
     el.style.width = Math.ceil(ctx.measureText(el.value || el.placeholder || '').width + 4) + 'px';
   };
+  /** Every big amount on a page or a sheet, whoever drew its input: as wide as its text, so the unit stays beside it. */
+  wc.fitAll = (root) => (root || document).querySelectorAll('.c-AmountInput .jk-input').forEach(wc.fit);
+  document.addEventListener('input', (ev) => { if (ev.target.matches && ev.target.matches('.c-AmountInput .jk-input')) wc.fit(ev.target); });
   /** Grouped Persian digits as the customer types: «200000» → «۲۰۰٬۰۰۰». */
   wc.groupDigits = (raw) => { const n = fmt.num(raw); return n ? fmt.n(n) : ''; };
 
@@ -138,7 +142,7 @@
   JK.on('wc-wallet', () => JK.root('wallet'));
   JK.on('wc-back', () => JK.back());
   /** A key/value card (the grey KeyValueRow stack). */
-  wc.kv = (rows, cls) => '<div class="jk-card ' + (cls || 'jk-g8') + '">' + rows.filter(Boolean).map((r) => r === 'hr' ? C.Divider({ _cls: '' }) : C.KeyValueRow({ Label: r[0], Value: r[1], Tone: r[2] || 'Default', _cls: '' })).join('') + '</div>';
+  wc.kv = (rows, cls) => !rows.filter(Boolean).length ? '' : '<div class="jk-card ' + (cls || 'jk-g8') + '">' + rows.filter(Boolean).map((r) => r === 'hr' ? C.Divider({ _cls: '' }) : C.KeyValueRow({ Label: r[0], Value: r[1], Tone: r[2] || 'Default', _cls: '' })).join('') + '</div>';
   /** A button that is already doing its request. */
   wc.isBusy = (el) => { const b = el && el.closest && el.closest('.c-Button'); return !!(b && b.getAttribute('aria-busy') === 'true'); };
   (JK.wcWaiters || []).splice(0).forEach((fn) => fn());

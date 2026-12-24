@@ -9,6 +9,7 @@ use App\Models\Category;
 use App\Models\Location;
 use App\Models\Order;
 use App\Models\Panel;
+use App\Models\Payment;
 use App\Models\Plan;
 use App\Models\Tenant;
 use App\Panels\PanelAdapterFactory;
@@ -133,5 +134,45 @@ class MiniAppPayloadAdditionsTest extends TestCase
     public function test_a_reaction_outside_the_pickers_five_is_refused(): void
     {
         $this->assertSame(['👍', '🙏', '💚', '🎉', '😕'], (new \ReflectionClassConstant(MiniAppController::class, 'REACTIONS'))->getValue());
+    }
+
+    public function test_me_shows_the_support_id_only_while_the_shop_offers_it(): void
+    {
+        $this->tenant->update(['branding' => ['support' => '@shop_support'] + $this->tenant->branding]);
+        $this->assertNull($this->api('me')->json('support'), 'the direct-support switch ships off');
+
+        $this->tenant->update(['switches' => ['support_direct' => true]]);
+        $this->assertSame('@shop_support', $this->api('me')->json('support'));
+    }
+
+    public function test_me_reports_the_customers_own_receipt_under_review(): void
+    {
+        $this->assertNull($this->api('me')->json('pendingReceipt'));
+        $stranger = BotUser::create(['tenant_id' => $this->tenant->id, 'telegram_id' => 5555]);
+        $receipt = function (BotUser $who, int $amount): void {
+            $order = Order::create(['tenant_id' => $this->tenant->id, 'bot_user_id' => $who->id, 'type' => 'topup', 'status' => 'pending', 'amount' => $amount, 'currency' => 'IRT']);
+            Payment::create(['tenant_id' => $this->tenant->id, 'order_id' => $order->id, 'rail' => 'card', 'amount' => $amount, 'currency' => 'IRT', 'status' => 'pending', 'receipt_path' => 'receipts/x.jpg']);
+        };
+        $receipt($stranger, 90000);
+        $this->assertNull($this->api('me')->json('pendingReceipt'), "another customer's receipt is not shown");
+
+        $receipt($this->user, 70000);
+        $this->assertSame(['amount' => 70000], $this->api('me')->json('pendingReceipt'));
+    }
+
+    public function test_me_counts_active_services_beyond_the_first_page(): void
+    {
+        $order = Order::create(['tenant_id' => $this->tenant->id, 'bot_user_id' => $this->user->id, 'plan_id' => $this->plan->id, 'type' => 'new', 'status' => 'active', 'amount' => 1000, 'currency' => 'IRT']);
+        $make = fn (int $i, array $with = []) => Account::create($with + ['tenant_id' => $this->tenant->id, 'bot_user_id' => $this->user->id, 'order_id' => $order->id,
+            'panel_id' => $this->location->panel_id, 'external_id' => "svc{$i}", 'status' => 'active', 'expires_at' => now()->addDays(9)]);
+        foreach (range(1, 23) as $i) {
+            $make($i);
+        }
+        $make(24, ['status' => 'expired']);
+        $make(25, ['expires_at' => now()->subDay()]);
+
+        $me = $this->api('me')->assertOk()->json();
+        $this->assertSame(25, $me['servicesTotal']);
+        $this->assertSame(23, $me['servicesActive']);
     }
 }

@@ -19,6 +19,7 @@
   /** The pass state the design draws: Active · Expiring (≤ 3 days or ≤ 10% volume) · Expired · Held. */
   svc.state = (s) => {
     if (s.held) return 'Held';
+    if (svc.paused(s)) return 'Paused';
     const d = svc.days(s);
     const gone = ['expired', 'limited', 'disabled'].includes(s.status) || s.vanished || (d !== null && d <= 0 && !s.left);
     if (gone) return 'Expired';
@@ -26,8 +27,10 @@
     if ((d !== null && d <= 3) || (leftGb !== null && s.limitGb && leftGb / s.limitGb <= 0.1)) return 'Expiring';
     return 'Active';
   };
+  /** Stopped — by the customer («توقف موقت») or the shop — with its time still on the clock: not a service that ran out. */
+  svc.paused = (s) => s.status === 'disabled' && !s.vanished && (!!s.left || !s.expires);
   svc.leftGb = (s) => s.limitGb ? Math.max(0, s.limitGb - (s.usedGb || 0)) : null;
-  svc.pill = { Active: 'فعال', Expiring: 'رو به پایان', Expired: 'منقضی', Held: 'آماده' };
+  svc.pill = { Active: 'فعال', Expiring: 'رو به پایان', Expired: 'منقضی', Held: 'آماده', Paused: 'متوقف' };
   /** «دو کاربر · آخرین اتصال امروز» */
   svc.meta = (s) => {
     const parts = [];
@@ -49,10 +52,10 @@
     const st = svc.state(s);
     if (st === 'Expired') return 'اعتبار تمام شده';
     const vol = s.fairUse ? 'نامحدود' : svc.leftGb(s) !== null ? fmt.gb(svc.leftGb(s)) : '';
-    const time = s.held ? 'شروع با اولین اتصال' : s.left ? fmt.id(s.left) + ' مانده' : '';
+    const time = s.held ? 'شروع با اولین اتصال' : st === 'Paused' ? 'متوقف' : s.left ? fmt.id(s.left) + ' مانده' : '';
     return [vol, time].filter(Boolean).join(fmt.sep);
   };
-  const RING = { Active: '#9EE0BF', Expiring: '#FFD98A', Held: '#9EE0BF', Expired: null };
+  const RING = { Active: '#9EE0BF', Expiring: '#FFD98A', Held: '#9EE0BF', Paused: '#FFD98A', Expired: null };
 
   /** ServicePass: home-00 (Active), home-01 (Expiring), home-02 (Expired), Held. */
   svc.pass = (s) => {
@@ -71,9 +74,9 @@
     else if (st !== 'Expired' && s.left && !/روز/.test(s.left)) { big = fmt.id(String(s.left).replace(/[^\d۰-۹]/g, '') || '۰'); small = /ساعت/.test(s.left) ? 'ساعت مانده' : 'کمتر از یک ساعت'; }
     if (st === 'Expired') big = fmt.n(0);
     const fraction = s.fairUse ? 1 : leftGb === null ? 1 : s.limitGb ? leftGb / s.limitGb : 0;
-    const labels = { Active: ['اتصال', 'تمدید'], Expiring: ['تمدید اشتراک', 'اتصال'], Expired: ['تمدید اشتراک', null], Held: ['اتصال', null] }[st];
+    const labels = { Active: ['اتصال', 'تمدید'], Expiring: ['تمدید اشتراک', 'اتصال'], Expired: ['تمدید اشتراک', null], Held: ['اتصال', null], Paused: ['مدیریت در ربات', 'تمدید'] }[st];
     return C.ServicePass({
-      State: st, Name: s.label, meta: svc.meta(s), statusPill: svc.pill[st], vol, vl, days: big, daysLeft: small,
+      State: st === 'Paused' ? 'Active' : st, Name: s.label, meta: svc.meta(s), statusPill: svc.pill[st], vol, vl, days: big, daysLeft: small,
       buttonOnBrand: labels[0], buttonOnBrandSoft: labels[1] || '',
       _slot: { UsageRing: ui.ring(st === 'Expired' ? 0 : fraction, RING[st]) },
       _attrs: 'data-service="' + s.id + '"', _cls: '',
@@ -82,10 +85,10 @@
   /** A row in «سرویس‌های دیگر» and the services list. */
   svc.row = (s) => {
     const st = svc.state(s);
-    return C.ServiceRow({ State: st === 'Held' ? 'Active' : st, Name: s.label, s: svc.line(s), _attrs: JK.go_('service', { id: s.id }), _cls: '' });
+    return C.ServiceRow({ State: st === 'Held' ? 'Active' : st === 'Paused' ? 'Expiring' : st, Name: s.label, s: svc.line(s), _attrs: JK.go_('service', { id: s.id }), _cls: '' });
   };
   /** The service the home page leads with: the newest one still running (the list is newest first). */
-  svc.primary = (list) => list.find(s => svc.state(s) !== 'Expired') || list[0];
+  svc.primary = (list) => list.find(s => !['Expired', 'Paused'].includes(svc.state(s))) || list.find(s => svc.state(s) !== 'Expired') || list[0];
 
   /* The pass's own buttons, found by layer name. */
   document.addEventListener('click', (ev) => {
@@ -95,6 +98,7 @@
     const id = +btn.closest('.c-ServicePass').getAttribute('data-service');
     if (btn.getAttribute('data-l') === 'More') return JK.go('service', { id });
     const label = btn.textContent.trim();
+    if (/ربات/.test(label)) return JK.openBot();
     JK.go(/تمدید/.test(label) ? 'renew' : 'connect', { id });
   });
 
@@ -104,10 +108,10 @@
     .split('{name}').join(String(me.name || '').trim().split(/\s+/)[0] || 'دوست'));
   const circles = (me) => {
     const kinds = [['Buy', 'buy'], ['Wallet', 'topup'], ['Invite', 'invite'], ['Support', 'support']];
-    return '<div class="jk-row">' + kinds.map(([k, r]) => C.ActionCircle({ Kind: k, _attrs: JK.go_(r), _cls: '' })).join('') + '</div>';
+    return '<div class="jk-card jk-quick">' + kinds.map(([k, r]) => C.ActionCircle({ Kind: k, _attrs: JK.go_(r), _cls: '' })).join('') + '</div>';
   };
   const invite = (me) => me.referral && me.referral.link
-    ? C.InviteBanner({ Title: 'دوستت رو دعوت کن', Body: 'هر دعوت موفق، ' + fmt.text(me.referral.reward) + ' پاداش', _attrs: JK.go_('invite'), _cls: '' }) : '';
+    ? C.InviteBanner({ Art: 'friends', Title: 'دوستت رو دعوت کن', Body: 'هر دعوت موفق، ' + fmt.text(me.referral.reward) + ' پاداش', _attrs: JK.go_('invite'), _cls: '' }) : '';
 
   JK.route('home', () => JK.loadMe().then(render, () => JK.me ? render(JK.me) : Promise.reject({ error: 'اتصال برقرار نشد.' })), { root: true, loading: () => JK.routes.loading.render() });
 
@@ -118,9 +122,9 @@
     const lead = svc.primary(list);
     const st = svc.state(lead);
     const others = list.filter(s => s !== lead).slice(0, 3);
+    // One pass, and the rest in «سرویس‌های دیگر»: the pager drawn here before moved nothing, so its dots were a promise the page broke.
     let body = svc.pass(lead);
-    if (list.length > 1) body += C.Pager({ _cls: '' });
-    if (st === 'Expiring') body += C.Note({ Tone: 'Cream', Title: svc.days(lead) !== null ? fmt.n(svc.days(lead)) + ' روز تا پایان اعتبار' : 'حجم سرویس رو به پایان است', Body: 'اگر الان تمدید کنی، روزها و حجم مانده از بین نمی‌رود و به دوره‌ی بعد اضافه می‌شود.', _cls: '' });
+    if (st === 'Expiring') body += C.Note({ Tone: 'Cream', Title: svc.days(lead) === null || svc.days(lead) > 3 ? 'حجم سرویس رو به پایان است' : svc.days(lead) > 0 ? fmt.n(svc.days(lead)) + ' روز تا پایان اعتبار' : 'کمتر از یک روز تا پایان اعتبار', Body: 'اگر الان تمدید کنی، روزها و حجم مانده از بین نمی‌رود و به دوره‌ی بعد اضافه می‌شود.', _cls: '' });
     if (st === 'Held') body += C.Note({ Tone: 'Mint', Title: 'زمان از اولین اتصال حساب می‌شود', Body: 'تا وصل نشوی، روزی از اعتبار کم نمی‌شود.', _cls: '' });
     if (lead.nextPlan) body += C.Note({ Tone: 'Lavender', Title: 'تمدید رزرو شده', Body: lead.nextPlan.text, _cls: '' });
     body += circles(me);
@@ -138,7 +142,7 @@
    * «اولین سرویست را بگیر» and no menu at all.
    */
   function first(me, top) {
-    const benefit = (icon, tone, title, text) => '<div class="jk-row jk-g12">' + C.IconBox({ Tone: tone, Size: 'sm', Icon: icon, _cls: '' }) +
+    const benefit = (icon, tone, title, text) => '<div class="jk-row jk-g12">' + C.IconBox({ Tone: tone, Size: 'sm', Icon: icon }) +
       '<div class="jk-col jk-grow"><span class="jk-label">' + JK.esc(title) + '</span><span class="jk-muted">' + JK.esc(text) + '</span></div></div>';
     const body = circles(me) + C.OnboardingHero({ _cls: '' }) +
       '<div class="jk-card jk-g12">' +

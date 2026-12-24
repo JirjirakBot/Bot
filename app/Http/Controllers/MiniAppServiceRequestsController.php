@@ -562,6 +562,9 @@ class MiniAppServiceRequestsController extends MiniAppController
             'usedGb' => round($a->used_traffic_bytes / 1073741824, 2),
             'limitGb' => $a->data_limit_gb && ! $a->isFairUse() ? (float) $a->data_limit_gb : null,
             'fairUse' => $a->isFairUse(),
+            'held' => (bool) ($a->starts_on_first_use && ! $a->expires_at),
+            'holdDays' => $a->starts_on_first_use ? (int) ($a->hold_days ?? 0) : null,
+            'vanished' => $a->hasVanished(),
             'server' => ($name = PremiumEmoji::strip((string) ($a->panel?->name ?? ''))) !== '' ? $name : null,
             'note' => ServicePersonalNote::plain($a),
         ];

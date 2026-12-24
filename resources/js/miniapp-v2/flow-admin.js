@@ -69,7 +69,7 @@
     }, Object.assign({ loading }, opts || {}));
   }
   const skelRows = (n, h) => '<div class="jk-card jk-g12">' + Array.from({ length: n }, () => ui.skel(h || 56, 'md')).join('') + '</div>';
-  const skelPage = (title, sub, type) => () => ui.page(ui.header(title, sub, type || 'Back'), ui.skel(60, 'xl') + skelRows(4));
+  const skelPage = (title, sub, type) => () => ui.page(ui.header(title, sub, type || 'Plain'), ui.skel(60, 'xl') + skelRows(4));
   const empty = (art, title, body) => C.StateCard({ Tone: 'Surface', Art: art, Title: title, Body: body, _cls: '' });
   const moreBtn = (list, st) => st.more ? JK.btn('نمایش بیشتر', { act: 'adm-more', data: { list } }, { type: 'Secondary' }) : '';
   const row = (iconTone, icon, title, sub, attrs, trailing, micro) =>
@@ -151,12 +151,12 @@
     return '<div class="jk-card jk-g12">' + list.map(r => row('Lavender', 'upload', fmt.toman(r.amount) + fmt.sep + name(r.customer), receiptNote(r), JK.go_('admin-receipt', { id: r.id }), chevron())).join(C.Divider({ _cls: '' })) + '</div>' + moreBtn('receipts', RC);
   };
   const receiptsView = () => {
-    return ui.page(ui.header('رسیدهای در انتظار', fmt.n(RC.total) + ' رسید', 'Back'), '<div id="adm-receipts" ' + HOST + '>' + receiptRows() + '</div>');
+    return ui.page(ui.header('رسیدهای در انتظار', fmt.n(RC.total) + ' رسید', 'Plain'), '<div id="adm-receipts" ' + HOST + '>' + receiptRows() + '</div>');
   };
   route('admin-receipts', () => loadReceipts().then(() => {
     listOf('receipts', RC, (page) => JK.api('staffReceipts', { page }), r => r.receipts, receiptRows);
     return receiptsView();
-  }), skelPage('رسیدهای در انتظار', '', 'Back'));
+  }), skelPage('رسیدهای در انتظار', '', 'Plain'));
   JK.on('adm-open-image', (el) => JK.openLink(abs(el.getAttribute('data-url'))));
 
   /** The receipt from the list in memory, or fetched (a deep link, a refresh): the endpoint is a list, 20 a page. */
@@ -168,12 +168,12 @@
     return walk(true);
   }
   route('admin-receipt', (p) => findReceipt(p.id).then(r => {
-    if (!r) return ui.page(ui.header('بررسی رسید', '', 'Back'), empty('success', 'این رسید دیگر در صف نیست', 'قبلاً بررسی شده است.'), ui.actions(JK.btn('بازگشت به رسیدها', { act: 'adm-rc-back' })));
+    if (!r) return ui.page(ui.header('بررسی رسید', '', 'Plain'), empty('success', 'این رسید دیگر در صف نیست', 'قبلاً بررسی شده است.'), ui.actions(JK.btn('بازگشت به رسیدها', { act: 'adm-rc-back' })));
     const cu = r.customer;
     const photo = r.hasImage && r.image
       /* the receipt frame is 350×260 in design: a one-off size, with the design's own tokens */
       ? '<div class="jk-photo" ' + JK.act_('adm-open-image', { url: r.image }) + ' aria-label="باز کردن عکس رسید"><img src="' + esc(r.image) + '" alt="عکس رسید"></div>'
-      : '<div class="jk-photo" style="flex-direction:column;gap:8px">' + C.IconBox({ Tone: 'Lavender', Size: 'lg', Icon: 'upload', _cls: '' }) + '<span class="jk-muted">عکسی برای این رسید ثبت نشده</span></div>';
+      : '<div class="jk-photo" style="flex-direction:column;gap:8px">' + C.IconBox({ Tone: 'Lavender', Size: 'lg', Icon: 'upload' }) + '<span class="jk-muted">عکسی برای این رسید ثبت نشده</span></div>';
     const rows = [kv('مبلغ درخواست', fmt.toman(r.amount))];
     rows.push(kv('روش پرداخت', r.railLabel));
     if (r.tracking) rows.push(kv('کد پیگیری سفارش', fmt.id(r.tracking)));
@@ -184,8 +184,8 @@
       '<div class="jk-list">' + C.ListItem({ Tone: 'Lavender', Icon: 'account', Title: 'پرونده‌ی مشتری', Subtitle: sub, _attrs: JK.act_('adm-open-customer', { tg: cu.telegramId || '' }), _cls: '' }) + '</div>' +
       (RC.canDecide ? '' : C.Note({ Tone: 'Cream', Title: 'فقط مشاهده', Body: 'تصمیم این رسید با مسئول بررسی رسیدهاست.', _cls: '' }));
     const bar = RC.canDecide ? ui.actions(JK.btn(r.topup ? 'تأیید و شارژ کیف پول' : 'تأیید و فعال‌سازی', { act: 'adm-approve', data: { id: r.id } }), JK.btn('رد رسید…', { act: 'adm-reject-open', data: { id: r.id } }, { type: 'DangerText' })) : '';
-    return ui.page(ui.header('بررسی رسید', name(cu) + fmt.sep + (r.topup ? 'شارژ ' : (r.title ? r.title + fmt.sep : '')) + fmt.toman(r.amount), 'Back'), body, bar);
-  }), skelPage('بررسی رسید', '', 'Back'));
+    return ui.page(ui.header('بررسی رسید', name(cu) + fmt.sep + (r.topup ? 'شارژ ' : (r.title ? r.title + fmt.sep : '')) + fmt.toman(r.amount), 'Plain'), body, bar);
+  }), skelPage('بررسی رسید', '', 'Plain'));
   JK.on('adm-rc-back', () => JK.back());
 
   const settledReceipt = (id) => { RC.items = RC.items.filter(r => String(r.id) !== String(id)); RC.total = Math.max(0, RC.total - 1); };
@@ -194,12 +194,12 @@
     if (!r) return;
     return JK.confirm('تأیید رسید ' + fmt.toman(r.amount) + ' از ' + name(r.customer) + '؟ ' + (r.topup ? 'کیف پول مشتری شارژ می‌شود.' : 'سفارش فعال می‌شود.')).then(ok => {
       if (!ok) return;
-      const done = JK.busy(el);
+      const done = JK.busy(el), here = JK.here();
       return JK.api('staffReceiptApprove', { id: r.id }).then(res => {
         settledReceipt(r.id);
         JK.toast(res.topup ? 'رسید تأیید شد و کیف پول شارژ شد' + (res.cashback ? fmt.sep + fmt.toman(res.cashback) + ' هدیه' : '') : 'رسید تأیید شد و سفارش فعال شد');
-        JK.back();
-      }, e => { done(); refused(e, () => { settledReceipt(r.id); JK.back(); }); });
+        if (here()) JK.back();
+      }, e => { done(); refused(e, () => { settledReceipt(r.id); if (here()) JK.back(); }); });
     });
   });
 
@@ -223,13 +223,13 @@
     const r = RC.items.find(x => String(x.id) === String(RJ.id));
     return JK.confirm((block ? 'رد رسید و مسدود کردن ' + (r ? name(r.customer) : 'مشتری') : 'رد رسید') + ' با دلیل «' + sel.label + '»؟ این دلیل برای مشتری فرستاده می‌شود.').then(ok => {
       if (!ok) return;
-      const done = JK.busy(el);
+      const done = JK.busy(el), here = JK.here();
       return JK.api('staffReceiptReject', { id: RJ.id, reason: sel.code, block }).then(res => {
         settledReceipt(RJ.id);
         JK.sheet.close();
         JK.toast(res.adminProtected ? 'رسید رد شد؛ این مشتری ادمین است و مسدود نشد' : res.blocked ? 'رسید رد شد و مشتری مسدود شد' : 'رسید رد شد', res.adminProtected ? 'Warning' : 'Success');
-        JK.back();
-      }, e => { done(); refused(e, () => { JK.sheet.close(); settledReceipt(RJ.id); JK.back(); }); });
+        if (here()) JK.back();
+      }, e => { done(); refused(e, () => { JK.sheet.close(); settledReceipt(RJ.id); if (here()) JK.back(); }); });
     });
   });
 
@@ -261,8 +261,8 @@
     Object.assign(TQ, { items: r.tickets, page: r.page, more: r.more, total: r.total, filter: r.filter || p.filter || 'all', slaHours: r.slaHours });
     listOf('tickets', TQ, (page) => JK.api('staffTickets', { filter: TQ.filter, page }), x => x.tickets, ticketCards);
     const chips = (r.filters || []).map(f => C.FilterChip({ State: f.key === TQ.filter ? 'On' : 'Off', Label: plain(f.label), _attrs: JK.act_('adm-tfilter', { f: f.key }) })).join('');
-    return ui.page(ui.header(TQ.filter === 'arch' ? 'آرشیو تیکت‌ها' : 'تیکت‌های منتظر پاسخ', fmt.n(r.total) + ' تیکت', 'Back'), '<div class="jk-filters">' + chips + '</div><div id="adm-tickets" ' + HOST + '>' + ticketCards() + '</div>');
-  }), skelPage('تیکت‌های منتظر پاسخ', '', 'Back'));
+    return ui.page(ui.header(TQ.filter === 'arch' ? 'آرشیو تیکت‌ها' : 'تیکت‌ها', fmt.n(r.total) + ' تیکت', 'Plain'), '<div class="jk-filters">' + chips + '</div><div id="adm-tickets" ' + HOST + '>' + ticketCards() + '</div>');
+  }), skelPage('تیکت‌ها', '', 'Plain'));
   JK.on('adm-tfilter', (el) => JK.replace('admin-tickets', { filter: el.getAttribute('data-f') }));
 
   const TH = { id: null, note: false, key: null, noteKey: null, file: null, canned: [], emoji: false, messages: [], reactions: [], draft: '' };
@@ -286,7 +286,8 @@
       (f ? C.AttachmentChosen({ Trailing: 'Remove', Icon: 'paperclip', Title: f.name, Sub: sizeLabel(f.size), _attrs: JK.act_('adm-unfile'), _cls: '' }) : '') +
       C.Composer({ Label: TH.note ? 'ثبت یادداشت' : 'ارسال', _html: { Value: textarea('adm-ta', 'inputmode="text" aria-label="' + (TH.note ? 'یادداشت داخلی' : 'پاسخ به مشتری') + '" placeholder="' + (TH.note ? 'یادداشت برای همکاران…' : 'پاسخ خود را بنویسید…') + '"') }, _cls: '' });
   };
-  route('admin-ticket', (p) => JK.api('staffTicket', { id: p.id }).then(r => {
+  route('admin-ticket', (p) => { const here = JK.here(); return JK.api('staffTicket', { id: p.id }).then(r => {
+    if (!here()) return '';   // a slow answer for a ticket already left must not become the one the composer writes to
     const t = r.ticket;
     if (TH.id !== t.id) Object.assign(TH, { id: t.id, note: false, key: null, noteKey: null, file: null, emoji: false, draft: '' });
     TH.messages = t.messages;
@@ -312,7 +313,7 @@
     return ui.page(ui.header('تیکت ' + fmt.id(t.id), name(t.customer) + fmt.sep + fmt.text(t.subject || 'بدون عنوان'), 'Plain'),
       svc + thread + '<div class="jk-filters">' + chips + '</div>',
       '<div id="adm-composer">' + composer() + '</div><input type="file" id="adm-file" class="jk-sr" tabindex="-1" aria-label="پیوست">');
-  }), skelPage('تیکت', '', 'Plain'));
+  }); }, skelPage('تیکت', '', 'Plain'));
 
   JK.on('adm-ticket-message', (el) => {
     const m = staffMessageOf(el.getAttribute('data-id'));
@@ -356,14 +357,14 @@
   /* The composer's own icons, found by layer name: first the emoji panel, second the file picker; its button sends. */
   document.addEventListener('click', (ev) => {
     if (!ev.target.closest) return;
-    const comp = ev.target.closest('.c-Composer');
+    const comp = ev.target.closest('#adm-composer .c-Composer');   // the customer's own thread draws the same component
     if (comp) {
       const box = ev.target.closest('[data-l="IconBox"]'), btn = ev.target.closest('[data-l="Button"]');
       if (box) { ev.preventDefault(); const i = [...comp.querySelectorAll('[data-l="IconBox"]')].indexOf(box); if (i === 0) { TH.emoji = !TH.emoji; repaintComposer(); } else { const f = document.getElementById('adm-file'); if (f) f.click(); } }
       else if (btn) { ev.preventDefault(); JK.haptic('tap'); Promise.resolve(send()).catch(JK.fail); }
       return;
     }
-    const em = ev.target.closest('.c-EmojiPanel .je, .c-EmojiPanel span');
+    const em = ev.target.closest('#adm-composer .c-EmojiPanel .je, #adm-composer .c-EmojiPanel span');
     if (em) { const ta = document.getElementById('adm-ta'), g = (em.textContent || '').trim(); if (ta && g && g.length <= 8) { ev.preventDefault(); ta.setRangeText(g, ta.selectionStart, ta.selectionEnd, 'end'); ta.focus(); } }
   });
   JK.on('adm-unfile', () => { TH.file = null; TH.key = null; repaintComposer(); });
@@ -407,13 +408,13 @@
   // Off the queue, not closed: nothing is sent to the customer, and their next message brings it back.
   JK.on('adm-archive', (el) => {
     const on = el.getAttribute('data-a') === '1';
-    const done = JK.busy(el);
-    return JK.api('staffTicketArchive', { id: el.getAttribute('data-id'), archived: on }).then(() => { JK.toast(on ? 'آرشیو شد؛ با پیام تازه‌ی مشتری برمی‌گردد' : 'به صف برگشت'); JK.back(); }, e => { done(); JK.fail(e); });
+    const done = JK.busy(el), here = JK.here();
+    return JK.api('staffTicketArchive', { id: el.getAttribute('data-id'), archived: on }).then(() => { JK.toast(on ? 'آرشیو شد؛ با پیام تازه‌ی مشتری برمی‌گردد' : 'به صف برگشت'); if (here()) JK.back(); }, e => { done(); JK.fail(e); });
   });
   JK.on('adm-close', (el) => JK.confirm('این تیکت بسته شود؟ مشتری هم باخبر می‌شود.').then(ok => {
     if (!ok) return;
-    const done = JK.busy(el);
-    return JK.api('staffTicketClose', { id: el.getAttribute('data-id') }).then(r => { JK.toast(r.already ? 'این تیکت از قبل بسته بود' : 'تیکت بسته شد'); JK.back(); }, e => { done(); JK.fail(e); });
+    const done = JK.busy(el), here = JK.here();
+    return JK.api('staffTicketClose', { id: el.getAttribute('data-id') }).then(r => { JK.toast(r.already ? 'این تیکت از قبل بسته بود' : 'تیکت بسته شد'); if (here()) JK.back(); }, e => { done(); JK.fail(e); });
   }));
 
   /* ── admin-06 «آمار» ────────────────────────────────────────────── */
@@ -430,7 +431,7 @@
     const rails = s.byRail.length ? '<div class="jk-card jk-g8">' + s.byRail.map(x => kv(fmt.text(x.label), fmt.toman(x.amount))).join('') + '</div>' : '';
     const sources = s.bySource.length ? '<div class="jk-card jk-g8">' + s.bySource.map(x => kv(fmt.text(x.label), fmt.n(x.orders) + ' سفارش' + fmt.sep + fmt.toman(x.revenue))).join('') + '</div>' : '';
     JK.after((app) => app.querySelectorAll('.c-ProgressBar[data-pct]').forEach(b => { const f = b.querySelector('[data-l="fill"]'); if (f) f.style.width = b.getAttribute('data-pct') + '%'; }));
-    return ui.page(ui.header('آمار فروش', s.limited ? PERIODS[i][2] + fmt.sep + 'پنل‌های شما' : ST.period === 'today' ? 'امروز در برابر میانگین ۳۰ روز' : PERIODS[i][2], 'Back'),
+    return ui.page(ui.header('آمار فروش', s.limited ? PERIODS[i][2] + fmt.sep + 'پنل‌های شما' : ST.period === 'today' ? 'امروز در برابر میانگین ۳۰ روز' : PERIODS[i][2], 'Plain'),
       segmented(PERIODS.map(p => p[1]), i, 'adm-period') +
       C.ValueCard({ Label: PERIODS[i][3], Value: fmt.n(w.revenue), _cls: '' }) +
       '<div class="jk-split">' + stat(fmt.n(w.count), 'سفارش') + stat(basket, 'میانگین سبد') + third + '</div>' +
@@ -442,7 +443,7 @@
     if (p.period) ST.period = p.period;
     if (ST.data && Date.now() - ST.at < 60000 && !p.fresh) return statsView();
     return JK.api('staffStats', { days: 30 }).then(r => { ST.data = r; ST.at = Date.now(); return statsView(); });
-  }, skelPage('آمار فروش', 'امروز در برابر میانگین ۳۰ روز', 'Back'));
+  }, skelPage('آمار فروش', 'امروز در برابر میانگین ۳۰ روز', 'Plain'));
   JK.on('adm-period', (el) => JK.replace('admin-stats', { period: PERIODS[+el.getAttribute('data-i')][0] }));
 
   /* ── admin-07 «بازگشت وجه» ──────────────────────────────────────── */
@@ -468,8 +469,8 @@
   route('admin-refunds', () => JK.api('staffRefunds', { page: 0 }).then(r => {
     Object.assign(RF, { items: r.requests, page: r.page, more: r.more, total: r.total, reasons: r.reasons || [] });
     listOf('refunds', RF, (page) => JK.api('staffRefunds', { page }), x => x.requests, refundCards);
-    return ui.page(ui.header('درخواست‌های بازگشت وجه', fmt.n(r.total) + ' درخواست', 'Back'), '<div id="adm-refunds" ' + HOST + '>' + refundCards() + '</div>');
-  }), skelPage('درخواست‌های بازگشت وجه', '', 'Back'));
+    return ui.page(ui.header('درخواست‌های بازگشت وجه', fmt.n(r.total) + ' درخواست', 'Plain'), '<div id="adm-refunds" ' + HOST + '>' + refundCards() + '</div>');
+  }), skelPage('درخواست‌های بازگشت وجه', '', 'Plain'));
   const refundDone = (res) => {
     const notes = res.notes && res.notes.length ? fmt.sep + [].concat(res.notes).join(' ') : '';
     JK.toast((res.partial ? 'بازگشت جزئی ' : 'بازگشت ') + fmt.toman(res.refunded) + ' ثبت شد' + notes, notes ? 'Warning' : 'Success');
@@ -546,7 +547,7 @@
     }
     return out;
   }
-  route('admin-customer', (p) => JK.api('staffCustomer', { id: p.id }).then(r => ui.page(ui.header(name(r.customer), 'پرونده‌ی مشتری', 'Back'), fileView(r.customer, true))), skelPage('پرونده‌ی مشتری', '', 'Back'));
+  route('admin-customer', (p) => { const here = JK.here(); return JK.api('staffCustomer', { id: p.id }).then(r => here() ? ui.page(ui.header(name(r.customer), 'پرونده‌ی مشتری', 'Plain'), fileView(r.customer, true)) : ''); }, skelPage('پرونده‌ی مشتری', '', 'Plain'));
 
   const customerRows = () => {
     if (!CU.items.length) return empty('search', 'مشتری‌ای پیدا نشد', 'نام، شناسه‌ی تلگرام، شماره یا کد پیگیری را امتحان کن.');
@@ -557,22 +558,23 @@
   function search(q) {
     const host = document.getElementById('adm-customers'); if (!host) return Promise.resolve();
     q = q.trim(); CU.q = q;
+    const at = JK.current(), here = JK.here(); if (at && at.name === 'admin-customers') at.params.q = q;   // back from a file finds the same results
     if (!q) { host.innerHTML = ''; return Promise.resolve(); }
     host.innerHTML = skelRows(2, 56);
     return JK.api('staffCustomerSearch', { q, page: 0 }).then(r => {
-      if (CU.q !== q) return null;
+      if (CU.q !== q || !here()) return null;
       Object.assign(CU, { items: r.customers, page: r.page, more: r.more, total: r.total });
       listOf('customers', CU, (page) => JK.api('staffCustomerSearch', { q, page }), x => x.customers, customerRows);
-      if (r.customers.length === 1 && !r.more) return JK.api('staffCustomer', { id: r.customers[0].id }).then(f => { if (CU.q === q) { host.innerHTML = fileView(f.customer, false); JK.decorate(host); } });
+      if (r.customers.length === 1 && !r.more) return JK.api('staffCustomer', { id: r.customers[0].id }).then(f => { if (CU.q === q && here()) { host.innerHTML = fileView(f.customer, false); JK.decorate(host); } });
       host.innerHTML = customerRows(); JK.decorate(host); return null;
     }, e => { if (isDenied(e)) { host.innerHTML = C.Note({ Tone: 'Peach', Title: 'دسترسی نداری', Body: e.error, _cls: '' }); return null; } host.innerHTML = C.Note({ Tone: e.code === 'query' ? 'Cream' : 'Rose', Title: 'جست‌وجو انجام نشد', Body: e.error || 'دوباره امتحان کن.', _cls: '' }); return null; });
   }
   route('admin-customers', (p) => {
     JK.after(() => { const el = document.getElementById('adm-q'); if (el && !p.q) el.focus(); if (p.q) search(p.q); });
-    return ui.page(ui.header('مشتری‌ها', 'جست‌وجو با نام، شناسه یا کد پیگیری', 'Back'),
+    return ui.page(ui.header('مشتری‌ها', 'جست‌وجو با نام، شناسه یا کد پیگیری', 'Plain'),
       C.Field({ State: 'Focused', Label: '', 'Show hint': false, _html: { Value: input('adm-q', 'type="search" inputmode="search" enterkeyhint="search" autocomplete="off" aria-label="جست‌وجوی مشتری" placeholder="نام، شناسه یا کد پیگیری"', p.q) }, _cls: '' }) +
       '<div id="adm-customers" ' + HOST + '></div>');
-  }, skelPage('مشتری‌ها', 'جست‌وجو با نام، شناسه یا کد پیگیری', 'Back'));
+  }, skelPage('مشتری‌ها', 'جست‌وجو با نام، شناسه یا کد پیگیری', 'Plain'));
   document.addEventListener('input', (ev) => { if (ev.target && ev.target.id === 'adm-q') { clearTimeout(CU.timer); const v = ev.target.value; CU.timer = setTimeout(() => search(v), 400); } });
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target && ev.target.id === 'adm-q') { clearTimeout(CU.timer); search(ev.target.value); } });
 
@@ -591,8 +593,8 @@
   route('admin-ledger', (p) => JK.api('staffCustomerLedger', { id: p.id, page: 0 }).then(r => {
     Object.assign(LG, { items: r.entries, page: r.page, more: r.more, total: r.total, id: p.id });
     listOf('ledger', LG, (page) => JK.api('staffCustomerLedger', { id: p.id, page }), x => x.entries, ledgerRows);
-    return ui.page(ui.header('گردش کیف پول', 'موجودی ' + fmt.toman(r.balance), 'Back'), '<div id="adm-ledger" ' + HOST + '>' + ledgerRows() + '</div>');
-  }), skelPage('گردش کیف پول', '', 'Back'));
+    return ui.page(ui.header('گردش کیف پول', 'موجودی ' + fmt.toman(r.balance), 'Plain'), '<div id="adm-ledger" ' + HOST + '>' + ledgerRows() + '</div>');
+  }), skelPage('گردش کیف پول', '', 'Plain'));
 
   /** admin-09: one adjustment attempt = one key, kept while the same figures are retried, new once they change. */
   const AD = { sign: 1, amount: 0, reason: '', attempt: null };
@@ -609,7 +611,7 @@
       '<div id="adm-go" ' + HOST + '>' + adjustGo() + '</div>' + JK.btn('انصراف', { act: 'sheet-close' }, { type: 'Secondary' });
   };
   /** The amount field is as wide as what it holds (set from script, as the design's text hugs its content). */
-  const sizeAmount = (el) => { el.style.width = Math.max(2, el.value.length + 1) + 'ch'; };
+  const sizeAmount = (el) => JK.wc.fit(el);
   /** Typing repaints only the preview and the button — never the inputs, so the keyboard stays up. */
   const paintAdjust = () => { const a = document.getElementById('adm-after'), g = document.getElementById('adm-go'); if (a) a.innerHTML = adjustPreview(); if (g) { g.innerHTML = adjustGo(); JK.decorate(g); } };
   JK.on('adm-adjust-open', () => { AD.sign = 1; AD.amount = 0; AD.reason = ''; AD.attempt = null; JK.sheet.open(adjustSheet()); const a = document.getElementById('adm-amount'); if (a) { sizeAmount(a); a.focus(); } });
@@ -644,7 +646,7 @@
     Object.assign(PN, { items: r.panels, page: r.page, more: r.more, total: r.total, down: r.down });
     listOf('panels', PN, (page) => JK.api('staffPanels', { page }), x => x.panels, panelRows);
     const active = r.panels.reduce((n, p) => n + p.activeServices, 0);
-    return ui.page(ui.header('وضعیت سرورها', r.down ? fmt.n(r.down) + ' سرور در دسترس نیست' : 'همه‌ی سرورها در دسترس‌اند', 'Back'),
+    return ui.page(ui.header('وضعیت سرورها', r.down ? fmt.n(r.down) + ' سرور در دسترس نیست' : 'همه‌ی سرورها در دسترس‌اند', 'Plain'),
       '<div class="jk-split">' + stat(fmt.tile(r.total), 'سرور') + stat(fmt.n(r.down), 'در دسترس نیست') + stat(fmt.n(active), 'سرویس فعال') + '</div><div id="adm-panels" ' + HOST + '>' + panelRows() + '</div>');
-  }), skelPage('وضعیت سرورها', '', 'Back'));
+  }), skelPage('وضعیت سرورها', '', 'Plain'));
 })();

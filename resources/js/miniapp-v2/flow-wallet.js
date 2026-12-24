@@ -15,10 +15,11 @@
 
   const TX = { topup: 'شارژ کیف پول', purchase: 'خرید اشتراک', refund: 'بازگشت وجه', commission: 'پاداش دعوت', cashback: 'بازگشت نقدی',
     adjustment: 'تعدیل', metered: 'مصرف اینترنت', late_payment: 'پرداخت روی سفارش تسویه‌شده' };
+  /** What a movement was, told by its picture: [icon, tone of its box]. */
+  const TX_LOOK = { topup: ['plus', 'mint'], purchase: ['buy', 'lavender'], refund: ['refresh', 'cream'], commission: ['share', 'mint'], cashback: ['percent', 'mint'],
+    adjustment: ['edit', 'canvas'], sent: ['arrow-up', 'lavender'], got: ['arrow-down', 'mint'], metered: ['bolt', 'peach'], late_payment: ['clock', 'cream'] };
   const MIN_TOPUP = 10000, MAX_TOPUP = 50000000, MAX_FILE = 8 * 1024 * 1024;
   const wallet = () => +(JK.me && JK.me.wallet) || 0;
-  /** A receipt this session has sent and the shop has not yet judged (no server field says so — see the report). */
-  const filed = { amount: 0 };
 
   /* the sheet a route opens over its page: closing it by hand goes back; leaving it for another page does not */
   let leaving = false;
@@ -28,7 +29,10 @@
   /* ── a row of the history ──────────────────────────────────────── */
   const txRow = (t) => {
     const pos = (+t.amount || 0) >= 0;
-    return C.TransactionRow({ Kind: pos ? 'Credit' : 'Debit', t: TX[t.type] || wc.text(t.desc || t.type), Date: wc.text(t.date || ''),
+    // A transfer is booked as an adjustment whose description names the other side: say that, not «تعدیل».
+    const moved = t.type === 'adjustment' && /^(انتقال|دریافت)/.test(t.desc || '');
+    const look = TX_LOOK[moved ? (pos ? 'got' : 'sent') : t.type] || ['wallet', pos ? 'mint' : 'lavender'];
+    return C.TransactionRow({ Icon: look[0], _attrs: 'data-tone="' + look[1] + '"', Kind: pos ? 'Credit' : 'Debit', t: (!moved && TX[t.type]) || wc.text(t.desc || t.type), Date: wc.text(t.date || ''),
       a: (pos ? '+' : '−') + fmt.n(Math.abs(t.amount)), _cls: '' });
   };
   const rowsCard = (rows) => '<div class="jk-card jk-g12">' + rows.map(txRow).join(C.Divider({ _cls: '' })) + '</div>';
@@ -38,7 +42,7 @@
     const txns = me.transactions || [];
     const top = ui.header('کیف پول', 'شارژ، انتقال و کد هدیه', 'Home');
     let body = C.BalanceCard({ Balance: fmt.big(me.wallet || 0), _cls: '' });
-    const pend = filed.amount || (me.pendingReceipt && me.pendingReceipt.amount) || 0;
+    const pend = (me.pendingReceipt && me.pendingReceipt.amount) || 0;
     if (pend) body += C.Note({ Tone: 'Cream', Title: 'یک رسید در حال بررسی است', Body: fmt.toman(pend) + wc.sep + 'معمولاً کمتر از یک ساعت طول می‌کشد.', _cls: '' });
     if (!txns.length) body += C.StateCard({ Tone: 'Surface', Art: 'wallet', Title: 'هنوز تراکنشی نداری', Body: 'با اولین شارژ، خرید و تمدید فقط یک لمس فاصله دارد.', _cls: '' });
     else body += C.SectionHeader({ Title: 'تراکنش‌های اخیر', Side: 'همه', _attrs: JK.go_('history'), _cls: '' }) + rowsCard(txns.slice(0, 3));
@@ -67,8 +71,8 @@
   const FILTERS = [['all', 'همه'], ['in', 'واریز'], ['out', 'برداشت']];
   const EMPTY = {
     all: ['هنوز تراکنشی نداری', 'با اولین شارژ، خرید و تمدید فقط یک لمس فاصله دارد.', 'wallet'],
-    in: ['واریزی ثبت نشده', 'هنوز اعتبار یا شارژی به کیف پولت اضافه نشده است.', 'search'],
-    out: ['برداشتی ثبت نشده', 'هنوز خرید یا انتقالی از کیف پولت انجام نداده‌ای.', 'search'],
+    in: ['واریزی ثبت نشده', 'هنوز اعتبار یا شارژی به کیف پولت اضافه نشده است.', 'savings'],
+    out: ['برداشتی ثبت نشده', 'هنوز خرید یا انتقالی از کیف پولت انجام نداده‌ای.', 'receipt'],
   };
   function historyView() {
     const rows = H.rows.filter((t) => H.filter === 'all' || (H.filter === 'in') === ((+t.amount || 0) >= 0));
@@ -86,9 +90,10 @@
   JK.on('wallet-hist-filter', (el) => { H.filter = el.getAttribute('data-v'); wc.mount(historyView()); });
   JK.on('wallet-hist-more', () => {
     if (H.busy) return; H.busy = true; wc.mount(historyView());
+    const entry = JK.current(), here = () => JK.current() === entry;
     return JK.api('transactions', { page: H.page + 1 }, { raw: true }).then((r) => {
-      H.page += 1; H.rows = H.rows.concat(r.transactions || []); H.more = !!r.hasMore; H.busy = false; wc.mount(historyView());
-    }, (e) => { H.busy = false; wc.mount(historyView()); JK.fail(e); });
+      H.page += 1; H.rows = H.rows.concat(r.transactions || []); H.more = !!r.hasMore; H.busy = false; if (here()) wc.mount(historyView());
+    }, (e) => { H.busy = false; if (here()) { wc.mount(historyView()); JK.fail(e); } });
   });
 
   /* ── wallet-02 / wallet-03 / wallet-14: top-up ─────────────────── */
@@ -155,7 +160,8 @@
     if (rail) body.rail = rail;
     return JK.api('topup', body, { raw: true }).then((r) => { done(); afterTopup(r, false, { entry }); }, (e) => {
       done();
-      if (rail) { JK.sheet.update(topupSheet()); JK.after(() => topupFail(e)); return; }
+      if (JK.current() !== entry || !JK.sheet.isOpen()) return;
+      if (rail) JK.sheet.update(topupSheet());
       topupFail(e);
     });
   };
@@ -195,12 +201,14 @@
     if (wc.isBusy(el) || !(TP.amount >= MIN_TOPUP && TP.amount <= MAX_TOPUP)) return;
     const done = JK.busy(el);
     TPR.entry = JK.current();
+    // Closing the sheet while the rails load is a «no»: nothing is ordered and no bank page opens.
+    const gone = () => JK.current() !== TPR.entry || !JK.sheet.isOpen();
     return JK.api('topupRails', { amount: TP.amount }, { raw: true }).then((r) => {
-      done();
+      done(); if (gone()) return;
       if (!r.payInBot && (r.rails || []).length > 1) { TPR.rails = r.rails; TPR.amount = TP.amount; TPR.group = null; JK.sheet.update(railSheet()); return; }
       if (!r.payInBot && !(r.rails || []).length && r.error) { wc.setErrLine('top', r.error); return; }
       return topupWith(el, null);
-    }, () => { done(); return topupWith(el, null); });
+    }, () => { done(); return gone() ? undefined : topupWith(el, null); });
   });
   JK.on('topup-rail', (el) => { if (!wc.isBusy(el)) return topupWith(el, el.getAttribute('data-rail')); });
   JK.on('topup-group', (el) => { TPR.group = el.getAttribute('data-g') || null; JK.sheet.update(railSheet()); });
@@ -249,7 +257,8 @@
     const top = ui.header('کارت‌به‌کارت', 'شارژ ' + fmt.toman(r.amount), 'Plain');
     let body = steps([[f ? 'Done' : 'Current', payTitle(r), 'به کارت فروشگاه'], [failed ? 'Failed' : f ? 'Current' : 'Todo', 'فرستادن عکس رسید', 'همین‌جا'], ['Todo', 'بررسی فروشگاه', 'معمولاً کمتر از یک ساعت']]);
     if (failed) body += C.Note({ Tone: 'Rose', Title: 'ارسال رسید انجام نشد', Body: RC.error + ' عکس انتخاب‌شده حفظ شده؛ دوباره بفرست.', _cls: '' });
-    else body += C.BankCardInfo({ _html: { Number: '<span class="jk-ltr">' + wc.esc(cardNumber(r)) + '</span>' }, Owner: wc.text(r.instructions || ''), _cls: '', _attrs: 'data-copy-card' });
+    else body += C.BankCardInfo({ _html: { Number: '<span class="jk-ltr">' + wc.esc(cardNumber(r)) + '</span>' }, Owner: r.exact ? 'مبلغ ' + fmt.toman(r.amount) + ' · دقیقاً همین مبلغ' : wc.text(r.instructions || ''), _cls: '', _attrs: 'data-copy-card' }) +
+      (r.exact && r.instructions ? C.Note({ Tone: 'Lavender', Title: 'راهنمای واریز', Body: wc.text(r.instructions), _cls: '' }) : '');
     if (f) body += C.AttachmentChosen({ Trailing: 'Change', Sub: fileSize(f.size) + wc.sep + f.name, _attrs: JK.act_('pick-receipt'), _cls: '' });
     else body += C.UploadZone({ Hint: 'JPG یا PNG · حداکثر ۸ مگابایت', _attrs: JK.act_('pick-receipt'), _cls: '' });
     body += '<input type="file" accept="image/*" id="rc-file" hidden>';
@@ -266,6 +275,12 @@
       RC.file = f; RC.error = ''; wc.mount(cardView()); bindCard();
     });
   }
+  document.addEventListener('click', (ev) => {
+    const t = ev.target.closest && ev.target.closest('[data-copy-card] [data-l="Button"]'); if (!t || !RC.r) return;
+    ev.preventDefault(); const i = [...t.parentNode.querySelectorAll('[data-l="Button"]')].indexOf(t);
+    // The amount is copied in Rial, the unit a bank app asks for — the same figure the checkout's card copies.
+    JK.copy(i === 0 ? String(RC.r.cardNumber || '').replace(/\D/g, '') : String(RC.r.amountRial || RC.r.amount * 10), i === 0 ? 'شماره کارت کپی شد' : 'مبلغ به ریال کپی شد');
+  });
   JK.on('pick-receipt', () => { const i = document.getElementById('rc-file'); if (i) i.click(); });
   JK.on('send-receipt', () => {
     if (!RC.file || RC.sending) return;
@@ -278,11 +293,11 @@
       const base = { kind: 'card', amount: RC.r.amount };
       if (j && j.already === 'paid') { JK.loadMe().catch(() => {}); return place(Object.assign(base, { state: 'paid', message: j.message })); }
       if (j && j.already === 'filed') return place(Object.assign(base, { state: 'filed', message: j.message }));
-      filed.amount = RC.r.amount;
       place(Object.assign(base, { state: 'sent' }));
     }, (e) => {
       RC.sending = false;
       if (e && e.status === 401) { JK.shared(e); return; }
+      if (JK.current() !== entry) { JK.toast('رسید فرستاده نشد؛ از کیف پول دوباره امتحان کن.', 'Danger'); return; }
       RC.error = e && e.status === 0 ? 'اتصال را بررسی کن.' : wc.errText(e, 'اتصال را بررسی کن.');
       wc.mount(cardView()); bindCard();
     });
@@ -342,13 +357,21 @@
   }
   /** Did the wallet grow since the bank page opened? Resolves true once the page has moved on. */
   function check(p, quiet) {
+    const here = () => { const c = JK.current(); return !!c && c.params === p; };
+    // A split payment never grows the wallet (the shortfall goes in and the whole invoice comes out): ask the order.
+    if (p.hybrid && p.order) return JK.api('order', { id: p.order }, { raw: true }).then((r) => {
+      if (r.order && r.order.stage !== 'open' && r.order.stage !== 'review') { if (here()) { JK.haptic('success'); JK.loadMe().catch(() => {}); JK.replace('order', { id: p.order }); } return true; }
+      if (!quiet) JK.toast('هنوز نتیجه‌ای نرسیده؛ کمی بعد دوباره بررسی کن.', 'Neutral');
+      return false;
+    }, () => { if (!quiet && here()) { p.state = 'unknown'; wc.mount(statusView(p)); } return false; });
     return JK.loadMe().then((me) => {
+      if (!here()) return true;
       if ((+me.wallet || 0) > p.before) {
         p.state = 'done'; p.at = wc.clock(new Date()); JK.haptic('success'); wc.mount(statusView(p)); return true;
       }
       if (!quiet) JK.toast('هنوز نتیجه‌ای نرسیده؛ کمی بعد دوباره بررسی کن.', 'Neutral');
       return false;
-    }, () => { if (!quiet) { p.state = 'unknown'; wc.mount(statusView(p)); } return false; });
+    }, () => { if (!quiet && here()) { p.state = 'unknown'; wc.mount(statusView(p)); } return false; });
   }
   JK.on('topup-check', (el) => {
     const cur = JK.current(); if (!cur || wc.isBusy(el)) return;
@@ -387,7 +410,9 @@
   });
   JK.on('tr-next', () => {
     const s = trCheck(); if (!s.ok) return;
-    openSheet(trReview(s, ''));
+    // Closing the review goes back to the form with everything still in it; only a finished transfer leaves the page.
+    leaving = false; TR.sent = false;
+    JK.sheet.open(trReview(s, ''), () => { if (!leaving && TR.sent) JK.root('wallet'); });
   });
   function trReview(s, error) {
     return C.SheetHeader({ Title: 'گیرنده درست است؟', Subtitle: 'انتقال برگشت ندارد.', _cls: '' }) +
@@ -400,7 +425,8 @@
     if (wc.isBusy(el)) return;
     const s = { to: el.getAttribute('data-to'), amt: +el.getAttribute('data-amt') }, done = JK.busy(el);
     return JK.api('wallet', { op: 'transfer', to: s.to, amount: String(s.amt) }, { raw: true }).then((r) => {
-      JK.haptic('success'); if (JK.me) JK.me.wallet = r.wallet;
+      JK.haptic('success'); TR.sent = true; if (JK.me) JK.me.wallet = r.wallet;
+      if (!JK.sheet.isOpen()) { JK.toast('انتقال انجام شد'); return JK.current() && JK.current().name === 'transfer' ? JK.root('wallet') : undefined; }
       JK.sheet.update(C.SheetHeader({ Title: 'انتقال انجام شد', Subtitle: '', _cls: '' }) + wc.art('success', 150) +
         '<span class="t-body jk-center">' + wc.esc(fmt.toman(s.amt) + ' به کیف پول ' + fmt.id(s.to) + ' رفت.') + '</span>' +
         wc.kv([['موجودی جدید', fmt.toman(r.wallet)]], 'jk-canvas jk-g10') +

@@ -42,29 +42,28 @@
   };
 
   /**
-   * The routes with no other way in: purchase history and report, the wheel, raffles, the invite page,
-   * reseller and help. `me` carries no per-feature flag yet, so a row shows unless `me` says `false`
-   * for it (`lotteryOn` …); a feature that is off says so on its own page.
+   * Is a part of the shop on? `me.features` (MiniAppController::featureFlags): lottery, raffle, reseller.
+   * An older payload without the flag shows the part; one that is off says so on its own page.
    */
-  function moreRows(me) {
-    // me.features (MiniAppController::featureFlags): lottery, raffle, reseller.
-    const on = (flag) => { const f = me.features || {}; const key = flag.replace(/On$/, ''); return key in f ? !!f[key] : me[flag] !== false; };
-    const row = (icon, title, subtitle, route) => C.ListItem({ Icon: icon, Title: title, Subtitle: subtitle, _attrs: JK.go_(route), _cls: '' });
-    const rows = [
-      // One door for both: the history page carries the date-range report as a button under its list.
-      row('clock', 'سوابق و گزارش خرید', 'سفارش‌های قبلی و جمع پرداخت‌ها در یک بازه', 'orders'),
-      on('lotteryOn') ? row('gift', 'گردونه شانس', 'هر بار یک شانس برای جایزه', 'wheel') : '',
-      on('raffleOn') ? row('gift', 'قرعه‌کشی', 'قرعه‌کشی‌های فعال فروشگاه', 'raffle') : '',
-      row('share', 'دعوت دوستان', 'دوستانت را دعوت کن و پاداش بگیر', 'invite'),
-            on('resellerOn') ? row('account', 'درخواست نمایندگی', 'با قیمت همکار بخر و بفروش', 'reseller') : '',
-      row('info', 'راهنما و آموزش', 'پرسش‌های پرتکرار و آموزش اتصال', 'help'),
+  const inFeatures = (me, key) => { const f = me.features || {}; return key in f ? !!f[key] : me[key + 'On'] !== false; };
+  const section = (title, rows) => { rows = rows.filter(Boolean); return rows.length ? '<div class="jk-group"><h2>' + esc(title) + '</h2><div class="jk-list">' + rows.join(C.Divider({ _cls: '' })) + '</div></div>' : ''; };
+  const navRow = (icon, tone, title, subtitle, route) => C.ListItem({ Icon: icon, Tone: tone, Title: title, Subtitle: subtitle || '', 'Show subtitle': !!subtitle, _attrs: JK.go_(route), _cls: '' });
+  /** The ways to earn or win, as tiles: each has its own picture, so they no longer read as five more settings. */
+  function rewardTiles(me) {
+    const tile = (on, art, tone, title, sub, route) => on ? '<div class="jk-perk jk-tone-' + tone + '" role="button" tabindex="0" ' + JK.go_(route) + '>' + ui.art(art, 56) +
+      '<span class="t">' + esc(title) + '</span><span class="s">' + esc(sub) + '</span></div>' : '';
+    const tiles = [
+      tile(!!me.referral, 'friends', 'lavender', 'باشگاه دعوت', 'دعوت کن، پاداش بگیر', 'invite'),
+      tile(inFeatures(me, 'lottery'), 'wheel', 'cream', 'گردونه شانس', 'یک چرخ، یک جایزه', 'wheel'),
+      tile(inFeatures(me, 'raffle'), 'raffle', 'peach', 'قرعه‌کشی', 'قرعه‌کشی‌های فعال', 'raffle'),
+      tile(inFeatures(me, 'reseller'), 'partner', 'sky', 'نمایندگی', 'خرید با قیمت همکار', 'reseller'),
     ].filter(Boolean);
-    return '<div class="jk-list">' + rows.join(C.Divider({ _cls: '' })) + '</div>';
+    return '<div class="jk-group"><h2>پاداش و همکاری</h2><div class="jk-perks">' + tiles.join('') + '</div></div>';
   }
 
   function accountPage(me) {
     const list = me.services || [];
-    const active = list.filter(s => JK.svc && JK.svc.state(s) !== 'Expired').length;
+    const active = me.servicesActive != null ? +me.servicesActive : list.filter(s => JK.svc && JK.svc.state(s) !== 'Expired').length;
     const orders = +me.ordersCount || 0, invited = me.referral ? +me.referral.count || 0 : 0;
     const noPhone = !String(me.phone || '').trim();
     const joined = joinedText(me.joined);
@@ -78,22 +77,31 @@
       C.Stat({ Value: fmt.n(orders), Label: 'سفارش', _attrs: JK.go_('orders'), _cls: '' }) +
       C.Stat({ Value: fmt.n(invited), Label: 'دعوت موفق', _attrs: JK.go_('invite'), _cls: '' }) + '</div>';
     const link = me.referral && me.referral.link;
-    const inviteCard = link ? C.InviteCard({
+    const inviteCard = link ? C.InviteCard({ Art: 'friends',
       Body: invited > 0 ? 'هر دعوت موفق ' + fmt.text(me.referral.reward) + ' پاداش؛ تا حالا ' + fmt.n(invited) + ' دعوت موفق' : 'لینکت را بفرست و با هر دعوت موفق پاداش بگیر.',
       Label: 'ارسال لینک دعوت', Label2: 'کپی لینک', _cls: '' }) : '';
     const sup = (me.support || '').trim();
-    const idRow = myId(me) ? C.ListItem({ Trailing: 'Value', Value: fmt.id(myId(me)), Title: 'شناسه‌ی عددی من', Subtitle: '', 'Show subtitle': false, _attrs: JK.act_('ac-copy-id', { id: myId(me) }), _cls: '' }) : '';
-    const appsRow = C.ListItem({ Title: 'برنامه‌های اتصال', Subtitle: 'نصب و راهنما', _attrs: JK.go_('apps'), _cls: '' });
-    const contactRow = sup ? C.ListItem({ Tone: 'Mint', Title: 'پیام مستقیم به پشتیبانی', Subtitle: '', 'Show subtitle': false, _attrs: JK.act_('ac-contact'), _cls: '' }) : '';
+    const idRow = myId(me) ? C.ListItem({ Icon: 'hash', Trailing: 'Value', Value: fmt.id(myId(me)), Title: 'شناسه‌ی عددی من', Subtitle: '', 'Show subtitle': false, _attrs: JK.act_('ac-copy-id', { id: myId(me) }), _cls: '' }) : '';
     JK.after(decorateInvite);
-    let body = card + stats + inviteCard + '<div class="jk-list">' + [appsRow, idRow, contactRow].filter(Boolean).join(C.Divider({ _cls: '' })) + '</div>';
-    body += moreRows(me);
-    // «امروز» — the admin's desk (sales today, what waits for a decision). Every staff endpoint re-checks the
-    // admin on the server; the row only decides whether to draw the door.
-    if (me.isAdmin) body += '<div class="jk-list">' + C.ListItem({ Tone: 'Lavender', Icon: 'bolt', Title: 'امروز', Subtitle: 'فروش امروز و کارهای منتظر تو؛ فقط مدیر', _attrs: JK.go_('admin'), _cls: '' }) + '</div>';
-    if (me.canManageTickets) body += '<div class="jk-list">' + C.ListItem({ Tone: 'Mint', Icon: 'message', Title: 'مدیریت تیکت‌ها', Subtitle: 'صف پشتیبانی فروشگاه', _attrs: JK.go_('admin-tickets'), _cls: '' }) + '</div>';
-    if (me.isAdmin && me.canEditMenu !== false) body += '<div class="jk-list">' + C.ListItem({ Tone: 'Cream', Title: 'چیدمان منوی مشتری', Subtitle: 'فقط مدیر فروشگاه', _attrs: JK.go_('menu'), _cls: '' }) + '</div>';
-    if (me.canEditPanels) body += '<div class="jk-list">' + C.ListItem({ Tone: 'Cream', Title: 'ترتیب و رنگ سرورها', Subtitle: 'فقط مدیر ربات نمایندگی', _attrs: JK.go_('menu-panels'), _cls: '' }) + '</div>';
+    const body = card + stats + inviteCard +
+      section('خرید و پرداخت', [
+        // One door for both: the history page carries the date-range report as a button under its list.
+        navRow('orders', 'Lavender', 'سوابق و گزارش خرید', 'سفارش‌های قبلی و جمع پرداخت‌ها در یک بازه', 'orders'),
+      ]) + rewardTiles(me) +
+      section('کمک و اتصال', [
+        sup ? C.ListItem({ Icon: 'send', Tone: 'Mint', Title: 'پیام مستقیم به پشتیبانی', Subtitle: '', 'Show subtitle': false, _attrs: JK.act_('ac-contact'), _cls: '' }) : '',
+        navRow('download', 'Mint', 'برنامه‌های اتصال', 'نصب و راهنما', 'apps'),
+        navRow('book', 'Mint', 'راهنما و آموزش', 'پرسش‌های پرتکرار و آموزش اتصال', 'help'),
+        idRow,
+      ]) +
+      section('مدیریت فروشگاه', [
+        // «امروز» — the admin's desk (sales today, what waits for a decision). Every staff endpoint re-checks the
+        // admin on the server; the row only decides whether to draw the door.
+        me.isAdmin ? navRow('bolt', 'Lavender', 'امروز', 'فروش امروز و کارهای منتظر تو؛ فقط مدیر', 'admin') : '',
+        me.canManageTickets ? navRow('message', 'Cream', 'مدیریت تیکت‌ها', 'صف پشتیبانی فروشگاه', 'admin-tickets') : '',
+        me.isAdmin && me.canEditMenu !== false ? navRow('sort', 'Cream', 'چیدمان منوی مشتری', 'فقط مدیر فروشگاه', 'menu') : '',
+        me.canEditPanels ? navRow('server', 'Cream', 'ترتیب و رنگ سرورها', 'فقط مدیر ربات نمایندگی', 'menu-panels') : '',
+      ]);
     return ui.page(ui.header('حساب من', me.brand, 'Home'), body, ui.tabs('Account'));
   }
   const accountSkeleton = () => ui.page(ui.header('حساب من', (JK.me && JK.me.brand) || '', 'Home'), ui.skel(90, 'xl') + ui.skel(66, 'xl') + ui.skel(176, 'xl') + ui.skel(197), ui.tabs('Account'));
@@ -123,10 +131,10 @@
       return ui.page(header, C.StateCard({ Tone: 'Surface', Art: 'empty', Title: 'برنامه‌ای معرفی نشده', Body: 'فروشگاه هنوز برنامه‌ای برای دانلود معرفی نکرده؛ از پشتیبانی بپرس.', _cls: '' }),
         ui.actions(JK.btn('پرسیدن از پشتیبانی', { go: 'support' })));
     }
-    const row = (a, tone) => C.ListItem({ Tone: tone || 'Lavender', Title: a.name, Subtitle: platformOf(a).label, _attrs: JK.act_('ac-app', { url: a.url }), _cls: '' });
+    const row = (a, tone) => C.ListItem({ Tone: tone || 'Lavender', Icon: 'download', Title: a.name, Subtitle: platformOf(a).label, _attrs: JK.act_('ac-app', { url: a.url }), _cls: '' });
     const mine = apps.filter(a => device() && platformOf(a).key === device());
     const rest = apps.filter(a => !mine.includes(a));
-    let body = C.Hero({ Tone: 'Mint', Title: 'اتصال، فقط چند قدم', Body: 'برنامه را نصب کن؛ لینک اشتراک با یک لمس اضافه می‌شود.', Art: 'secure', _cls: '' });
+    let body = C.Hero({ Tone: 'Mint', Title: 'اتصال، فقط چند قدم', Body: 'برنامه را نصب کن؛ لینک اشتراک با یک لمس اضافه می‌شود.', Art: 'connect', _cls: '' });
     if (mine.length) body += '<span class="jk-label">پیشنهاد برای این دستگاه</span><div class="jk-list">' + mine.map(a => row(a, 'Mint')).join(C.Divider({ _cls: '' })) + '</div>';
     if (rest.length) body += (mine.length ? '<span class="jk-label">بقیه‌ی برنامه‌ها</span>' : '') + '<div class="jk-list">' + rest.map(a => row(a)).join(C.Divider({ _cls: '' })) + '</div>';
     return ui.page(header, body, '');
@@ -434,13 +442,13 @@
   const pAdopt = (d) => { P.panels = (d && d.panels) || []; };
   function panelList() {
     if (!P.panels.length) return C.StateCard({ Tone: 'Surface', Art: 'empty', Title: 'سروری برای فروش نیست', Body: 'فروشگاه اصلی فعلاً سروری در ربات شما نمی‌فروشد.', _cls: '' });
-    return '<div class="jk-list">' + P.panels.map(x => C.ListItem({ Title: x.name, Subtitle: STYLE_NAME[x.style] || STYLE_NAME.default, _attrs: JK.act_('mp-open', { id: x.id }), _cls: '' })).join(C.Divider({ _cls: '' })) + '</div>';
+    return '<div class="jk-list">' + P.panels.map(x => C.ListItem({ Icon: 'server', Title: x.name, Subtitle: STYLE_NAME[x.style] || STYLE_NAME.default, _attrs: JK.act_('mp-open', { id: x.id }), _cls: '' })).join(C.Divider({ _cls: '' })) + '</div>';
   }
   const panelBottom = () => (P.toast ? '<div style="padding:0 20px 8px">' + C.Toast({ Tone: P.toast.tone, Message: P.toast.text, _cls: '' }) + '</div>' : '') +
     ui.actions(JK.btn(P.saved ? 'ذخیره شده' : 'ذخیره تغییرات', { act: 'mp-save' }, { disabled: P.saved || !P.panels.length }));
   const panelsPage = () => ui.page(ui.header('ترتیب و رنگ سرورها', 'فقط برای ربات نمایندگی شما', 'Plain'),
     C.Note({ Title: 'مشتریان شما همین ترتیب را می‌بینند', Body: 'روی هر سرور بزن تا جابه‌جا یا رنگی‌اش کنی. رنگ روی دکمه‌های ربات دیده می‌شود.', _cls: '' }) +
-    '<div class="jk-card jk-g10" id="mp-list">' + panelList() + '</div>',
+    '<div id="mp-list">' + panelList() + '</div>',
     '<div id="mp-bottom" style="position:sticky;bottom:0;z-index:10">' + panelBottom() + '</div>');
   const pDraw = () => { const l = document.getElementById('mp-list'); if (l) l.innerHTML = panelList(); const b = document.getElementById('mp-bottom'); if (b) { b.innerHTML = panelBottom(); JK.decorate(b); } };
 

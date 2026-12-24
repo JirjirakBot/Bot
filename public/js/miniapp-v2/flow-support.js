@@ -46,7 +46,7 @@
     ui.skel(128, 'xl') + ui.skel(44, 'full') + ui.skel(108) + ui.skel(108) + ui.skel(108), ui.tabs('Support'));
   /** support-07 */
   const listError = (e) => ui.page(listHeader('اتصال برقرار نشد'),
-    C.StateCard({ Tone: 'Surface', Art: 'error', Title: 'این بار نشد وصل بشیم', Body: failBody(e), _cls: '' }),
+    C.StateCard({ Tone: 'Surface', Art: 'disconnected', Title: 'این بار نشد وصل بشیم', Body: failBody(e), _cls: '' }),
     dock(dockCta(JK.btn('تلاش دوباره', { act: 'tk-reload' })) + ui.tabs('Support')));
   JK.on('tk-reload', () => JK.refresh());
 
@@ -175,7 +175,7 @@
       JK.after(() => { const h = document.getElementById('jk-thread'); if (h && h.getAttribute('data-ticket') === String(id)) { wireInputs(document); window.scrollTo(0, document.body.scrollHeight); liveStart(id); } });
       return chatPage();
     }).catch(e => ui.page(threadHeader(p.id, 'اتصال برقرار نشد'),
-      C.StateCard({ Tone: 'Surface', Art: 'error', Title: e && e.status === 404 ? 'این تیکت پیدا نشد' : 'این بار نشد وصل بشیم', Body: failBody(e), _cls: '' }),
+      C.StateCard({ Tone: 'Surface', Art: e && e.status === 404 ? 'search' : 'disconnected', Title: e && e.status === 404 ? 'این تیکت پیدا نشد' : 'این بار نشد وصل بشیم', Body: failBody(e), _cls: '' }),
       ui.actions(JK.btn('تلاش دوباره', { act: 'tk-reload' }), JK.btn('بازگشت به تیکت‌ها', { root: 'support' }, { type: 'Secondary' }))));
   }, { loading: chatSkeleton });
 
@@ -262,7 +262,7 @@
     const emoji = t.closest('.c-EmojiPanel > div > div');
     if (emoji) { const ta = document.getElementById('tk-msg') || document.getElementById('nt-body'); if (ta) insertAtCaret(ta, emoji.textContent.trim()); return; }
     const box = t.closest('.c-Composer [data-l="IconBox"], .c-Composer [data-l="Button"]');
-    if (box) {
+    if (box && box.closest('#tk-bottom')) {   // the staff thread draws the same composer and answers for itself
       const all = Array.from(box.parentElement.children);
       const which = box.getAttribute('data-l') === 'Button' ? 'send' : (all.indexOf(box) === 0 ? 'emoji' : 'attach');
       ev.preventDefault();
@@ -284,15 +284,19 @@
     if (!T || T.sending) return;
     const ta = document.getElementById('tk-msg'); const body = ta ? ta.value.trim() : '';
     if (!body && !T.file) return;
+    const th = T;   // a slow upload that lands after the customer opened another thread belongs to this one
     T.sending = true; const done = JK.busy(btn);
     const fd = new FormData(); fd.append('id', T.id); fd.append('body', body); if (T.file) fd.append('file', T.file);
     return JK.api('ticketReply', fd).then(d => {
-      T.sending = false; T.draft = ''; T.file = null;
+      th.sending = false; th.draft = ''; th.file = null;
+      if (T !== th) return;
+      const box = document.getElementById('tk-msg'); if (box && box.value.trim() === body) box.value = '';   // redrawChrome keeps whatever the box holds
       if (d.message && !T.messages.some(m => m.id === d.message.id)) { T.messages.push(d.message); T.after = Math.max(T.after, d.message.id); }
       T.status = T.status === 'pending' ? 'open' : T.status;
       redrawThread(); redrawChrome(); window.scrollTo(0, document.body.scrollHeight);
     }, (e) => {
-      T.sending = false; done();
+      th.sending = false; done();
+      if (T !== th || !document.getElementById('jk-thread')) return JK.fail(e);
       if (e && e.code === 'tickets_off') { T.closedReason = e.error; redrawChrome(); }
       else if (e && e.status === 422 && /بسته/.test(e.error || '')) { T.status = 'closed'; redrawChrome(); }
       JK.fail(e);                                           // the server's own refusal (size, type, budget), the text is kept
