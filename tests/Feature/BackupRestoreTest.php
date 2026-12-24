@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\BotUser;
+use App\Models\DiscountCode;
 use App\Models\Tenant;
 use App\Services\DatabaseDumper;
 use App\Services\SafeRestore;
@@ -99,6 +100,38 @@ class BackupRestoreTest extends TestCase
         $this->assertDatabaseHas('tenants', ['id' => $id, 'name' => 'RoundTrip']);
 
         @unlink($path);
+    }
+
+    /** `discount_codes.live_code` is computed by the database: a dump that carries it could never be restored. */
+    public function test_a_shop_with_a_discount_code_restores(): void
+    {
+        $tenant = Tenant::create(['name' => 'Codes', 'slug' => 'codes-'.uniqid()]);
+        $code = DiscountCode::create(['tenant_id' => $tenant->id, 'code' => 'NOWRUZ', 'type' => 'percent', 'value' => 10]);
+        $path = storage_path('app/backups/test-'.uniqid().'.sql.gz');
+        (new DatabaseDumper)->dumpTo($path);
+        $sql = (string) gzdecode((string) file_get_contents($path));
+        $this->assertDoesNotMatchRegularExpression('/INSERT INTO `discount_codes` \([^)]*live_code/', $sql);
+        $code->delete();
+
+        // Only the table's own rows: inside a test's transaction sqlite keeps foreign keys on, and a
+        // full restore would cascade over them.
+        preg_match_all('/^INSERT INTO `discount_codes` .*;$/m', $sql, $rows);
+        (new SqlImporter)->importSql(implode("\n", $rows[0]));
+
+        $this->assertSame('NOWRUZ', DiscountCode::findOrFail($code->id)->live_code, 'the database computes it again');
+        @unlink($path);
+    }
+
+    /** Backups made while the dumper still wrote the computed column are out there, and must restore too. */
+    public function test_an_older_dump_that_carries_the_computed_column_still_restores(): void
+    {
+        $tenant = Tenant::create(['name' => 'Codes', 'slug' => 'codes-'.uniqid()]);
+
+        (new SqlImporter)->importSql('INSERT INTO `discount_codes` (`id`,`tenant_id`,`code`,`type`,`value`,`live_code`,`campaign_name`) VALUES '
+            ."('77','{$tenant->id}','A,B','percent','10','A,B','it''s, \"x\" (1)');");
+
+        $code = DiscountCode::findOrFail(77);
+        $this->assertSame(['A,B', 'A,B', 'it\'s, "x" (1)'], [$code->code, $code->live_code, $code->campaign_name]);
     }
 
     /**

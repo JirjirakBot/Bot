@@ -444,8 +444,26 @@ class ServiceTopUpScreen extends BotScreen
         if (! $account->panel?->supportsIpLimit() || $this->userUnitPrice($tenant) <= 0 || (int) ($account->ip_limit ?? 0) < 1) {
             return self::USERS_OFF;
         }
+        if (! $account->panel->acceptsWrites()) {
+            return self::PANEL_BLOCKED;
+        }
 
         return null;
+    }
+
+    /**
+     * Why an add-on invoice drawn earlier must not be charged now, or null: the server was switched
+     * off, or stopped taking writes, between the invoice and the payment. Every other order: null.
+     */
+    public static function invoiceRefusal(Order $order): ?string
+    {
+        $meta = $order->meta ?? [];
+        if (! ($meta['add_gb'] ?? false) && ! ($meta['add_days'] ?? false) && ! ($meta['add_users'] ?? false)) {
+            return null;
+        }
+        $panel = $order->type === 'topup' ? Account::find((int) ($meta['account_id'] ?? 0))?->panel : null;
+
+        return $panel !== null && ! $panel->acceptsWrites() ? self::PANEL_BLOCKED : null;
     }
 
     /**

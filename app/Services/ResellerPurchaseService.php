@@ -151,7 +151,8 @@ class ResellerPurchaseService
         }
 
         // Charged before the panel is asked, so a panel that cannot renew (IBSng) is refused here, not after.
-        if (($account->panel !== null && ! $account->panel->controlsRunningAccounts()) || FixedTerms::renewalRefusal($account, $plan) !== null) {
+        // The rest are the shop's own closings the bot asks too: a switched-off panel, «تمدید» off, writes held.
+        if (($account->panel !== null && (! $account->panel->controlsRunningAccounts() || ! $account->panel->renewable())) || FixedTerms::renewalRefusal($account, $plan) !== null) {
             throw new RuntimeException('not_renewable');
         }
 

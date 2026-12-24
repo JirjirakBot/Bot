@@ -75,6 +75,18 @@ class TicketAutoCloseTest extends TestCase
         $this->assertSame('closed', $t->fresh()->status, 'the note must not re-open the ticket');
     }
 
+    public function test_an_archived_ticket_is_closed_without_a_message_to_the_customer(): void
+    {
+        $tenant = $this->shop(7);
+        $t = $this->ticket($tenant, 'pending', 10);
+        $t->archive();
+
+        $this->artisan('bot:ticket-autoclose')->assertSuccessful();
+
+        $this->assertSame('closed', $t->fresh()->status);
+        $this->assertStringNotContainsString('بسته شد', $this->sent());
+    }
+
     public function test_every_close_is_audited(): void
     {
         $tenant = $this->shop(7);

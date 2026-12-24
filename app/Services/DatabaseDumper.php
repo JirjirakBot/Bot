@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -66,6 +67,7 @@ class DatabaseDumper
                 // an explicit order so at least it is deterministic.
                 $limit = 500;
                 $key = $this->primaryKey($db, $table);
+                $generated = array_flip(self::generatedColumns($db, $table));
                 $after = null;
 
                 do {
@@ -77,7 +79,7 @@ class DatabaseDumper
                     }
 
                     foreach ($rows as $r) {
-                        $r = (array) $r;
+                        $r = array_diff_key((array) $r, $generated);
                         $cols = '`'.implode('`,`', array_keys($r)).'`';
                         $vals = implode(',', array_map(
                             fn ($v) => $v === null ? 'NULL' : $pdo->quote((string) $v),
@@ -130,6 +132,20 @@ class DatabaseDumper
         }
 
         return null;
+    }
+
+    /**
+     * The columns the database computes itself. They are part of the schema, never of the data: an
+     * INSERT that names one is refused, and a dump that holds one stops half way through its restore.
+     *
+     * @return list<string>
+     */
+    public static function generatedColumns(Connection $db, string $table): array
+    {
+        return array_values(array_column(
+            array_filter($db->getSchemaBuilder()->getColumns($table), fn (array $c) => ($c['generation'] ?? null) !== null),
+            'name',
+        ));
     }
 
     /** @return array<int,string> */

@@ -13,6 +13,7 @@ use App\Models\Reseller;
 use App\Models\Tenant;
 use App\Panels\PanelAdapterFactory;
 use App\Support\CodeGuesses;
+use App\Support\OutboundUrl;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
@@ -551,6 +552,37 @@ class ImportAdoptionGuardTest extends TestCase
     }
 
     /** A token the panel's own server does not know is a mismatch, counted as a guess. */
+    /** The shop's own sub path is the same for every customer: knowing it is not holding a link. */
+    public function test_a_long_shared_sub_path_is_not_a_token(): void
+    {
+        $tenant = $this->shop();
+        $this->panel($tenant);
+        OutboundUrl::resolveUsing(fn () => ['93.184.216.34']);
+        Http::fake([
+            'evil.test/*' => Http::response('', 200, ['Content-Disposition' => 'attachment; filename="victim"']),
+            '*' => Http::response('', 404),
+        ]);
+        foreach (['Zq8rT2mK9pLx4vBn', 'short'] as $subId) {
+            FakePanelAdapter::$subOf['victim'] = 'https://panel.test/my-shop-subscription/'.$subId;
+
+            $result = app(ImportServiceScreen::class)->adopt($tenant, $this->user($tenant, self::TAKER), 'https://evil.test/my-shop-subscription/');
+
+            $this->assertNotSame('added', $result['code'], $subId);
+        }
+        $this->assertSame(0, Account::count());
+    }
+
+    public function test_a_real_link_behind_a_long_sub_path_is_still_adopted(): void
+    {
+        $tenant = $this->shop();
+        $this->panel($tenant);
+        OutboundUrl::resolveUsing(fn () => ['93.184.216.34']);
+        Http::fake(['*' => Http::response('', 200, ['Content-Disposition' => 'attachment; filename="mine"'])]);
+        FakePanelAdapter::$subOf['mine'] = $link = 'https://panel.test/my-shop-subscription/Zq8rT2mK9pLx4vBn';
+
+        $this->assertSame('added', app(ImportServiceScreen::class)->adopt($tenant, $this->user($tenant, self::TAKER), $link)['code']);
+    }
+
     public function test_a_forged_token_is_refused_by_the_panels_own_server(): void
     {
         $tenant = $this->shop();

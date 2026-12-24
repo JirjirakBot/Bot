@@ -3,10 +3,12 @@
 namespace Tests\Feature;
 
 use App\Bot\BotHandlers;
+use App\Models\Account;
 use App\Models\BotUser;
 use App\Models\Category;
 use App\Models\DiscountCode;
 use App\Models\Order;
+use App\Models\Panel;
 use App\Models\Payment;
 use App\Models\Plan;
 use App\Models\Tenant;
@@ -161,6 +163,46 @@ class HybridPaymentTest extends TestCase
 
         $this->assertStringNotContainsString('hybrid:', $out);
         $this->assertStringContainsString('wallet:topup', $out);
+    }
+
+    /** The server was switched off while the card receipt waited: the money stays in the wallet. */
+    public function test_a_renewal_on_a_panel_closed_since_is_not_settled(): void
+    {
+        $tenant = $this->shop();
+        $user = $this->fund($tenant, 40000);
+        $panel = Panel::create(['tenant_id' => $tenant->id, 'type' => '3x-ui', 'name' => 'P', 'base_url' => 'http://p.test', 'token' => 't', 'status' => 'active', 'audience' => 'all']);
+        $order = $this->order($tenant, 100000);
+        $account = Account::create(['tenant_id' => $tenant->id, 'bot_user_id' => $user->id, 'order_id' => $order->id, 'panel_id' => $panel->id,
+            'external_id' => 'svc', 'status' => 'active', 'expires_at' => now()->addDay()]);
+        $order->update(['type' => 'renew', 'meta' => ['account_id' => $account->id]]);
+        $topup = Order::create(['tenant_id' => $tenant->id, 'bot_user_id' => $user->id, 'type' => 'topup', 'status' => 'pending', 'amount' => 60000,
+            'currency' => 'IRT', 'meta' => ['wallet_topup' => true, 'hybrid' => true, 'then_pay_order' => $order->id]]);
+        $panel->update(['status' => 'disabled']);
+
+        $this->confirmCard($topup);
+
+        $this->assertSame('pending', $order->fresh()->status);
+        $this->assertSame(100000, (int) $user->fresh()->wallet_balance);
+    }
+
+    /** Extra volume the same: the server went off between the split payment and its approval. */
+    public function test_extra_volume_on_a_panel_switched_off_since_is_not_settled(): void
+    {
+        $tenant = $this->shop();
+        $user = $this->fund($tenant, 40000);
+        $panel = Panel::create(['tenant_id' => $tenant->id, 'type' => '3x-ui', 'name' => 'P', 'base_url' => 'http://p.test', 'token' => 't', 'status' => 'active', 'audience' => 'all']);
+        $order = $this->order($tenant, 100000);
+        $account = Account::create(['tenant_id' => $tenant->id, 'bot_user_id' => $user->id, 'order_id' => $order->id, 'panel_id' => $panel->id,
+            'external_id' => 'svc', 'status' => 'active', 'expires_at' => now()->addDay()]);
+        $order->update(['type' => 'topup', 'plan_id' => null, 'meta' => ['account_id' => $account->id, 'add_gb' => 10]]);
+        $topup = Order::create(['tenant_id' => $tenant->id, 'bot_user_id' => $user->id, 'type' => 'topup', 'status' => 'pending', 'amount' => 60000,
+            'currency' => 'IRT', 'meta' => ['wallet_topup' => true, 'hybrid' => true, 'then_pay_order' => $order->id]]);
+        $panel->update(['status' => 'disabled']);
+
+        $this->confirmCard($topup);
+
+        $this->assertSame('pending', $order->fresh()->status);
+        $this->assertSame(100000, (int) $user->fresh()->wallet_balance);
     }
 
     // ── the top-up it raises ───────────────────────────────────────────

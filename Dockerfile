@@ -35,9 +35,11 @@ RUN pie install --no-cache phpredis/phpredis:6.4.0RC3 \
 # It is baked into the image rather than installed ad hoc because the number it produces is the one
 # that decides whether a refactor is a port or a rewrite, and a measurement nobody can repeat is a
 # measurement nobody trusts. A pinned commit, because 1.0.12 does not compile on PHP 8.6.
-RUN pie install --no-cache --skip-enable-extension \
+# Never a reason to fail the build: a shop's server that cannot fetch it must still be able to update.
+RUN (pie install --no-cache --skip-enable-extension \
         pecl/pcov:dev-develop#3795c08561d69ca7f55f693492de59a65a6a182d \
-    && php -d extension=pcov --ri pcov > /dev/null
+    && php -d extension=pcov --ri pcov > /dev/null) \
+    || echo 'pcov was not built: `make coverage` is unavailable in this image'
 
 # memory_limit + OPcache sizing. See the file for why the defaults are not survivable here.
 COPY docker/php.ini /usr/local/etc/php/conf.d/99-app.ini

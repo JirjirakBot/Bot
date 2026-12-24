@@ -324,21 +324,44 @@ class ImportServiceScreen extends BotScreen
             return null;
         }
 
-        return $this->longestSegment((string) parse_url($input, PHP_URL_PATH));
+        return $this->tokenSegment((string) parse_url($input, PHP_URL_PATH));
     }
 
-    /** The longest path segment that looks like a secret token (16+ URL-safe characters), or null. */
-    private function longestSegment(string $path): ?string
+    /**
+     * The LAST path segment that looks like a secret token (16+ URL-safe characters), or null.
+     *
+     * By place, not by length: a shop's own sub path (`/my-shop-subscription/{subId}`) can be longer
+     * than the token behind it, and that part is the same for every customer. A format name after the
+     * token («…/full-singbox.json») is not one.
+     */
+    private function tokenSegment(string $path): ?string
     {
-        $best = null;
-        foreach (explode('/', $path) as $segment) {
-            if (strlen($segment) >= 16 && preg_match('/^[A-Za-z0-9._=~-]+$/', $segment) === 1
-                && ($best === null || strlen($segment) > strlen($best))) {
-                $best = $segment;
+        foreach (array_reverse(explode('/', $path)) as $segment) {
+            if ($this->looksLikeToken($segment)
+                && preg_match('/\.(json|txt|ya?ml)$|^(full-)?(sing-?box|clash|xray|outline|v2ray)/i', $segment) !== 1) {
+                return $segment;
             }
         }
 
-        return $best;
+        return null;
+    }
+
+    private function looksLikeToken(string $segment): bool
+    {
+        return strlen($segment) >= 16 && preg_match('/^[A-Za-z0-9._=~-]+$/', $segment) === 1;
+    }
+
+    /**
+     * The token in the address a PANEL reports for an account: its last segment, always. When that is
+     * short, or is only the account's name, the address holds no secret and proves nothing — the part
+     * before it belongs to every customer of the panel.
+     */
+    private function reportedToken(AccountResult $account): ?string
+    {
+        $segments = array_filter(explode('/', (string) parse_url((string) $account->subscriptionUrl, PHP_URL_PATH)), fn (string $s) => $s !== '');
+        $last = (string) end($segments);
+
+        return $this->looksLikeToken($last) && strcasecmp($last, $account->externalId) !== 0 ? $last : null;
     }
 
     /**
@@ -355,7 +378,7 @@ class ImportServiceScreen extends BotScreen
     private function subscriptionCandidates(string $link, string $token): array
     {
         $base = (string) strstr($link.'?', '?', true);
-        $at = strpos($base, $token);
+        $at = strrpos($base, $token);
         if ($at === false) {
             return [];
         }
@@ -399,7 +422,7 @@ class ImportServiceScreen extends BotScreen
     private function provesToken(string $token, AccountResult $account): ?bool
     {
         $reported = (string) $account->subscriptionUrl;
-        $own = $this->longestSegment((string) parse_url($reported, PHP_URL_PATH));
+        $own = $this->reportedToken($account);
         if ($own === null || ! str_starts_with($reported, 'http')) {
             return null;
         }
@@ -408,7 +431,7 @@ class ImportServiceScreen extends BotScreen
         }
 
         $base = (string) strstr($reported.'?', '?', true);
-        $at = strpos($base, $own);
+        $at = strrpos($base, $own);
         if ($at === false) {
             return null;
         }

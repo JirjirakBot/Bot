@@ -130,7 +130,8 @@ class CloseIdleTicketsCommand extends Command
             'idle_days' => $idleDays, 'unanswered' => $wasUnanswered,
         ]);
 
-        $tenant = $ticket->tenant;
+        // Archiving promised the shop that the customer hears nothing: the note stays in the thread.
+        $tenant = $ticket->archived_at === null ? $ticket->tenant : null;
         if ($tenant?->bot_token && $ticket->botUser?->telegram_id) {
             try {
                 TelegramSender::toTenantChat($tenant, (int) $ticket->botUser->telegram_id, fn ($bot) => CustomerNotice::tell($bot, $ticket->botUser, $text));

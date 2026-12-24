@@ -1713,6 +1713,19 @@ class BuyScreen extends BotScreen
             return;
         }
 
+        // Extra volume, days or users on a server switched off since the invoice was drawn.
+        if (($why = ServiceTopUpScreen::invoiceRefusal($order)) !== null) {
+            $context->bot->editMessageText(
+                text: Ui::screen('⚠️ این خرید الان ممکن نیست', $why, '', 'چیزی از حساب شما کم نشده.'),
+                reply_markup: new InlineKeyboardMarkup()
+                    ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'menu:services'))
+                    ->addRow(new InlineKeyboardButton('🎫 پشتیبانی', callback_data: 'menu:support')),
+            );
+            $context->bot->answerCallbackQuery();
+
+            return;
+        }
+
         // A renewal drawn on a plan that no longer fits the service — made «بدون انقضا» while the service
         // lapsed, or on a server that only adds time — is charged for a renewal that applies nothing.
         // Asked of the invoice's OWN plan, as the mini app's checkout asks it (InvoiceScreen::renewRefusal).

@@ -129,6 +129,7 @@ class SqlImporter
 
         $this->toggleForeignKeys($db, $driver, false);
         $ran = 0;
+        $generated = [];   // table => its computed columns, read once the dump has created it
         try {
             foreach ($statements as $statement) {
                 // Comment lines are stripped per statement rather than with one preg_replace over
@@ -136,6 +137,12 @@ class SqlImporter
                 $statement = trim((string) preg_replace('/^\s*--.*$/m', '', $statement));
                 if ($statement === '') {
                     continue;
+                }
+                if (preg_match('/^INSERT INTO `([^`]+)` \(/', $statement, $m) === 1) {
+                    $generated[$m[1]] ??= DatabaseDumper::generatedColumns($db, $m[1]);
+                    $statement = self::withoutColumns($statement, $generated[$m[1]]);
+                } elseif (preg_match('/^(?:DROP|CREATE) TABLE (?:IF EXISTS )?[`"]?([^`"\s(]+)/i', $statement, $m) === 1) {
+                    unset($generated[$m[1]]);
                 }
                 $db->unprepared($statement);
                 $ran++;
@@ -145,6 +152,48 @@ class SqlImporter
         }
 
         return $ran;
+    }
+
+    /**
+     * Take computed columns out of one of DatabaseDumper's INSERTs. Dumps made between the release that
+     * added such a column (`discount_codes.live_code`) and the one that taught the dumper to skip it
+     * carry its value, and the database refuses the whole row — those backups must still restore.
+     *
+     * @param  list<string>  $columns
+     */
+    private static function withoutColumns(string $statement, array $columns): string
+    {
+        if ($columns === [] || preg_match('/^(INSERT INTO `[^`]+` \()([^)]*)(\) VALUES \()/', $statement, $m) !== 1) {
+            return $statement;
+        }
+        $names = explode(',', str_replace('`', '', $m[2]));
+        if (array_intersect($names, $columns) === []) {
+            return $statement;
+        }
+
+        // The values as they are written — a quoted literal or a bare word — so nothing is re-escaped.
+        $body = substr($statement, strlen($m[0]), -1);
+        $values = [];
+        $start = 0;
+        $quoted = false;
+        for ($i = 0, $len = strlen($body); $i < $len; $i++) {
+            if ($quoted && $body[$i] === '\\') {
+                $i++;
+            } elseif ($body[$i] === "'") {
+                $quoted = ! $quoted;
+            } elseif (! $quoted && $body[$i] === ',') {
+                $values[] = substr($body, $start, $i - $start);
+                $start = $i + 1;
+            }
+        }
+        $values[] = substr($body, $start);
+        if (count($values) !== count($names)) {
+            return $statement;   // not one of ours: let the database judge it
+        }
+
+        $keep = array_diff($names, $columns);
+
+        return $m[1].'`'.implode('`,`', $keep).'`'.$m[3].implode(',', array_intersect_key($values, $keep)).')';
     }
 
     private function toggleForeignKeys($db, string $driver, bool $on): void

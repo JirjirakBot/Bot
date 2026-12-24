@@ -426,4 +426,27 @@ class BackTrailTest extends TestCase
         $this->go($back, $message);
         $this->assertSame(array_column($results, 'callback_data'), $this->callbacks(), 'the results again');
     }
+
+    /** «🔙» inside a wizard moves the conversation too: it is the wizard's own step, never a redraw of an old message. */
+    public function test_a_wizards_step_back_is_left_to_the_wizard(): void
+    {
+        $question = fn () => BotUser::where('telegram_id', self::CUSTOMER)->first()->meta['resapp_wizard']['q_pos'] ?? null;
+        foreach (['reseller:request', 'rappopt:0:2', 'rappopt:1:1', 'rappopt:2:0'] as $tap) {
+            $this->tap($this->tenant, $tap, self::CUSTOMER);
+        }
+        $this->assertSame(3, $question());
+        $this->assertSame('rappprev', $this->backOnScreen());
+
+        $this->tap($this->tenant, 'rappprev', self::CUSTOMER);
+        $this->assertSame(2, $question(), 'one question back, on the screen and in the conversation');
+    }
+
+    /** A «bk:» button already sitting in a chat from before runs the wizard's step as well. */
+    public function test_an_old_rewritten_step_back_still_steps_back(): void
+    {
+        foreach (['reseller:request', 'rappopt:0:2', 'rappopt:1:1', BackTrail::PREFIX.'rappprev'] as $tap) {
+            $this->tap($this->tenant, $tap, self::CUSTOMER);
+        }
+        $this->assertSame(1, BotUser::where('telegram_id', self::CUSTOMER)->first()->meta['resapp_wizard']['q_pos']);
+    }
 }

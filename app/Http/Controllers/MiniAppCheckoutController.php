@@ -7,6 +7,7 @@ use App\Bot\Screens\BuyScreen;
 use App\Bot\Screens\DiscountEntryScreen;
 use App\Bot\Screens\InvoiceScreen;
 use App\Bot\Screens\ServiceMigrationScreen;
+use App\Bot\Screens\ServiceTopUpScreen;
 use App\Models\Account;
 use App\Models\BotUser;
 use App\Models\Location;
@@ -421,7 +422,9 @@ class MiniAppCheckoutController extends MiniAppController
     private function staleServiceRefusal(Tenant $tenant, BotUser $user, Order $order): ?string
     {
         if (! in_array($order->type, ['renew', 'migrate'], true)) {
-            return null;
+            $why = ServiceTopUpScreen::invoiceRefusal($order);
+
+            return $why === null ? null : $why.' چیزی از حساب شما کم نشده.';
         }
         $account = Account::where('tenant_id', $tenant->id)->where('bot_user_id', $user->id)
             ->find((int) ($order->meta['account_id'] ?? 0));

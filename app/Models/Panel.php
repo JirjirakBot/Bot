@@ -455,10 +455,13 @@ class Panel extends Model
      *
      * False while the admin is «limited» (PanelAdminLimits): every create, extend and add-on would be
      * refused after the customer paid. Re-read every fifteen minutes, so it opens again on its own.
+     *
+     * False too on a `disabled` panel, «this server is not to be touched» (see renewable()): extra volume,
+     * days and users were still sold on one, and the panel was written to.
      */
     public function acceptsWrites(): bool
     {
-        return ! PanelAdminLimits::blocked($this);
+        return $this->status !== 'disabled' && ! PanelAdminLimits::blocked($this);
     }
 
     /**

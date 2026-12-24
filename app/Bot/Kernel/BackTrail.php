@@ -63,6 +63,13 @@ final class BackTrail
      */
     private const COMMIT = '/(del|remove|drop|wipe|purge|pay|buy|ok$|:ok|ok:|yes|confirm|approve|rej|send|go$|:go|go:|done|finish|submit|apply|cancel|close|ban|zero|refund|claim)/i';
 
+    /**
+     * Backs that take a WIZARD one step back (or return to the draft being written): their handler moves
+     * the conversation as well as the screen. Sent along the trail, the old question was drawn while the
+     * conversation stayed on the later one, and the next answer landed in the wrong field.
+     */
+    private const STEP_BACK = '/^(wizback|rappprev|sgback:.+|buyqtyback:.+|sfback:.+|bcpreview|cppreview|polldraft)$/';
+
     /** @var array<string, true>|null normalised callbacks known to open a screen and nothing more */
     private static ?array $screens = null;
 
@@ -127,6 +134,15 @@ final class BackTrail
         $chat = $bot->chatId();
         $message = $bot->callbackQuery()?->message?->message_id;
         $key = self::key($tenant, $chat);
+        if (preg_match(self::STEP_BACK, $fallback) === 1) {
+            // A step prompt drawn before step backs were left alone: its own handler still knows the way.
+            if ($key !== null) {
+                Cache::forget($key);
+            }
+            self::replay($bot, $fallback);
+
+            return;
+        }
         $trail = $key !== null ? Cache::get($key) : null;
 
         $frames = is_array($trail) ? ($trail['frames'] ?? []) : [];
@@ -254,6 +270,7 @@ final class BackTrail
             // A screen further in. When its own back goes to the screen it was opened from, that back
             // is right as it is; anywhere else, it is sent back along the trail instead.
             $jump = $back !== null
+                && preg_match(self::STEP_BACK, $back) !== 1
                 && self::returnable($top)
                 && $back !== $top['entry']
                 // Another page of the list it was opened from («helppg:3» under «helppg:9»): the

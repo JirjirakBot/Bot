@@ -274,7 +274,7 @@ class PanelAdminLimitsTest extends TestCase
 
         $this->assertFalse($read->fresh()->acceptsWrites());
         foreach ([$xui, $monitorOff, $closed, $disabled] as $p) {
-            $this->assertTrue($p->fresh()->acceptsWrites(), "panel {$p->id} should not have been read");
+            $this->assertFalse(PanelAdminLimits::blocked($p->fresh()), "panel {$p->id} should not have been read");
         }
         $this->assertSame(1, $this->adminCalls);
     }

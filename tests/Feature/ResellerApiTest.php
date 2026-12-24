@@ -424,6 +424,18 @@ class ResellerApiTest extends TestCase
 
     // ── lifecycle ───────────────────────────────────────────────────────
 
+    public function test_a_panel_closed_to_renewals_refuses_before_the_credit_is_charged(): void
+    {
+        $account = $this->buyDirect($this->reseller);
+        $before = (int) $this->reseller->fresh()->credit;
+        foreach ([['status' => 'disabled'], ['status' => 'active', 'meta' => ['no_renew' => true]]] as $closed) {
+            $account->panel->update($closed);
+
+            $this->api('POST', "/api/reseller/services/{$account->id}/renew")->assertStatus(422)->assertJson(['error' => 'not_renewable']);
+        }
+        $this->assertSame($before, (int) $this->reseller->fresh()->credit);
+    }
+
     public function test_renewing_charges_credit_again(): void
     {
         $account = $this->buyDirect($this->reseller);

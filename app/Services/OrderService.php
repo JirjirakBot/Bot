@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Accounting\RailSurcharge;
 use App\Bot\BotFactory;
+use App\Bot\Screens\InvoiceScreen;
+use App\Bot\Screens\ServiceTopUpScreen;
 use App\Jobs\ProvisionAccountJob;
 use App\Jobs\SendCustomerNoticeJob;
 use App\Models\AbandonedCheckout;
@@ -531,6 +533,24 @@ class OrderService
             // going through that screen. The money stays in the wallet and the order stays pending.
             if ($order->tenant && $this->resellerSaleBlockForOrder($order->tenant, $order) !== null) {
                 $this->notifyHybridShort($order->fresh(['tenant', 'botUser']));
+
+                return;
+            }
+
+            // A renewal on a server the shop closed to renewals since the split began: refused at this
+            // debit as it is at the invoice (BuyScreen::pay), and the money waits in the wallet.
+            $renewed = $order->type === 'renew' ? Account::find((int) ($order->meta['account_id'] ?? 0)) : null;
+            if ($renewed && ($closed = InvoiceScreen::panelRenewRefusal($renewed)) !== null) {
+                $this->tellBuyer($order->fresh(['tenant', 'botUser']), "⚠️ مبلغ به کیف پول شما اضافه شد، اما تمدید انجام نشد.\n━━━━━━━━━━━━━━\n"
+                    .$closed."\n\nپول شما در کیف پول محفوظ است.");
+
+                return;
+            }
+
+            // The same for extra volume, days or users on a server switched off meanwhile.
+            if (($closed = ServiceTopUpScreen::invoiceRefusal($order)) !== null) {
+                $this->tellBuyer($order->fresh(['tenant', 'botUser']), "⚠️ مبلغ به کیف پول شما اضافه شد، اما خرید انجام نشد.\n━━━━━━━━━━━━━━\n"
+                    .$closed."\n\nپول شما در کیف پول محفوظ است.");
 
                 return;
             }

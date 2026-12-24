@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Bot\BotHandlers;
+use App\Bot\Screens\ServiceTopUpScreen;
 use App\Models\Account;
 use App\Models\BotUser;
 use App\Models\Order;
@@ -243,6 +244,45 @@ class ServiceTopUpTest extends TestCase
         // flipped still carries.
         $this->tap($account, "svcaddgb:{$account->id}:10");
         $this->assertSame(0, $this->topUpOrders($tenant), 'no order at any door');
+    }
+
+    /** «غیرفعال» on the panel is «this server is not to be touched»: no add-on is sold on it, at any door. */
+    public function test_a_disabled_server_sells_no_volume_days_or_users(): void
+    {
+        $tenant = $this->shop(['price_per_user' => 20000]);
+        $account = $this->service($tenant, panelType: '3x-ui');
+        $screen = app(ServiceTopUpScreen::class);
+        $this->assertNull($screen->volumeRefusal($account));
+        $this->assertNull($screen->daysRefusal($account));
+        $this->assertNull($screen->usersRefusal($tenant, $account), 'all three are on sale while the server is on');
+
+        $account->panel->update(['status' => 'disabled']);
+        $account = $account->fresh();
+
+        $this->assertSame(ServiceTopUpScreen::PANEL_BLOCKED, $screen->volumeRefusal($account));
+        $this->assertSame(ServiceTopUpScreen::PANEL_BLOCKED, $screen->daysRefusal($account));
+        $this->assertSame(ServiceTopUpScreen::PANEL_BLOCKED, $screen->usersRefusal($tenant, $account));
+        foreach (["svcaddgb:{$account->id}:10", "svcaddtimeset:{$account->id}:30", "svcusersset:{$account->id}:1"] as $tap) {
+            $this->tap($account, $tap);
+        }
+        $this->assertSame(0, $this->topUpOrders($tenant));
+    }
+
+    /** An invoice drawn while the server was on is not charged after it was switched off. */
+    public function test_an_open_add_on_invoice_is_not_charged_on_a_server_switched_off_since(): void
+    {
+        $tenant = $this->shop(['price_per_gb' => 5000]);
+        $account = $this->service($tenant);
+        $account->botUser->forceFill(['wallet_balance' => 500000])->save();
+        $order = app(ServiceTopUpScreen::class)->mintVolumeOrder($tenant, $account, $account->botUser, 10);
+        $this->assertNull(ServiceTopUpScreen::invoiceRefusal($order));
+        $account->panel->update(['status' => 'disabled']);
+
+        $out = $this->tap($account->fresh(), "pay:{$order->id}:wallet");
+
+        $this->assertStringContainsString('این خرید الان ممکن نیست', $out);
+        $this->assertSame('pending', $order->fresh()->status);
+        $this->assertSame(500000, (int) $account->botUser->fresh()->wallet_balance);
     }
 
     public function test_the_custom_volume_amount_is_refused_too(): void
