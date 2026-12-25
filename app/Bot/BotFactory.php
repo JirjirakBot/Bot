@@ -4,6 +4,7 @@ namespace App\Bot;
 
 use App\Bot\Kernel\BackTrail;
 use App\Bot\Kernel\EditFallback;
+use App\Bot\Kernel\PrivateOnlyButtons;
 use App\Bot\Kernel\PromptReply;
 use App\Bot\Kernel\ReplyMirror;
 use App\Bot\Kernel\SyntheticTap;
@@ -205,6 +206,9 @@ class BotFactory
             // Third: while a bottom-menu tap is being served, an inline button the bottom keyboard is
             // already carrying is not drawn again. A no-op at every other moment — see ReplyMirror.
             $request = ReplyMirror::normalizeRequest($request);
+
+            // A mini-app button in a group makes Telegram refuse the whole message. See PrivateOnlyButtons.
+            $request = PrivateOnlyButtons::normalizeRequest($request, $bot);
 
             // A step prompt that says «-» clears its field gets a button that sends the «-». Before
             // PromptReply, so the reply field it opens is set on the keyboard that goes out. See TypedShortcut.

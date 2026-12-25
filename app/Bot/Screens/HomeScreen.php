@@ -4,6 +4,7 @@ namespace App\Bot\Screens;
 
 use App\Bot\Kernel\BotContext;
 use App\Bot\Kernel\BotScreen;
+use App\Bot\Kernel\PrivateOnlyButtons;
 use App\Bot\Kernel\SyntheticTap;
 use App\Models\BotUser;
 use App\Models\Tenant;
@@ -199,6 +200,10 @@ class HomeScreen extends BotScreen
      */
     public function mainReplyKeyboard(BotContext $context): ?ReplyKeyboardMarkup
     {
+        if (! PrivateOnlyButtons::here($context->bot)) {
+            return null;
+        }
+
         $isAdmin = $this->guards->isAdmin($context->tenant, (int) $context->bot->userId());
         [$buttons, $miniAppUrl] = $this->menu($context, MainMenuLayout::forTenant($context->tenant), $isAdmin);
         $available = array_keys($buttons);
@@ -393,6 +398,11 @@ class HomeScreen extends BotScreen
      */
     private function installReplyMenu(BotContext $context, array $available, bool $isAdmin, ?string $miniAppUrl): void
     {
+        // In a group it would appear for every member, and the stamp would keep it from the admin's own chat.
+        if (! PrivateOnlyButtons::here($context->bot)) {
+            return;
+        }
+
         $user = $context->user();
         $fingerprint = ReplyMenu::fingerprint($context->tenant, $available, $isAdmin);
 
