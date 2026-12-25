@@ -29,7 +29,7 @@ use Throwable;
  *     ref because that is what the API addresses — there is no numeric id.
  *
  *  2. **There is no expiry or data cap on a peer.** The panel enforces both through «schedule jobs»
- *     (`savePeerScheduleJob`): «if date > X then restrict», «if total_data > N GB then restrict».
+ * (`PeerScheduleJob`, see job()): «if date > X then restrict», «if total_data > N GB then restrict».
  *     A job that fires is DELETED, and a restricted peer's remaining jobs are swept away as failing —
  *     so after the panel has acted, the panel no longer knows why. The terms are therefore also
  *     written into the peer's `notes` («[jirjirak] exp=… gb=…»), which survive restriction; that is
@@ -54,6 +54,9 @@ class WgDashboardAdapter extends AbstractPanelAdapter
 
     /** One GB as the panel counts it: its byte counters are divided by 1024³. */
     private const GB = 1073741824;
+
+    /** This dashboard is older than v4.3.4 (see job()). Learned from its answer, for this adapter's life. */
+    private bool $legacyJobs = false;
 
     /** WireGuard's interface-name alphabet; anything else in a ref is not a configuration. */
     private const CONFIG_NAME = '/^[A-Za-z0-9_=+.-]{1,15}$/';
@@ -178,6 +181,13 @@ class WgDashboardAdapter extends AbstractPanelAdapter
 
             $found = $this->toResult($config, $existing['peer'], $existing['restricted']);
             if ($spec->claim !== null && ($spec->claim)($candidate, $found)) {
+                // This order's own peer, from a try that may have stopped between adding it and writing
+                // its jobs. Without them nothing on the panel would ever end it.
+                if (! $existing['restricted']) {
+                    [$conf, $peerKey] = self::split($found->externalId);
+                    $this->applyJobs($conf, $peerKey, $this->terms($existing['peer']), self::jobsOf($existing['peer']));
+                }
+
                 return $found;
             }
         }
@@ -538,22 +548,48 @@ class WgDashboardAdapter extends AbstractPanelAdapter
 
             if ($value === null) {
                 if ($mine !== null) {
-                    $this->ok($this->api()->post('/api/deletePeerScheduleJob', ['Job' => $job]), 'deletePeerScheduleJob');
+                    $this->job('DELETE', $job);
                 }
 
                 continue;
             }
 
-            $saved = $this->ok($this->api()->post('/api/savePeerScheduleJob', ['Job' => $job]), 'savePeerScheduleJob');
+            $saved = $this->job($mine === null ? 'POST' : 'PUT', $job);
 
             // The date job is compared with the panel's own LOCAL clock (`datetime.now()`), which the
             // API never states. A freshly created job echoes its CreationDate in that clock, so a new
             // one teaches the offset; the date is written again if the guess was wrong.
             if ($field === 'date' && $mine === null && $this->learnOffset($saved)) {
                 $job['Value'] = $this->panelTime($terms['exp']);
-                $this->ok($this->api()->post('/api/savePeerScheduleJob', ['Job' => $job]), 'savePeerScheduleJob');
+                $this->job('PUT', $job);
             }
         }
+    }
+
+    /**
+     * Create (POST), change (PUT) or drop (DELETE) one job.
+     *
+     * v4.3.4 replaced `savePeerScheduleJob` and `deletePeerScheduleJob` with one route and a flat body;
+     * the old names are gone from it, so without this no service sold there ever expired. An older
+     * dashboard has no such route — a 404 or 405 with no envelope of its own (a real refusal has one) —
+     * and is asked by the old names from then on.
+     *
+     * @param  'POST'|'PUT'|'DELETE'  $method
+     * @param  array<string,mixed>  $job
+     */
+    private function job(string $method, array $job): mixed
+    {
+        if (! $this->legacyJobs) {
+            $res = $this->api()->send($method, '/api/PeerScheduleJob', ['json' => $job]);
+            if (! in_array($res->status(), [404, 405], true) || $res->json('status') !== null) {
+                return $this->ok($res, "{$method} PeerScheduleJob");
+            }
+            $this->legacyJobs = true;
+        }
+
+        $route = $method === 'DELETE' ? 'deletePeerScheduleJob' : 'savePeerScheduleJob';
+
+        return $this->ok($this->api()->post('/api/'.$route, ['Job' => $job]), $route);
     }
 
     /**

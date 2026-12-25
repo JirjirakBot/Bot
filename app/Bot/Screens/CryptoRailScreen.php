@@ -4,7 +4,9 @@ namespace App\Bot\Screens;
 
 use App\Bot\Kernel\BotContext;
 use App\Bot\Kernel\BotScreen;
+use App\Models\AuditLog;
 use App\Models\BotUser;
+use App\Payments\Providers\CryptomusProvider;
 use App\Payments\Providers\NowPaymentsProvider;
 use App\Payments\Providers\PlisioProvider;
 use App\Services\ExchangeRate;
@@ -80,6 +82,7 @@ class CryptoRailScreen extends BotScreen
             'label' => 'Cryptomus',
             'emoji' => '💠',
             'switch' => 'payment_crypto',
+            'health' => CryptomusProvider::class,
             'fields' => [
                 'cryptomus_merchant_id' => ['شناسهٔ مرچنت', 'Merchant ID را از پنل Cryptomus بفرستید:', 'plain'],
                 'cryptomus_api_key' => ['کلید API', 'کلید API پرداخت (Payment API key) را بفرستید:', 'secret'],
@@ -115,8 +118,12 @@ class CryptoRailScreen extends BotScreen
             if ($kind === 'rate' && $value === '') {
                 $market = $rates->market();
                 $lines[] = Ui::field('•', $label, $market === null
-                    ? '⏳ خودکار — هنوز خوانده نشده'
-                    : '🔄 خودکار: '.Ui::toman($market).($rates->isStale() ? ' (قدیمی)' : ''));
+                    ? '❌ نرخ بازار خوانده نشده — تا نرخ ندهید، این روش به مشتری نشان داده نمی‌شود'
+                    : '🔄 خودکار: '.Ui::toman($market).match (true) {
+                        ! $rates->sells($tenant, $rail) => ' — ⚠️ خیلی قدیمی است و این روش موقتاً به مشتری نشان داده نمی‌شود؛ نرخ خودتان را وارد کنید',
+                        $rates->isStale() => ' (قدیمی)',
+                        default => '',
+                    });
 
                 continue;
             }
@@ -134,7 +141,7 @@ class CryptoRailScreen extends BotScreen
 
         if ($spec['sandbox'] ?? false) {
             $lines[] = Ui::field('🧪', 'حالت', ! empty($config['sandbox'])
-                ? 'تست (Sandbox) — پرداخت واقعی انجام نمی‌شود'
+                ? 'تست (Sandbox) — پول واقعی جابه‌جا نمی‌شود و فقط ادمین‌ها این روش را می‌بینند'
                 : 'واقعی (Live)');
         }
 
@@ -239,6 +246,9 @@ class CryptoRailScreen extends BotScreen
         }
 
         [$label, $prompt, $kind] = self::RAILS[$rail]['fields'][$field];
+        if (str_contains($kind, 'secret')) {
+            $this->forgetTyped($context);
+        }
         $value = trim($value);
         $clearing = $value === '-';
 
@@ -258,11 +268,16 @@ class CryptoRailScreen extends BotScreen
         if ($kind === 'rate' && ! $clearing) {
             // Persian digits and thousands separators are how a seller types a price everywhere else
             // in this bot, so they must work here too — «۹۰,۰۰۰» is the same number as 90000.
-            $rate = (int) preg_replace('/\D+/', '', Num::normalize($value));
+            $rate = (int) Num::intOrNull($value);
 
             if ($rate <= 0) {
                 $this->reask($context, $admin, "cryfield:{$rail}:{$field}",
                     'عدد معتبر نیست. فقط رقم بفرستید — مثال: ۹۰۰۰۰');
+
+                return;
+            }
+            if (($problem = app(ExchangeRate::class)->rateProblem($rate)) !== null) {
+                $this->reask($context, $admin, "cryfield:{$rail}:{$field}", "❌ {$problem}\nنرخ هر دلار را به تومان بفرستید:");
 
                 return;
             }
@@ -286,6 +301,8 @@ class CryptoRailScreen extends BotScreen
         $section[$field] = $clearing ? '' : $value;
         $pc[$rail] = $section;
         $context->tenant->update(['payment_config' => $pc]);
+        // Which field, never its value.
+        AuditLog::record($context->tenant->id, 'payment_rail.updated', (int) $admin->telegram_id, $context->tenant, ['rail' => $rail, 'field' => $field, 'cleared' => $clearing]);
 
         $context->bot->sendMessage(
             text: Ui::screen(
@@ -310,10 +327,11 @@ class CryptoRailScreen extends BotScreen
         $section['sandbox'] = empty($section['sandbox']);
         $pc[$rail] = $section;
         $context->tenant->update(['payment_config' => $pc]);
+        AuditLog::record($context->tenant->id, 'payment_rail.updated', $context->telegramId(), $context->tenant, ['rail' => $rail, 'field' => 'sandbox', 'on' => $section['sandbox']]);
 
         $context->bot->answerCallbackQuery(
             text: $section['sandbox']
-                ? 'حالت تست روشن شد. کلید Sandbox جداست — همان کلید واقعی کار نمی‌کند.'
+                ? 'حالت تست روشن شد. تا خاموشش نکنید فقط ادمین‌ها این روش را می‌بینند. کلید Sandbox جداست و کلید واقعی در آن کار نمی‌کند.'
                 : 'حالت واقعی روشن شد.',
             show_alert: true,
         );

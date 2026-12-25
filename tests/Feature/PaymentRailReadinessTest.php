@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\BotUser;
+use App\Models\PlatformSetting;
 use App\Models\Tenant;
 use App\Support\BankCards;
 use App\Support\CustomGateways;
@@ -42,6 +44,8 @@ class PaymentRailReadinessTest extends TestCase
 
     public function test_a_rail_is_live_only_when_it_is_both_switched_on_and_configured(): void
     {
+        PlatformSetting::put('usd_irt_rate', '60000');
+        PlatformSetting::put('usd_irt_rate_at', now()->toIso8601String());
         $tenant = $this->shop(['nowpay' => ['api_key' => 'k']]);
 
         $this->assertTrue(PaymentRails::configured($tenant, 'nowpay'));
@@ -84,6 +88,8 @@ class PaymentRailReadinessTest extends TestCase
     public function test_the_settings_screen_and_the_point_of_sale_agree_about_every_rail(string $rail, array $config): void
     {
         $tenant = $this->shop($config);
+        PlatformSetting::put('usd_irt_rate', '60000');
+        PlatformSetting::put('usd_irt_rate_at', now()->toIso8601String());
 
         $this->assertSame(
             PaymentKeyboard::railReady($tenant, $rail),
@@ -151,6 +157,8 @@ class PaymentRailReadinessTest extends TestCase
      */
     public function test_cryptomus_needs_both_halves_of_its_credential(): void
     {
+        PlatformSetting::put('usd_irt_rate', '60000');
+        PlatformSetting::put('usd_irt_rate_at', now()->toIso8601String());
         $this->assertFalse(PaymentRails::configured($this->shop(['crypto' => ['cryptomus_merchant_id' => 'm']]), 'crypto'));
         $this->assertFalse(PaymentRails::configured($this->shop(['crypto' => ['cryptomus_api_key' => 'k']]), 'crypto'));
         $this->assertTrue(PaymentRails::configured(
@@ -219,6 +227,8 @@ class PaymentRailReadinessTest extends TestCase
 
     public function test_one_working_rail_is_enough_to_take_an_order(): void
     {
+        PlatformSetting::put('usd_irt_rate', '60000');
+        PlatformSetting::put('usd_irt_rate_at', now()->toIso8601String());
         $this->assertTrue(PaymentRails::anyLive($this->shop(['plisio' => ['api_key' => 'k']])));
     }
 
@@ -251,6 +261,32 @@ class PaymentRailReadinessTest extends TestCase
      * @param  array<string,mixed>  $paymentConfig
      * @param  array<string,bool>  $switches  every payment switch ships ON, so only overrides go here
      */
+    /** Keys alone cannot price a dollar invoice: with no fresh market rate and none typed, both screens say so. */
+    public function test_a_dollar_rail_with_no_rate_is_ready_on_neither_screen(): void
+    {
+        foreach (['nowpay' => ['api_key' => 'k'], 'plisio' => ['api_key' => 'k'], 'crypto' => ['cryptomus_merchant_id' => 'm', 'cryptomus_api_key' => 'k']] as $rail => $keys) {
+            $tenant = $this->shop([$rail => $keys]);
+            $this->assertFalse(PaymentRails::configured($tenant, $rail), $rail);
+            $this->assertFalse(PaymentKeyboard::railReady($tenant, $rail), $rail);
+        }
+        PlatformSetting::put('usd_irt_rate', '60000');
+        PlatformSetting::put('usd_irt_rate_at', now()->subHours(7)->toIso8601String());
+        $this->assertFalse(PaymentKeyboard::railReady($this->shop(['plisio' => ['api_key' => 'k']]), 'plisio'), 'a rate from seven hours ago is not a price');
+        PlatformSetting::put('usd_irt_rate_at', now()->toIso8601String());
+        $this->assertTrue(PaymentKeyboard::railReady($this->shop(['plisio' => ['api_key' => 'k']]), 'plisio'));
+    }
+
+    /** Play money must not buy a customer a real service. */
+    public function test_a_sandbox_rail_is_offered_to_admins_only(): void
+    {
+        $tenant = $this->shop(['nowpay' => ['api_key' => 'k', 'usd_irt_rate' => '60000', 'sandbox' => true]]);
+        $tenant->update(['branding' => ['admin_ids' => [900]]]);
+        $buyer = fn (int $id) => BotUser::create(['tenant_id' => $tenant->id, 'telegram_id' => $id]);
+
+        $this->assertFalse(PaymentKeyboard::railReady($tenant, 'nowpay', buyer: $buyer(5)));
+        $this->assertTrue(PaymentKeyboard::railReady($tenant, 'nowpay', buyer: $buyer(900)));
+    }
+
     private function shop(array $paymentConfig = [], array $switches = []): Tenant
     {
         return Tenant::create([

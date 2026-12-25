@@ -18,6 +18,7 @@ use App\Models\RefundRequest;
 use App\Models\Tenant;
 use App\Panels\PanelAdapterFactory;
 use App\Services\RefundService;
+use App\Support\ProRata;
 use App\Support\RefundRequests;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -438,16 +439,81 @@ class RefundRequestTest extends TestCase
         $this->assertSame('active', $older->fresh()->status);
     }
 
-    /** A bought service still refunds from its sale, and refunding one of its renewals leaves it running. */
-    public function test_a_bought_service_still_refunds_from_its_sale(): void
+    /** Until a renewal has reached the panel, a bought service is what its sale paid for. */
+    public function test_a_bought_service_refunds_from_its_sale_until_a_renewal_applies(): void
+    {
+        $w = $this->world(['refund_request_days' => 0]);
+        $renewal = $this->renewal($w, 8000, 'paid');
+
+        $this->assertTrue(RefundRequests::refundableOrder($w['account'])->is($w['order']), 'the renewal is still in the queue');
+
+        $renewal->update(['status' => 'active']);
+        $this->assertTrue(RefundRequests::refundableOrder($w['account']->fresh())->is($renewal), 'now the renewal keeps it on');
+    }
+
+    /**
+     * Bought, used up, renewed: the first period is over. Refunding the renewal ends the service, and the sale behind it
+     * is not a second refund waiting — its month was used.
+     */
+    public function test_a_renewed_service_is_refunded_once_and_from_its_renewal(): void
     {
         $w = $this->world(['refund_request_days' => 0]);
         $renewal = $this->renewal($w, 8000);
 
-        $this->assertTrue(RefundRequests::refundableOrder($w['account'])->is($w['order']));
+        $this->assertNotNull(app(RefundService::class)->refund($renewal, false));
 
-        app(RefundService::class)->refund($renewal, false);
+        $this->assertSame('disabled', $w['account']->fresh()->status);
+        $this->assertNull(RefundRequests::refundableOrder($w['account']->fresh()), 'the used month is not paid back on top');
+        $this->assertSame(8000, (int) $w['buyer']->fresh()->wallet_balance);
+    }
+
+    /** The first sale refunded by its code: only its money goes back, the renewed service stays on. */
+    public function test_refunding_the_first_sale_leaves_the_renewed_service_running(): void
+    {
+        $w = $this->world();
+        $renewal = $this->renewal($w, 8000);
+
+        $this->tap($w['tenant'], 'admin:refund', self::ADMIN);
+        $page = $this->type($w['tenant'], (string) $w['order']->tracking_number, self::ADMIN);
+        $this->assertStringContainsString((string) $renewal->tracking_number, $page, 'the operator is pointed at the order that matters');
+        $this->assertStringNotContainsString('refunddelask:', $page);
+
+        $this->tap($w['tenant'], "refundask:{$w['order']->id}", self::ADMIN);
+        $this->assertSame(0, (int) $w['buyer']->fresh()->wallet_balance, 'asking moves nothing');
+        $this->tap($w['tenant'], "refund:{$w['order']->id}", self::ADMIN);
+
+        $this->assertSame(10000, (int) $w['buyer']->fresh()->wallet_balance);
         $this->assertSame('active', $w['account']->fresh()->status);
+    }
+
+    /** 10 GB bought and used up, 90 GB added since: nothing of the FIRST purchase is left. */
+    public function test_added_volume_and_days_are_not_the_purchases_unused_share(): void
+    {
+        $w = $this->world([], ['data_limit_gb' => 100.0, 'used_traffic_bytes' => 10 * self::GB]);
+        Order::create([
+            'tenant_id' => $w['tenant']->id, 'bot_user_id' => $w['buyer']->id, 'type' => 'topup', 'status' => 'active',
+            'amount' => 50000, 'currency' => 'IRT', 'meta' => ['account_id' => $w['account']->id, 'add_gb' => 90],
+        ]);
+
+        $split = ProRata::unused($w['account']->fresh(), $w['order']);
+
+        $this->assertSame(0, $split['refund']);
+        $this->assertStringContainsString('جدا از این حساب', implode("\n", $split['lines']));
+    }
+
+    /** Used up between the drawing and the tap: deleting the service for zero toman is not what the button said. */
+    public function test_a_share_that_fell_to_zero_moves_nothing(): void
+    {
+        $w = $this->world();
+        $request = $this->request($w);
+        $w['account']->update(['used_traffic_bytes' => 10 * self::GB]);
+
+        $this->tap($w['tenant'], "refreqok:{$request->id}", self::ADMIN);
+        $this->tap($w['tenant'], "asvcrefok:{$w['account']->id}", self::ADMIN);
+
+        $this->assertSame('pending', $request->fresh()->status);
+        $this->assertSame('active', $w['order']->fresh()->status);
+        $this->assertNotNull(Account::find($w['account']->id));
     }
 
     /** The operator's «♻️ حذف سرویس + بازگشت مبلغ» answers the same question the same way. */

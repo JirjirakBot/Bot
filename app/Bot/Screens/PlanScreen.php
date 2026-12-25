@@ -23,6 +23,8 @@ use App\Services\PanelServiceSync;
 use App\Services\RefundService;
 use App\Support\AdminNav;
 use App\Support\ButtonColor;
+use App\Support\CategoryOrder;
+use App\Support\CategoryTree;
 use App\Support\DeliveryText;
 use App\Support\DeviceLimit;
 use App\Support\ForeignPrice;
@@ -33,6 +35,7 @@ use App\Support\Pager;
 use App\Support\PlanLabel;
 use App\Support\PlanOrder;
 use App\Support\PlanStock;
+use App\Support\ProductKind;
 use App\Support\ResetStrategy;
 use App\Support\ServiceTargets;
 use App\Support\Ui;
@@ -274,8 +277,12 @@ class PlanScreen extends BotScreen
         if (($nav = Pager::label($total, $page, self::PAGE)) !== '' && $total > self::PAGE) {
             $summary[] = Ui::field('📄', 'صفحه', $nav);
         }
-        $summary[] = '';
-        $summary[] = '👇 برای مدیریت روی هر پلن بزنید:';
+        if ($plans->isEmpty() && $server === null) {
+            $summary = ['هنوز پلنی نساخته‌اید.', '', '➕ «پلن جدید» یک پلن را قدم‌به‌قدم می‌سازد.', '🪄 «چند پلن با قیمت هر گیگ» چند حجم را یک‌جا می‌سازد و خودش قیمت می‌گذارد.'];
+        } elseif ($plans->isNotEmpty()) {
+            $summary[] = '';
+            $summary[] = '👇 برای مدیریت روی هر پلن بزنید:';
+        }
 
         $context->bot->editMessageText(
             text: Ui::screen('📦 پلن‌ها', ...$summary),
@@ -368,32 +375,39 @@ class PlanScreen extends BotScreen
         if (! $this->requireAdmin($context, 'catalog')) {
             return;
         }
-        // Step 1: pick the SERVER/panel this plan belongs to (plans are per-panel, not general).
-        $panels = $context->tenant->panels()->orderBy('id')->get();
+        $panels = $context->tenant->panels()->orderBy('sort_order')->orderBy('id')->get();
         if ($panels->isEmpty()) {
-            $context->bot->answerCallbackQuery(text: 'ابتدا یک پنل اضافه کنید.', show_alert: true);
+            $this->needsPanel($context);
+
+            return;
+        }
+        $w = array_filter([
+            'visibility' => $visibility === 'reseller_only' ? 'reseller_only' : null,
+            'batch' => $batch ?: null,
+        ]);
+        // One server is no choice: the wizard opens on the next question.
+        if ($panels->count() === 1) {
+            $this->startOn($context, (int) $panels->first()->id, $w);
 
             return;
         }
         $admin = $context->user();
         // Step one starts the wizard over, so the payload and the trail both begin empty.
-        $admin->update(['meta' => array_merge($admin->meta ?? [], [
-            'awaiting' => null, 'step_trail' => [],
-            'plan_wizard' => array_filter([
-                'visibility' => $visibility === 'reseller_only' ? 'reseller_only' : null,
-                'batch' => $batch ?: null,
-            ]),
-        ])]);
+        $admin->update(['meta' => array_merge($admin->meta ?? [], ['awaiting' => null, 'step_trail' => [], 'plan_wizard' => $w])]);
+        [$n, $of] = self::at($w, 'panel');
         // Step one is replayed by «◀️ مرحله قبل» from its nav token, so a reseller plan's token names
         // the reseller entry: replaying `plannew` started the wizard over as a PUBLIC plan.
         $this->wizard->pushNav($admin, match (true) {
             $batch => 'planbatch',
             $visibility === 'reseller_only' => 'rlvlplannew',
             default => 'plannew',
-        }, 1, 7);
+        }, $n, $of);
         $kb = new InlineKeyboardMarkup;
         foreach ($panels as $p) {
-            $kb->addRow(new InlineKeyboardButton('🖥 '.$p->name, callback_data: "planp:{$p->id}"));
+            $kb->addRow(new InlineKeyboardButton(
+                '🖥 '.$p->name.($p->status === 'active' ? '' : ' · 🔴 '.($p->status === 'disabled' ? 'غیرفعال' : 'قطع')),
+                callback_data: "planp:{$p->id}",
+            ));
         }
         $kb->addRow(new InlineKeyboardButton('❌ لغو', callback_data: 'cancel'));
         $context->bot->editMessageText(
@@ -401,10 +415,139 @@ class PlanScreen extends BotScreen
                 $batch => "🪄 چند پلن با قیمت هر گیگ\nچند پلن هم‌مدت با حجم‌های مختلف می‌سازید و قیمت هر کدام از «حجم × قیمت هر گیگ» درمی‌آید.\n\nاین پلن‌ها روی کدام پنل ساخته شوند؟",
                 $visibility === 'reseller_only' => "🤝 پلن نمایندگی جدید (فقط نماینده‌ها می‌بینند)\nاین پلن روی کدام پنل ساخته شود؟",
                 default => "📦 پلن جدید\nاین پلن روی کدام پنل ساخته شود؟",
-            }, 1, 7),
+            }, $n, $of),
             reply_markup: $kb,
         );
         $context->bot->answerCallbackQuery();
+    }
+
+    /** The wizard's questions, in order. */
+    private const STEPS = ['panel', 'locs', 'cat', 'name', 'dur', 'gb', 'ip', 'price'];
+
+    /**
+     * «(۲ از ۶)» for one question of THIS run: the ones it does not ask are not counted. The totals used to be
+     * typed into each prompt, and the count went from «۴ از ۷» to «۵ از ۸» half-way through.
+     *
+     * @param  array<string,mixed>  $w  the wizard bag
+     * @return array{0:int, 1:int}
+     */
+    public static function at(array $w, string $step): array
+    {
+        $steps = array_values(array_diff(
+            ! empty($w['like']) ? ['gb', 'price'] : self::STEPS,
+            ! empty($w['batch']) ? ['name'] : [],
+            (array) ($w['skip'] ?? []),
+        ));
+        $i = array_search($step, $steps, true);
+
+        return $i === false ? [0, 0] : [$i + 1, count($steps)];
+    }
+
+    /** No server yet: the way to add one, not an alert that leaves the seller to find it. */
+    private function needsPanel(BotContext $context): void
+    {
+        $kb = new InlineKeyboardMarkup;
+        if ($this->guards->hasScope($context->tenant, $context->telegramId(), 'panels')) {
+            $kb->addRow(new InlineKeyboardButton('➕ افزودن پنل', callback_data: 'panelnew', style: Ui::PRIMARY));
+        }
+        $context->bot->editMessageText(
+            text: "📦 پلن جدید\n━━━━━━━━━━━━━━\nپلن روی یک سرور ساخته می‌شود و هنوز سروری ندارید. ابتدا یک پنل اضافه کنید.",
+            reply_markup: $kb->addRow(new InlineKeyboardButton('🔙 لیست پلن‌ها', callback_data: 'admin:plans')),
+        );
+        $context->bot->answerCallbackQuery();
+    }
+
+    /** `plannewon:{panel}` — a new plan on a known server: from the message that says the panel is ready. */
+    public function createOn(BotContext $context, int $panelId): void
+    {
+        if (! $this->requireAdmin($context, 'catalog')) {
+            return;
+        }
+        $this->startOn($context, $panelId, []);
+    }
+
+    /** @param  array<string,mixed>  $w */
+    private function startOn(BotContext $context, int $panelId, array $w): void
+    {
+        $admin = $context->user();
+        $admin->update(['meta' => array_merge($admin->meta ?? [], [
+            'awaiting' => null, 'step_trail' => [], 'plan_wizard' => $w + ['skip' => ['panel']],
+        ])]);
+        $this->pickPanel($context, $panelId);
+    }
+
+    /**
+     * `planlike:{plan}` — «➕ پلن مشابه»: the next size of the plan just made. Same server, locations,
+     * category, length and user cap; only the volume and the price are asked.
+     */
+    public function createLike(BotContext $context, int $planId): void
+    {
+        if (! $this->requireAdmin($context, 'catalog')) {
+            return;
+        }
+        $plan = $context->tenant->plans()->where('is_manual', false)->with(['locations', 'category'])->find($planId);
+        $panelId = (int) ($plan?->locations->first()?->panel_id ?? 0);
+        if (! $plan || ! $plan->category || $panelId === 0) {
+            $context->bot->answerCallbackQuery(text: 'این پلن، دسته یا لوکیشنش دیگر نیست؛ پلن را از «➕ پلن جدید» بسازید.', show_alert: true);
+
+            return;
+        }
+        $hours = $plan->durationHours();
+        $w = [
+            'like' => $plan->id,
+            'panel_id' => $panelId, 'panel_id_for_locs' => $panelId,
+            'location_ids' => $plan->locations->where('panel_id', $panelId)->pluck('id')->map(fn ($v) => (int) $v)->values()->all(),
+            'category_id' => (int) $plan->category_id, 'default_dur' => (int) $plan->category->default_duration_days,
+            'auto_name' => true,
+            'ip_limit' => (int) $plan->ip_limit,
+            'data_reset' => $plan->data_reset,
+        ] + ($hours % 24 === 0 ? ['duration' => intdiv($hours, 24)] : ['duration_h' => $hours])
+            + (in_array($plan->visibility, ['reseller_only', 'hidden'], true) ? ['visibility' => $plan->visibility] : []);
+
+        $admin = $context->user();
+        $admin->update(['meta' => array_merge($admin->meta ?? [], ['awaiting' => null, 'step_trail' => [], 'plan_wizard' => $w])]);
+        $context->bot->answerCallbackQuery();
+        $this->askVolume($context, $admin->fresh() ?? $admin, $w);
+    }
+
+    /** Has the plan being made got a name — typed, or to be taken from its volume? */
+    public static function named(array $w): bool
+    {
+        return ! empty($w['name']) || ! empty($w['auto_name']) || ! empty($w['batch']);
+    }
+
+    /** `planq:{step}:{value}` — a ready answer tapped instead of typed. It goes down the typed answer's own path. */
+    public function quickAnswer(BotContext $context, string $step, string $value): void
+    {
+        if (! $this->requireAdmin($context, 'catalog')) {
+            return;
+        }
+        $admin = $context->user();
+        $state = ['name' => 'planname', 'dur' => 'plandur', 'gb' => 'plangb', 'ip' => 'planiplimit'][$step] ?? null;
+        // A button of an older message: that question has been answered, and this one is not it.
+        if ($state === null || $this->wizard->awaiting($admin) !== $state || empty($admin->meta['plan_wizard'])) {
+            $context->bot->answerCallbackQuery(text: 'این مرحله قبلاً جواب داده شده؛ از آخرین پیام ادامه بدهید.', show_alert: true);
+
+            return;
+        }
+        $context->bot->answerCallbackQuery();
+        $this->wizard->disarm($admin);
+        $admin = $admin->fresh() ?? $admin;
+
+        match ($step) {
+            'name' => $this->useAutoName($context, $admin),
+            'dur' => $this->saveDuration($context, $admin, $value),
+            'gb' => $this->saveVolume($context, $admin, $value),
+            'ip' => $this->saveIpLimit($context, $admin, $value),
+        };
+    }
+
+    private function useAutoName(BotContext $context, BotUser $admin): void
+    {
+        $w = array_merge($admin->meta['plan_wizard'] ?? [], ['auto_name' => true]);
+        unset($w['name']);
+        $admin->update(['meta' => array_merge($admin->meta ?? [], ['plan_wizard' => $w])]);
+        $this->askDurationUnit($context, $admin->fresh() ?? $admin, $w);
     }
 
     /**
@@ -426,14 +569,6 @@ class PlanScreen extends BotScreen
 
             return;
         }
-        // Checked here rather than three steps later, so the admin is not asked for a name, a
-        // duration and a price before finding out the catalog cannot hold the plan.
-        if ($context->tenant->categories()->count() === 0) {
-            $context->bot->answerCallbackQuery(text: 'ابتدا یک دسته بسازید.', show_alert: true);
-
-            return;
-        }
-
         $u = $context->user();
         $w = $u->meta['plan_wizard'] ?? [];
         // MERGE, so stepping back here to change the panel does not silently erase the name, volume
@@ -445,9 +580,21 @@ class PlanScreen extends BotScreen
         $kept = array_values(array_intersect(array_map('intval', (array) ($w['location_ids'] ?? [])), $available));
         $w['location_ids'] = ($kept !== [] && ($w['panel_id_for_locs'] ?? null) === $panelId) ? $kept : $available;
         $w['panel_id_for_locs'] = $panelId;
+        // One sellable location is no choice either. Recomputed, not added to: another panel may be picked
+        // after a step back.
+        $w['skip'] = array_values(array_diff((array) ($w['skip'] ?? []), ['locs']));
+        if (count($available) === 1) {
+            $w['location_ids'] = $available;
+            $w['skip'][] = 'locs';
+        }
         $u->update(['meta' => array_merge($u->meta ?? [], ['plan_wizard' => $w])]);
+        if (count($available) === 1) {
+            $this->locationsDone($context);
 
-        $this->wizard->pushNav($u->fresh() ?? $u, 'planp:'.$panelId, 2, 7);
+            return;
+        }
+
+        $this->wizard->pushNav($u->fresh() ?? $u, 'planp:'.$panelId, ...self::at($w, 'locs'));
         $this->locationPicker($context);
     }
 
@@ -515,21 +662,24 @@ class PlanScreen extends BotScreen
                 new InlineKeyboardButton('⬜️ هیچ‌کدام', callback_data: 'planwlocall:0'),
             );
         }
+        $mayFanOut = $this->mayFanOut($context, $panel, $choices->count());
+        if ($mayFanOut) {
+            $kb->addRow(new InlineKeyboardButton('📡 روی همهٔ ✅ها کانفیگ بده', callback_data: 'planwmode'));
+        }
         $kb->addRow(new InlineKeyboardButton('▶️ ادامه', callback_data: 'planwlocok', style: Ui::CONFIRM))
-            ->addRow(
-                new InlineKeyboardButton('◀️ مرحله قبل', callback_data: 'wizback'),
-                new InlineKeyboardButton('❌ لغو', callback_data: 'cancel'),
-            );
+            ->addRow(...$this->navRow($u));
 
         $count = count($on);
         $context->bot->editMessageText(
             text: $this->steps->prompt(
-                "📦 پلن جدید — پنل «{$panel->name}»\n"
+                self::title($w)." — پنل «{$panel->name}»\n"
                     ."این پلن روی کدام {$term} فروخته شود؟\n\n"
                     ."✅ انتخاب‌شده: {$count} از ".$choices->count()."\n"
-                    .$this->allInboundsCaveat($panel, $term),
-                2,
-                7,
+                    .($mayFanOut
+                        ? "📍 الان هر مشتری ۱ کانفیگ می‌گیرد (از اولین ✅) و بقیه فقط جایگزینِ هنگام خطا هستند.\n"
+                            .'اگر می‌خواهید مشتری روی همهٔ ✅ها کانفیگ بگیرد، «📡 روی همهٔ ✅ها کانفیگ بده» را بزنید.'
+                        : $this->allInboundsCaveat($panel, $term)),
+                ...self::at($w, 'locs'),
             ),
             reply_markup: $kb,
         );
@@ -578,6 +728,39 @@ class PlanScreen extends BotScreen
                 .'برای اینکه مشتری روی همهٔ ✅‌های این صفحه کانفیگ بگیرد، از «پنل‌ها ← این پنل ← تنظیمات '
                 .'پیشرفته ← 📡 لوکیشن سرویس» گزینهٔ «همهٔ تیک‌های پلن» را انتخاب کنید.',
         };
+    }
+
+    /**
+     * May the wizard itself switch this server to «a config on every tick»? Only on a server that sells
+     * nothing yet: the mode belongs to the panel, and on one with plans or services it would change what
+     * the other plans deliver — that stays on the panel's own screen, with its explanation.
+     */
+    private function mayFanOut(BotContext $context, Panel $panel, int $locations): bool
+    {
+        return $locations > 1
+            // The mode is the panel's: a catalogue-only admin does not set it from here either.
+            && $this->guards->hasScope($context->tenant, $context->telegramId(), 'panels')
+            && $panel->supportsAllNodes()
+            && InboundMode::of($panel) === InboundMode::ONE
+            && ! Account::acrossTenants()->where('panel_id', $panel->id)->exists()
+            && ! Plan::whereHas('locations', fn ($q) => $q->where('panel_id', $panel->id))->exists();
+    }
+
+    /** `planwmode` — see mayFanOut(). */
+    public function fanOut(BotContext $context): void
+    {
+        if (! $this->requireAdmin($context, 'catalog')) {
+            return;
+        }
+        $panel = $context->tenant->panels()->find((int) ($context->user()->meta['plan_wizard']['panel_id'] ?? 0));
+        if (! $panel || ! $this->mayFanOut($context, $panel, $this->wizardLocationChoices($context, $panel->id)->count())) {
+            $context->bot->answerCallbackQuery(text: 'این گزینه برای این سرور باز نیست؛ از «تنظیمات پیشرفتهٔ پنل ← 📡 لوکیشن سرویس» عوضش کنید.', show_alert: true);
+
+            return;
+        }
+        InboundMode::save($panel, InboundMode::PLAN);
+        AuditLog::record($context->tenant->id, 'panel.inbound_mode', $context->telegramId(), $panel, ['from' => InboundMode::ONE, 'to' => InboundMode::PLAN]);
+        $this->locationPicker($context);
     }
 
     public function toggleWizardLocation(BotContext $context, int $locId): void
@@ -635,7 +818,7 @@ class PlanScreen extends BotScreen
 
             return;
         }
-        $this->wizard->pushNav($u, 'planwcat', 3, 7);
+        $this->wizard->pushNav($u, 'planwcat', ...self::at($w, 'cat'));
         $this->categoryPicker($context);
     }
 
@@ -646,29 +829,138 @@ class PlanScreen extends BotScreen
             return;
         }
         $u = $context->user();
-        $panel = $context->tenant->panels()->find((int) ($u->meta['plan_wizard']['panel_id'] ?? 0));
+        $w = $u->meta['plan_wizard'] ?? [];
+        $panel = $context->tenant->panels()->find((int) ($w['panel_id'] ?? 0));
         $cats = $context->tenant->categories()->orderBy('sort_order')->get();
-        if ($cats->isEmpty()) {
-            $context->bot->answerCallbackQuery(text: 'ابتدا یک دسته بسازید.', show_alert: true);
+        $kb = new InlineKeyboardMarkup;
+        $mayAdd = $this->mayAddCategory($context);
+        // Nothing to put the plan in yet. It used to be an alert — «ابتدا یک دسته بسازید» — and a trip to
+        // another menu; the usual ones are one tap here, and any other name can simply be sent.
+        if ($cats->reject(fn (Category $c): bool => ProductKind::isProduct($c))->isEmpty() && $mayAdd) {
+            $this->wizard->arm($u, 'plancatname');
+            $kb->addRow(...array_map(
+                fn (int $days, string $name) => new InlineKeyboardButton('📅 '.$name, callback_data: "plancatsug:{$days}"),
+                array_keys(self::CATEGORY_SUGGESTIONS), self::CATEGORY_SUGGESTIONS,
+            ));
+            $kb->addRow(...$this->navRow($u));
+            $context->bot->editMessageText(
+                text: $this->steps->prompt('📦 پلن جدید — پنل «'.($panel?->name ?? '—')."»\n"
+                    ."📂 پلن‌ها در فروشگاه دسته‌بندی می‌شوند و هنوز دسته‌ای برای سرویس ندارید.\n\n"
+                    .'یکی را بزنید تا همین‌جا ساخته شود، یا نام دستهٔ خودتان را بفرستید:', ...self::at($w, 'cat')),
+                reply_markup: $kb,
+            );
+            $context->bot->answerCallbackQuery();
 
             return;
         }
-        $kb = new InlineKeyboardMarkup;
-        foreach ($cats as $c) {
+        if ($cats->isEmpty()) {
+            $context->bot->answerCallbackQuery(text: 'ابتدا باید مدیر اصلی یک دسته بسازد.', show_alert: true);
+
+            return;
+        }
+        // Over what a keyboard holds, the digital store's own categories go first: this wizard makes
+        // server plans and only points a product away from here.
+        if ($cats->count() > CategoryTree::PICKER_LIMIT) {
+            $cats = $cats->reject(fn (Category $c): bool => ProductKind::isProduct($c))->take(CategoryTree::PICKER_LIMIT)->values();
+        }
+        foreach (CategoryTree::rows($cats) as [$c, $nested]) {
             $kb->addRow(new InlineKeyboardButton(
-                trim(($c->icon ?? '').' '.$c->name),
+                CategoryTree::label($c, $nested, withKind: false),
                 callback_data: "plancat:{$c->id}",
             ));
         }
-        $kb->addRow(
-            new InlineKeyboardButton('◀️ مرحله قبل', callback_data: 'wizback'),
-            new InlineKeyboardButton('❌ لغو', callback_data: 'cancel'),
-        );
+        if ($mayAdd) {
+            $kb->addRow(new InlineKeyboardButton('➕ دستهٔ جدید', callback_data: 'plancatnew'));
+        }
+        $kb->addRow(...$this->navRow($u));
         $context->bot->editMessageText(
-            text: $this->steps->prompt('📦 پلن جدید — پنل «'.($panel?->name ?? '—')."»\nدسته را انتخاب کنید:", 3, 7),
+            text: $this->steps->prompt(self::title($w).' — پنل «'.($panel?->name ?? '—')."»\nدسته را انتخاب کنید:", ...self::at($w, 'cat')),
             reply_markup: $kb,
         );
         $context->bot->answerCallbackQuery();
+    }
+
+    /** Length in days => the category a new shop starts with. */
+    private const CATEGORY_SUGGESTIONS = [30 => 'یک ماهه', 60 => 'دو ماهه', 90 => 'سه ماهه'];
+
+    /** Making a category is the owner's (CategoryScreen), so only they are shown the button. */
+    private function mayAddCategory(BotContext $context): bool
+    {
+        return $this->guards->owner($context->tenant, $context->telegramId(), 'catalog')->allowed;
+    }
+
+    /** @return list<InlineKeyboardButton> back and cancel — back only when there is a step to go back to */
+    private function navRow(BotUser $user): array
+    {
+        $cancel = new InlineKeyboardButton('❌ لغو', callback_data: 'cancel');
+
+        return count($this->wizard->trail($user->fresh() ?? $user)) > 1
+            ? [new InlineKeyboardButton('◀️ مرحله قبل', callback_data: 'wizback'), $cancel]
+            : [$cancel];
+    }
+
+    /** `plancatnew` — a category made from inside the plan wizard, which then goes on with it. */
+    public function askNewCategory(BotContext $context): void
+    {
+        if (! $this->requireOwner($context, 'catalog')) {
+            return;
+        }
+        $u = $context->user();
+        if (empty($u->meta['plan_wizard']['panel_id'])) {
+            $context->bot->answerCallbackQuery(text: 'این ساخت پلن منقضی شده؛ لطفاً از ابتدا بسازید.', show_alert: true);
+
+            return;
+        }
+        $this->ask($context, $u, 'plancatname', "📂 دستهٔ جدید\nنام دسته را بفرستید. مشتری پلن‌ها را زیر همین نام می‌بیند.\n\n📝 نمونه: یک ماهه · ویژه · اقتصادی", edit: true);
+    }
+
+    /** TextRouter `plancatname`. */
+    public function saveNewCategory(BotContext $context, BotUser $admin, string $name): void
+    {
+        if (! $this->answeredByOwner($context, $admin, 'catalog')) {
+            return;
+        }
+        $name = Ui::label($name);
+        if ($name === '') {
+            $this->reask($context, $admin, 'plancatname', '❌ نام دسته خالی است. دوباره بفرستید:');
+
+            return;
+        }
+        $this->addCategory($context, $admin, $name, 30);
+    }
+
+    /** `plancatsug:{days}` */
+    public function suggestedCategory(BotContext $context, int $days): void
+    {
+        if (! $this->requireOwner($context, 'catalog')) {
+            return;
+        }
+        $u = $context->user();
+        if (! isset(self::CATEGORY_SUGGESTIONS[$days]) || empty($u->meta['plan_wizard']['panel_id'])) {
+            $context->bot->answerCallbackQuery(text: 'این ساخت پلن منقضی شده؛ لطفاً از ابتدا بسازید.', show_alert: true);
+
+            return;
+        }
+        $context->bot->answerCallbackQuery();
+        $this->addCategory($context, $u, self::CATEGORY_SUGGESTIONS[$days], $days);
+    }
+
+    private function addCategory(BotContext $context, BotUser $admin, string $name, int $days): void
+    {
+        $w = $admin->meta['plan_wizard'] ?? [];
+        if (empty($w['panel_id'])) {
+            $context->bot->sendMessage(text: 'این ساخت پلن منقضی شده؛ لطفاً از ابتدا بسازید.', reply_markup: $this->backTo('admin:plans'));
+
+            return;
+        }
+        // The same name twice — a double tap, or a seller who forgot it exists — is that category.
+        $category = $context->tenant->categories()->where('kind', ProductKind::VPN)->where('name', $name)->first()
+            ?? Category::create([
+                'tenant_id' => $context->tenant->id, 'name' => $name, 'kind' => ProductKind::VPN,
+                'default_duration_days' => $days, 'is_visible' => true,
+                'sort_order' => CategoryOrder::nextFor($context->tenant->id, null, ProductKind::VPN),
+            ]);
+        $this->afterCategory($context, $admin, $category, edit: false);
     }
 
     public function pickCategory(BotContext $context, int $catId): void
@@ -684,27 +976,67 @@ class PlanScreen extends BotScreen
         }
         $u = $context->user();
 
+        // A product category is not where a PLAN goes. This wizard asks for a panel, locations,
+        // volume and protocols — every one of which a ready product lacks — and would then write a
+        // row the buy menu lists as a server plan. The product wizard («🛍 فروشگاه دیجیتال») asks the
+        // questions that apply and stocks the pool; send the seller there rather than let them
+        // answer «۰» to four questions and end up with the wrong thing.
+        if (ProductKind::isProduct($cat)) {
+            $u->update(['meta' => $this->wizard->withoutTransient($u->meta ?? [])]);
+            $context->bot->editMessageText(
+                text: Ui::screen('🛍 این دسته محصول آماده است',
+                    'دستهٔ «'.trim(($cat->icon ?? '').' '.$cat->name).'» برای محصولات آماده است، و محصول آماده روی سرور ساخته نمی‌شود.',
+                    '',
+                    'از «🛍 فروشگاه دیجیتال» بسازیدش: همان‌جا قیمت و مدت را می‌گیرد و انبار کانفیگ‌هایش را پر می‌کنید.',
+                ),
+                reply_markup: new InlineKeyboardMarkup()
+                    ->addRow(new InlineKeyboardButton('🧾 ساخت محصول آماده', callback_data: 'manualnew', style: Ui::PRIMARY))
+                    ->addRow(new InlineKeyboardButton('🔙 پلن‌ها', callback_data: 'admin:plans')),
+            );
+            $context->bot->answerCallbackQuery();
+
+            return;
+        }
+
+        $this->afterCategory($context, $u, $cat, edit: true);
+    }
+
+    /** The plan has its category; on to its name, or straight to the length in a batch. */
+    private function afterCategory(BotContext $context, BotUser $u, Category $cat, bool $edit): void
+    {
+        $this->wizard->disarm($u);
+        $catId = (int) $cat->id;
         // Merge (keep the panel and the locations chosen in steps 1–2).
         $wiz = array_merge($u->meta['plan_wizard'] ?? [], ['category_id' => $catId, 'default_dur' => (int) $cat->default_duration_days]);
         $u->update(['meta' => array_merge($u->meta ?? [], ['plan_wizard' => $wiz])]);
         // A batch names each plan after its own volume, so there is no name to ask: straight on to
         // the duration, which every plan of the batch shares.
         if (! empty($wiz['batch'])) {
-            $this->wizard->pushNav($u->fresh() ?? $u, 'pbunit', 4, 7);
-            $this->askDurationUnit($context, $u->fresh() ?? $u, $wiz, edit: true);
+            $this->askDurationUnit($context, $u->fresh() ?? $u, $wiz, $edit);
 
             return;
         }
+        [$n, $of] = self::at($wiz, 'name');
         $this->ask(
-            $context, $u->fresh() ?? $u, 'planname', "📦 پلن جدید\nنام پلن را بفرستید (مثال: ۵۰ گیگ):", 4, 7, edit: true);
+            $context, $u->fresh() ?? $u, 'planname',
+            "📦 پلن جدید\nنام پلن را بفرستید (مثال: ۵۰ گیگ ویژه).\n\n✨ اگر نام خاصی نمی‌خواهید، دکمهٔ زیر را بزنید تا نامش همان حجم شود، مثل «۵۰ گیگ».",
+            $n, $of, edit: $edit,
+        );
     }
 
     public function saveName(BotContext $context, BotUser $admin, string $name): void
     {
-        if (! $this->guards->isAdmin($context->tenant, (int) $admin->telegram_id)) {
+        if (! $this->answeredByAdmin($context, $admin, 'catalog')) {
             return;
         }
-        $w = array_merge($admin->meta['plan_wizard'] ?? [], ['name' => Ui::label($name)]);
+        $name = Ui::label($name);
+        if ($name === '') {
+            $this->reask($context, $admin, 'planname', '❌ نام پلن خالی است. دوباره بفرستید:');
+
+            return;
+        }
+        $w = array_merge($admin->meta['plan_wizard'] ?? [], ['name' => $name]);
+        unset($w['auto_name']);
         $admin->update(['meta' => array_merge($admin->meta ?? [], ['plan_wizard' => $w])]);
 
         $this->askDurationUnit($context, $admin, $w);
@@ -727,39 +1059,18 @@ class PlanScreen extends BotScreen
     }
 
     /**
-     * Days or hours — a callback step, because a unit is a choice between two things and not
-     * something to be typed. Armed as `plandurunit` all the same, so a seller who ignores the
-     * buttons and just sends «۳۰» gets a thirty-day plan exactly as before hours existed.
-     *
-     * Drawn after the name, or — in a batch, which has no name — straight after the category, where
-     * it is a replayable step of its own (`pbunit`) and so carries «◀️ مرحله قبل».
+     * The plan's length, on one screen: the usual ones a tap each, any other number of days typed, and
+     * hours or «no expiry» on a button. It was two steps — first «days or hours?», then the number.
      *
      * @param  array<string,mixed>  $w  the wizard bag
      */
     public function askDurationUnit(BotContext $context, BotUser $admin, array $w, bool $edit = false): void
     {
-        $this->wizard->arm($admin, 'plandurunit');
-        $batch = ! empty($w['batch']);
-        $kb = new InlineKeyboardMarkup()
-            ->addRow(
-                new InlineKeyboardButton('📅 روز', callback_data: 'planunit:d'),
-                new InlineKeyboardButton('⏱ ساعت', callback_data: 'planunit:h'),
-                new InlineKeyboardButton('♾ بدون انقضا', callback_data: 'planunit:n'),
-            );
-        $kb->addRow(...($batch
-            ? [new InlineKeyboardButton('◀️ مرحله قبل', callback_data: 'wizback'), new InlineKeyboardButton('❌ لغو', callback_data: 'cancel')]
-            : [new InlineKeyboardButton('❌ لغو', callback_data: 'cancel')]));
-        $text = ($batch ? "(۴ از ۷)\n🪄 چند پلن با قیمت هر گیگ\n⏳ مدت این پلن‌ها (همه یک مدت دارند) را به «روز» می‌دهید یا به «ساعت»؟ یا «بدون انقضا» است؟\n\n"
-                : "(۵ از ۸)\n📦 پلن جدید\n⏳ مدت این پلن را به «روز» می‌دهید یا به «ساعت»؟ یا «بدون انقضا» است؟\n\n")
-            .'ℹ️ می‌توانید همین حالا تعداد روز را هم بفرستید (پیش‌فرض دسته: '
-            .Num::persian((string) (int) ($w['default_dur'] ?? 30)).' روز).';
-        if ($edit) {
-            $context->bot->editMessageText(text: $text, reply_markup: $kb);
-            $context->bot->answerCallbackQuery();
-
-            return;
-        }
-        $context->bot->sendMessage(text: $text, reply_markup: $kb);
+        [$n, $of] = self::at($w, 'dur');
+        $default = (int) ($w['default_dur'] ?? 30);
+        $this->ask($context, $admin, 'plandur', $this->daysPrompt($w), $n, $of, edit: $edit, extraRows: in_array($default, [0, 30, 60, 90], true) ? [] : [[
+            new InlineKeyboardButton('📂 '.Num::persian((string) $default).' روز (پیش‌فرض دسته)', callback_data: "planq:dur:{$default}"),
+        ]]);
     }
 
     /**
@@ -775,7 +1086,7 @@ class PlanScreen extends BotScreen
         }
         $u = $context->user();
         $w = $u->meta['plan_wizard'] ?? [];
-        if (empty($w['category_id']) || (empty($w['name']) && empty($w['batch']))) {
+        if (empty($w['category_id']) || ! self::named($w)) {
             $context->bot->answerCallbackQuery(text: 'این ساخت پلن منقضی شده؛ لطفاً از ابتدا بسازید.', show_alert: true);
 
             return;
@@ -785,29 +1096,41 @@ class PlanScreen extends BotScreen
         // put on a button: a seller had to know that zero meant «never» to sell a plan on volume.
         if ($unit === 'n') {
             $context->bot->answerCallbackQuery();
-            $this->saveDuration($context, $u, '0');
+            $this->wizard->disarm($u);
+            $this->saveDuration($context, $u->fresh() ?? $u, '0');
 
             return;
         }
 
         if ($unit === 'h') {
-            $this->ask($context, $u, 'plandurh', "📦 پلن جدید\n⏱ مدت را به ساعت بفرستید (مثلاً ۱۲ یا ۳۶):", 5, 8, edit: true);
+            [$n, $of] = self::at($w, 'dur');
+            $this->ask($context, $u, 'plandurh', self::title($w)."\n⏱ مدت را به ساعت بفرستید (مثلاً ۱۲ یا ۳۶):", $n, $of, edit: true);
 
             return;
         }
 
-        $this->ask($context, $u, 'plandur', $this->daysPrompt($w), 5, 8, edit: true);
+        $this->askDurationUnit($context, $u, $w, edit: true);
     }
 
     private function daysPrompt(array $w): string
     {
-        return "📦 پلن جدید\n📅 مدت را به روز بفرستید.\n«-» بفرستید تا پیش‌فرض دسته ("
-            .Num::persian((string) (int) ($w['default_dur'] ?? 30)).' روز) استفاده شود:';
+        return self::title($w)."\n📅 ".(! empty($w['batch']) ? 'مدت این پلن‌ها (همه یک مدت دارند)' : 'مدت این پلن')
+            .' چقدر باشد؟ یکی را بزنید یا تعداد روز را بفرستید.'
+            ."\nپیش‌فرض این دسته: ".Num::persian((string) (int) ($w['default_dur'] ?? 30)).' روز.';
+    }
+
+    private static function title(array $w): string
+    {
+        return match (true) {
+            ! empty($w['batch']) => '🪄 چند پلن با قیمت هر گیگ',
+            ! empty($w['like']) => '📦 پلن مشابه',
+            default => '📦 پلن جدید',
+        };
     }
 
     public function saveDuration(BotContext $context, BotUser $admin, string $dur): void
     {
-        if (! $this->guards->isAdmin($context->tenant, (int) $admin->telegram_id)) {
+        if (! $this->answeredByAdmin($context, $admin, 'catalog')) {
             return;
         }
         $w = $admin->meta['plan_wizard'] ?? [];
@@ -844,7 +1167,7 @@ class PlanScreen extends BotScreen
         $last = end($trail) ?: null;
         $meta = ['plan_wizard' => $w];
         if (! is_array($last) || $last['s'] !== 'plandur') {
-            $meta['step_trail'] = $this->wizard->push($trail, 'plandur', $this->daysPrompt($w), 5, 8);
+            $meta['step_trail'] = $this->wizard->push($trail, 'plandur', $this->daysPrompt($w), ...self::at($w, 'dur'));
         }
         $admin->update(['meta' => array_merge($admin->meta ?? [], $meta)]);
         $this->askVolume($context, $admin, $w);
@@ -887,19 +1210,19 @@ class PlanScreen extends BotScreen
 
             return;
         }
-        $this->ask(
-            $context,
-            $admin->fresh() ?? $admin,
-            'plangb',
-            $this->stepHint($context, $w, self::VOLUME_PROMPT, 'gb'),
-            6,
-            8,
-        );
+        [$n, $of] = self::at($w, 'gb');
+        $prompt = self::VOLUME_PROMPT;
+        if (! empty($w['like'])) {
+            $hours = (int) ($w['duration_h'] ?? 0) ?: (int) ($w['duration'] ?? 0) * 24;
+            $prompt = "📦 پلن مشابه\nسرور، دسته، مدت (".Plan::durationPhrase($hours).") و تعداد کاربر همان پلن قبلی است؛ فقط حجم و قیمت را بدهید.\n\n"
+                .'📊 حجم این پلن به گیگابایت:';
+        }
+        $this->ask($context, $admin->fresh() ?? $admin, 'plangb', $this->stepHint($context, $w, $prompt, 'gb'), $n, $of);
     }
 
     public function saveVolume(BotContext $context, BotUser $admin, string $gb): void
     {
-        if (! $this->guards->isAdmin($context->tenant, (int) $admin->telegram_id)) {
+        if (! $this->answeredByAdmin($context, $admin, 'catalog')) {
             return;
         }
         // 0 GB means unlimited for a plan, so a non-number became «unlimited» at whatever price the
@@ -917,6 +1240,11 @@ class PlanScreen extends BotScreen
         }
         $w = array_merge($admin->meta['plan_wizard'] ?? [], ['gb' => $gbValue]);
         $admin->update(['meta' => array_merge($admin->meta ?? [], ['plan_wizard' => $w])]);
+        if (! empty($w['like'])) {
+            $this->askPrice($context, $admin->fresh() ?? $admin, $w);
+
+            return;
+        }
         $this->askIpLimit($context, $admin->fresh() ?? $admin, $w);
     }
 
@@ -937,14 +1265,11 @@ class PlanScreen extends BotScreen
             // «مثال: «۱» یعنی «۳۰ گیگ، تک‌کاربره»» named a volume this plan may not have and read as
             // one long clause. What the seller needs is what each number DOES, one per line.
             (! empty($w['batch']) ? "🪄 چند پلن با قیمت هر گیگ\n" : "📦 پلن جدید\n")
-                ."🔌 حداکثر اتصال هم‌زمان\nهر سرویسِ این پلن هم‌زمان روی چند دستگاه کار کند؟\n\n"
-                ."عدد را بفرستید:\n"
-                ."• ۰ = بدون محدودیت\n"
-                ."• ۱ = تک‌کاربره (فقط یک دستگاه در یک زمان)\n"
-                ."• ۲ یا بیشتر = همان تعداد دستگاه هم‌زمان\n\n"
+                ."🔌 اتصال هم‌زمان: هر سرویسِ این پلن روی چند دستگاه با هم کار کند؟\n"
+                ."یکی را بزنید یا عدد را بفرستید (۱ = تک‌کاربره، ۰ = بدون محدودیت).\n\n"
                 .DeviceLimit::hint($chosen ? [$chosen] : []),
-            7,
-            8,
+            self::at($w, 'ip')[0],
+            self::at($w, 'ip')[1],
             edit: $edit,
         );
     }
@@ -963,11 +1288,11 @@ class PlanScreen extends BotScreen
      */
     public function saveIpLimit(BotContext $context, BotUser $admin, string $limit): void
     {
-        if (! $this->guards->isAdmin($context->tenant, (int) $admin->telegram_id)) {
+        if (! $this->answeredByAdmin($context, $admin, 'catalog')) {
             return;
         }
 
-        $value = Num::intOrNull($limit);
+        $value = Num::wholeOrNull($limit);
         if ($value === null || $value > self::MAX_IP_LIMIT) {
             $this->wizard->arm($admin, 'planiplimit');
             $context->bot->sendMessage(
@@ -1010,9 +1335,9 @@ class PlanScreen extends BotScreen
             $context,
             $admin,
             'planprice',
-            $this->stepHint($context, $w, "📦 پلن جدید\nقیمت (تومان) را بفرستید:", 'price'),
-            8,
-            8,
+            $this->stepHint($context, $w, self::title($w)."\n💰 قیمت را به تومان بفرستید (مثلاً ۱۲۰۰۰۰ یا «۱۲۰ هزار»؛ ۰ = رایگان):", 'price'),
+            self::at($w, 'price')[0],
+            self::at($w, 'price')[1],
             edit: $edit,
         );
     }
@@ -1057,25 +1382,62 @@ class PlanScreen extends BotScreen
 
     public function savePrice(BotContext $context, BotUser $admin, string $price): void
     {
-        if (! $this->guards->isAdmin($context->tenant, (int) $admin->telegram_id)) {
+        if (! $this->answeredByAdmin($context, $admin, 'catalog')) {
             return;
         }
-        $w = $admin->meta['plan_wizard'] ?? [];
-        if (empty($w['category_id']) || empty($w['name'])) {
-            $context->bot->sendMessage(text: 'اطلاعات پلن ناقص است؛ لطفاً از ابتدا بسازید.', reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:plans')));
+        // «۵۰ هزار» is fifty thousand (Num::toman); stripped to its digits it was a fifty-Toman plan. A bad
+        // price keeps the wizard alive instead of silently dropping to the /start fallback.
+        $priceInt = Num::toman($price);
+        if ($priceInt === null) {
+            $this->reask($context, $admin, 'planprice', '❌ قیمت را متوجه نشدم. به تومان بفرستید، مثلاً ۱۲۰۰۰۰ یا «۱۲۰ هزار»:');
 
             return;
         }
-        // Accept Persian/Arabic numerals; keep the wizard alive on a bad price instead of
-        // silently dropping to the /start fallback.
-        $digits = preg_replace('/\D+/', '', Num::normalize($price));
-        if ($digits === '') {
+        // Nobody sells a server plan for ninety Toman: «۱۲۰» is a price said in thousands. Asked, not
+        // guessed — the plan goes on sale the moment it is saved.
+        if ($priceInt > 0 && $priceInt < self::LOW_PRICE) {
             $this->wizard->arm($admin, 'planprice');
-            $context->bot->sendMessage(text: '❌ این یک عدد نیست. قیمت را به تومان و فقط با رقم بفرستید:', reply_markup: $this->stepKeyboard($admin));
+            $context->bot->sendMessage(
+                text: '🤔 قیمت این پلن '.Ui::toman($priceInt).' باشد یا '.Ui::toman($priceInt * 1000).'؟',
+                reply_markup: new InlineKeyboardMarkup()
+                    ->addRow(new InlineKeyboardButton('✅ '.Ui::toman($priceInt * 1000), callback_data: 'planpriceok:'.($priceInt * 1000), style: Ui::CONFIRM))
+                    ->addRow(new InlineKeyboardButton('همان '.Ui::toman($priceInt), callback_data: "planpriceok:{$priceInt}"))
+                    ->addRow(...$this->navRow($admin)),
+            );
 
             return;
         }
-        $priceInt = (int) $digits;
+        $this->finish($context, $admin, $priceInt);
+    }
+
+    /** Below this a price typed in the wizard is asked about before it is saved. */
+    private const LOW_PRICE = 1000;
+
+    /** `planpriceok:{price}` — the answer to «۱۲۰ تومان یا ۱۲۰٬۰۰۰ تومان؟». */
+    public function confirmPrice(BotContext $context, int $price): void
+    {
+        if (! $this->requireAdmin($context, 'catalog')) {
+            return;
+        }
+        $admin = $context->user();
+        if ($this->wizard->awaiting($admin) !== 'planprice' || empty($admin->meta['plan_wizard'])) {
+            $context->bot->answerCallbackQuery(text: 'این پلن قبلاً ساخته شده یا ساختش لغو شده است.', show_alert: true);
+
+            return;
+        }
+        $context->bot->answerCallbackQuery();
+        $this->wizard->disarm($admin);
+        $this->finish($context, $admin->fresh() ?? $admin, $price);
+    }
+
+    private function finish(BotContext $context, BotUser $admin, int $priceInt): void
+    {
+        $w = $admin->meta['plan_wizard'] ?? [];
+        if (empty($w['category_id']) || ! self::named($w)) {
+            $context->bot->sendMessage(text: 'اطلاعات پلن ناقص است؛ لطفاً از ابتدا بسازید.', reply_markup: new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🔙 لیست پلن‌ها', callback_data: 'admin:plans')));
+
+            return;
+        }
         // The category was chosen five steps ago and may have been deleted since — by another admin,
         // or in another chat. `plans.category_id` is a foreign key, so writing it anyway threw and
         // took every answer with it, unanswered.
@@ -1089,21 +1451,29 @@ class PlanScreen extends BotScreen
 
             return;
         }
-        [$plan, $locationIds] = $this->createFromWizard($context, $w, $category, (string) $w['name'], (float) ($w['gb'] ?? 0), $priceInt);
+        $gb = (float) ($w['gb'] ?? 0);
+        $name = ! empty($w['auto_name']) ? ($gb > 0 ? Num::persian(Ui::gb($gb)).' گیگ' : 'نامحدود') : (string) $w['name'];
+        [$plan, $locationIds] = $this->createFromWizard($context, $w, $category, $name, $gb, $priceInt);
         $protocols = (array) $plan->protocols;
         $panelName = $context->tenant->panels()->where('id', (int) ($w['panel_id'] ?? 0))->value('name') ?? '—';
 
         $admin->update(['meta' => array_merge($admin->meta ?? [], ['plan_wizard' => null])]);
         $context->bot->sendMessage(
-            text: "✅ پلن «{$w['name']}» روی پنل «{$panelName}» به قیمت ".number_format($priceInt).' تومان ساخته شد.'
+            text: "✅ پلن «{$name}» روی پنل «{$panelName}» به قیمت ".number_format($priceInt).' تومان ساخته شد.'
+                ."\n📂 دسته: ".$category->name
+                ."\n📊 حجم: ".$plan->volumeLabel()
                 ."\n⏳ مدت: ".$plan->durationLabel()
                 ."\n🔌 پروتکل‌ها: ".implode('، ', $protocols)
                 .($plan->visibility === 'reseller_only' ? "\n🤝 فقط نماینده‌ها این پلن را می‌بینند؛ قیمتشان از «💲 سطح‌های قیمت» می‌آید." : '')
                 .((int) ($w['ip_limit'] ?? 0) > 0 ? "\n🔌 اتصال هم‌زمان: ".Num::persian((string) (int) $w['ip_limit']).' دستگاه' : '').
                 ($locationIds ? '' : "\n\n⚠️ این پنل هیچ لوکیشنی ندارد؛ ابتدا از مدیریت پنل، لوکیشن‌های آن را همگام یا اضافه و فعال کنید."),
+            // A shelf is made in families: the next size is two answers away, not eight.
             reply_markup: new InlineKeyboardMarkup()->addRow(
-                new InlineKeyboardButton('🧩 لوکیشن‌های فروش این پلن', callback_data: "planloc:{$plan->id}"),
+                new InlineKeyboardButton('➕ پلن مشابه با حجم دیگر', callback_data: "planlike:{$plan->id}", style: Ui::PRIMARY),
             )->addRow(
+                new InlineKeyboardButton('✏️ مشاهده و ویرایش این پلن', callback_data: "aplan:{$plan->id}"),
+            )->addRow(
+                new InlineKeyboardButton('🧩 لوکیشن‌های فروش', callback_data: "planloc:{$plan->id}"),
                 new InlineKeyboardButton('🔌 پروتکل‌ها', callback_data: "planproto:{$plan->id}"),
             )->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:plans')),
         );
@@ -1149,7 +1519,7 @@ class PlanScreen extends BotScreen
             'protocols' => $protocols,
             'price_retail' => $price,
             // `reseller_only` when the wizard was started from «📦 پلن‌های نمایندگی».
-            'visibility' => ($w['visibility'] ?? null) === 'reseller_only' ? 'reseller_only' : 'public',
+            'visibility' => in_array($w['visibility'] ?? null, ['reseller_only', 'hidden'], true) ? $w['visibility'] : 'public',
             'is_active' => true,
             // After everything already in this category — the one placement that cannot disturb an
             // arrangement the seller has already made. Every plan used to be born at 0, which is how
@@ -1310,7 +1680,7 @@ class PlanScreen extends BotScreen
                 : '')
             .$this->groupPricesLine($context, $p)
             .'وضعیت: '.($p->is_active ? '🟢 فعال' : '🔴 غیرفعال')."\n"
-            .'👁 نمایش: '.self::visibilityLabel($p).' — '.(self::VISIBILITY[$p->visibility][2] ?? self::VISIBILITY['public'][2]);
+            .self::visibilityLabel($p).' — '.(self::VISIBILITY[$p->visibility][2] ?? self::VISIBILITY['public'][2]);
         // The card keeps what a seller changes week to week; everything else is one tap further, on
         // «⚙️ تنظیمات پیشرفته» (advanced()). It was 28 buttons on one screen, and sellers named it
         // when they said the bot was too complicated to find anything in.
@@ -1904,8 +2274,8 @@ class PlanScreen extends BotScreen
         $u = $context->user();
         $u->update(['meta' => array_merge($u->meta ?? [], ['awaiting' => "pfield:{$key}:{$id}"])]);
         $labels = [
-            'price' => 'قیمت جدید (تومان) را بفرستید:',
-            'name' => 'نام جدید پلن را بفرستید:',
+            'price' => fn () => self::pricePrompt($context->tenant->plans()->find($id)),
+            'name' => fn () => "نام جدید پلن را بفرستید.\n\n✏️ الان: ".$context->tenant->plans()->whereKey($id)->value('name'),
             'desc' => "توضیح این پلن را بفرستید (روی پیش‌فاکتور، پیش از مبلغ، به مشتری نشان داده می‌شود).\nمی‌توانید چند خط بنویسید. برای حذف توضیح «-» بفرستید:",
             'gb' => self::VOLUME_PROMPT_EDIT,
             // A pooled («فروش دستی») product is the one kind that can legitimately have no expiry at
@@ -1961,6 +2331,14 @@ class PlanScreen extends BotScreen
         ];
         $prompt = $labels[$key] ?? '';
         $prompt = $prompt instanceof \Closure ? $prompt() : $prompt;
+        // What it is now, for the numbers typed over blind: volume, device cap and stock.
+        if (in_array($key, ['gb', 'iplimit', 'stock'], true) && ($now = $context->tenant->plans()->find($id))) {
+            $prompt .= "\n\n✏️ الان: ".match ($key) {
+                'gb' => (float) $now->data_limit_gb > 0 ? Num::persian(Ui::gb((float) $now->data_limit_gb)).' گیگ' : 'نامحدود',
+                'iplimit' => (int) $now->ip_limit > 0 ? Num::persian((string) (int) $now->ip_limit).' دستگاه' : 'بدون محدودیت',
+                'stock' => $now->stock === null ? 'بدون محدودیت' : Num::persian((string) (int) $now->stock).' عدد',
+            };
+        }
         $product = $context->tenant->plans()->whereKey($id)->first();
         // The text being replaced, in view: a description is rewritten, not written from nothing,
         // and it is not otherwise on this screen.
@@ -2065,6 +2443,17 @@ class PlanScreen extends BotScreen
 
             return;
         }
+        // Money first, in words too: «۵۰ هزار» through the digit filter below was fifty Toman.
+        if (in_array($key, ['price', 'pergb'], true) || ($key === 'rprice' && $value !== '-')) {
+            $toman = Num::toman($value);
+            if ($toman === null) {
+                $this->wizard->arm($admin, "pfield:{$payload}");
+                $context->bot->sendMessage(text: '❌ مبلغ را متوجه نشدم. به تومان بفرستید، مثلاً ۱۲۰۰۰۰ یا «۱۲۰ هزار»:', reply_markup: $this->cancelRow(false));
+
+                return;
+            }
+            $value = (string) $toman;
+        }
         $numeric = in_array($key, ['price', 'dur', 'durh', 'sort', 'pergb', 'iplimit'], true)
             || (in_array($key, ['stock', 'rprice'], true) && $value !== '-');
         $numeric = $numeric || in_array($key, ['warranty', 'cap'], true);
@@ -2157,11 +2546,14 @@ class PlanScreen extends BotScreen
             $context->bot->sendMessage(text: self::HIDDIFY_HOURS_NOTE);
         }
 
+        // The new price in the reply: the one value whose typo sells.
+        $priceNote = $key === 'price' ? "\n💰 قیمت جدید: ".Ui::toman((int) $plan->price_retail) : '';
+
         // A manual product's home is «فروش دستی», not the panel-plan screen — `aplan:` there draws a
         // location picker for a product that lives on no node, which is a dead end the seller has to
         // navigate out of.
         $context->bot->sendMessage(
-            text: '✅ '.($plan->is_manual ? 'محصول' : 'پلن').' به‌روزرسانی شد.',
+            text: '✅ '.($plan->is_manual ? 'محصول' : 'پلن').' به‌روزرسانی شد.'.$priceNote,
             // A product's settings live on two screens now; the one most of these fields sit on —
             // name, warranty, deadline, cap, guide, duration — is «⚙️ تنظیمات بیشتر».
             reply_markup: $plan->is_manual
@@ -2169,10 +2561,33 @@ class PlanScreen extends BotScreen
                     new InlineKeyboardButton('🔙 بازگشت', callback_data: "manualp:{$plan->id}"),
                     new InlineKeyboardButton('⚙️ تنظیمات بیشتر', callback_data: "manualmore:{$plan->id}"),
                 )
-                : new InlineKeyboardMarkup()->addRow(in_array($key, self::ADVANCED_FIELDS, true)
-                    ? new InlineKeyboardButton('🔙 بازگشت', callback_data: "planadv:{$plan->id}")
-                    : new InlineKeyboardButton('🔙 بازگشت', callback_data: "aplan:{$plan->id}")),
+                : $this->afterEditKeyboard($plan->fresh() ?? $plan, $key),
         );
+    }
+
+    /**
+     * Back to where the field's button is — and, on a plan that is off, the two things left to do. A copy
+     * is born off and named «… (کپی)»; after its price the flow simply ended, and that name went on sale.
+     */
+    private function afterEditKeyboard(Plan $plan, string $key): InlineKeyboardMarkup
+    {
+        $kb = new InlineKeyboardMarkup;
+        if (! $plan->is_active) {
+            $kb->addRow(
+                new InlineKeyboardButton('✏️ نام پلن', callback_data: "pset:name:{$plan->id}"),
+                new InlineKeyboardButton('▶️ فعال کردن', callback_data: "plantoggle:{$plan->id}", style: Ui::CONFIRM),
+            );
+        }
+
+        return $kb->addRow(in_array($key, self::ADVANCED_FIELDS, true)
+            ? new InlineKeyboardButton('🔙 تنظیمات پیشرفته', callback_data: "planadv:{$plan->id}")
+            : new InlineKeyboardButton('🔙 مشاهده پلن', callback_data: "aplan:{$plan->id}"));
+    }
+
+    private static function pricePrompt(?Plan $plan): string
+    {
+        return 'قیمت جدید را به تومان بفرستید (مثلاً ۱۲۰۰۰۰ یا «۱۲۰ هزار»):'
+            .($plan ? "\n\n✏️ الان: ".Ui::toman((int) $plan->price_retail) : '');
     }
 
     /**
@@ -2398,11 +2813,12 @@ class PlanScreen extends BotScreen
      */
     private function fairUseNotes(Plan $p): string
     {
-        if (! $p->canBeFairUse()) {
+        // Only where a cap is being hidden: on every other plan there is nothing for the app to give away.
+        if (! $p->isFairUse()) {
             return '';
         }
         $out = "ℹ️ اپ‌های V2Ray حجم را از هدر اشتراک خود پنل می‌خوانند و ممکن است سقف واقعی را نشان دهند؛ ربات نمی‌تواند آن را پنهان کند.\n";
-        if ($p->isFairUse() && ! PlanLabel::volumeIsNews((string) $p->name, (float) $p->data_limit_gb)) {
+        if (! PlanLabel::volumeIsNews((string) $p->name, (float) $p->data_limit_gb)) {
             $out .= "⚠️ نام پلن حجم را نشان می‌دهد؛ برای نمایش نامحدود، نام را عوض کنید.\n";
         }
 
@@ -2762,7 +3178,7 @@ class PlanScreen extends BotScreen
             ->whereHas('order', fn ($q) => $q->where('plan_id', $id))
             ->count();
 
-        $refundable = $this->refundableOrders($context, $id)->count();
+        $refundable = $this->guards->hasScope($context->tenant, $context->telegramId(), 'finance') ? $this->refundableOrders($context, $id)->count() : 0;
 
         // Codes fenced to this plan. They stop matching anything once it is gone and are switched
         // off — said here so the seller is not surprised by a campaign code that went quiet.
@@ -2843,7 +3259,8 @@ class PlanScreen extends BotScreen
      */
     public function confirmDeleteWithRefund(BotContext $context, int $id): void
     {
-        if (! $this->requireAdmin($context, 'catalog')) {
+        // Editing the catalogue is not permission to pay a month of sales back.
+        if (! $this->requireAdmin($context, 'catalog') || ! $this->requireAdmin($context, 'finance')) {
             return;
         }
         $plan = $context->tenant->plans()->find($id);
@@ -2903,7 +3320,8 @@ class PlanScreen extends BotScreen
      */
     public function deleteWithRefund(BotContext $context, int $id): void
     {
-        if (! $this->requireAdmin($context, 'catalog')) {
+        // Editing the catalogue is not permission to pay a month of sales back.
+        if (! $this->requireAdmin($context, 'catalog') || ! $this->requireAdmin($context, 'finance')) {
             return;
         }
         $plan = $context->tenant->plans()->find($id);

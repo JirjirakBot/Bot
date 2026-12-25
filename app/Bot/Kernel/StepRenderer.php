@@ -52,6 +52,34 @@ final class StepRenderer
         'disccode' => [['🎲 کد تصادفی', 'discrandom']],
     ];
 
+    /**
+     * The common answers of a typed step, one tap each, several to a row. Part of the renderer and not of
+     * the screen that asks, so they are still there on «◀️ مرحله قبل» and after a refused answer.
+     *
+     * @var array<string, list<list<array{0:string,1:string}>>>
+     */
+    public const CHOICES = [
+        'cbname' => [[['✨ نام خودکار', 'cbq:name']]],
+        'cbmin' => [[['⏭ بدون حداقل', 'cbq:min']]],
+        'cbcap' => [[['⏭ بدون سقف', 'cbq:cap']]],
+        'cbstart' => [[['⚡️ همین حالا', 'cbq:start']]],
+        'cbend' => [[['♾ بدون پایان', 'cbq:end']]],
+        'panelname' => [[['⏭ همین نام پیشنهادی', 'panelnamedef']]],
+        'planname' => [[['✨ نام خودکار از روی حجم', 'planq:name:auto']]],
+        'plandur' => [
+            [['۳۰ روز', 'planq:dur:30'], ['۶۰ روز', 'planq:dur:60'], ['۹۰ روز', 'planq:dur:90']],
+            [['⏱ ساعتی', 'planunit:h'], ['♾ بدون انقضا', 'planunit:n']],
+        ],
+        'plangb' => [
+            [['۱۰', 'planq:gb:10'], ['۲۰', 'planq:gb:20'], ['۳۰', 'planq:gb:30'], ['۵۰', 'planq:gb:50'], ['۱۰۰', 'planq:gb:100']],
+            [['♾ نامحدود', 'planq:gb:0']],
+        ],
+        'planiplimit' => [
+            [['۱', 'planq:ip:1'], ['۲', 'planq:ip:2'], ['۳', 'planq:ip:3'], ['۵', 'planq:ip:5']],
+            [['♾ بدون محدودیت', 'planq:ip:0']],
+        ],
+    ];
+
     public function reask(Nutgram $bot, BotUser $user, string $state, string $message): void
     {
         $this->wizard->arm($user, $state);
@@ -141,6 +169,9 @@ final class StepRenderer
         $kb = new InlineKeyboardMarkup;
         foreach (self::SHORTCUTS[$state ?? ''] ?? [] as [$label, $data]) {
             $kb->addRow(new InlineKeyboardButton($label, callback_data: $data));
+        }
+        foreach (self::CHOICES[$state ?? ''] ?? [] as $row) {
+            $kb->addRow(...array_map(fn (array $b) => new InlineKeyboardButton($b[0], callback_data: $b[1]), $row));
         }
         foreach ($extraRows as $row) {
             $kb->addRow(...$row);

@@ -5,6 +5,7 @@ namespace App\Payments\Providers\Concerns;
 use App\Models\AuditLog;
 use App\Models\Payment;
 use App\Support\AdminNotifier;
+use App\Support\HeldPayments;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -50,7 +51,7 @@ trait HoldsForSupport
                     ."درگاه خبر پرداخت داده، اما با سفارش جور نیست؛ چیزی به مشتری تحویل داده نشد.\n"
                     .'🧾 پرداخت #'.$payment->id.' · درگاه '.$rail."\n"
                     .'📌 علت: '.$reason."\n\n"
-                    .'لطفاً در پنل درگاه وضعیت را ببینید و با مشتری هماهنگ کنید.', stream: 'orders', scope: 'finance');
+                    .'وضعیت را در پنل درگاه ببینید و با دکمهٔ زیر تأیید یا رد کنید.', HeldPayments::keyboard($payment), stream: 'orders', scope: 'finance');
             } catch (\Throwable $e) {
                 report($e);
             }

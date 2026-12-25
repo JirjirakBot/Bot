@@ -18,6 +18,7 @@ use App\Support\MenuLabels;
 use App\Support\PlanLabel;
 use App\Support\PlanStock;
 use App\Support\PremiumEmoji;
+use App\Support\ProductShelf;
 use App\Support\ReplyMenu;
 use App\Support\Switches;
 use App\Support\TransferLimits;
@@ -397,12 +398,12 @@ final class ReplyNav
         }
 
         $products = $buy->sellableProducts($context, $user, $categoryId);
-        $special = app(PricingService::class)->shelfPrices($user, $products);
+        // The same layout as the message above, whose text carries the prices or numbers these name.
+        $shelf = ProductShelf::of($products, app(PricingService::class)->shelfPrices($user, $products), $context->tenant);
         foreach ($products as $plan) {
-            $price = PricingService::shelfPrice($special, $plan);
             $rows[] = PlanStock::soldOut($plan)
-                ? ['⛔️ '.PlanLabel::button($plan, $price) => "buyprod:{$plan->id}"]
-                : [PlanLabel::button($plan, $price) => ["buyprod:{$plan->id}", PlanLabel::style($plan)]];
+                ? [$shelf->bare[$plan->id] => "buyprod:{$plan->id}"]
+                : [$shelf->bare[$plan->id] => ["buyprod:{$plan->id}", PlanLabel::style($plan)]];
         }
 
         return $rows;

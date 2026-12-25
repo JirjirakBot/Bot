@@ -2,7 +2,9 @@
 
 namespace App\Payments\Providers;
 
+use App\Accounting\RailSurcharge;
 use App\Models\Payment;
+use App\Models\Tenant;
 use App\Payments\Contracts\PaymentProvider;
 use App\Payments\Data\InvoiceData;
 use App\Payments\Data\PaymentResult;
@@ -10,6 +12,7 @@ use App\Payments\Exceptions\InvoiceRefused;
 use App\Services\ExchangeRate;
 use App\Support\PublicUrl;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
 
@@ -111,6 +114,33 @@ class CryptomusProvider implements PaymentProvider
         return $this->resolveStatus($payment, (string) $response->json('result.payment_status'), $response->json() ?? []);
     }
 
+    /**
+     * «🩺 تست اتصال»: asks about an invoice that does not exist. A bad merchant id or key is refused before the question
+     * is read; anything else means the pair was accepted.
+     *
+     * @return array{ok:bool, reachable:bool, key:?bool, message:string}
+     */
+    public function health(Tenant $tenant): array
+    {
+        [$merchant, $apiKey] = $this->credentials(new Payment()->setRelation('tenant', $tenant));
+        if ($merchant === '' || $apiKey === '') {
+            return ['ok' => false, 'reachable' => false, 'key' => null, 'message' => 'شناسهٔ مرچنت یا کلید API ثبت نشده است.'];
+        }
+        $body = ['order_id' => 'connection-test'];
+        try {
+            $response = Http::withHeaders(['merchant' => $merchant, 'sign' => $this->sign($body, $apiKey)])
+                ->acceptJson()->timeout(10)->post(self::INFO_URL, $body);
+        } catch (Throwable $e) {
+            return ['ok' => false, 'reachable' => false, 'key' => null, 'message' => 'سرور به Cryptomus وصل نشد: '.Str::limit($e->getMessage(), 120)];
+        }
+
+        return match (true) {
+            in_array($response->status(), [401, 403], true) => ['ok' => false, 'reachable' => true, 'key' => false, 'message' => 'Cryptomus شناسهٔ مرچنت یا کلید را نپذیرفت. «Payment API key» را کپی کنید، نه کلید برداشت (Payout).'],
+            $response->serverError() || $response->status() === 429 => ['ok' => false, 'reachable' => true, 'key' => null, 'message' => 'Cryptomus الان جواب درستی نداد (کد '.$response->status().'). کمی بعد دوباره امتحان کنید.'],
+            default => ['ok' => true, 'reachable' => true, 'key' => true, 'message' => 'شناسهٔ مرچنت و کلید پذیرفته شد.'],
+        };
+    }
+
     public function handleCallback(array $payload): PaymentResult
     {
         // Unused on the live path, and the note that used to sit here was wrong: nothing verifies a
@@ -124,6 +154,16 @@ class CryptomusProvider implements PaymentProvider
     private function resolveStatus(Payment $payment, string $status, array $raw): PaymentResult
     {
         $mapped = $this->mapStatus($status);
+        // What the customer sent over what they were asked for, both in the coin they chose. Null when not told.
+        $sent = (float) ($raw['result']['payment_amount'] ?? 0);
+        $asked = (float) ($raw['result']['payer_amount'] ?? 0);
+        $share = $sent > 0 && $asked > 0 ? $sent / $asked : null;
+
+        // Paid short, and final: the coins are in the shop's Cryptomus balance. It was reported to the customer as «not
+        // completed» and to nobody as money. Same rule as NowPayments — to the wallet, the order stays unpaid.
+        if ($status === 'wrong_amount' && $share !== null && $share < 1) {
+            return new PaymentResult('underpaid', $payment->external_ref, (int) floor(RailSurcharge::baseOf($payment) * $share), $raw);
+        }
 
         if ($mapped === 'confirmed') {
             // Defence in depth: don't confirm on the status label alone. Compare to the USDT
@@ -145,7 +185,9 @@ class CryptomusProvider implements PaymentProvider
                 return new PaymentResult('pending', $payment->external_ref, raw: $raw);
             }
 
-            return new PaymentResult('confirmed', $payment->external_ref, (int) $payment->amount, $raw);
+            $excess = $status === 'paid_over' && $share !== null ? (int) floor(RailSurcharge::baseOf($payment) * ($share - 1)) : 0;
+
+            return new PaymentResult('confirmed', $payment->external_ref, (int) $payment->amount, $raw, excess: $excess >= NowPaymentsProvider::MIN_EXCESS_TOMAN ? $excess : null);
         }
 
         return new PaymentResult($mapped, $payment->external_ref, raw: $raw);
@@ -191,7 +233,10 @@ class CryptomusProvider implements PaymentProvider
         // price fills the gap it used to leave. The tether and the dollar are one figure there
         // (ExchangeRate) — which is what a stablecoin is for.
         $rate = (float) app(ExchangeRate::class)->usdtFor($payment->tenant);
-        $foreign = round($payment->amount / max($rate, 1), 2);
+        if ($rate <= 0) {
+            throw new RuntimeException('Cryptomus: no dollar rate to price this invoice with');
+        }
+        $foreign = round($payment->amount / $rate, 2);
 
         // Kept on the payment, not only in the request we are about to send: the accounting layer
         // needs the foreign figure AND the rate it was struck at to tell «the coin moved» apart from

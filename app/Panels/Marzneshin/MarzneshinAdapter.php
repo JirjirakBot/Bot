@@ -54,6 +54,9 @@ class MarzneshinAdapter extends AbstractPanelAdapter implements ListsNodes
     /** The largest page Marzneshin will serve; used to bound the paging loops. */
     private const PAGE_SIZE = 100;
 
+    /** A runaway guard, not a size limit: 100 pages stopped at the ten-thousandth user. */
+    private const MAX_PAGES = 1000;
+
     protected function api(): PendingRequest
     {
         $token = Cache::remember(
@@ -266,7 +269,7 @@ class MarzneshinAdapter extends AbstractPanelAdapter implements ListsNodes
 
         return [
             'expire_strategy' => 'fixed_date',
-            'expire_date' => CarbonImmutable::createFromInterface($spec->expiresAt)->toIso8601String(),
+            'expire_date' => self::panelDate($spec->expiresAt),
         ];
     }
 
@@ -335,7 +338,7 @@ class MarzneshinAdapter extends AbstractPanelAdapter implements ListsNodes
         // extended has, by definition, already started.
         $this->patch($externalId, [
             'expire_strategy' => 'fixed_date',
-            'expire_date' => CarbonImmutable::createFromInterface($newExpiry)->toIso8601String(),
+            'expire_date' => self::panelDate($newExpiry),
         ], 'extend');
 
         return $this->getAccount($externalId);
@@ -386,7 +389,13 @@ class MarzneshinAdapter extends AbstractPanelAdapter implements ListsNodes
     public function setEnabled(string $externalId, bool $enabled): AccountResult
     {
         $action = $enabled ? 'enable' : 'disable';
-        $this->ok($this->api()->post('/api/users/'.rawurlencode($externalId).'/'.$action), 'setEnabled');
+        $res = $this->api()->post('/api/users/'.rawurlencode($externalId).'/'.$action);
+
+        // «User is already enabled» is the state asked for, not a failure: a renewal switches on a
+        // service that never went off.
+        if ($res->status() !== 409) {
+            $this->ok($res, 'setEnabled');
+        }
 
         return $this->getAccount($externalId);
     }
@@ -505,7 +514,7 @@ class MarzneshinAdapter extends AbstractPanelAdapter implements ListsNodes
 
             $total = (int) (is_array($body) ? ($body['pages'] ?? 1) : 1);
             $page++;
-        } while ($page <= $total && $page <= 100);
+        } while ($page <= $total && $page <= self::MAX_PAGES);
     }
 
     /**
@@ -625,6 +634,15 @@ class MarzneshinAdapter extends AbstractPanelAdapter implements ListsNodes
         }
 
         return ($u['is_active'] ?? true) ? 'active' : 'disabled';
+    }
+
+    /**
+     * A date as Marzneshin stores it. Its column has no zone and its clock is UTC, so an offset is
+     * dropped rather than applied: «20:30+03:30» was kept as 20:30 UTC, three and a half hours late.
+     */
+    private static function panelDate(DateTimeInterface $at): string
+    {
+        return CarbonImmutable::createFromInterface($at)->utc()->toIso8601String();
     }
 
     /**

@@ -129,7 +129,10 @@ class PlanResetScreen extends BotScreen
         foreach (array_merge([ResetStrategy::NONE], $allowed) as $key) {
             $kb->addRow(new InlineKeyboardButton(ResetStrategy::LABELS[$key], callback_data: "pwreset:{$key}"));
         }
-        $kb->addRow(new InlineKeyboardButton('❌ لغو', callback_data: 'cancel'));
+        $kb->addRow(
+            new InlineKeyboardButton('◀️ مرحله قبل', callback_data: 'wizback'),
+            new InlineKeyboardButton('❌ لغو', callback_data: 'cancel'),
+        );
 
         $context->bot->sendMessage(
             text: "📦 پلن جدید\n🔁 نوع ریست حجم\nحجم هر سرویسِ این پلن هر چند وقت یک‌بار دوباره پر شود؟\n\n"
@@ -163,7 +166,7 @@ class PlanResetScreen extends BotScreen
         $w = $admin->meta['plan_wizard'] ?? null;
 
         // A reset button from a wizard that has since been finished or cancelled: nothing to add to.
-        if (! is_array($w) || (empty($w['name']) && empty($w['batch'])) || empty($w['category_id'])) {
+        if (! is_array($w) || ! PlanScreen::named($w) || empty($w['category_id'])) {
             $context->bot->answerCallbackQuery(text: 'این مرحله دیگر معتبر نیست؛ ساخت پلن را از ابتدا شروع کنید.', show_alert: true);
 
             return;

@@ -54,7 +54,7 @@ class PaymentGroupingTest extends TestCase
         return $out;
     }
 
-    private const CRYPTO = ['nowpay' => ['api_key' => 'k'], 'plisio' => ['api_key' => 'k']];
+    private const CRYPTO = ['nowpay' => ['api_key' => 'k', 'usd_irt_rate' => 200000], 'plisio' => ['api_key' => 'k', 'usd_irt_rate' => 200000]];
 
     public function test_two_ready_crypto_rails_collapse_behind_one_button(): void
     {
@@ -82,7 +82,7 @@ class PaymentGroupingTest extends TestCase
 
     public function test_a_single_ready_rail_stays_a_direct_button(): void
     {
-        $tenant = $this->shop(['nowpay' => ['api_key' => 'k']]);
+        $tenant = $this->shop(['nowpay' => ['api_key' => 'k', 'usd_irt_rate' => 200000]]);
         $order = $this->order($tenant);
 
         $rows = $this->rows($tenant, $order);
@@ -123,7 +123,7 @@ class PaymentGroupingTest extends TestCase
     public function test_the_groups_sit_at_the_slot_of_their_first_member_in_the_shops_order(): void
     {
         $tenant = $this->shop(
-            ['nowpay' => ['api_key' => 'k'], 'plisio' => ['api_key' => 'k']],
+            ['nowpay' => ['api_key' => 'k', 'usd_irt_rate' => 200000], 'plisio' => ['api_key' => 'k', 'usd_irt_rate' => 200000]],
             [],
             ['rail_order' => ['plisio', 'wallet', 'card', 'nowpay']],
         );

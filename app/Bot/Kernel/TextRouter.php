@@ -41,7 +41,6 @@ use App\Bot\Screens\JoinGiftScreen;
 use App\Bot\Screens\LotteryAdminScreen;
 use App\Bot\Screens\MaintenanceScreen;
 use App\Bot\Screens\ManualSaleScreen;
-use App\Bot\Screens\ServiceGiftAdminScreen;
 use App\Bot\Screens\MassCreditScreen;
 use App\Bot\Screens\MenuLabelScreen;
 use App\Bot\Screens\MigrationScreen;
@@ -83,6 +82,7 @@ use App\Bot\Screens\ResellerSettingsScreen;
 use App\Bot\Screens\ResellerTrustScreen;
 use App\Bot\Screens\RulesScreen;
 use App\Bot\Screens\ServiceFormScreen;
+use App\Bot\Screens\ServiceGiftAdminScreen;
 use App\Bot\Screens\ServiceScreen;
 use App\Bot\Screens\ServiceTopUpScreen;
 use App\Bot\Screens\SettingsScreen;
@@ -227,7 +227,6 @@ final class TextRouter
         'gift' => [GiftCodeScreen::class, 'redeem', self::ANSWER],
 
         'transferamt' => [WalletScreen::class, 'execute', self::KEYED],
-
 
         'giftcode' => [GiftCodeScreen::class, 'saveCode', self::ANSWER],
         'jgamount' => [JoinGiftScreen::class, 'saveAmount', self::ANSWER],
@@ -433,13 +432,10 @@ final class TextRouter
         'mtend' => [MaintenanceScreen::class, 'saveEnd', self::ANSWER],
         'mtmsg' => [MaintenanceScreen::class, 'saveMessage', self::RAW],
 
-
         // «afffield:percent:12» — the field and the affiliate, one handler for the three numbers.
         // «affbalamt:add:12» — the direction and the affiliate; «affdiramt:12» — a direct payout's amount.
 
         // «tlinkfield:cost:12» — the field and the link, so one handler covers the two editable ones.
-
-
 
         // RAW, like a broadcast: a post's blank lines are its paragraphs, and trimming them does not
         // tidy the input, it destroys the layout the seller wrote and previewed.
@@ -489,7 +485,6 @@ final class TextRouter
         // Renaming one card's holder — the step carries the card's `{index}-{last four}{check}` reference (BankCards::ref).
         'cardholdedit' => [PayCardScreen::class, 'saveHolderEdit', self::KEYED],
 
-
         'atpq' => [TrialScreen::class, 'savePanelField', self::KEYED],
         'refreqwhy' => [ServiceScreen::class, 'saveRefundReason', self::KEYED],
         'repwhy' => [ReplacementScreen::class, 'saveReason', self::KEYED],
@@ -505,6 +500,8 @@ final class TextRouter
         'svcfind' => [MyServicesScreen::class, 'search', self::ANSWER],
 
         'planname' => [PlanScreen::class, 'saveName', self::PREMIUM],
+        // «➕ دستهٔ جدید» without leaving the plan wizard.
+        'plancatname' => [PlanScreen::class, 'saveNewCategory', self::PREMIUM],
         'plandur' => [PlanScreen::class, 'saveDuration', self::ANSWER],
         // The unit picker is a callback step, but a number typed at it is read as days.
         'plandurunit' => [PlanScreen::class, 'saveDuration', self::ANSWER],
@@ -551,10 +548,6 @@ final class TextRouter
         // the plan card's own rule (PlanScreen::typedDescription) before holding it for confirmation.
         'catdesced' => [CategoryDescriptionScreen::class, 'save', self::KEYED_ID],
 
-
-
-
-
         'tiermingb' => [PriceTierScreen::class, 'saveMinGb', self::ANSWER],
         'tierpergb' => [PriceTierScreen::class, 'savePerGb', self::ANSWER],
         'tierperday' => [PriceTierScreen::class, 'savePerDay', self::ANSWER],
@@ -581,6 +574,7 @@ final class TextRouter
         'panelpass' => [PanelScreen::class, 'savePassword', self::ANSWER],
         // «👤 مثل کاربر الگو» — `paneltplname:{panel}`.
         'paneltplname' => [PanelPlacementScreen::class, 'saveTemplate', self::KEYED],
+        'panelproxy' => [PanelScreen::class, 'saveWizardProxy', self::ANSWER],
         'pefield' => [PanelScreen::class, 'saveField', self::KEYED],
         // The server's display emoji — KEYED_PREMIUM so a premium emoji survives as its tag.
         'pdemojiset' => [PanelScreen::class, 'saveDisplayEmoji', self::KEYED_PREMIUM],
@@ -619,9 +613,6 @@ final class TextRouter
         'pfset' => [PlanFormScreen::class, 'saveField', self::KEYED],
         // RAW: a «متن بلند» answer is prose, and its line breaks are the customer's paragraphs.
         'sform' => [ServiceFormScreen::class, 'answer', self::KEYED_RAW],
-
-
-
 
         'addgbcustom' => [ServiceTopUpScreen::class, 'saveVolume', self::AMOUNT],
         'addtimecustom' => [ServiceTopUpScreen::class, 'saveDays', self::AMOUNT],

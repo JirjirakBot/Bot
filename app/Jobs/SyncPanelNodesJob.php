@@ -5,7 +5,9 @@ namespace App\Jobs;
 use App\Models\Panel;
 use App\Services\PanelNodeSyncService;
 use App\Support\AdminNotifier;
+use App\Support\Num;
 use App\Support\PanelFailure;
+use App\Support\Ui;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -51,7 +53,7 @@ class SyncPanelNodesJob implements ShouldQueue
      * that has gone from the panel, and a sync that could not read the panel at all. Those go to
      * the ops stream, which is where the rest of the «something needs you» traffic lives.
      */
-    public function __construct(public int $panelId, public ?int $requestedBy = null)
+    public function __construct(public int $panelId, public ?int $requestedBy = null, public bool $justAdded = false)
     {
         // Ops work: it must not queue behind a campaign fan-out on `bulk`.
         $this->onQueue('default');
@@ -118,6 +120,14 @@ class SyncPanelNodesJob implements ShouldQueue
             return;
         }
 
+        // A panel added a moment ago: the seller is not reading a sync report, they are setting up a shop.
+        // (`??` because a job queued by the previous release carries no such property.)
+        if (($this->justAdded ?? false) && $this->requestedBy !== null) {
+            $this->tellNextStep($panel, (int) ($stats['found'] ?? 0));
+
+            return;
+        }
+
         $missing = (int) ($stats['missing'] ?? 0);
         $note = $missing > 0
             ? "\n\n⚠️ {$missing} لوکیشن که قبلاً داشتیم در پنل پیدا نشد؛ فروششان متوقف می‌ماند تا بررسی کنید."
@@ -135,6 +145,36 @@ class SyncPanelNodesJob implements ShouldQueue
             // دیگر روی سرور نیست», and its sale has just been stopped.
             always: $missing > 0,
         );
+    }
+
+    /** «۳ گروه شناسایی شد» and the button to the first plan — or what to make on the panel when it is empty. */
+    private function tellNextStep(Panel $panel, int $found): void
+    {
+        $term = PanelNodeSyncService::resourceTerm($panel);
+        $onSale = $panel->locations()->where('sale_enabled', true)->count();
+        $kb = new InlineKeyboardMarkup;
+
+        if ($onSale > 0) {
+            $text = '✅ '.Num::persian((string) $onSale)." {$term} روی «{$panel->name}» آمادهٔ فروش است.\n━━━━━━━━━━━━━━\n"
+                .($found > $onSale ? 'ℹ️ '.Num::persian((string) ($found - $onSale))." {$term} دیگر خاموش است؛ از «🧩 لوکیشن‌ها» روشنش کنید.\n" : '')
+                .'قدم بعدی: یک پلن بسازید تا مشتری بتواند از این سرور بخرد.';
+            $kb->addRow(new InlineKeyboardButton('📦 ساخت پلن روی این سرور', callback_data: "plannewon:{$panel->id}", style: Ui::PRIMARY));
+        } elseif ($panel->type === 'ibsng') {
+            // It cannot list its groups; the wizard has already said how to add one by name.
+            $text = "🧩 برای فروش روی «{$panel->name}»، نام دقیق گروه IBSng را از «لوکیشن‌ها ← ➕ افزودن» وارد کنید.";
+        } elseif ($found > 0) {
+            $text = "⚠️ لوکیشن‌های «{$panel->name}» شناسایی شد، ولی فروش همه خاموش است.\n━━━━━━━━━━━━━━\nاز «🧩 لوکیشن‌ها» آن‌هایی را که می‌فروشید روشن کنید.";
+        } else {
+            $text = "⚠️ «{$panel->name}» وصل است، ولی هیچ {$term} قابل‌فروشی در آن نیست.\n━━━━━━━━━━━━━━\n"
+                ."اول در خود پنل یک {$term} بسازید، بعد «🔄 همگام‌سازی» را بزنید.";
+            $kb->addRow(new InlineKeyboardButton('🔄 همگام‌سازی', callback_data: "paneldisc:{$panel->id}", style: Ui::PRIMARY));
+        }
+        $kb->addRow(
+            new InlineKeyboardButton('🧩 لوکیشن‌ها', callback_data: "panelloc:{$panel->id}"),
+            new InlineKeyboardButton('🖥 مدیریت پنل', callback_data: "apanel:{$panel->id}"),
+        );
+
+        $this->tell($panel, $text, $kb, always: true);
     }
 
     /**

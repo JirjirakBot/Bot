@@ -256,7 +256,9 @@ class WizardStateLifecycleTest extends TestCase
             'step_trail' => [['s' => 'planname', 'p' => 'q'], ['s' => 'plandur', 'p' => 'q']],
         ]);
 
-        $this->assertSame(['◀️ مرحله قبل', '❌ لغو'], $this->keyboardLabels($user));
+        // …after the step's own ready answers, which a refused one keeps too.
+        $this->assertSame(['◀️ مرحله قبل', '❌ لغو'], array_slice($this->keyboardLabels($user), -2));
+        $this->assertContains('۳۰ روز', $this->keyboardLabels($user));
     }
 
     /**
@@ -284,7 +286,8 @@ class WizardStateLifecycleTest extends TestCase
             'step_trail' => [['s' => 'planname', 'p' => 'q']],
         ]);
 
-        $this->assertSame(['❌ لغو'], $this->keyboardLabels($user));
+        $this->assertContains('❌ لغو', $this->keyboardLabels($user));
+        $this->assertNotContains('◀️ مرحله قبل', $this->keyboardLabels($user));
     }
 
     // ── cancel only asks when there is something to lose ────────────────

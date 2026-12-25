@@ -312,6 +312,73 @@ class StarsSaleTest extends TestCase
         );
     }
 
+    /** The invoice message can be paid twice. The first charge keeps its refund handle; the second goes straight back. */
+    public function test_a_second_charge_on_a_paid_invoice_is_handed_back_and_never_replaces_the_first(): void
+    {
+        Queue::fake();
+        [$tenant, , $payment] = $this->world();
+        $this->paid($tenant, $payment, 40, charge: 'tg-charge-1');
+
+        $bot = $this->paid($tenant, $payment, 40, charge: 'tg-charge-2', telegramSays: true);
+        $again = $this->paid($tenant, $payment, 40, charge: 'tg-charge-2');
+
+        $this->assertSame('tg-charge-1', $payment->fresh()->external_ref);
+        $this->assertSame(['tg-charge-2'], $this->refunds($bot));
+        $this->assertSame([], $this->refunds($again), 'a redelivered update refunds nothing more');
+        $this->assertSame('confirmed', $payment->fresh()->status);
+        Queue::assertPushed(ProvisionAccountJob::class, 1);
+    }
+
+    public function test_stars_that_bought_nothing_are_handed_back_by_an_admin_once(): void
+    {
+        Queue::fake();
+        [$tenant, , $payment] = $this->world();
+        $alert = $this->paid($tenant, $payment, 5, charge: 'tg-charge-1');
+        $this->assertStringContainsString("starback:{$payment->id}", $this->raw($alert));
+
+        $customer = $this->botFor(['update_id' => 3, 'callback_query' => ['id' => '1', 'chat_instance' => '1', 'data' => 'x', 'from' => ['id' => 555, 'is_bot' => false, 'first_name' => 'A'],
+            'message' => ['message_id' => 1, 'date' => 1000, 'chat' => ['id' => 555, 'type' => 'private']]]]);
+        $this->onScreen(StarsScreen::class, 'starsBack', $customer, $tenant, $payment->id);
+        $this->assertSame([], $this->refunds($customer), 'a customer cannot press it');
+
+        $press = fn (): Nutgram => $this->botFor(['update_id' => 4, 'callback_query' => ['id' => '1', 'chat_instance' => '1', 'data' => 'x', 'from' => ['id' => 9001, 'is_bot' => false, 'first_name' => 'A'],
+            'message' => ['message_id' => 1, 'date' => 1000, 'chat' => ['id' => 9001, 'type' => 'private']]]]);
+        $admin = $press();
+        $this->onScreen(StarsScreen::class, 'askStarsBack', $admin, $tenant, $payment->id);
+        $this->assertStringContainsString("starbackok:{$payment->id}", $this->raw($admin));
+        $this->assertSame([], $this->refunds($admin), 'asking moves nothing');
+
+        $refused = $press()->willReceive([], ok: false);
+        $this->onScreen(StarsScreen::class, 'starsBack', $refused, $tenant, $payment->id);
+        $this->assertSame('pending', $payment->fresh()->status, 'Telegram refused: they can still be handed back');
+
+        $done = $press()->willReceive(true);
+        $this->onScreen(StarsScreen::class, 'starsBack', $done, $tenant, $payment->id);
+        $this->onScreen(StarsScreen::class, 'starsBack', $done, $tenant, $payment->id);
+
+        $this->assertSame(['tg-charge-1'], $this->refunds($done), 'once, however often it is pressed');
+        $this->assertSame('failed', $payment->fresh()->status, 'nothing is left behind the invoice to approve');
+        $this->assertSame(1, AuditLog::where('action', 'stars.returned')->count());
+    }
+
+    /** @return list<string> the charges Telegram was asked to refund */
+    private function refunds(Nutgram $bot): array
+    {
+        $out = [];
+        foreach ($bot->getRequestHistory() as $r) {
+            if (isset($r['request']) && str_contains((string) $r['request']->getUri(), 'refundStarPayment')) {
+                $out[] = (string) (TelegramRequests::decode($r['request'])['telegram_payment_charge_id'] ?? '');
+            }
+        }
+
+        return $out;
+    }
+
+    private function raw(Nutgram $bot): string
+    {
+        return implode("\n", array_map(fn ($r) => isset($r['request']) ? urldecode(TelegramRequests::raw($r['request'])) : '', $bot->getRequestHistory()));
+    }
+
     /** A payload for another shop's payment must not settle anything here either. */
     public function test_a_payment_from_another_shop_settles_nothing(): void
     {
@@ -406,7 +473,7 @@ class StarsSaleTest extends TestCase
     }
 
     /** Run a successful_payment through the screen and hand back the bot that handled it. */
-    private function paid(Tenant $tenant, Payment $payment, int $stars, string $charge, ?string $payload = null): Nutgram
+    private function paid(Tenant $tenant, Payment $payment, int $stars, string $charge, ?string $payload = null, bool $telegramSays = false): Nutgram
     {
         $bot = $this->botFor([
             'update_id' => 2,
@@ -425,6 +492,10 @@ class StarsSaleTest extends TestCase
             ],
         ]);
 
+        // Its first answer, which is the refund's; without it the fake answers a random yes or no.
+        if ($telegramSays) {
+            $bot->willReceive(true);
+        }
         $this->onScreen(StarsScreen::class, 'paid', $bot, $tenant);
 
         return $bot;

@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Accounting\Money;
 use App\Models\BotUser;
 use App\Models\Payment;
 use App\Models\Tenant;
@@ -113,6 +114,10 @@ final class AutoReceiptApproval
         if (! $order || $order->status !== 'pending') {
             return 'order';
         }
+        // Raising a reseller's credit line hands over something that cannot be taken back: a person decides that.
+        if ((int) ($order->meta['reseller_credit'] ?? 0) > 0) {
+            return 'reseller_credit';
+        }
 
         $settings = self::settings($tenant);
         if ($settings['max_amount'] > 0 && (int) $payment->amount > $settings['max_amount']) {
@@ -138,7 +143,7 @@ final class AutoReceiptApproval
             ->where('tenant_id', $buyer->tenant_id)
             ->where('status', 'confirmed')
             ->whereKeyNot($exceptPaymentId)
-            ->whereIn('rail', \App\Accounting\Money::EXTERNAL_RAILS)
+            ->whereIn('rail', Money::EXTERNAL_RAILS)
             ->whereHas('order', fn ($q) => $q->where('bot_user_id', $buyer->id))
             ->count();
     }

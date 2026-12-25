@@ -442,9 +442,9 @@ class RefundService
      * customer had paid and could not ask for it back, and the operator's «♻️ حذف سرویس + بازگشت مبلغ»
      * was not there either.
      *
-     * Only for a service whose own order cost nothing. A bought service keeps being refunded from its
-     * sale, as before — which renewal of a paid service a refund should come out of is a different
-     * question, not answered here.
+     * …and the renewal a BOUGHT service runs on now. It used to be refunded from its first sale whatever had happened
+     * since: bought for 100,000, used up, renewed for 150,000 — «حذف سرویس + بازگشت مبلغ» measured the renewed period,
+     * found it untouched, and gave back the 100,000 of the month already used while the 150,000 was lost with the service.
      *
      * The LATEST renewal that took money and that the service actually ran on. A refunded one still
      * counts when its period reached the panel: this then answers a refunded order, which nobody may
@@ -463,18 +463,24 @@ class RefundService
     public static function payingRenewal(Account $account): ?Order
     {
         $origin = $account->order;
-        if ($origin !== null && (int) $origin->amount > 0) {
-            return null;
-        }
+        $bought = $origin !== null && (int) $origin->amount > 0;
 
-        return Order::where('tenant_id', $account->tenant_id)
+        $renewals = Order::where('tenant_id', $account->tenant_id)
             ->where('type', 'renew')
             ->where('meta->account_id', (int) $account->id)
             ->where('amount', '>', 0)
             ->where(fn ($q) => $q->whereIn('status', ['paid', 'provisioning', 'active'])
                 ->orWhere(fn ($q) => JsonFlag::isNotTrue($q->where('status', 'refunded'), 'meta->refunded_unapplied')))
-            ->latest('id')
-            ->first();
+            ->latest('id');
+
+        if (! $bought) {
+            return $renewals->first();
+        }
+
+        // Only a renewal the service really ran on: one still in the queue has not replaced the bought period yet. A
+        // refunded one answers too, exactly as above — else refunding the renewal made the SALE refundable again, and
+        // the month already used was paid back on top of it.
+        return $renewals->limit(20)->get()->first(fn (Order $r): bool => $r->status === 'refunded' || self::applied($r));
     }
 
     /**
@@ -485,11 +491,13 @@ class RefundService
      * nothing, so refunding the renewal of a once-free service returned the money and left the
      * service running. Refunding any other renewal changes nothing about the service, as before.
      */
-    private function serviceOf(Order $order): ?Account
+    public function serviceOf(Order $order): ?Account
     {
         $built = Account::where('order_id', $order->id)->with('panel')->first();
         if ($built !== null) {
-            return $built;
+            // The sale of a service that has since been renewed: its period is over and somebody else's money — the
+            // renewal's — is keeping the service on. Giving this sale back must not switch that off.
+            return self::renewedBy($order, $built) === null ? $built : null;
         }
 
         $id = (int) ($order->meta['account_id'] ?? 0);
@@ -500,6 +508,20 @@ class RefundService
         $account = Account::where('tenant_id', $order->tenant_id)->with('panel')->find($id);
 
         return $account !== null && self::payingRenewal($account)?->is($order) ? $account : null;
+    }
+
+    /**
+     * The paid renewal this BOUGHT service runs on instead of on this order, or null while the order is what pays for it
+     * — also once that renewal is refunded: nothing else keeps the service on then, so an operator who refunds the sale
+     * by its code ends the service with it.
+     */
+    public static function renewedBy(Order $order, ?Account $account = null): ?Order
+    {
+        $account ??= Account::where('order_id', $order->id)->first();
+
+        $renewal = $account !== null && (int) $order->amount > 0 ? self::payingRenewal($account) : null;
+
+        return $renewal?->status === 'refunded' ? null : $renewal;
     }
 
     /**

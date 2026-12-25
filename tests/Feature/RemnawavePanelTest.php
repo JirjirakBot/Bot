@@ -50,6 +50,9 @@ class RemnawavePanelTest extends TestCase
 
     private bool $down = false;
 
+    /** Remnawave 3: a user is a numeric `id`, no uuid, and the update takes that id alone. */
+    private bool $v3 = false;
+
     /** @var (callable(Request): mixed)|null answers first when set */
     private $override = null;
 
@@ -105,13 +108,23 @@ class RemnawavePanelTest extends TestCase
                     return Http::response(['message' => 'User username already exists', 'errorCode' => 'A019'], 400);
                 }
             }
-            $uuid = 'u-'.$this->next++;
+            $uuid = $this->v3 ? (string) $this->next++ : 'u-'.$this->next++;
             $this->users[$uuid] = $this->shape($uuid, $body);
+            if ($this->v3) {
+                unset($this->users[$uuid]['uuid']);
+                $this->users[$uuid]['id'] = (int) $uuid;
+            }
 
             return $this->wrap($this->users[$uuid], 201);
         }
         if ($path === '/api/users' && $method === 'PATCH') {
-            $uuid = $body['uuid'] ?? '';
+            if ($this->v3 && ! is_int($body['id'] ?? null) && ! isset($body['username'])) {
+                return Http::response(['message' => 'At least one of username, id must be provided'], 400);
+            }
+            if (isset($body['expireAt']) && strtotime($body['expireAt']) <= time()) {
+                return Http::response(['message' => 'Expiration date cannot be in the past'], 400);
+            }
+            $uuid = (string) ($body[$this->v3 ? 'id' : 'uuid'] ?? '');
             if (! isset($this->users[$uuid])) {
                 return Http::response(['message' => 'User not found', 'errorCode' => 'A025'], 404);
             }
@@ -146,6 +159,9 @@ class RemnawavePanelTest extends TestCase
                 unset($this->users[$uuid]);
 
                 return $this->wrap(['isDeleted' => true]);
+            }
+            if (($action === 'disable' && $u['status'] === 'DISABLED') || ($action === 'enable' && $u['status'] === 'ACTIVE')) {
+                return Http::response(['message' => 'User already '.$action.'d', 'errorCode' => $action === 'enable' ? 'A030' : 'A029'], 400);
             }
             if ($action === 'disable') {
                 $u['status'] = 'DISABLED';
@@ -568,5 +584,40 @@ class RemnawavePanelTest extends TestCase
         BotHandlers::register($bot, $tenant->fresh());
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
         $bot->processUpdate($hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 999999)] + $payload));
+    }
+
+    // ── Remnawave 3 ─────────────────────────────────────────────────────
+
+    /** Every renewal and top-up failed there: the update no longer knows a uuid. */
+    public function test_a_remnawave_3_user_is_changed_by_its_numeric_id(): void
+    {
+        $this->v3 = true;
+        $adapter = $this->adapter();
+        $id = $adapter->createAccount($this->spec(['dataLimitGb' => 10.0]))->externalId;
+        $this->assertSame('1', $id);
+
+        $to = CarbonImmutable::now()->addDays(60);
+        $this->assertEqualsWithDelta($to->getTimestamp(), $adapter->extend($id, $to)->expiresAt->getTimestamp(), 2);
+        $this->assertSame(15.0, $adapter->addTraffic($id, 5)->dataLimitGb);
+        $this->assertSame(1, $this->sent('PATCH', '/api/users')['id']);
+        $this->assertArrayNotHasKey('uuid', $this->sent('PATCH', '/api/users'));
+    }
+
+    public function test_a_switch_already_where_it_was_asked_to_be_is_not_a_failure(): void
+    {
+        $adapter = $this->adapter();
+        $id = $adapter->createAccount($this->spec())->externalId;
+
+        $this->assertSame('active', $adapter->setEnabled($id, true)->status);
+        $adapter->setEnabled($id, false);
+        $this->assertSame('disabled', $adapter->setEnabled($id, false)->status);
+    }
+
+    public function test_a_date_that_has_passed_ends_the_service_instead_of_being_refused(): void
+    {
+        $adapter = $this->adapter();
+        $id = $adapter->createAccount($this->spec())->externalId;
+
+        $this->assertLessThan(90, abs($adapter->extend($id, CarbonImmutable::now()->subDays(3))->expiresAt->getTimestamp() - time()));
     }
 }

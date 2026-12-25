@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Account;
 use App\Models\BotUser;
 use App\Models\Order;
+use App\Models\Plan;
 use App\Models\Tenant;
 use Illuminate\Support\Facades\DB;
 
@@ -101,85 +102,143 @@ final class BankCards
      *
      * ── And for what ────────────────────────────────────────────────────────────────────────────
      *
-     * «🏪 بخش» narrows the same way, one step later: among the cards this buyer may be shown, the ones
-     * kept for the section being paid for — and ONLY those, when there are any. Otherwise the cards
-     * kept for no section; otherwise all of them, because a section with no card of its own is not a
-     * section that cannot be paid for. `$section` is null for a payment that belongs to none (a plain
-     * wallet charge, a panel login), which therefore goes to the «همه بخش‌ها» cards.
+     * «🏪 بخش» is a FENCE, not a preference: a card kept for some sections is never shown for a sale
+     * of another one, even when that card is the only one of the sale's server. So the section is asked first, and a sale whose section has neither a
+     * card of its own nor an open one gets NO card: card-to-card is not offered for it
+     * (PaymentKeyboard), and the card screens tell the seller which sections those are.
      *
-     * The group is asked first, deliberately: a wholesale group with an account of its own keeps
-     * paying into it whatever it buys, rather than being sent to the public VPN card.
+     * A plain wallet charge (`$section` null) belongs to no section, so there is nothing to fence it
+     * by: the open cards, else the VPN ones — what a wallet is mostly spent on — and only then a card
+     * of another section. It never ends with no card while the shop has one.
      *
-     * @return list<array{number: string, holder?: string, group_id?: int|null, section?: string, active?: bool, panel_id?: int, panel_ids?: list<int>}>
+     * A group's own cards are asked first, whole; the general ones answer when none of them may take
+     * this payment.
+     *
+     * @return list<array{number: string, holder?: string, group_id?: int|null, sections?: list<string>, active?: bool, panel_id?: int, panel_ids?: list<int>}>
      */
     public static function forBuyer(Tenant $tenant, ?BotUser $buyer, ?string $section = null, ?int $panelId = null): array
     {
         $cards = self::active($tenant);
         $groupId = $buyer?->group_id;
 
-        $pool = [];
-        if ($groupId) {
-            $pool = array_values(array_filter($cards, fn (array $c) => (int) ($c['group_id'] ?? 0) === (int) $groupId));
-        }
-        if ($pool === []) {
-            $general = array_values(array_filter($cards, fn (array $c) => empty($c['group_id'])));
-            $pool = $general !== [] ? $general : $cards;
-        }
-
-        // «🖥 پنل» — partners who each run a server and each collect for it. Among this buyer's cards,
-        // the ones kept for the panel being paid for, and ONLY those, when there are any. Otherwise
-        // the cards kept for no panel: a partner's card never takes another partner's renewal, a
-        // digital-store sale or a top-up that belongs to nobody. Only when every card is kept for some
-        // other panel does the whole pool answer, so an invoice always carries a card.
-        $forPanel = $panelId !== null
-            ? array_values(array_filter($pool, fn (array $c) => in_array($panelId, self::panelIds($c), true)))
+        $own = $groupId
+            ? array_values(array_filter($cards, fn (array $c) => (int) ($c['group_id'] ?? 0) === (int) $groupId))
             : [];
-        if ($forPanel !== []) {
-            $pool = $forPanel;
-        } else {
-            $unfenced = array_values(array_filter($pool, fn (array $c) => self::panelIds($c) === []));
-            $pool = $unfenced !== [] ? $unfenced : $pool;
-        }
+        $general = array_values(array_filter($cards, fn (array $c) => empty($c['group_id'])));
+        $pools = [$own, $general !== [] ? $general : $cards];
 
-        if ($section !== null) {
-            $kept = array_values(array_filter($pool, fn (array $c) => self::section($c) === $section));
-            if ($kept !== []) {
-                return $kept;
+        foreach ($pools as $pool) {
+            foreach ($section !== null ? [$section] : [null, ...array_keys(self::SECTIONS)] as $for) {
+                if (($fit = self::fitting($pool, $for, $panelId)) !== []) {
+                    return $fit;
+                }
             }
         }
 
-        $open = array_values(array_filter($pool, fn (array $c) => self::section($c) === null));
-
-        return $open !== [] ? $open : $pool;
+        return [];
     }
 
-    /**
-     * The section a card is kept for, or null for «همه بخش‌ها».
-     *
-     * Read through here rather than off the key: the list is JSON on the tenant row, and a section
-     * this code does not know — a hand edit, a restore from a newer release — must read as «none»,
-     * not as a fence nothing can ever match, which would quietly take the card out of every invoice.
-     */
-    public static function section(array $card): ?string
+    /** The cards this order may be paid into — what its invoice picks from, and whether it can have one. */
+    public static function forOrder(Tenant $tenant, ?Order $order): array
     {
-        $section = $card['section'] ?? null;
-
-        return is_string($section) && isset(self::SECTIONS[$section]) ? $section : null;
+        return self::forBuyer($tenant, $order?->botUser, self::sectionOf($order), self::panelOf($order));
     }
 
     /**
-     * Sections are in use, and no active card is left for «همه بخش‌ها».
+     * Of these cards, the ones that may take a payment of this section, on this panel.
      *
-     * Not an error — forBuyer() still finds a card for every invoice — but it is not what the seller
-     * drew either: a wallet charge, and any section with no card of its own, then land on cards that
-     * were set aside for something else. The card screens say so (PayCardScreen).
+     * «🖥 پنل» narrows what the section left: partners who each run a server and each collect for it.
+     * The cards kept for the panel being paid for come first, then the ones kept for no panel; a card
+     * kept for ANOTHER panel answers only when there is nothing else (the card screens warn of that).
+     *
+     * @param  list<array<string,mixed>>  $pool
+     * @return list<array<string,mixed>>
+     */
+    private static function fitting(array $pool, ?string $section, ?int $panelId): array
+    {
+        $kept = array_values(array_filter($pool, fn (array $c) => $section !== null && in_array($section, self::sections($c), true)));
+        $open = array_values(array_filter($pool, fn (array $c) => self::sections($c) === []));
+        $onPanel = fn (array $cards): array => array_values(array_filter($cards, fn (array $c) => $panelId !== null && in_array($panelId, self::panelIds($c), true)));
+        $noPanel = fn (array $cards): array => array_values(array_filter($cards, fn (array $c) => self::panelIds($c) === []));
+
+        $order = match ($section) {
+            // Nothing in the store is on a panel: a card kept for the section takes it whatever panels it
+            // also names. A partner's card, kept for a server only, comes last.
+            'product' => [$kept, $noPanel($open), $open],
+            default => [$onPanel($kept), $onPanel($open), $noPanel($kept), $noPanel($open), $kept, $open],
+        };
+
+        foreach ($order as $cards) {
+            if ($cards !== []) {
+                return $cards;
+            }
+        }
+
+        return [];
+    }
+
+    /**
+     * The sections a card is kept for. An empty list means «همه بخش‌ها».
+     *
+     * Cards saved before a card could have several carry one `section`. Read through here rather than
+     * off the key: the list is JSON on the tenant row, and a section this code does not know — a hand
+     * edit, a restore from a newer release — must read as «none», not as a fence nothing can match.
+     *
+     * @return list<string>
+     */
+    public static function sections(array $card): array
+    {
+        $stored = is_array($card['sections'] ?? null) ? $card['sections'] : [$card['section'] ?? null];
+
+        return array_values(array_filter(array_keys(self::SECTIONS), fn (string $s) => in_array($s, $stored, true)));
+    }
+
+    /**
+     * Keep the card for these sections. None and all of them are the same thing: «همه بخش‌ها».
+     *
+     * @param  list<string>  $sections
+     */
+    public static function withSections(array $card, array $sections): array
+    {
+        unset($card['section'], $card['sections']);
+        $sections = array_values(array_intersect(array_keys(self::SECTIONS), $sections));
+
+        return $sections === [] || count($sections) === count(self::SECTIONS) ? $card : $card + ['sections' => $sections];
+    }
+
+    /**
+     * The sections this shop sells and no active card may take — card-to-card is not offered there.
+     *
+     * Only what the shop really sells is named: a shop with no ready products has nothing to fix.
+     *
+     * @return list<string>
+     */
+    public static function sectionsWithoutCard(Tenant $tenant): array
+    {
+        $active = self::active($tenant);
+        if ($active === [] || array_filter($active, fn (array $c) => self::sections($c) === [] && empty($c['group_id'])) !== []) {
+            return [];
+        }
+        $sells = [
+            'vpn' => fn (): bool => Plan::withoutGlobalScopes()->where('tenant_id', $tenant->id)->where('is_active', true)->where('is_manual', false)->exists(),
+            'product' => fn (): bool => Plan::withoutGlobalScopes()->where('tenant_id', $tenant->id)->where('is_active', true)->where('is_manual', true)->exists(),
+        ];
+
+        return array_values(array_filter(
+            array_keys(self::SECTIONS),
+            fn (string $s) => self::forBuyer($tenant, null, $s) === [] && $sells[$s](),
+        ));
+    }
+
+    /**
+     * Sections are in use, and no active card is left for «همه بخش‌ها» — a plain wallet charge then
+     * lands on a card set aside for something. The card screens say so (PayCardScreen).
      */
     public static function sectionsLeaveNoOpenCard(Tenant $tenant): bool
     {
         $active = self::active($tenant);
-        $fenced = array_filter($active, fn (array $c) => self::section($c) !== null);
 
-        return $fenced !== [] && count($fenced) === count($active);
+        return $active !== [] && array_filter($active, fn (array $c) => self::sections($c) === []) === [];
     }
 
     /**
@@ -276,10 +335,12 @@ final class BankCards
         return $panelId !== null ? (int) $panelId : null;
     }
 
-    /** «🏪 همه بخش‌ها» or «🏪 <section>» — what a card collects for. */
-    public static function sectionLabel(?string $section): string
+    /** «همه بخش‌ها» or «سرویس‌های VPN، سرویس‌های آماده» — what a card collects for. */
+    public static function sectionLabel(array $card): string
     {
-        return '🏪 '.(self::SECTIONS[(string) $section] ?? 'همه بخش‌ها');
+        $sections = self::sections($card);
+
+        return $sections === [] ? 'همه بخش‌ها' : implode('، ', array_map(fn (string $s) => self::SECTIONS[$s], $sections));
     }
 
     /**
@@ -314,15 +375,16 @@ final class BankCards
     }
 
     /**
-     * One of this buyer's cards, at random — the rotation that spreads volume across accounts.
+     * One of the cards this order may be paid into, at random — the rotation that spreads volume
+     * across accounts.
      *
-     * Null when the shop has no active card at all (none added, or every one paused); the card rail
-     * is then not offered (PaymentKeyboard::railReady), so this is reached only by a caller that
-     * skipped that check.
+     * Null when no active card may take it (none added, every one paused, or all kept for other
+     * sections); the card rail is then not offered (PaymentKeyboard::cardReady), so this is reached
+     * only by a caller that skipped that check.
      */
-    public static function pickFor(Tenant $tenant, ?BotUser $buyer, ?string $section = null, ?int $panelId = null): ?array
+    public static function pickFor(Tenant $tenant, ?Order $order): ?array
     {
-        $cards = self::forBuyer($tenant, $buyer, $section, $panelId);
+        $cards = self::forOrder($tenant, $order);
 
         return $cards === [] ? null : $cards[array_rand($cards)];
     }

@@ -30,6 +30,7 @@ use App\Support\PlanLabel;
 use App\Support\PlanStock;
 use App\Support\PriceBreakdown;
 use App\Support\ProductKind;
+use App\Support\ProductShelf;
 use App\Support\ResellerCatalog;
 use App\Support\Switches;
 use App\Support\TelegramSender;
@@ -80,15 +81,22 @@ class ManualSaleScreen extends BotScreen
         // a seller whose product «doesn't sell» is actually asking, answered on the list.
         $blocked = 0;
         $keyboard = new InlineKeyboardMarkup;
+        $rows = [];
         foreach ($plans as $plan) {
             [$icon, $sellable] = $this->rowState($plan);
             $blocked += $sellable ? 0 : 1;
-            $keyboard->addRow(new InlineKeyboardButton(
-                "{$icon} {$plan->name} · ".(ForeignPrice::isForeign($plan) ? '💵 ' : '')
-                    .number_format($plan->price_retail).' ت'
-                    ." · {$plan->available_count} عدد",
-                callback_data: "manualp:{$plan->id}",
-            ));
+            $rows[] = [$plan->id, "{$icon} {$plan->name}", (ForeignPrice::isForeign($plan) ? '💵 ' : '')
+                .number_format($plan->price_retail).' ت'." · {$plan->available_count} عدد"];
+        }
+        // A phone cuts a button wider than itself, and the first thing lost is the name the seller is
+        // looking for (ProductShelf). Then the button keeps the name and the message holds the rest.
+        $details = [];
+        $wide = array_filter($rows, fn (array $r) => ProductShelf::width("{$r[1]} · {$r[2]}") > ProductShelf::FITS) !== [];
+        foreach ($rows as [$id, $name, $facts]) {
+            $keyboard->addRow(new InlineKeyboardButton($wide ? $name : "{$name} · {$facts}", callback_data: "manualp:{$id}"));
+            if ($wide) {
+                $details[] = PlanLabel::RLM.$name.PlanLabel::RLM.' | '.PlanLabel::RLM.$facts;
+            }
         }
 
         if ($total > 12) {
@@ -121,6 +129,7 @@ class ManualSaleScreen extends BotScreen
                 $blocked > 0
                     ? ['', '⚠️ '.Num::persian((string) $blocked).' محصول الان برای مشتری قابل خرید نیست؛ رویش بزنید تا دلیلش را ببینید.']
                     : [],
+                $details !== [] ? ['', ...$details] : [],
             );
 
         $context->bot->editMessageText(

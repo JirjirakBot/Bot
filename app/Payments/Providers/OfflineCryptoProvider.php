@@ -21,6 +21,9 @@ use RuntimeException;
  */
 class OfflineCryptoProvider implements PaymentProvider
 {
+    /** How long the invoice's figure stands: enough for an exchange withdrawal, not for the rate to walk away. */
+    public const VALID_HOURS = 3;
+
     public function rail(): string
     {
         return OfflineCrypto::RAIL;
@@ -72,6 +75,7 @@ class OfflineCryptoProvider implements PaymentProvider
         if ($wallet['memo'] !== '') {
             $lines[] = '📝 ممو / تگ (حتماً وارد کنید): <code>'.e($wallet['memo']).'</code>';
         }
+        $lines[] = '⏳ این مبلغ تا '.self::VALID_HOURS.' ساعت معتبر است؛ بعد از آن فاکتور تازه بگیرید.';
         $lines[] = '';
         $lines[] = '⚠️ فقط روی شبکهٔ '.($wallet['network'] !== '' ? e($wallet['network']) : 'همین ارز').' بفرستید؛ انتقال روی شبکهٔ دیگر از دست می‌رود. کارمزد شبکه با شماست.';
         $lines[] = '📨 پس از واریز، هش تراکنش یا عکس رسید را با دکمهٔ زیر بفرستید؛ بعد از بررسی تأیید می‌شود.';

@@ -2,8 +2,10 @@
 
 namespace App\Support;
 
+use App\Models\Payment;
 use App\Models\Tenant;
 use App\Payments\Providers\AbanGatewayProvider;
+use App\Services\ExchangeRate;
 
 /**
  * Whether a payment rail has everything it needs to actually take money.
@@ -38,6 +40,10 @@ final class PaymentRails
     public static function configured(Tenant $tenant, string $rail): bool
     {
         $config = $tenant->payment_config ?? [];
+        // A dollar invoice with no trustworthy rate behind it cannot be drawn, whatever keys are saved.
+        if (! app(ExchangeRate::class)->sells($tenant, $rail)) {
+            return false;
+        }
 
         return match ($rail) {
             // At least one card a customer may be shown. A shop whose every card is paused («⏸») has
@@ -96,6 +102,13 @@ final class PaymentRails
     public static function live(Tenant $tenant, string $rail): bool
     {
         return Switches::enabled($tenant, 'payment_'.$rail) && self::configured($tenant, $rail);
+    }
+
+    /** A rail this shop has something to do with: customers can pay by it now, or have paid by it before. */
+    public static function used(Tenant $tenant, string $rail): bool
+    {
+        return self::live($tenant, $rail)
+            || Payment::where('tenant_id', $tenant->id)->where('rail', $rail)->where('status', 'confirmed')->exists();
     }
 
     /**

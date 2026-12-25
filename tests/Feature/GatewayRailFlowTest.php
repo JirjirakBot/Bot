@@ -268,7 +268,7 @@ class GatewayRailFlowTest extends TestCase
     {
         [, , $payment] = $this->world(['driver' => 'aqayepardakht']);
         $payment->update(['external_ref' => 'TX-OURS']);
-        $this->gateway->verifyWith = new Receipt('aqayepardakht', 'TRK-1');
+        Http::fake(['panel.aqayepardakht.ir/*' => Http::response(['status' => 'success', 'code' => 1])]);
         $post = $_POST;
 
         try {
@@ -283,7 +283,55 @@ class GatewayRailFlowTest extends TestCase
 
         $this->assertSame('pending', $forged->status, 'another payment\'s transid confirms nothing and tells nobody anything');
         $this->assertSame('confirmed', $own->status);
-        $this->assertSame(1, $this->gateway->verifies, 'only our own transid reached the gateway');
+        $this->assertSame('TRK-1', $own->externalRef);
+        Http::assertSentCount(1);
+        Http::assertSent(fn ($r) => $r['transid'] === 'TX-OURS' && (int) $r['amount'] === (int) $payment->amount);
+    }
+
+    /** The customer paid and closed the page: the sweep has no browser POST, and must still find the money. */
+    public function test_aqayepardakht_is_confirmed_by_the_sweep_with_no_return_at_all(): void
+    {
+        Queue::fake();
+        [, $order, $payment] = $this->world(['driver' => 'aqayepardakht']);
+        $payment->update(['external_ref' => 'TX-OURS']);
+        Payment::whereKey($payment->id)->toBase()->update(['created_at' => now()->subMinutes(20)]);
+        Http::fake(['panel.aqayepardakht.ir/*' => Http::sequence()->push(['status' => 'error', 'code' => 0])->push(['status' => 'success', 'code' => 1])]);
+
+        $this->artisan('bot:recover-orders')->assertSuccessful();
+        $this->assertSame('pending', $payment->fresh()->status, 'not paid yet');
+
+        $this->artisan('bot:recover-orders')->assertSuccessful();
+        $this->assertSame('confirmed', $payment->fresh()->status);
+        $this->assertSame('paid', $order->fresh()->status);
+    }
+
+    /** shetabit's PayPing driver lower-cases the answer and then reads `paymentCode` from it: no invoice was ever drawn. */
+    public function test_a_payping_invoice_is_drawn_from_its_own_answer(): void
+    {
+        [, , $payment] = $this->world(['driver' => 'payping', 'merchant_id' => 'token-123456']);
+        Http::fake(['api.payping.ir/*' => Http::response(['paymentCode' => 'AbC-42'])]);
+
+        $invoice = app(GatewayProvider::class)->createInvoice($payment->fresh());
+
+        $this->assertSame('https://api.payping.ir/v3/pay/start/AbC-42', $invoice->payUrl);
+        $this->assertSame('AbC-42', $payment->fresh()->external_ref);
+        Http::assertSent(fn ($r) => $r->hasHeader('Authorization', 'Bearer token-123456') && (int) $r['amount'] === (int) $payment->amount);
+    }
+
+    /** An invoice opened at one gateway is verified there, with its key, after the shop moves to another. */
+    public function test_an_open_invoice_is_verified_with_the_driver_it_was_drawn_with(): void
+    {
+        [$tenant, , $payment] = $this->world(['driver' => 'zarinpal', 'merchant_id' => 'zarin-key']);
+        $payment->update(['external_ref' => 'A-1']);
+        $pc = $tenant->payment_config;
+        $pc['gateway'] = ['driver' => 'zibal', 'merchant_id' => 'zibal-key', 'keys' => ['zarinpal' => 'zarin-key', 'zibal' => 'zibal-key']];
+        $tenant->update(['payment_config' => $pc]);
+        $this->gateway->verifyWith = new Receipt('zarinpal', '900');
+
+        app(GatewayProvider::class)->verify(Payment::find($payment->id));
+
+        $this->assertSame('zarinpal', $this->gateway->driver);
+        $this->assertSame('zarin-key', $this->gateway->config['merchantId'] ?? null);
     }
 
     // ── End to end, through the real route ──────────────────────────────

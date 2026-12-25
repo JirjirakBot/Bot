@@ -71,7 +71,7 @@ class PlanBatchScreen extends BotScreen
 
         // A button step, replayable by «◀️ مرحله قبل» from the device-limit step (`pbvols`), and armed
         // so a typed number adds a volume of the seller's own.
-        $this->wizard->pushNav($admin, 'pbvols', 6, 8);
+        $this->wizard->pushNav($admin, 'pbvols', ...PlanScreen::at($w, 'gb'));
         $this->wizard->arm($admin->fresh() ?? $admin, 'pbvol');
 
         $selected = array_flip(array_map(fn ($gb) => self::key($gb), $w['vols']));
@@ -112,7 +112,7 @@ class PlanBatchScreen extends BotScreen
             $lines[] = Ui::field('📌', 'در این دسته با همین مدت هست', self::volumeList(array_values($taken)));
             $lines[] = 'حجم‌های 📌 دوباره ساخته نمی‌شوند.';
         }
-        $text = $this->steps->prompt(Ui::screen(self::TITLE, ...$lines), 6, 8);
+        $text = $this->steps->prompt(Ui::screen(self::TITLE, ...$lines), ...PlanScreen::at($w, 'gb'));
 
         if ($edit) {
             $context->bot->editMessageText(text: $text, reply_markup: $kb);
@@ -249,8 +249,8 @@ class PlanBatchScreen extends BotScreen
             $admin,
             'pbrate',
             self::TITLE."\n💵 قیمت هر گیگ (تومان) را بفرستید.\nقیمت هر پلن = حجم × همین عدد؛ قبل از ساخت پیش‌نمایش را می‌بینید.".$hint,
-            8,
-            8,
+            PlanScreen::at($w, 'price')[0],
+            PlanScreen::at($w, 'price')[1],
             edit: $edit,
         );
     }

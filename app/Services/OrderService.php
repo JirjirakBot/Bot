@@ -135,11 +135,21 @@ class OrderService
 
         $this->fulfil($order);
 
-        $this->rewardReferrer($order);
-        $this->recordDiscount($order);
-        $this->settleReferralOffer($order);
-        $this->creditRuleCashback($order);
-        $this->creditCashback($order);
+        // Each on its own: they are separate promises to different people, and the order never comes back
+        // through here, so one of them throwing used to cost everybody after it their share for good.
+        foreach ([
+            fn () => $this->rewardReferrer($order),
+            fn () => $this->recordDiscount($order),
+            fn () => $this->settleReferralOffer($order),
+            fn () => $this->creditRuleCashback($order),
+            fn () => $this->creditCashback($order),
+        ] as $payout) {
+            try {
+                $payout();
+            } catch (Throwable $e) {
+                report($e);
+            }
+        }
     }
 
     /**
@@ -1388,7 +1398,11 @@ class OrderService
             }
 
             if ($reward > 0) {
-                app(WalletService::class)->credit($referrer, $reward, 'commission', 'Referral '.$order->tracking_number, $order);
+                DB::transaction(function () use ($referrer, $reward, $order): void {
+                    app(WalletService::class)->credit($referrer, $reward, 'commission', 'Referral '.$order->tracking_number, $order);
+                    // So a refund of this very purchase can take it back (SaleReversal).
+                    $order->stampMeta(['first_referral' => ['referrer' => $referrer->id, 'amount' => $reward]]);
+                });
 
                 return;
             }

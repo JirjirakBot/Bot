@@ -238,7 +238,10 @@ class RemnawaveAdapter extends AbstractPanelAdapter
 
     public function extend(string $externalId, DateTimeInterface $newExpiry): AccountResult
     {
-        $fields = ['expireAt' => CarbonImmutable::instance($newExpiry)->utc()->format('Y-m-d\TH:i:s.v\Z')];
+        // The panel refuses a date that has passed («Expiration date cannot be in the past»), which is what
+        // taking days back from a service can ask for: a minute from now ends it all the same.
+        $at = CarbonImmutable::instance($newExpiry)->max(CarbonImmutable::now()->addMinute());
+        $fields = ['expireAt' => $at->utc()->format('Y-m-d\TH:i:s.v\Z')];
         if (($this->readUser($externalId)['status'] ?? null) === 'EXPIRED' && $newExpiry->getTimestamp() > time()) {
             $fields['status'] = 'ACTIVE';
         }
@@ -287,7 +290,12 @@ class RemnawaveAdapter extends AbstractPanelAdapter
 
     public function setEnabled(string $externalId, bool $enabled): AccountResult
     {
-        $this->ok($this->api()->post('/api/users/'.rawurlencode($externalId).'/actions/'.($enabled ? 'enable' : 'disable')), 'setEnabled');
+        $res = $this->api()->post('/api/users/'.rawurlencode($externalId).'/actions/'.($enabled ? 'enable' : 'disable'));
+
+        // «User already enabled/disabled» — A030/A029 — is the state asked for, not a failure.
+        if (! ($res->status() === 400 && $res->json('errorCode') === ($enabled ? 'A030' : 'A029'))) {
+            $this->ok($res, 'setEnabled');
+        }
 
         return $this->getAccount($externalId);
     }
@@ -404,10 +412,16 @@ class RemnawaveAdapter extends AbstractPanelAdapter
         return array_values(array_filter(is_array($rows) ? $rows : [], 'is_array'));
     }
 
-    /** One PATCH: the user's uuid rides in the body, only the fields sent change. */
+    /**
+     * One PATCH: the user's own id rides in the body, only the fields sent change.
+     *
+     * Remnawave 3 dropped the user's uuid: users answer with a numeric `id`, and the update takes exactly
+     * that (or the username) — a `uuid` in the body is ignored and the call refused, which failed every
+     * renewal and top-up there. A panel of 2.x still names its users by uuid.
+     */
     private function patch(string $externalId, array $fields, string $op): void
     {
-        $this->ok($this->api()->patch('/api/users', ['uuid' => $externalId] + $fields), $op);
+        $this->ok($this->api()->patch('/api/users', (ctype_digit($externalId) ? ['id' => (int) $externalId] : ['uuid' => $externalId]) + $fields), $op);
     }
 
     /**

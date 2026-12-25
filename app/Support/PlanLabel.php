@@ -57,8 +57,17 @@ final class PlanLabel
      */
     public static function button(Plan $plan, ?int $price = null, bool $hold = false, ?int $perGb = null, bool $wholesale = false): string
     {
-        $prefix = trim((string) ($plan->badges['prefix'] ?? ''));
-        $name = trim((string) $plan->name);
+        // «|» before the price, «·» everywhere else — so the row reads as WHAT on one side and HOW
+        // MUCH on the other, which is the shape a seller pointed at in another shop's bot and asked
+        // for. One `·` for everything made the price just another item in the list, and on a phone
+        // the bidi reordering of a Latin run could leave «ت» visually attached to the volume.
+        return self::what($plan, $wholesale).($hold && $plan->start_on_first_use ? ' ⏳' : '')
+            .self::RLM.' | '.self::RLM.self::amount($plan, $price, $perGb, $wholesale);
+    }
+
+    /** The right-hand side of the row: the price, the rate of a metered plan, or «از …». */
+    public static function amount(Plan $plan, ?int $price = null, ?int $perGb = null, bool $wholesale = false): string
+    {
         $metered = $plan->isMetered();
         // A metered plan has no price to show — it has a RATE, and «نامحدود · ۰ ت» is what the
         // ordinary path would print for it: a free unlimited service, which is neither.
@@ -79,6 +88,17 @@ final class PlanLabel
             $amount .= $badge !== '' ? ' '.$badge : '';
         }
 
+        return $amount;
+    }
+
+    /**
+     * The left-hand side of the row: the emoji, the name, and the size when the name does not say it.
+     */
+    public static function what(Plan $plan, bool $wholesale = false): string
+    {
+        $prefix = trim((string) ($plan->badges['prefix'] ?? ''));
+        $name = trim((string) $plan->name);
+
         $parts = [];
         if ($prefix !== '') {
             $parts[] = $prefix;
@@ -87,7 +107,7 @@ final class PlanLabel
             $parts[] = $name;
         }
         // Its cap is the wallet, not a number on the panel, so the volume slot says how it is sold.
-        if ($metered) {
+        if ($plan->isMetered()) {
             $parts[] = '📊 مصرفی';
         } elseif (! self::volumeless($plan) && self::volumeIsNews($name, self::shownGb($plan, $wholesale))) {
             $parts[] = self::volume(self::shownGb($plan, $wholesale));
@@ -100,15 +120,11 @@ final class PlanLabel
 
         $label = implode(self::RLM.' · '.self::RLM, $parts !== [] ? $parts : [self::volume(self::shownGb($plan, $wholesale))]);
 
-        // «|» before the price, «·» everywhere else — so the row reads as WHAT on one side and HOW
-        // MUCH on the other, which is the shape a seller pointed at in another shop's bot and asked
-        // for. One `·` for everything made the price just another item in the list, and on a phone
-        // the bidi reordering of a Latin run could leave «ت» visually attached to the volume.
         // A keyword in the name may supply the emoji the seller did not type (no-op without keywords).
         $emoji = PremiumEmoji::decorate($plan->tenant_id ? (int) $plan->tenant_id : null, $label, trim($prefix.' '.$name));
         $lead = $emoji === $label ? '' : substr($emoji, 0, strlen($emoji) - strlen($label));
 
-        return $lead.self::RLM.$label.($hold && $plan->start_on_first_use ? ' ⏳' : '').self::RLM.' | '.self::RLM.$amount;
+        return $lead.self::RLM.$label;
     }
 
     /**

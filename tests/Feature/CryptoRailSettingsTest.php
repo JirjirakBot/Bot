@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Bot\BotHandlers;
 use App\Bot\Screens\CryptoRailScreen;
+use App\Models\AuditLog;
 use App\Models\BotUser;
 use App\Models\PlatformSetting;
 use App\Models\Tenant;
@@ -127,6 +128,24 @@ class CryptoRailSettingsTest extends TestCase
         $this->assertSame('90000', $tenant->payment_config['nowpay']['usd_irt_rate']);
     }
 
+    public function test_a_rate_in_rials_is_questioned_and_a_key_leaves_no_trace(): void
+    {
+        PlatformSetting::put('usd_irt_rate', '90000');
+        PlatformSetting::put('usd_irt_rate_at', now()->toIso8601String());
+        $tenant = $this->shop();
+        $admin = $this->admin($tenant);
+
+        $tenant = $this->save($tenant, $admin, 'nowpay:usd_irt_rate', '900000');
+        $this->assertEmpty($tenant->payment_config['nowpay']['usd_irt_rate'] ?? null);
+        $tenant = $this->save($tenant, $admin, 'nowpay:usd_irt_rate', '۹۵ هزار');
+        $this->assertSame(95000, (int) $tenant->payment_config['nowpay']['usd_irt_rate']);
+
+        $this->save($tenant, $admin, 'nowpay:api_key', 'SECRET1-SECRET2-SECRET3-SECRET4');
+        $log = AuditLog::where('action', 'payment_rail.updated')->get();
+        $this->assertCount(2, $log);
+        $this->assertStringNotContainsString('SECRET1', $log->toJson());
+    }
+
     public function test_a_rate_that_is_not_a_number_is_refused(): void
     {
         $tenant = $this->shop(['nowpay' => ['usd_irt_rate' => '60000']]);
@@ -190,8 +209,9 @@ class CryptoRailSettingsTest extends TestCase
         $tenant = $this->shop();
         $this->admin($tenant);
 
-        // payments → the rail's page → its settings.
-        $out = $this->tap($tenant, 'admin:payments');
+        // payments → «➕ افزودن» → the rail's page → its settings.
+        $this->assertStringContainsString('admin:railadd', $this->tap($tenant, 'admin:payments'));
+        $out = $this->tap($tenant, 'admin:railadd');
         $this->assertStringContainsString('payrail:nowpay', $out);
         $this->assertStringContainsString('payrail:crypto', $out);
 
@@ -403,7 +423,7 @@ class CryptoRailSettingsTest extends TestCase
         $tenant = $this->shop();
         $this->admin($tenant);
 
-        $this->assertStringContainsString('payrail:plisio', $this->tap($tenant, 'admin:payments'));
+        $this->assertStringContainsString('payrail:plisio', $this->tap($tenant, 'admin:railadd'));
         $this->assertStringContainsString('admin:plisio', $this->tap($tenant, 'payrail:plisio'));
     }
 

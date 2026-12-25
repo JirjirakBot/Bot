@@ -8,10 +8,14 @@ use App\Bot\Kernel\BotScreen;
 use App\Jobs\ProvisionAccountJob;
 use App\Models\BotUser;
 use App\Models\Order;
+use App\Models\Payment;
 use App\Services\OrderService;
 use App\Services\RefundService;
+use App\Support\AdminFormat;
 use App\Support\AdminNav;
 use App\Support\FormAnswers;
+use App\Support\Jalali;
+use App\Support\RefundRequests;
 use App\Support\TrialPolicy;
 use App\Support\Ui;
 use Illuminate\Support\Facades\DB;
@@ -131,25 +135,79 @@ class RefundScreen extends BotScreen
         $text = "🧾 سفارش {$order->tracking_number}\n━━━━━━━━━━━━━━\n"
             .'مبلغ: '.number_format((int) $order->amount)." تومان\n"
             .'وضعیت: '.Ui::orderStatus((string) $order->status)."\n"
+            .'روش پرداخت: '.Payment::railLabel($order->settlingPayment()?->rail)."\n"
+            .'تاریخ: '.Jalali::dateTime($order->created_at)."\n"
             .'کاربر: '.($order->botUser?->telegram_id ?? '-')
             // What was ordered, in the customer's own words — an admin deciding whether to refund a
             // «شارژ بازی» wants to see which account it was for.
-            .implode('', array_map(fn (string $line): string => "\n".$line, FormAnswers::lines($order->meta['answers'] ?? null)));
+            .implode('', array_map(fn (string $line): string => "\n".e($line), FormAnswers::lines($order->meta['answers'] ?? null)));
         $kb = new InlineKeyboardMarkup;
         if ($refundable && RefundService::addOnOf($order) !== null) {
             // An add-on has no service of its own to switch off or delete; its refund takes the
             // add-on back off the service it was bought for, so that is the one button — two that
             // promised «غیرفعال‌سازی» and «حذف کامل» would both be describing something else.
-            $kb->addRow(new InlineKeyboardButton('♻️ بازپرداخت + پس‌گرفتن افزودنی از سرویس', callback_data: "refund:{$order->id}"));
+            $kb->addRow(new InlineKeyboardButton('♻️ بازپرداخت + پس‌گرفتن افزودنی از سرویس', callback_data: "refundask:{$order->id}"));
+        } elseif ($refundable && ($service = app(RefundService::class)->serviceOf($order)) !== null) {
+            if (RefundRequests::refundableOrder($service)?->is($order) && $this->guards->hasScope($context->tenant, (int) $admin->telegram_id, 'users')) {
+                $kb->addRow(new InlineKeyboardButton('🧮 فقط سهم مصرف‌نشده (محاسبهٔ خودکار)', callback_data: "asvcref:{$service->id}"));
+            }
+            $this->serviceButtons($kb, $order);
+        } elseif ($refundable && ($newer = RefundService::renewedBy($order)) !== null) {
+            // Its period is over; the service runs on a later payment that this refund does not touch.
+            $text .= "\n\n⚠️ این سرویس بعد از این سفارش تمدید شده و الان با سفارش <code>".e((string) $newer->tracking_number).'</code> کار می‌کند. '
+                .'با این بازپرداخت فقط پول این سفارش برمی‌گردد و سرویس روشن می‌ماند. برای بستن سرویس، کد همان سفارش تمدید را بفرستید.';
+            $kb->addRow(new InlineKeyboardButton('♻️ فقط بازگشت پول', callback_data: "refundask:{$order->id}"));
+        } elseif ($refundable && $order->type === 'renew') {
+            $text .= "\n\n⚠️ این یک تمدید قدیمی است؛ فقط پول برمی‌گردد و سرویس مشتری تغییری نمی‌کند.";
+            $kb->addRow(new InlineKeyboardButton('♻️ فقط بازگشت پول', callback_data: "refundask:{$order->id}"));
         } elseif ($refundable) {
-            $kb->addRow(new InlineKeyboardButton('♻️ بازپرداخت + غیرفعال‌سازی سرویس', callback_data: "refund:{$order->id}"));
-            $kb->addRow(new InlineKeyboardButton('🗑 بازپرداخت + حذف کامل سرویس', callback_data: "refunddel:{$order->id}"));
+            $this->serviceButtons($kb, $order);
         } else {
             $text .= "\n\n(".($refusal ?? 'این سفارش قابل بازپرداخت نیست').')';
         }
         // The refund flow is entered from «💳 پرداخت و مالی», so that is where back belongs.
         $kb->addRow(AdminNav::sectionBack($context->tenant, 'admin:money'));
-        $context->bot->sendMessage(text: $text, reply_markup: $kb);
+        $context->bot->sendMessage(text: $text, reply_markup: $kb, parse_mode: 'HTML');
+    }
+
+    private function serviceButtons(InlineKeyboardMarkup $kb, Order $order): void
+    {
+        $kb->addRow(new InlineKeyboardButton('♻️ بازپرداخت + غیرفعال‌سازی سرویس', callback_data: "refundask:{$order->id}"));
+        $kb->addRow(new InlineKeyboardButton('🗑 بازپرداخت + حذف کامل سرویس', callback_data: "refunddelask:{$order->id}"));
+    }
+
+    /** The one step between a tracking code and somebody's money. These buttons used to pay out on the first tap. */
+    public function confirm(BotContext $context, int $orderId, bool $deleteService): void
+    {
+        if (! $this->requireAdmin($context, 'finance')) {
+            return;
+        }
+        $order = Order::where('tenant_id', $context->tenant->id)->with('botUser')->find($orderId);
+        if (! $order || ! in_array($order->status, ['paid', 'active'], true) || ($order->meta['refunded'] ?? false)) {
+            $context->bot->answerCallbackQuery(text: 'این سفارش قابل بازپرداخت نیست.', show_alert: true);
+
+            return;
+        }
+
+        $kb = new InlineKeyboardMarkup;
+        // Spelled out whole in each branch: BotUiIntegrityTest reads this file for literal callbacks.
+        $deleteService
+            ? $kb->addRow(new InlineKeyboardButton('✅ بله، پول را برگردان و حذف کن', callback_data: "refunddel:{$order->id}", style: Ui::DESTRUCTIVE))
+            : $kb->addRow(new InlineKeyboardButton('✅ بله، پول را برگردان', callback_data: "refund:{$order->id}", style: Ui::DESTRUCTIVE));
+        $kb->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: 'admin:money'));
+
+        $context->bot->editMessageText(
+            text: Ui::screen('♻️ تأیید بازپرداخت',
+                Ui::field('🧾', 'سفارش', '<code>'.e((string) $order->tracking_number).'</code>'),
+                Ui::field('👤', 'مشتری', e(trim((string) $order->botUser?->first_name) ?: (string) $order->botUser?->telegram_id)),
+                Ui::field('💰', 'مبلغ', AdminFormat::money((int) $order->amount)),
+                '',
+                'کل مبلغ به کیف پول مشتری (یا اعتبار نماینده، اگر از آن پرداخت شده) برمی‌گردد و به مشتری خبر داده می‌شود.',
+            ),
+            reply_markup: $kb,
+            parse_mode: 'HTML',
+        );
+        $context->bot->answerCallbackQuery();
     }
 
     /** Admin-only: refund a failed paid order to the buyer (when the panel is permanently unavailable). */

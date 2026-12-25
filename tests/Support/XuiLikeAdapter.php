@@ -21,6 +21,9 @@ class XuiLikeAdapter extends FakePanelAdapter
 
     public static bool $failEnable = false;
 
+    /** Seconds from now the panel insists an end date is ahead, as Remnawave does; null takes any date. */
+    public static ?int $floor = null;
+
     private function state(string $id, ?DateTimeInterface $expiry = null, ?float $limit = 10): AccountResult
     {
         return new AccountResult($id, null, [], 0, $limit, $expiry ?? Carbon::now()->addDays(30),
@@ -38,7 +41,7 @@ class XuiLikeAdapter extends FakePanelAdapter
     {
         self::$calls[] = 'extend';
 
-        return $this->state($externalId, $newExpiry);
+        return $this->state($externalId, self::$floor === null ? $newExpiry : Carbon::instance($newExpiry)->max(Carbon::now()->addSeconds(self::$floor)));
     }
 
     public function addTraffic(string $externalId, int $extraGb): AccountResult

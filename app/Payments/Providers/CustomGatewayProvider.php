@@ -7,9 +7,11 @@ use App\Payments\Contracts\PaymentProvider;
 use App\Payments\Data\InvoiceData;
 use App\Payments\Data\PaymentResult;
 use App\Support\CustomGateways;
+use App\Support\PanelUrlValidator;
 use App\Support\PublicUrl;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -106,6 +108,13 @@ class CustomGatewayProvider implements PaymentProvider
                 'secret' => $secret,
             ];
 
+            // Checked again now, not only when it was typed: the name may point at an internal address by today.
+            if (($refused = PanelUrlValidator::validate((string) $gateway['verify_url'], 'invalid', true)) !== null) {
+                report(new RuntimeException("Custom gateway verify_url refused for payment {$payment->id}: {$refused}"));
+
+                return new PaymentResult('pending');
+            }
+
             try {
                 // ALWAYS a JSON POST, whatever the gateway row says. GET put every one of these
                 // fields in a query string — including the shared `secret`, which then lands in the
@@ -118,6 +127,12 @@ class CustomGatewayProvider implements PaymentProvider
                 $status = strtolower((string) ($resp->json('status') ?? ''));
                 if ($resp->ok() && in_array($status, ['paid', 'ok', 'success', 'confirmed'], true)) {
                     return new PaymentResult('confirmed', (string) $payment->id, (int) $payment->amount, $resp->json() ?? []);
+                }
+
+                // A 500, a 429 or a maintenance page is their server breaking, not an answer about this payment: telling
+                // the buyer «پرداخت انجام نشد» over it is telling somebody who paid that they did not.
+                if (! $resp->ok() || $status === '') {
+                    return new PaymentResult('pending', raw: ['http' => $resp->status()]);
                 }
 
                 // The seller answered, and the answer was not "paid" — a real decline.
@@ -203,7 +218,7 @@ class CustomGatewayProvider implements PaymentProvider
      * Read from the payment rather than from the shop's current configuration, so the answer cannot
      * change between the invoice being issued and the customer coming back from their bank.
      */
-    private function gateway(Payment $payment): ?array
+    public function gateway(Payment $payment): ?array
     {
         $tenant = $payment->tenant;
         if (! $tenant) {

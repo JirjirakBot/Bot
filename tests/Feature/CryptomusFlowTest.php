@@ -280,6 +280,46 @@ class CryptomusFlowTest extends TestCase
         $this->assertSame('paid', $order->fresh()->status);
     }
 
+    /** The final «paid short»: the coins are in the shop's balance, so their share belongs in the customer's wallet. */
+    public function test_a_short_payment_goes_to_the_wallet_once(): void
+    {
+        Queue::fake();
+        [, $order, $payment] = $this->invoiced();
+        $info = fn (string $status, string $sent) => Http::response(['result' => ['uuid' => 'uuid-1', 'payment_status' => $status, 'amount' => '10.00',
+            'currency' => 'USDT', 'payer_currency' => 'BTC', 'payer_amount' => '0.00020000', 'payment_amount' => $sent]]);
+        Http::fake(['*' => Http::sequence()->pushResponse($info('wrong_amount', '0.00010000'))->pushResponse($info('wrong_amount', '0.00010000'))]);
+
+        $this->webhook($payment, ['status' => 'wrong_amount', 'uuid' => 'uuid-1'])->assertOk();
+        $this->webhook($payment, ['status' => 'wrong_amount', 'uuid' => 'uuid-1'])->assertOk();
+        $this->assertSame(300_000, (int) $order->botUser->fresh()->wallet_balance);
+        $this->assertSame('pending', $order->fresh()->status);
+    }
+
+    public function test_an_excess_goes_to_the_wallet_once(): void
+    {
+        Queue::fake();
+        [, $order, $payment] = $this->invoiced();
+        Http::fake(['*' => Http::response(['result' => ['uuid' => 'uuid-1', 'payment_status' => 'paid_over', 'amount' => '10.00',
+            'currency' => 'USDT', 'payer_currency' => 'BTC', 'payer_amount' => '0.00020000', 'payment_amount' => '0.00030000']])]);
+
+        $this->webhook($payment, ['status' => 'paid_over', 'uuid' => 'uuid-1'])->assertOk();
+        $this->webhook($payment, ['status' => 'paid_over', 'uuid' => 'uuid-1'])->assertOk();
+
+        $this->assertSame('paid', $order->fresh()->status);
+        $this->assertEqualsWithDelta(300_000, (int) $order->botUser->fresh()->wallet_balance, 1);
+    }
+
+    public function test_the_connection_test_tells_a_refused_key_from_a_good_one(): void
+    {
+        [$tenant] = $this->world();
+        Http::fake(['*' => Http::sequence()->push(['message' => 'Invalid Sign'], 401)->push(['state' => 1], 422)->push('', 503)]);
+        $health = fn () => app(CryptomusProvider::class)->health($tenant);
+
+        $this->assertFalse($health()['ok']);
+        $this->assertTrue($health()['ok'], '«no such invoice» is an answer to an accepted key');
+        $this->assertNull($health()['key'], 'a 503 says nothing about the key');
+    }
+
     /**
      * The invoice is checked against the USDT figure stamped when it was issued. Re-pricing at
      * today's rate is how a market move after createInvoice makes a fully-paid invoice look short —

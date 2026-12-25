@@ -187,7 +187,13 @@ class SettingsScreensTest extends TestCase
      */
     public function test_payments_marks_a_rail_that_is_on_but_unconfigured(): void
     {
-        $configured = $this->shop([], ['card' => ['cards' => [['number' => '6037000000000000', 'holder' => 'A']]]]);
+        // HooshPay with half its keys: begun, and unable to take money.
+        $configured = $this->shop([], [
+            'card' => ['cards' => [['number' => '6037000000000000', 'holder' => 'A']]],
+            'hooshpay' => ['api_key' => 'half-a-pair'],
+        ]);
+
+        $this->tap($configured->fresh(), 'admin:toggle:payment_hooshpay');
 
         $out = $this->tap($configured->fresh(), 'admin:payments');
 
@@ -198,10 +204,13 @@ class SettingsScreensTest extends TestCase
             'a configured, switched-on rail must read as ready',
         );
         $this->assertMatchesRegularExpression(
-            '/"text":"⚠️[^"]*"[^}]*"callback_data":"payrail:gateway"/u',
+            '/"text":"⚠️[^"]*"[^}]*"callback_data":"payrail:hooshpay"/u',
             $out,
-            'a rail with no merchant code must not read as ready',
+            'a half-configured rail must not read as ready',
         );
+        // One never set up is not a fault to list: it waits behind «➕ افزودن روش پرداخت».
+        $this->assertStringNotContainsString('payrail:gateway', $out);
+        $this->assertStringContainsString('payrail:gateway', $this->tap($configured->fresh(), 'admin:railadd'));
 
         // …and the rail's page says so in words, with the switch and the rail's own settings.
         $page = $this->tap($configured->fresh(), 'payrail:gateway');

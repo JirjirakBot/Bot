@@ -55,6 +55,7 @@ use App\Support\PaymentMessages;
 use App\Support\PhoneGate;
 use App\Support\PlanLabel;
 use App\Support\PlanStock;
+use App\Support\ProductShelf;
 use App\Support\RailLimits;
 use App\Support\ResellerCatalog;
 use App\Support\ResellerCredit;
@@ -863,30 +864,27 @@ class BuyScreen extends BotScreen
     private function drawProductList(BotContext $context, $plans, string $title, string $back): void
     {
         $kb = new InlineKeyboardMarkup;
-        $special = app(PricingService::class)->shelfPrices($context->user(), $plans);
+        // A shop may take sold-out products off the menu altogether (PlanStock::SOLDOUT_SWITCH).
+        $plans = PlanStock::listable($plans, $context->tenant)->values();
+        $shelf = ProductShelf::of($plans, app(PricingService::class)->shelfPrices($context->user(), $plans), $context->tenant);
         $anySoldOut = false;
         $notes = [];
         foreach ($plans as $p) {
             // A ready product's «stock» is its pool — the same «ناموجود» to a customer,
             // not a buy button.
             if (PlanStock::soldOut($p)) {
-                // A shop may take sold-out products off the menu altogether (PlanStock::SOLDOUT_SWITCH).
-                if (! PlanStock::soldOutListed($context->tenant)) {
-                    continue;
-                }
                 $anySoldOut = true;
-                $kb->addRow(new InlineKeyboardButton('⛔️ '.PlanLabel::button($p, PricingService::shelfPrice($special, $p)), callback_data: "buyprod:{$p->id}"));
+                $kb->addRow(new InlineKeyboardButton($shelf->labels[$p->id], callback_data: "buyprod:{$p->id}"));
 
                 continue;
             }
-            $notes[] = PlanStock::note($p, $context->tenant);
-            $kb->addRow(new InlineKeyboardButton(
-                PlanStock::mark($p, $context->tenant).PlanLabel::button($p, PricingService::shelfPrice($special, $p)),
-                callback_data: "buyprod:{$p->id}",
-                style: PlanLabel::style($p),
-            ));
+            $notes[] = PlanStock::note($p, $context->tenant, $shelf->numbers[$p->id] ?? '');
+            $kb->addRow(new InlineKeyboardButton($shelf->labels[$p->id], callback_data: "buyprod:{$p->id}", style: PlanLabel::style($p)));
         }
         $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: $back));
+        if ($shelf->text !== '') {
+            $title .= "\n\n".$shelf->text;
+        }
 
         $legend = $anySoldOut
             ? "\n\n⛔️ = فعلاً موجود نیست."
@@ -1003,18 +1001,17 @@ class BuyScreen extends BotScreen
                 style: CategoryLabel::style($child),
             ));
         }
-        $special = app(PricingService::class)->shelfPrices($user, $plans);
+        $shelf = ProductShelf::of($plans, app(PricingService::class)->shelfPrices($user, $plans), $context->tenant);
         foreach ($plans as $plan) {
-            $price = PricingService::shelfPrice($special, $plan);
             // The same marks every other list wears (sold-out ones are already filtered when hidden).
             $kb->addRow(PlanStock::soldOut($plan)
-                ? new InlineKeyboardButton('⛔️ '.PlanLabel::button($plan, $price), callback_data: "buyprod:{$plan->id}")
-                : new InlineKeyboardButton(PlanStock::mark($plan, $context->tenant).PlanLabel::button($plan, $price), callback_data: "buyprod:{$plan->id}", style: PlanLabel::style($plan)));
+                ? new InlineKeyboardButton($shelf->labels[$plan->id], callback_data: "buyprod:{$plan->id}")
+                : new InlineKeyboardButton($shelf->labels[$plan->id], callback_data: "buyprod:{$plan->id}", style: PlanLabel::style($plan)));
         }
         $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: $back));
 
         $context->bot->editMessageText(
-            text: "🛍 {$title}".(CategoryLabel::intro($category) === '' ? "\n" : CategoryLabel::introBlock($category)."\n\n").'📂 یک مورد را انتخاب کنید:',
+            text: "🛍 {$title}".(CategoryLabel::intro($category) === '' ? "\n" : CategoryLabel::introBlock($category)."\n\n").($shelf->text === '' ? '' : $shelf->text."\n\n").'📂 یک مورد را انتخاب کنید:',
             reply_markup: $kb,
         );
         $context->bot->answerCallbackQuery();
@@ -1453,7 +1450,7 @@ class BuyScreen extends BotScreen
     private function hybridOpen(BotContext $context, Order $order): bool
     {
         return Switches::enabled($context->tenant, PaymentKeyboard::HYBRID_SWITCH)
-            && PaymentKeyboard::hybridAvailable($context->tenant, $order->botUser);
+            && PaymentKeyboard::hybridAvailable($context->tenant, $order->botUser, $order);
     }
 
     private function walletShortfall(BotContext $context, Order $order, int $balance): void
@@ -1867,6 +1864,13 @@ class BuyScreen extends BotScreen
             }
         }
 
+        // An invoice from before the seller kept the cards for other sections still has the button.
+        if ($rail === 'card' && ! PaymentKeyboard::cardReady($context->tenant, $order)) {
+            $context->bot->answerCallbackQuery(text: 'کارت‌به‌کارت برای این خرید فعال نیست. لطفاً روش دیگری را انتخاب کنید.', show_alert: true);
+
+            return;
+        }
+
         // HooshPay refuses an invoice under its floor. Said here — BEFORE any payment row exists — so the
         // buyer gets the reason and the order is not left holding an orphan pending payment.
         $floor = ['hooshpay' => [HooshPayProvider::MIN_AMOUNT, 'هوش‌پی'], 'tonpays' => [TonPaysProvider::MIN_AMOUNT, 'تون‌پی'], 'variza' => [VarizaProvider::MIN_AMOUNT, 'واریزا'], 'cubepay' => [CubePayProvider::MIN_AMOUNT, 'کیوب‌پی'], 'iranpay' => [IranPayProvider::MIN_AMOUNT, 'ایران‌پی'], 'abangateway' => [AbanGatewayProvider::MIN_AMOUNT, 'آبان‌گیت‌وی'], 'cubecrypto' => [CubeCryptoProvider::MIN_AMOUNT, 'کیوب‌پی (ارز دیجیتال)']][$rail] ?? null;
@@ -2083,10 +2087,9 @@ class BuyScreen extends BotScreen
                 CopyButton::addTo($kb, CopyButton::for((string) $label, (string) $value));
             }
             $kb->addRow(new InlineKeyboardButton('🔗 صفحهٔ پرداخت', url: (string) $invoice->payUrl, style: Ui::PRIMARY));
-            $kb->addRow(
-                new InlineKeyboardButton('🔙 بازگشت', callback_data: "orderback:{$order->id}"),
-                new InlineKeyboardButton('❌ انصراف', callback_data: 'cancel'),
-            );
+            $kb->addRow(new InlineKeyboardButton('✅ پرداخت کردم، بررسی کن', callback_data: "paychk:{$payment->id}"));
+            $kb->addRow(new InlineKeyboardButton('🔙 انتخاب روش دیگر', callback_data: "orderback:{$order->id}"),
+                new InlineKeyboardButton('❌ انصراف', callback_data: 'cancel'));
             $invoiceShown = true;
             $sent = $draw((string) $invoice->instructions, $kb, 'HTML');
         } elseif ($invoice?->payUrl) {
@@ -2099,7 +2102,9 @@ class BuyScreen extends BotScreen
             foreach ($invoice->links as $label => $url) {
                 $kb->addRow(new InlineKeyboardButton((string) $label, url: (string) $url));
             }
-            $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'menu:main'));
+            $kb->addRow(new InlineKeyboardButton('✅ پرداخت کردم، بررسی کن', callback_data: "paychk:{$payment->id}"));
+            $kb->addRow(new InlineKeyboardButton('🔙 انتخاب روش دیگر', callback_data: "orderback:{$order->id}"),
+                new InlineKeyboardButton('🏠 منوی اصلی', callback_data: 'menu:main'));
             $invoiceShown = true;
             $sent = $draw(
                 Ui::screen(

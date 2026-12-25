@@ -7,6 +7,7 @@ use App\Models\Location;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Tenant;
+use App\Payments\Providers\OfflineCryptoProvider;
 use App\Services\PricingService;
 use SergiX44\Nutgram\Telegram\Types\Internal\InputFile;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
@@ -354,6 +355,11 @@ final class ReceiptNotice
             $lines[] = '🎯 مبلغ فاکتور: <code>'.e(self::clip($p['oc_amount'] ?? null, 24)).'</code> '.e(self::clip($p['oc_coin'] ?? null, 12));
             if (($rate = (int) ($p['oc_rate'] ?? 0)) > 0) {
                 $lines[] = '💱 نرخ: '.number_format($rate).' تومان';
+            }
+            // The invoice froze a rate; proof filed long after it may be worth less than the price by now.
+            $filed = $payment->submittedAt();
+            if ($filed && $payment->created_at && ($hours = (int) $payment->created_at->diffInHours($filed)) >= OfflineCryptoProvider::VALID_HOURS) {
+                $lines[] = '⏳ مدرک '.$hours.' ساعت بعد از صدور فاکتور آمده؛ نرخ روز را با نرخ بالا مقایسه کنید.';
             }
             $txid = trim((string) ($payment->txid ?? ''));
             $lines[] = '🔗 TXID: '.($txid !== '' ? '<code>'.e(self::clip($txid, 128)).'</code>' : '—');

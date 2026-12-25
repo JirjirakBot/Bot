@@ -125,6 +125,7 @@ class CustomGatewayScreen extends BotScreen
             Ui::field('📋', 'هدرهای اختصاصی', Num::persian((string) count($gateway['headers'])).' مورد'),
             Ui::field('🌐', 'پروکسی', ($gateway['proxy'] ?? '') !== '' ? '✅ فعال' : '— بدون پروکسی'),
             Ui::field('⚡️', 'وضعیت', $gateway['enabled'] ? '🟢 فعال' : '🔴 غیرفعال'),
+            ...(CustomGateways::confirmable($gateway) ? [] : ['', '⚠️ نه «لینک تأیید» دارد نه «کلید امنیتی»؛ ربات خودش نمی‌فهمد مشتری پرداخت کرده یا نه. هر پرداخت این درگاه در «💳 روش‌های پرداخت ← ⚠️ پرداخت‌های معطل» منتظر تأیید دستی شما می‌ماند.']),
             '',
             "در «لینک پرداخت» می‌توانید از این جای‌گذاری‌ها استفاده کنید:\n"
                 .'<code>{amount}</code> مبلغ · <code>{order}</code> کد سفارش · <code>{payment}</code> شناسه پرداخت · <code>{callback}</code> آدرس بازگشت',
@@ -367,7 +368,7 @@ class CustomGatewayScreen extends BotScreen
 
         CustomGateways::put($context->tenant, $id, $field, $clearing ? '' : $value);
 
-        if ($field === 'secret') {
+        if ($field === 'secret' || $field === 'proxy') {   // a proxy address carries its password
             $this->forgetSecretMessage($context, $value);
         }
 
@@ -506,7 +507,7 @@ class CustomGatewayScreen extends BotScreen
                 'کلید امنیتی و همهٔ تنظیمات این درگاه پاک می‌شوند.',
                 '',
                 '⚠️ اگر مشتری‌ای همین حالا در صفحهٔ پرداخت این درگاه باشد، پرداختش دیگر به‌صورت خودکار تأیید نمی‌شود '
-                    .'و باید دستی از «🧾 بررسی رسیدها» تأییدش کنید.',
+                    .'و باید دستی از «💳 روش‌های پرداخت ← ⚠️ پرداخت‌های معطل» تأییدش کنید.',
                 '',
                 'اگر فقط می‌خواهید موقتاً از صفحهٔ پرداخت برداشته شود، «غیرفعال کردن» بهتر است.',
             ),
@@ -644,6 +645,8 @@ class CustomGatewayScreen extends BotScreen
             return;
         }
 
+        // A header or an extra field is where an «Authorization: Bearer …» goes.
+        $this->forgetTyped($context);
         $pairs = $gateway[$kind] ?? [];
         $pairs[$key] = trim($value);
         CustomGateways::put($context->tenant, $id, $kind, $pairs);
@@ -713,7 +716,10 @@ class CustomGatewayScreen extends BotScreen
         $kb = new InlineKeyboardMarkup;
         $i = 0;
         foreach ($pairs as $key => $value) {
-            $shown = mb_strlen((string) $value) > 18 ? mb_substr((string) $value, 0, 18).'…' : (string) $value;
+            // Masked like every other credential here: a header's value usually is one.
+            $shown = $kind === 'headers' || preg_match('/key|token|secret|pass|auth/i', (string) $key)
+                ? Ui::mask((string) $value)
+                : (mb_strlen((string) $value) > 18 ? mb_substr((string) $value, 0, 18).'…' : (string) $value);
             // Each callback is spelled out WHOLE in both branches rather than assembled from a
             // prefix and a computed tail: BotUiIntegrityTest scans this file for literal callback
             // strings, and a bare `'cgxdel'` next to a separate `":{$id}:{$i}"` reads to it as a

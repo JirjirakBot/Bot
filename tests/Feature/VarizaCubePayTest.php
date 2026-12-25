@@ -212,8 +212,9 @@ class VarizaCubePayTest extends TestCase
         [, $user, $payment] = $this->world('variza');
         $payment = $this->varizaInvoice($payment);
 
-        $this->varizaHook($payment, [], 'sha256=deadbeef')->assertOk();
-        $this->varizaHook($payment, [], null, 'someone-elses-secret')->assertOk();
+        // Refused, not waved through: with a mistyped secret on our side this is the only proof of a real payment.
+        $this->varizaHook($payment, [], 'sha256=deadbeef')->assertStatus(503);
+        $this->varizaHook($payment, [], null, 'someone-elses-secret')->assertStatus(503);
         $this->varizaHook($payment, ['slug' => 'another_invoice'])->assertOk();
         $this->varizaHook($payment, ['event' => 'payment.expired'])->assertOk();
         $this->varizaHook($payment, ['status' => 'pending'])->assertOk();
@@ -410,7 +411,7 @@ class VarizaCubePayTest extends TestCase
         $payment = $this->varizaInvoice($payment);
 
         for ($i = 0; $i < 11; $i++) {
-            $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.7'])->varizaHook($payment, [], 'sha256=bad')->assertStatus($i < 10 ? 200 : 429);
+            $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.7'])->varizaHook($payment, [], 'sha256=bad')->assertStatus($i < 10 ? 503 : 429);
         }
 
         $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.9'])->varizaHook($payment)->assertOk();
@@ -424,8 +425,8 @@ class VarizaCubePayTest extends TestCase
         [, , $payment] = $this->world('variza');
         $payment = $this->varizaInvoice($payment);
 
-        $this->varizaHook($payment, [], 'sha256=bad')->assertOk();
-        $this->varizaHook($payment, [], 'sha256=bad')->assertOk();
+        $this->varizaHook($payment, [], 'sha256=bad')->assertStatus(503);
+        $this->varizaHook($payment, [], 'sha256=bad')->assertStatus(503);
         $this->assertSame(1, $this->varizaAlerts(), 'a rotated secret is reported once, not once per retry');
 
         // Signed with the real secret but naming an invoice this shop never made.

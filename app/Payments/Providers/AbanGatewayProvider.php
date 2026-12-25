@@ -112,7 +112,7 @@ class AbanGatewayProvider implements PaymentProvider
         $url = is_array($data) ? trim((string) ($data['payment_url'] ?? '')) : '';
 
         if ($response->json('error.code') === 'amount_not_allowed') {
-            throw InvoiceRefused::belowMinimum('AbanGateway', 'amount_not_allowed');
+            throw InvoiceRefused::outOfRange('AbanGateway', 'amount_not_allowed');
         }
         if (! $response->successful() || $id === '' || $url === '') {
             throw new RuntimeException('AbanGateway request failed: '.$this->errorMessage($response));

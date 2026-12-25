@@ -81,6 +81,7 @@ use App\Bot\Screens\NodeScreen;
 use App\Bot\Screens\NotificationScreen;
 use App\Bot\Screens\NotifyChannelScreen;
 use App\Bot\Screens\OfflineCryptoScreen;
+use App\Bot\Screens\OnlinePaymentScreen;
 use App\Bot\Screens\PanelLeftoverScreen;
 use App\Bot\Screens\PanelPlacementScreen;
 use App\Bot\Screens\PanelPolicyScreen;
@@ -967,6 +968,7 @@ class BotHandlers
         $bot->onCallbackQueryData('admin:masscredit', fn (Nutgram $bot) => app(MassCreditScreen::class)->index(self::context($bot, $tenant)));
         $bot->onCallbackQueryData('mcdir:{dir}', fn (Nutgram $bot, string $dir) => app(MassCreditScreen::class)->direction(self::context($bot, $tenant), $dir));
         $bot->onCallbackQueryData('mcredit:{seg}', fn (Nutgram $bot, string $seg) => app(MassCreditScreen::class)->askAmount(self::context($bot, $tenant), $seg));
+        $bot->onCallbackQueryData('mccont:{batch}', fn (Nutgram $bot, string $batch) => app(MassCreditScreen::class)->resume(self::context($bot, $tenant), $batch));
         $bot->onCallbackQueryData('mcgo:{seg}:{amount}:{notify}', fn (Nutgram $bot, string $seg, string $amount, string $notify) => app(MassCreditScreen::class)->confirm(self::context($bot, $tenant), $seg, (int) $amount, $notify === '1'));
         // «🗑 صفر کردن همگانی کیف پول»: segment → scope (step 1) → count, total and notice (step 2) → run.
         $bot->onCallbackQueryData('mzeroask', fn (Nutgram $bot) => app(MassZeroScreen::class)->index(self::context($bot, $tenant)));
@@ -1194,6 +1196,14 @@ class BotHandlers
         $bot->onCallbackQueryData('admin:gateway', fn (Nutgram $bot) => app(GatewayScreen::class)->index(self::context($bot, $tenant)));
         $bot->onCallbackQueryData('agwdrv:{driver}', fn (Nutgram $bot, string $driver) => app(GatewayScreen::class)->pickDriver(self::context($bot, $tenant), $driver));
         $bot->onCallbackQueryData('admin:gwcred', fn (Nutgram $bot) => app(GatewayScreen::class)->askCredentials(self::context($bot, $tenant)));
+        // Online payments a person has to decide, and the customer's «✅ پرداخت کردم» on an online invoice.
+        $bot->onCallbackQueryData('admin:heldpays', fn (Nutgram $bot) => app(OnlinePaymentScreen::class)->held(self::context($bot, $tenant)));
+        $bot->onCallbackQueryData('admin:heldpays:{page}', fn (Nutgram $bot, string $page) => app(OnlinePaymentScreen::class)->held(self::context($bot, $tenant), (int) $page))->whereNumber('page');
+        $bot->onCallbackQueryData('heldpay:{paymentId}', fn (Nutgram $bot, string $paymentId) => app(OnlinePaymentScreen::class)->show(self::context($bot, $tenant), (int) $paymentId))->whereNumber('paymentId');
+        $bot->onCallbackQueryData('heldpayok:{paymentId}', fn (Nutgram $bot, string $paymentId) => app(OnlinePaymentScreen::class)->decide(self::context($bot, $tenant), (int) $paymentId, true))->whereNumber('paymentId');
+        $bot->onCallbackQueryData('heldpayno:{paymentId}', fn (Nutgram $bot, string $paymentId) => app(OnlinePaymentScreen::class)->decide(self::context($bot, $tenant), (int) $paymentId, false))->whereNumber('paymentId');
+        $bot->onCallbackQueryData('paychk:{paymentId}', fn (Nutgram $bot, string $paymentId) => app(OnlinePaymentScreen::class)->check(self::context($bot, $tenant), (int) $paymentId))->whereNumber('paymentId');
+        $bot->onCallbackQueryData('admin:gwtest', fn (Nutgram $bot) => app(GatewayScreen::class)->test(self::context($bot, $tenant)));
         $bot->onCallbackQueryData('admin:customgw', fn (Nutgram $bot) => app(CustomGatewayScreen::class)->index(self::context($bot, $tenant)));
         $bot->onCallbackQueryData('cgadd', fn (Nutgram $bot) => app(CustomGatewayScreen::class)->create(self::context($bot, $tenant)));
         $bot->onCallbackQueryData('cg:{id}', fn (Nutgram $bot, string $id) => app(CustomGatewayScreen::class)->detail(self::context($bot, $tenant), (int) $id));
@@ -1421,6 +1431,8 @@ class BotHandlers
         $bot->onCallbackQueryData('disccleanask', fn (Nutgram $bot) => app(DiscountScreen::class)->confirmCleanup(self::context($bot, $tenant)));
         $bot->onCallbackQueryData('discclean', fn (Nutgram $bot) => app(DiscountScreen::class)->cleanup(self::context($bot, $tenant)));
         $bot->onCallbackQueryData('admin:refund', fn (Nutgram $bot) => app(RefundScreen::class)->askTracking(self::context($bot, $tenant)));
+        $bot->onCallbackQueryData('refundask:{orderId}', fn (Nutgram $bot, string $orderId) => app(RefundScreen::class)->confirm(self::context($bot, $tenant), (int) $orderId, false));
+        $bot->onCallbackQueryData('refunddelask:{orderId}', fn (Nutgram $bot, string $orderId) => app(RefundScreen::class)->confirm(self::context($bot, $tenant), (int) $orderId, true));
         $bot->onCallbackQueryData('refund:{id}', fn (Nutgram $bot, string $id) => app(RefundScreen::class)->refund(self::context($bot, $tenant), (int) $id));
         $bot->onCallbackQueryData('refunddel:{id}', fn (Nutgram $bot, string $id) => app(RefundScreen::class)->refund(self::context($bot, $tenant), (int) $id, true));
         $bot->onCallbackQueryData('discnew', fn (Nutgram $bot) => app(DiscountScreen::class)->create(self::context($bot, $tenant)));
@@ -1565,9 +1577,17 @@ class BotHandlers
         $bot->onCallbackQueryData('pbvok', fn (Nutgram $bot) => app(PlanBatchScreen::class)->volumesDone(self::context($bot, $tenant)));
         $bot->onCallbackQueryData('pbround', fn (Nutgram $bot) => app(PlanBatchScreen::class)->cycleRounding(self::context($bot, $tenant)));
         $bot->onCallbackQueryData('pbgo:{rate}:{rounding}', fn (Nutgram $bot, string $rate, string $rounding) => app(PlanBatchScreen::class)->create(self::context($bot, $tenant), (int) $rate, (int) $rounding))->whereNumber('rate')->whereNumber('rounding');
+        $bot->onCallbackQueryData('plannewon:{id}', fn (Nutgram $bot, string $id) => app(PlanScreen::class)->createOn(self::context($bot, $tenant), (int) $id))->whereNumber('id');
+        $bot->onCallbackQueryData('planlike:{id}', fn (Nutgram $bot, string $id) => app(PlanScreen::class)->createLike(self::context($bot, $tenant), (int) $id))->whereNumber('id');
+        // One tap for the common answers of the plan wizard's typed steps (StepRenderer::CHOICES).
+        $bot->onCallbackQueryData('planq:{step}:{value}', fn (Nutgram $bot, string $step, string $value) => app(PlanScreen::class)->quickAnswer(self::context($bot, $tenant), $step, $value))->whereAlpha('step')->whereAlphaNumeric('value');
+        $bot->onCallbackQueryData('planpriceok:{price}', fn (Nutgram $bot, string $price) => app(PlanScreen::class)->confirmPrice(self::context($bot, $tenant), (int) $price))->whereNumber('price');
+        $bot->onCallbackQueryData('plancatnew', fn (Nutgram $bot) => app(PlanScreen::class)->askNewCategory(self::context($bot, $tenant)));
+        $bot->onCallbackQueryData('plancatsug:{days}', fn (Nutgram $bot, string $days) => app(PlanScreen::class)->suggestedCategory(self::context($bot, $tenant), (int) $days))->whereNumber('days');
         $bot->onCallbackQueryData('planp:{id}', fn (Nutgram $bot, string $id) => app(PlanScreen::class)->pickPanel(self::context($bot, $tenant), (int) $id));
         $bot->onCallbackQueryData('planwloc:{id}', fn (Nutgram $bot, string $id) => app(PlanScreen::class)->toggleWizardLocation(self::context($bot, $tenant), (int) $id));
         $bot->onCallbackQueryData('planwlocall:{on}', fn (Nutgram $bot, string $on) => app(PlanScreen::class)->bulkWizardLocations(self::context($bot, $tenant), $on === '1'));
+        $bot->onCallbackQueryData('planwmode', fn (Nutgram $bot) => app(PlanScreen::class)->fanOut(self::context($bot, $tenant)));
         $bot->onCallbackQueryData('planwlocok', fn (Nutgram $bot) => app(PlanScreen::class)->locationsDone(self::context($bot, $tenant)));
         $bot->onCallbackQueryData('plancat:{id}', fn (Nutgram $bot, string $id) => app(PlanScreen::class)->pickCategory(self::context($bot, $tenant), (int) $id));
         $bot->onCallbackQueryData('aplan:{id}', fn (Nutgram $bot, string $id) => app(PlanScreen::class)->detail(self::context($bot, $tenant), (int) $id));
@@ -1648,6 +1668,9 @@ class BotHandlers
         $bot->onCallbackQueryData('paneltype:{t}', fn (Nutgram $bot, string $t) => app(PanelScreen::class)->pickType(self::context($bot, $tenant), $t));
         // «کلید API» vs «نام کاربری و رمز» — only the panels that accept both ever show this.
         $bot->onCallbackQueryData('panelcred:{mode}', fn (Nutgram $bot, string $mode) => app(PanelScreen::class)->pickCredential(self::context($bot, $tenant), $mode));
+        $bot->onCallbackQueryData('panelnamedef', fn (Nutgram $bot) => app(PanelScreen::class)->useSuggestedName(self::context($bot, $tenant)));
+        // After a connection that failed in the add wizard: retry, correct one answer, skip the certificate, use a proxy.
+        $bot->onCallbackQueryData('panelfix:{what}', fn (Nutgram $bot, string $what) => app(PanelScreen::class)->fixConnection(self::context($bot, $tenant), $what))->whereAlpha('what');
         $bot->onCallbackQueryData('apanel:{id}', fn (Nutgram $bot, string $id) => app(PanelScreen::class)->detail(self::context($bot, $tenant), (int) $id));
         $bot->onCallbackQueryData('panelsale:{id}', fn (Nutgram $bot, string $id) => app(PanelScreen::class)->sale(self::context($bot, $tenant), (int) $id));
         $bot->onCallbackQueryData('apaneladv:{id}', fn (Nutgram $bot, string $id) => app(PanelScreen::class)->advanced(self::context($bot, $tenant), (int) $id));
@@ -1927,6 +1950,7 @@ class BotHandlers
         $bot->onCallbackQueryData('mlresetask', fn (Nutgram $bot) => app(MainMenuScreen::class)->confirmReset(self::context($bot, $tenant)));
         $bot->onCallbackQueryData('mlresetok', fn (Nutgram $bot) => app(MainMenuScreen::class)->reset(self::context($bot, $tenant)));
         $bot->onCallbackQueryData('admin:payments', fn (Nutgram $bot) => app(SettingsScreen::class)->payments(self::context($bot, $tenant)));
+        $bot->onCallbackQueryData('admin:railadd', fn (Nutgram $bot) => app(SettingsScreen::class)->addRail(self::context($bot, $tenant)));
         $bot->onCallbackQueryData('payrail:{rail}', fn (Nutgram $bot, string $rail) => app(SettingsScreen::class)->rail(self::context($bot, $tenant), $rail));
         $bot->onCallbackQueryData('admin:payrules', fn (Nutgram $bot) => app(SettingsScreen::class)->payRules(self::context($bot, $tenant)));
         // «🧩 پرداخت ترکیبی» — on/off and the rails that may pay the shortfall.
@@ -1945,7 +1969,9 @@ class BotHandlers
         $bot->onCallbackQueryData('admin:cashback', fn (Nutgram $bot) => app(CashbackScreen::class)->index(self::context($bot, $tenant)));
         $bot->onCallbackQueryData('cbnew', fn (Nutgram $bot) => app(CashbackScreen::class)->create(self::context($bot, $tenant)));
         $bot->onCallbackQueryData('cb:{id}', fn (Nutgram $bot, string $id) => app(CashbackScreen::class)->detail(self::context($bot, $tenant), (int) $id));
-        $bot->onCallbackQueryData('cbedit:{id}', fn (Nutgram $bot, string $id) => app(CashbackScreen::class)->create(self::context($bot, $tenant), (int) $id));
+        $bot->onCallbackQueryData('cbset:{field}:{id}', fn (Nutgram $bot, string $field, string $id) => app(CashbackScreen::class)->edit(self::context($bot, $tenant), $field, (int) $id));
+        $bot->onCallbackQueryData('cbrails', fn (Nutgram $bot) => app(CashbackScreen::class)->moreRails(self::context($bot, $tenant)));
+        $bot->onCallbackQueryData('cbq:{field}', fn (Nutgram $bot, string $field) => app(CashbackScreen::class)->quick(self::context($bot, $tenant), $field));
         $bot->onCallbackQueryData('cbrail:{rail}', fn (Nutgram $bot, string $rail) => app(CashbackScreen::class)->pickRail(self::context($bot, $tenant), $rail));
         $bot->onCallbackQueryData('cbtype:{type}', fn (Nutgram $bot, string $type) => app(CashbackScreen::class)->pickType(self::context($bot, $tenant), $type));
         $bot->onCallbackQueryData('cbtoggle:{id}', fn (Nutgram $bot, string $id) => app(CashbackScreen::class)->toggle(self::context($bot, $tenant), (int) $id));
@@ -2363,8 +2389,10 @@ class BotHandlers
         $bot->onCallbackQueryData('admin:stats', fn (Nutgram $bot) => app(StatsScreen::class)->index(self::context($bot, $tenant)));
         $bot->onCallbackQueryData('stats:day:{day}', fn (Nutgram $bot, string $day) => app(StatsScreen::class)->index(self::context($bot, $tenant), $day));
         $bot->onCallbackQueryData('stats:plans', fn (Nutgram $bot) => app(StatsScreen::class)->byPlan(self::context($bot, $tenant)));
+        $bot->onCallbackQueryData('stats:plans:{days}', fn (Nutgram $bot, string $days) => app(StatsScreen::class)->byPlan(self::context($bot, $tenant), (int) $days));
         $bot->onCallbackQueryData('stats:panels', fn (Nutgram $bot) => app(StatsScreen::class)->byPanel(self::context($bot, $tenant)));
         $bot->onCallbackQueryData('stats:rails', fn (Nutgram $bot) => app(StatsScreen::class)->byRail(self::context($bot, $tenant)));
+        $bot->onCallbackQueryData('stats:rails:{days}', fn (Nutgram $bot, string $days) => app(StatsScreen::class)->byRail(self::context($bot, $tenant), (int) $days));
         $bot->onCallbackQueryData('stats:top', fn (Nutgram $bot) => app(StatsScreen::class)->leaderboards(self::context($bot, $tenant)));
         $bot->onCallbackQueryData('topu:{kind}', fn (Nutgram $bot, string $kind) => app(StatsScreen::class)->topUsers(self::context($bot, $tenant), $kind));
         $bot->onCallbackQueryData('stats:groups', fn (Nutgram $bot) => app(StatsScreen::class)->byGroup(self::context($bot, $tenant)));
@@ -2453,6 +2481,8 @@ class BotHandlers
         // Telegram Stars. Two updates, and the shop is only allowed to say no in the first one:
         // once successful_payment arrives the customer's stars are already spent.
         $bot->onPreCheckoutQuery(fn (Nutgram $bot) => app(StarsScreen::class)->preCheckout(self::context($bot, $tenant)));
+        $bot->onCallbackQueryData('starback:{id}', fn (Nutgram $bot, string $id) => app(StarsScreen::class)->askStarsBack(self::context($bot, $tenant), (int) $id));
+        $bot->onCallbackQueryData('starbackok:{id}', fn (Nutgram $bot, string $id) => app(StarsScreen::class)->starsBack(self::context($bot, $tenant), (int) $id));
         $bot->onSuccessfulPayment(fn (Nutgram $bot) => app(StarsScreen::class)->paid(self::context($bot, $tenant)));
         // A Stars subscription changed from Telegram's side — cancelled in its settings, turned back
         // on, or a monthly charge that failed. See StarSubscriptionScreen.
@@ -2649,6 +2679,12 @@ class BotHandlers
             PhoneGate::markBlockedUser($user);
             PhoneGate::ask($bot, $tenant);
 
+            return;
+        }
+
+        // Back from a gateway that returns its customer to the bot rather than to a web page (تتراپی): their payment is
+        // asked about now. Somebody else's id falls through to an ordinary /start.
+        if (preg_match('/^paid-(\d{1,18})$/', $payload, $paid) && app(OnlinePaymentScreen::class)->returned(self::context($bot, $tenant), (int) $paid[1])) {
             return;
         }
 

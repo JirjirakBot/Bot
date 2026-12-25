@@ -48,6 +48,11 @@ class SwitchIntegrityTest extends TestCase
             // a switch that IS rendered. Reading the closure removes both the list and the trap.
             preg_match_all("/\\\$rail\\('([a-z_]+)'/", $source, $r);
             $keys = array_merge($keys, $r[1]);
+            // …and through SettingsScreen::RAIL_GROUPS, the one list both rails pages draw their buttons from.
+            if (preg_match('/const RAIL_GROUPS = \[(.*?)\n    \];/s', $source, $groups) === 1) {
+                preg_match_all("/'(payment_[a-z]+)'/", $groups[1], $g);
+                $keys = array_merge($keys, $g[1]);
+            }
 
             // A key named by a CONSTANT instead of typed as a string. «درخواست بازگشت وجه توسط
             // مشتری» is drawn from `RefundRequests::SWITCH`, and both patterns above see only a

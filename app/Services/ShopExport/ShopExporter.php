@@ -44,7 +44,7 @@ use App\Support\RafflePrize;
 use App\Support\ShopRules;
 use App\Support\TenantContext;
 use Hekmatinasser\Verta\Verta;
-use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -1371,8 +1371,8 @@ class ShopExporter
                 'number' => (string) $c['number'],
                 'holder' => isset($c['holder']) ? (string) $c['holder'] : null,
                 'group' => ! empty($c['group_id']) ? ($groups[(int) $c['group_id']] ?? null) : null,
-                // «🏪 بخش» — vpn / product / crypto, or null for every section.
-                'section' => BankCards::section($c),
+                // «🏪 بخش» — vpn, product (both comma-separated), or null for every section.
+                'section' => implode(',', BankCards::sections($c)) ?: null,
                 // Paused by the seller («⏸») — kept, but not offered to customers.
                 'active' => BankCards::isActive($c),
             ];
@@ -1454,7 +1454,7 @@ class ShopExporter
     }
 
     /** The redemption rows of this shop's own customers, for a table that has no tenant column. */
-    private function customerRows(string $table): \Illuminate\Database\Query\Builder
+    private function customerRows(string $table): Builder
     {
         return DB::table($table)->whereIn('bot_user_id', fn ($q) => $q->select('id')->from('bot_users')->where('tenant_id', $this->tid));
     }

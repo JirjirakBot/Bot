@@ -291,7 +291,7 @@ class BuyFlowBatchTest extends TestCase
 
     public function test_the_hybrid_settings_screen_toggles_rails_and_resets(): void
     {
-        $this->tenant->update(['payment_config' => ['gateway' => ['merchant_id' => 'm']]]);
+        $this->tenant->update(['payment_config' => ['gateway' => ['merchant_id' => 'm'], 'card' => ['cards' => [['number' => '6037991122334455', 'holder' => 'x']]]]]);
         $this->assertStringContainsString('admin:hybrid', $this->tap('admin:payrules', self::ADMIN));
         $this->assertStringContainsString('hybridrail:card', $this->tap('admin:hybrid', self::ADMIN));
 

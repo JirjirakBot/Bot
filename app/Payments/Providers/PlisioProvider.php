@@ -2,6 +2,7 @@
 
 namespace App\Payments\Providers;
 
+use App\Accounting\RailSurcharge;
 use App\Models\Payment;
 use App\Models\Tenant;
 use App\Payments\Contracts\PaymentProvider;
@@ -329,7 +330,10 @@ class PlisioProvider implements PaymentProvider
             // Here Plisio has NOT said the invoice is settled, so coverage has to be shown rather
             // than assumed — an absent figure is not a pass.
             if ($shownCovered) {
-                return new PaymentResult('confirmed', $txnId ?: $payment->external_ref, (int) $payment->amount, $raw);
+                $excess = $due > 0 ? (int) floor(RailSurcharge::baseOf($payment) * ($received - $due) / $due) : 0;
+
+                return new PaymentResult('confirmed', $txnId ?: $payment->external_ref, (int) $payment->amount, $raw,
+                    excess: $excess >= NowPaymentsProvider::MIN_EXCESS_TOMAN ? $excess : null);
             }
 
             // Telling the buyer takes BOTH: they actually sent something, and what arrived is
@@ -341,8 +345,13 @@ class PlisioProvider implements PaymentProvider
             //  • «They sent something» without a shown shortfall is the late-but-full payment, or
             //    simply a reply that does not price the invoice. Silence is the honest answer;
             //    accusing a buyer who paid in full is both wrong and unanswerable.
-            return $received > 0 && $shownShort
-                ? new PaymentResult('failed', raw: $raw)
+            //
+            // …and the coins themselves are in the shop's Plisio balance: they go to the customer's wallet, in
+            // proportion to the invoice, instead of a «not completed» message about money that did leave them.
+            $asked = $due > 0 ? $due : $received + max(0.0, (float) $outstanding);
+
+            return $received > 0 && $shownShort && $asked > $received
+                ? new PaymentResult('underpaid', $txnId ?: $payment->external_ref, (int) floor(RailSurcharge::baseOf($payment) * $received / $asked), $raw)
                 : new PaymentResult('pending', raw: $raw);
         }
 
@@ -655,7 +664,10 @@ class PlisioProvider implements PaymentProvider
         // retypes a number twice an hour, so a rate set on setup day prices every later sale against
         // a market that has moved.
         $rate = (float) app(ExchangeRate::class)->plisioUsdFor($payment->tenant);
-        $foreign = round($payment->amount / max($rate, 1), 2);
+        if ($rate <= 0) {
+            throw new RuntimeException('Plisio: no dollar rate to price this invoice with');
+        }
+        $foreign = round($payment->amount / $rate, 2);
 
         // Kept on the payment, not only in the request we are about to send: the accounting layer
         // needs the foreign figure AND the rate it was struck at to tell «the coin moved» apart from

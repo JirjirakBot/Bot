@@ -3,6 +3,7 @@
 namespace App\Panels\PasarGuard;
 
 use App\Panels\AbstractPanelAdapter;
+use App\Panels\Concerns\KeepsFirstUseHold;
 use App\Panels\Contracts\FindsAccountsByCredential;
 use App\Panels\Contracts\ListsNodes;
 use App\Panels\Contracts\ReservesNextPlan;
@@ -39,6 +40,7 @@ use Throwable;
  */
 class PasarGuardAdapter extends AbstractPanelAdapter implements FindsAccountsByCredential, ListsNodes, ReservesNextPlan
 {
+    use KeepsFirstUseHold;
     use ReadsNodes;
 
     private const GB = 1073741824;
@@ -889,11 +891,12 @@ class PasarGuardAdapter extends AbstractPanelAdapter implements FindsAccountsByC
         return null;
     }
 
+    /** A user waiting for its first connection has its hold lengthened — see KeepsFirstUseHold. */
     public function extend(string $externalId, DateTimeInterface $newExpiry): AccountResult
     {
-        $this->ok($this->request($externalId, '', fn (string $p) => $this->api()->put($p, [
-            'expire' => $newExpiry->getTimestamp(),
-        ])), 'extend');
+        $u = $this->ok($this->request($externalId, '', fn (string $p) => $this->api()->get($p)), 'getAccount') ?? [];
+
+        $this->ok($this->request($externalId, '', fn (string $p) => $this->api()->put($p, self::extendFields($u, $newExpiry))), 'extend');
 
         return $this->getAccount($externalId);
     }
@@ -939,11 +942,26 @@ class PasarGuardAdapter extends AbstractPanelAdapter implements FindsAccountsByC
         return $this->getAccount($externalId);
     }
 
+    /**
+     * Through the panel's own switch, `PUT …/disabled`, which puts the user back in the state it
+     * belongs in — on hold, limited, expired or active.
+     *
+     * `status: active` does that only for a user that is `disabled` at that moment. Sent to one that is
+     * already back on hold (a retry after a lost answer, a second tap) it drops the hold — see
+     * KeepsFirstUseHold. So a build without the switch is told the right status by name instead.
+     */
     public function setEnabled(string $externalId, bool $enabled): AccountResult
     {
-        $this->ok($this->request($externalId, '', fn (string $p) => $this->api()->put($p, [
-            'status' => $enabled ? 'active' : 'disabled',
-        ])), 'setEnabled');
+        $res = $this->request($externalId, '/disabled', fn (string $p) => $this->api()->put($p, ['disabled' => ! $enabled]));
+
+        if (in_array($res->status(), [404, 405], true)) {
+            // No such route — or no such user, which this read says in its own words.
+            $u = $this->ok($this->request($externalId, '', fn (string $p) => $this->api()->get($p)), 'getAccount') ?? [];
+            $fields = $enabled ? self::enableFields($u) : ['status' => 'disabled'];
+            $res = $this->request($externalId, '', fn (string $p) => $this->api()->put($p, $fields));
+        }
+
+        $this->ok($res, 'setEnabled');
 
         return $this->getAccount($externalId);
     }
@@ -1018,7 +1036,6 @@ class PasarGuardAdapter extends AbstractPanelAdapter implements FindsAccountsByC
         return $out;
     }
 
-    /** Native `on_hold` status, confirmed against the panel's own OpenAPI schema. */
     /**
      * «نوع ریست حجم» — this lineage keeps `data_limit_reset_strategy` on the user, with the same four
      * cycles ResetStrategy names, so the keys pass through unchanged.
@@ -1030,6 +1047,7 @@ class PasarGuardAdapter extends AbstractPanelAdapter implements FindsAccountsByC
         return ['day', 'week', 'month', 'year'];
     }
 
+    /** Native `on_hold` status, confirmed against the panel's own OpenAPI schema. */
     public function supportsDelayedStart(): bool
     {
         return true;
@@ -1246,9 +1264,21 @@ class PasarGuardAdapter extends AbstractPanelAdapter implements FindsAccountsByC
     {
         // Through request() like every other per-user write: the bare `/api/user/{name}` it used is
         // the deprecated shortcut upstream means to hand to numeric ids (see userPath()).
-        $this->ok($this->request($externalId, '', fn (string $p) => $this->api()->put($p, [
+        $write = fn (): Response => $this->request($externalId, '', fn (string $p) => $this->api()->put($p, [
             'hwid_limit' => $ipLimit > 0 ? $ipLimit : null,
-        ])), 'setIpLimit');
+        ]));
+        $res = $write();
+
+        // A cap under the number of devices already registered is refused, and with it a renewal the
+        // customer paid for. Their devices are forgotten instead: each registers again by itself the
+        // next time its app reads the subscription, up to the new cap.
+        if ($res->status() === 400 && str_contains($this->detail($res), 'Cannot lower HWID limit')) {
+            $id = $this->getAccount($externalId)->raw['id'] ?? null;
+            if (is_numeric($id) && $this->api()->post('/api/user/'.(int) $id.'/hwids/reset')->successful()) {
+                $res = $write();
+            }
+        }
+        $this->ok($res, 'setIpLimit');
 
         return $this->getAccount($externalId);
     }
@@ -1320,7 +1350,7 @@ class PasarGuardAdapter extends AbstractPanelAdapter implements FindsAccountsByC
         // no configs delivered in `configs`/`both` mode and an empty list in the mini-app — and,
         // when the panel's own sub service is off, nothing deliverable to the customer at all.
         $links = $u['links'] ?? null;
-        $links = (is_array($links) && $links !== []) ? $links : ($withLinks ? $this->subLinks($u['subscription_url'] ?? null) : []);
+        $links = (is_array($links) && $links !== []) ? $links : ($withLinks ? $this->configLinks($u) : []);
 
         return new AccountResult(
             externalId: $u['username'] ?? '',
@@ -1330,7 +1360,9 @@ class PasarGuardAdapter extends AbstractPanelAdapter implements FindsAccountsByC
             dataLimitGb: $limit > 0 ? round($limit / self::GB, 3) : null,
             expiresAt: $expire,
             status: $u['status'] ?? 'active',
-            notStarted: ($u['status'] ?? null) === 'on_hold',
+            // Paused before its first connection is still not started: read as started, the row lost
+            // its hold and a later renewal took it for a service that never ends.
+            notStarted: self::isHeld($u) || ($u['status'] ?? null) === 'on_hold',
             holdDays: self::holdDaysFromSeconds($u['on_hold_expire_duration'] ?? null),
             // The groups this user belongs to — PasarGuard's spelling of «which locations».
             locationRefs: AccountResult::refsFrom($u['group_ids'] ?? null),
@@ -1339,6 +1371,31 @@ class PasarGuardAdapter extends AbstractPanelAdapter implements FindsAccountsByC
             ipLimit: isset($u['hwid_limit']) ? (int) $u['hwid_limit'] : null,
             raw: $u,
         );
+    }
+
+    /**
+     * The per-config URIs: the public subscription first, then the admin's own route.
+     *
+     * The public one refuses us on a panel whose HWID is forced (403 «HWID header required») or whose
+     * manual `links` format is off (406), and may sit on a domain only customers can reach. The admin
+     * route, `GET /api/user/{id}/subscription/links`, is gated by none of these — configFiles() already
+     * reads WireGuard through it. Asked only when the public one gave nothing.
+     *
+     * @return list<string>
+     */
+    private function configLinks(array $u): array
+    {
+        $links = $this->subLinks($u['subscription_url'] ?? null);
+        $id = (int) ($u['id'] ?? 0);
+        if ($links !== [] || $id <= 0) {
+            return $links;
+        }
+
+        try {
+            return self::linksFrom($this->api()->timeout(10)->get("/api/user/{$id}/subscription/links"));
+        } catch (Throwable) {
+            return [];
+        }
     }
 
     /**
@@ -1363,16 +1420,21 @@ class PasarGuardAdapter extends AbstractPanelAdapter implements FindsAccountsByC
         }
 
         try {
-            $res = $this->client()->timeout(10)->get(rtrim($url, '/').'/links');
-            if (! $res->successful()) {
-                return [];
-            }
-
-            $json = $res->json();
-            $items = is_array($json) ? $json : preg_split('/\R+/', trim($res->body()), -1, PREG_SPLIT_NO_EMPTY);
+            return self::linksFrom($this->client()->timeout(10)->get(rtrim($url, '/').'/links'));
         } catch (Throwable) {
             return [];
         }
+    }
+
+    /** @return list<string> */
+    private static function linksFrom(Response $res): array
+    {
+        if (! $res->successful()) {
+            return [];
+        }
+
+        $json = $res->json();
+        $items = is_array($json) ? $json : preg_split('/\R+/', trim($res->body()), -1, PREG_SPLIT_NO_EMPTY);
 
         return array_values(array_filter(
             array_map(fn ($l) => is_string($l) ? trim($l) : '', $items ?: []),
@@ -1404,6 +1466,12 @@ class PasarGuardAdapter extends AbstractPanelAdapter implements FindsAccountsByC
             return ". This is the panel admin's own TRAFFIC QUOTA (the admin is «limited»), not a password "
                 .'or a permission — every write is blocked until the panel owner raises this admin\'s data '
                 .'limit or resets its usage.';
+        }
+
+        // The role's own switches, not permissions — and each is one checkbox in the panel's role form.
+        if (preg_match('/manual user create|reset strategy is not allowed|next plan is not allowed/i', $detail) === 1) {
+            return ". This is a restriction on the panel admin's ROLE (template-only, reset strategy or next plan), "
+                .'not a password — the panel owner has to lift it in that role, or give the bot another admin.';
         }
 
         return '. This is a PERMISSION on the panel admin, not a wrong password — grant that '

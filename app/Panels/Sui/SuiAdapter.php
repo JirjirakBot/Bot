@@ -10,6 +10,7 @@ use App\Panels\Data\PanelHealth;
 use App\Panels\Exceptions\PanelRequestFailed;
 use DateTimeInterface;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -31,7 +32,10 @@ use Throwable;
  *  3. **Clients are keyed by a numeric id, not by name, and names are NOT unique** — the panel
  *     happily holds two clients called the same thing. Every edit therefore needs a name→id lookup
  *     first, and this adapter treats the FIRST match as the account (see clientByName).
- *  4. **`expiry` is milliseconds** and `volume` is bytes, both with 0 meaning «no limit».
+ *  4. **`expiry` is unix SECONDS** and `volume` is bytes, both with 0 meaning «no limit». This class
+ *     wrote milliseconds until 2026-12, which the panel's own check (`expiry < time.Now().Unix()`)
+ *     reads as a date fifty thousand years away: no service it sold ever ended there. Such a row is
+ *     still read correctly, and put right by the next write — see expirySeconds().
  *  5. **Usage is `up + down`.** `totalUp`/`totalDown` are lifetime counters that survive a reset, so
  *     reading those instead would make a reset look like it did nothing.
  *  6. **The subscription link is `subURI + name`** — no per-client token — so it changes if the
@@ -48,10 +52,23 @@ class SuiAdapter extends AbstractPanelAdapter
 
     protected function api(): PendingRequest
     {
+        $cookie = $this->sessionCookie();
+
         return $this->client()->withHeaders(array_merge($this->sameOrigin(), [
-            'Cookie' => $this->sessionCookie(),
+            'Cookie' => $cookie,
             'X-Requested-With' => 'XMLHttpRequest',
-        ]));
+        ]))
+            // A 401 is a session the panel has ended — a restart, a password change — and it is refused
+            // before anything is done, so one more try with a fresh login is safe even for a write.
+            ->retry(2, 0, function (Throwable $e, PendingRequest $request): bool {
+                if (! $e instanceof RequestException || $e->response->status() !== 401) {
+                    return false;
+                }
+                Cache::forget($this->panel->authCacheKey('session'));
+                $request->replaceHeaders(['Cookie' => $this->sessionCookie()]);
+
+                return true;
+            }, throw: false);
     }
 
     /**
@@ -238,12 +255,16 @@ class SuiAdapter extends AbstractPanelAdapter
             'name' => $name,
             'enable' => true,
             'inbounds' => [$inboundId],
-            'config' => $this->credentialFor($name, $inboundId),
+            'config' => $this->credentials($name),
             // Required, and required to be an ARRAY — see the class docblock.
             'links' => [],
             'volume' => $spec->dataLimitGb ? (int) round($spec->dataLimitGb * self::GB) : 0,
-            'expiry' => $this->expiryMs($spec),
+            'expiry' => ! $spec->isHeld() && $spec->expiresAt ? $spec->expiresAt->getTimestamp() : 0,
+            // On the first traffic the panel writes `expiry = now + resetDays * 86400`. Without the
+            // days that is «now», and the customer was cut off a minute after connecting.
             'delayStart' => $spec->isHeld(),
+            'autoReset' => false,
+            'resetDays' => $spec->isHeld() ? (int) $spec->holdDays : 0,
             'up' => 0,
             'down' => 0,
             // S-UI's own description column: who this is and how they bought it.
@@ -257,55 +278,54 @@ class SuiAdapter extends AbstractPanelAdapter
     }
 
     /**
-     * The per-protocol credential block: `{"<protocol>": {...}}`.
+     * The credential block: one entry per protocol, as the panel's own form writes it.
      *
-     * sing-box names the secret differently per protocol — vless/vmess take a uuid, trojan and
-     * shadowsocks take a password — so the inbound's own type decides the shape. Getting this wrong
-     * produces a client the panel accepts and no client can actually use.
+     * An inbound takes its users from the entry named after its protocol, and skips a client that has
+     * none — so a client carries them all, and still works when the seller adds an inbound to it. The
+     * shapes are sing-box's: vless/vmess a uuid, tuic both, the proxies a `username`, hysteria v1
+     * `auth_str`. A 2022 shadowsocks cipher takes a base64 key of the cipher's length, with aes-128
+     * under its own entry (`shadowsocks16`); the classic ciphers take any string, this one included.
+     *
+     * @return array<string, array<string, string>>
      */
-    private function credentialFor(string $name, int $inboundId, ?string $secret = null): array
+    private function credentials(string $name, string $flow = ''): array
     {
-        $protocol = $this->protocolForInbound($inboundId);
-        $secret ??= (string) Str::uuid();
+        $uuid = (string) Str::uuid();
+        $password = Str::random(16);
+        $key = base64_encode(random_bytes(32));
 
-        $user = match ($protocol) {
-            'trojan', 'shadowsocks', 'shadowtls', 'naive', 'hysteria2', 'tuic' => ['name' => $name, 'password' => $secret],
-            default => ['name' => $name, 'uuid' => $secret],
-        };
+        $byPassword = ['name' => $name, 'password' => $password];
+        $byUsername = ['username' => $name, 'password' => $password];
 
-        return [$protocol => $user];
+        return [
+            'vless' => ['name' => $name, 'uuid' => $uuid, 'flow' => $flow],
+            'vmess' => ['name' => $name, 'uuid' => $uuid],
+            'tuic' => ['name' => $name, 'uuid' => $uuid, 'password' => $password],
+            'trojan' => $byPassword,
+            'anytls' => $byPassword,
+            'hysteria2' => $byPassword,
+            'hysteria' => ['name' => $name, 'auth_str' => $password],
+            'shadowtls' => ['name' => $name, 'password' => $key],
+            'shadowsocks' => ['name' => $name, 'password' => $key],
+            'shadowsocks16' => ['name' => $name, 'password' => base64_encode(random_bytes(16))],
+            'naive' => $byUsername,
+            'mixed' => $byUsername,
+            'socks' => $byUsername,
+            'http' => $byUsername,
+        ];
     }
 
-    private function protocolForInbound(int $inboundId): string
+    /** Seconds, whatever the row holds: milliseconds are what this class used to write. */
+    private static function expirySeconds(mixed $value): int
     {
-        foreach ($this->listLocations() as $location) {
-            if ((int) $location->ref === $inboundId) {
-                return $location->protocol !== '' ? $location->protocol : 'vless';
-            }
-        }
+        $value = is_numeric($value) ? (int) $value : 0;
 
-        return 'vless';
-    }
-
-    /** Milliseconds, 0 for «never». A held account has no expiry until the panel starts its clock. */
-    private function expiryMs(AccountSpec $spec): int
-    {
-        if ($spec->isHeld() || $spec->expiresAt === null) {
-            return 0;
-        }
-
-        return $spec->expiresAt->getTimestamp() * 1000;
+        return $value > 100_000_000_000 ? intdiv($value, 1000) : max(0, $value);
     }
 
     public function getAccount(string $externalId): AccountResult
     {
-        $client = $this->clientByName($externalId);
-
-        if ($client === null) {
-            throw new RuntimeException("S-UI getAccount: client [{$externalId}] not found on panel #{$this->panel->id}.");
-        }
-
-        return $this->toResult($client);
+        return $this->toResult($this->requireClient($externalId));
     }
 
     /**
@@ -323,6 +343,7 @@ class SuiAdapter extends AbstractPanelAdapter
         $this->resetUnreadable();
         $wanted = array_fill_keys($externalIds, true);
         $out = [];
+        $undated = [];
 
         try {
             foreach ($this->allClients() as $client) {
@@ -331,6 +352,18 @@ class SuiAdapter extends AbstractPanelAdapter
                 // overwrite the account already mapped for it.
                 if ($name !== null && isset($wanted[$name]) && ! isset($out[$name])) {
                     $out[$name] = $this->toResult($client);
+                    // No end date: unlimited, or waiting for its first connection. The list does not
+                    // say which, and read as «unlimited» a held service lost its hold in the shop.
+                    if (! array_key_exists('delayStart', $client) && self::expirySeconds($client['expiry'] ?? 0) === 0) {
+                        $undated[(int) ($client['id'] ?? 0)] = $name;
+                    }
+                }
+            }
+            foreach (array_chunk(array_keys($undated), 100) as $ids) {
+                foreach ($this->fullClients($ids) as $client) {
+                    if (($undated[(int) ($client['id'] ?? 0)] ?? null) === ($client['name'] ?? null)) {
+                        $out[$client['name']] = $this->toResult($client);
+                    }
                 }
             }
         } catch (Throwable $e) {
@@ -352,11 +385,17 @@ class SuiAdapter extends AbstractPanelAdapter
 
     public function extend(string $externalId, DateTimeInterface $newExpiry): AccountResult
     {
-        return $this->edit($externalId, [
-            'expiry' => $newExpiry->getTimestamp() * 1000,
-            // Extending an account necessarily means it has started.
-            'delayStart' => false,
-        ], 'extend');
+        $client = $this->requireClient($externalId);
+
+        // Still waiting for its first connection: the days it will get are what is extended. A date
+        // written here would be overwritten by the panel at that first connection.
+        if (self::isHeld($client)) {
+            $days = (int) ceil(($newExpiry->getTimestamp() - now()->getTimestamp()) / 86400);
+
+            return $this->edit($externalId, ['resetDays' => max($days, (int) ($client['resetDays'] ?? 0), 1)], 'extend');
+        }
+
+        return $this->edit($externalId, ['expiry' => $newExpiry->getTimestamp()], 'extend');
     }
 
     public function addTraffic(string $externalId, int $extraGb): AccountResult
@@ -411,10 +450,9 @@ class SuiAdapter extends AbstractPanelAdapter
     public function revokeSubscription(string $externalId): AccountResult
     {
         $client = $this->requireClient($externalId);
-        $inboundId = (int) (($client['inbounds'][0] ?? 0));
 
         return $this->edit($externalId, [
-            'config' => $this->credentialFor($externalId, $inboundId, (string) Str::uuid()),
+            'config' => $this->credentials($externalId, (string) ($client['config']['vless']['flow'] ?? '')),
         ], 'revokeSubscription');
     }
 
@@ -504,9 +542,39 @@ class SuiAdapter extends AbstractPanelAdapter
         return null;
     }
 
+    /**
+     * Whole rows by id — `?id=1,2`. The list leaves out `config`, `links`, `delayStart`, `autoReset`,
+     * `resetDays` and `nextReset`; a write that omits any of them saves it as zero.
+     *
+     * `config` and `links` are also kept as the panel sent them, under `raw`: decoded to PHP arrays an
+     * empty `{}` would go back as `[]`.
+     *
+     * @param  list<int>  $ids
+     * @return list<array<string,mixed>>
+     */
+    private function fullClients(array $ids): array
+    {
+        $res = $this->api()->get('/app/api/clients', ['id' => implode(',', $ids)]);
+        $rows = $this->ok($res, 'getClients')['clients'] ?? [];
+        $objects = $res->object()->obj->clients ?? [];
+
+        $out = [];
+        foreach (is_array($rows) ? $rows : [] as $i => $row) {
+            // An older panel may answer with its whole list; only what was asked for is kept.
+            if (is_array($row) && in_array((int) ($row['id'] ?? 0), $ids, true)) {
+                $out[] = $row + ['raw' => ['config' => $objects[$i]->config ?? null, 'links' => $objects[$i]->links ?? null]];
+            }
+        }
+
+        return $out;
+    }
+
     private function requireClient(string $name): array
     {
         $client = $this->clientByName($name);
+        if ($client !== null) {
+            $client = ($this->fullClients([(int) $client['id']])[0] ?? []) + $client;
+        }
 
         if ($client === null) {
             throw new RuntimeException("S-UI: client [{$name}] not found on panel #{$this->panel->id}.");
@@ -519,7 +587,7 @@ class SuiAdapter extends AbstractPanelAdapter
      * Apply a change — read-modify-write, because `edit` replaces the whole client.
      *
      * Sending only the changed keys silently blanks everything else (volume back to unlimited, the
-     * credential regenerated, the inbound detached), so the current row is always the base.
+     * credential regenerated, the inbound detached), so the panel's own full row is always the base.
      */
     private function edit(string $externalId, array $changes, string $op): AccountResult
     {
@@ -530,17 +598,21 @@ class SuiAdapter extends AbstractPanelAdapter
             'name' => (string) $client['name'],
             'enable' => (bool) ($client['enable'] ?? true),
             'inbounds' => array_values(array_map('intval', (array) ($client['inbounds'] ?? []))),
-            // The client LIST does not include `config`, so it has to be carried forward from the
-            // credential we can still derive — otherwise every edit would rotate the customer's uuid.
-            'config' => $changes['config'] ?? $this->existingCredential($client),
-            'links' => [],
+            // Only a panel too old to hand out the full row leaves the credential to be recovered.
+            'config' => $changes['config'] ?? $client['raw']['config'] ?? $this->existingCredential($client),
+            // The panel rebuilds its own links and keeps the external ones a seller added.
+            'links' => $client['raw']['links'] ?? [],
             'volume' => (int) ($client['volume'] ?? 0),
-            'expiry' => (int) ($client['expiry'] ?? 0),
+            'expiry' => self::expirySeconds($client['expiry'] ?? 0),
             'up' => (int) ($client['up'] ?? 0),
             'down' => (int) ($client['down'] ?? 0),
             'desc' => (string) ($client['desc'] ?? ''),
             'group' => (string) ($client['group'] ?? ''),
+            'remark' => (string) ($client['remark'] ?? ''),
             'delayStart' => (bool) ($client['delayStart'] ?? false),
+            'autoReset' => (bool) ($client['autoReset'] ?? false),
+            'resetDays' => (int) ($client['resetDays'] ?? 0),
+            'nextReset' => (int) ($client['nextReset'] ?? 0),
         ];
 
         $this->save('clients', 'edit', array_merge($payload, $changes));
@@ -550,28 +622,22 @@ class SuiAdapter extends AbstractPanelAdapter
     }
 
     /**
-     * The client's current credential — recovered from the panel's own subscription output.
-     *
-     * This is a strange place to read a secret from, and it is the only place S-UI exposes one. No
-     * read endpoint returns it: `/app/api/clients` omits `config`, `/app/api/load` omits it too, and
-     * an inbound's `users` array carries names only (`["c1"]`). Meanwhile `config` is REQUIRED on
-     * edit — omitting it fails with a SQL scan error inside the panel — so every edit has to supply a
-     * credential from somewhere.
-     *
-     * Getting this wrong is not subtle. The first version of this method looked for a `config` key
-     * that is never present, silently fell through to minting a fresh uuid, and so ROTATED the
-     * customer's credential on every extend, add-volume, enable/disable and traffic reset — quietly
-     * breaking configs that were already installed on their devices. A live check caught it because
-     * the uuid changed across an extend that should have preserved it.
+     * The client's current credential, recovered from the panel's subscription output — for a panel
+     * too old to return `config` by id. `config` is required on edit, and a fresh one would break the
+     * configs already on the customer's devices, so a secret that cannot be recovered refuses the edit.
      */
     private function existingCredential(array $client): array
     {
         $name = (string) ($client['name'] ?? '');
-        $inboundId = (int) (($client['inbounds'][0] ?? 0));
+        $secret = $this->secretFromSubscription($name);
+        if ($secret === null) {
+            throw new RuntimeException("S-UI: the credential of [{$name}] could not be read on panel #{$this->panel->id}, so the edit was not sent.");
+        }
 
-        // A null secret makes credentialFor() mint a fresh one — the honest fallback when the
-        // subscription cannot be read, since sending no config is rejected outright.
-        return $this->credentialFor($name, $inboundId, $this->secretFromSubscription($name));
+        return array_map(fn (array $user) => array_replace(
+            $user,
+            array_fill_keys(array_intersect(['uuid', 'password', 'auth_str'], array_keys($user)), $secret),
+        ), $this->credentials($name));
     }
 
     /**
@@ -652,7 +718,7 @@ class SuiAdapter extends AbstractPanelAdapter
     {
         $volume = (int) ($c['volume'] ?? 0);
         $name = (string) ($c['name'] ?? '');
-        $held = (bool) ($c['delayStart'] ?? false) && (int) ($c['expiry'] ?? 0) === 0;
+        $held = self::isHeld($c);
         $base = $this->subUri();
 
         return new AccountResult(
@@ -666,12 +732,20 @@ class SuiAdapter extends AbstractPanelAdapter
             // resetTraffic() look like it did nothing.
             usedTrafficBytes: (int) ($c['up'] ?? 0) + (int) ($c['down'] ?? 0),
             dataLimitGb: $volume > 0 ? round($volume / self::GB, 3) : null,
-            expiresAt: $held ? null : $this->parseExpiry($c['expiry'] ?? null, 'ms'),
+            expiresAt: $held ? null : $this->parseExpiry(self::expirySeconds($c['expiry'] ?? 0)),
             status: $this->statusFor($c),
             notStarted: $held,
-            holdDays: null, // the panel stores no duration for a held client, only the flag
-            raw: $c,
+            holdDays: $held && (int) ($c['resetDays'] ?? 0) > 0 ? (int) $c['resetDays'] : null,
+            raw: array_diff_key($c, ['raw' => true]),
         );
+    }
+
+    /** Waiting for its first traffic. With `autoReset` the days are a volume cycle, not a length. */
+    private static function isHeld(array $c): bool
+    {
+        return (bool) ($c['delayStart'] ?? false)
+            && ! ($c['autoReset'] ?? false)
+            && self::expirySeconds($c['expiry'] ?? 0) === 0;
     }
 
     private function statusFor(array $c): string
@@ -679,7 +753,7 @@ class SuiAdapter extends AbstractPanelAdapter
         if (($c['enable'] ?? true) === false) {
             return 'disabled';
         }
-        if ((bool) ($c['delayStart'] ?? false) && (int) ($c['expiry'] ?? 0) === 0) {
+        if (self::isHeld($c)) {
             return 'on_hold';
         }
 
@@ -689,8 +763,8 @@ class SuiAdapter extends AbstractPanelAdapter
             return 'limited';
         }
 
-        $expiry = (int) ($c['expiry'] ?? 0);
-        if ($expiry > 0 && $expiry < now()->getTimestamp() * 1000) {
+        $expiry = self::expirySeconds($c['expiry'] ?? 0);
+        if ($expiry > 0 && $expiry < now()->getTimestamp()) {
             return 'expired';
         }
 

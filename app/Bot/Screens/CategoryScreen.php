@@ -14,6 +14,7 @@ use App\Support\CategoryLabel;
 use App\Support\CategoryOrder;
 use App\Support\CategoryTree;
 use App\Support\Num;
+use App\Support\ProductKind;
 use App\Support\Ui;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
@@ -48,7 +49,9 @@ class CategoryScreen extends BotScreen
             $keyboard->addRow(new InlineKeyboardButton(
                 ($nested ? '↳ ' : '').($category->is_visible ? '🟢' : '🔴').' '
                     .trim(($category->icon ?? '').' '.$category->name)
-                    ." · {$category->default_duration_days}روز",
+                    .(ProductKind::isProduct($category)
+                        ? ' · 🛍 محصول'
+                        : " · {$category->default_duration_days} روز"),
                 callback_data: "acat:{$category->id}",
             ));
         }

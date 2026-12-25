@@ -195,7 +195,12 @@ class AlirezaAdapter extends AbstractPanelAdapter
 
     public function listLocations(): array
     {
-        return $this->mapInbounds($this->inbounds());
+        // WireGuard and MASQUE peers are keys and addresses, not a credential this adapter can write: sold
+        // as a location, every order on one failed after the customer had paid.
+        return $this->mapInbounds(array_values(array_filter(
+            $this->inbounds(),
+            fn (array $i) => ! in_array(strtolower((string) ($i['protocol'] ?? '')), ['wireguard', 'masque'], true),
+        )));
     }
 
     /** @return array<int,array<string,mixed>> */

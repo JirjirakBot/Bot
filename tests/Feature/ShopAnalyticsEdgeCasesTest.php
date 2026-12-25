@@ -846,7 +846,7 @@ class ShopAnalyticsEdgeCasesTest extends TestCase
         $this->order($shop, 0, ['bot_user_id' => $old->id, 'type' => 'topup', 'meta' => ['bulk_gift' => true, 'add_days' => 5]]);
 
         $screens = [];
-        foreach (['admin:stats', 'stats:plans', 'stats:panels', 'stats:rails', 'topu:buy', 'stats:groups', 'stats:trial', 'stats:expiring', 'stats:sources'] as $callback) {
+        foreach (['admin:stats', 'stats:plans', 'stats:plans:0', 'stats:panels', 'stats:rails:0', 'topu:buy', 'stats:groups', 'stats:trial', 'stats:expiring', 'stats:sources'] as $callback) {
             $screens[$callback] = $this->screenText($shop, $callback);
         }
 
@@ -880,7 +880,12 @@ class ShopAnalyticsEdgeCasesTest extends TestCase
 ⚪️ NL · ۱ سرویس فعال
 
 برای گزارش دقیق‌تر، یکی را انتخاب کنید 👇',
-        'stats:plans' => '📦 فروش به تفکیک پلن
+        // The two with a range (2026-12-25): thirty days unless asked otherwise, and the rails split SALES, not payments.
+        'stats:plans' => '📦 فروش به تفکیک پلن — ۳۰ روز اخیر
+━━━━━━━━━━━━━━
+• Pro: 1 فروش · 300,000 ت
+• Basic: 1 فروش · 120,000 ت',
+        'stats:plans:0' => '📦 فروش به تفکیک پلن — از ابتدا
 ━━━━━━━━━━━━━━
 • Pro: 1 فروش · 300,000 ت
 • Basic: 2 فروش · 200,000 ت',
@@ -894,11 +899,14 @@ class ShopAnalyticsEdgeCasesTest extends TestCase
 • بدون پنل (دستی): 0 فعال / 1 کل
 • DE: 1 فعال / 1 کل
 • NL: 1 فعال / 1 کل',
-        'stats:rails' => '💳 فروش به تفکیک روش پرداخت
+        'stats:rails:0' => '💳 فروش به تفکیک روش پرداخت — از ابتدا
 ━━━━━━━━━━━━━━
-• کارت‌به‌کارت: 1 پرداخت · 300,000 ت
-• درگاه آنلاین: 1 پرداخت · 120,000 ت
-• کیف پول: 1 پرداخت · 80,000 ت',
+• کارت‌به‌کارت: 1 فروش · 300,000 ت (60٪)
+• درگاه آنلاین: 1 فروش · 120,000 ت (24٪)
+• کیف پول: 1 فروش · 80,000 ت (16٪)
+
+💰 جمع: 500,000 تومان
+ℹ️ شارژ کیف پول فروش نیست و اینجا نمی‌آید؛ خریدی که از کیف پول پرداخت شده زیر «کیف پول» است.',
         'topu:buy' => '💳 بیشترین خرید
 ━━━━━━━━━━━━━━
 1) Ali @ali — 300,000 ت

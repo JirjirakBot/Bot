@@ -3,6 +3,7 @@
 namespace App\Panels\Rebecca;
 
 use App\Panels\AbstractPanelAdapter;
+use App\Panels\Concerns\KeepsFirstUseHold;
 use App\Panels\Contracts\ListsNodes;
 use App\Panels\Data\AccountResult;
 use App\Panels\Data\AccountSpec;
@@ -45,6 +46,7 @@ use Throwable;
  */
 class RebeccaAdapter extends AbstractPanelAdapter implements ListsNodes
 {
+    use KeepsFirstUseHold;
     use ReadsNodes;
 
     private const GB = 1073741824;
@@ -141,10 +143,12 @@ class RebeccaAdapter extends AbstractPanelAdapter implements ListsNodes
      * rather than offered, because a seller who put a plan on it would take money for a subscription
      * that resolves to nothing. That is the same rule MarzneshinAdapter applies to a service with no
      * inbounds, and it is the failure mode both panels share: no node → no hosts → no sellable service.
+     *
+     * The limit is named because the panel's default is 20: a shop with more services saw only those.
      */
     public function listLocations(): array
     {
-        $body = $this->ok($this->api()->get('/api/v2/services'), 'listLocations');
+        $body = $this->ok($this->api()->get('/api/v2/services', ['offset' => 0, 'limit' => 1000]), 'listLocations');
         $services = is_array($body) ? ($body['services'] ?? null) : null;
 
         if (! is_array($services)) {
@@ -245,6 +249,12 @@ class RebeccaAdapter extends AbstractPanelAdapter implements ListsNodes
         return $this->toResult(is_array($u) ? $u : []);
     }
 
+    /** @return array<string, mixed> the user as the panel holds it */
+    private function rawUser(string $externalId): array
+    {
+        return (array) $this->ok($this->api()->get('/api/user/'.rawurlencode($externalId)), 'getAccount');
+    }
+
     /** The account if this username exists, else null (never throws — the caller will create). */
     private function tryGetAccount(string $externalId): ?AccountResult
     {
@@ -303,12 +313,10 @@ class RebeccaAdapter extends AbstractPanelAdapter implements ListsNodes
 
     public function extend(string $externalId, DateTimeInterface $newExpiry): AccountResult
     {
-        // An account being extended has, by definition, already started — so it moves off `on_hold`
-        // onto a real date. Leaving the status alone would extend a hold nobody is counting down.
-        $this->modify($externalId, [
-            'status' => 'active',
-            'expire' => $newExpiry->getTimestamp(),
-        ], 'extend');
+        // No `status` beside the date: the panel wakes an expired user from the date alone, and naming
+        // «active» also switched on a user the customer had paused or the seller had stopped. Whether a
+        // new period switches a service on is ReEnable's decision. See KeepsFirstUseHold for a held one.
+        $this->modify($externalId, self::extendFields($this->rawUser($externalId), $newExpiry), 'extend');
 
         return $this->getAccount($externalId);
     }
@@ -355,7 +363,7 @@ class RebeccaAdapter extends AbstractPanelAdapter implements ListsNodes
 
     public function setEnabled(string $externalId, bool $enabled): AccountResult
     {
-        $this->modify($externalId, ['status' => $enabled ? 'active' : 'disabled'], 'setEnabled');
+        $this->modify($externalId, $enabled ? self::enableFields($this->rawUser($externalId)) : ['status' => 'disabled'], 'setEnabled');
 
         return $this->getAccount($externalId);
     }
@@ -427,10 +435,19 @@ class RebeccaAdapter extends AbstractPanelAdapter implements ListsNodes
         return $out;
     }
 
-    /** Rebecca does not report per-account connected IPs; null means «cannot tell», never zero. */
+    /** The distinct addresses online now, from `GET /api/user/{u}/ips`; null when the panel cannot tell. */
     public function getOnlineIpCount(string $externalId): ?int
     {
-        return null;
+        $res = $this->api()->get('/api/user/'.rawurlencode($externalId).'/ips');
+        $ips = $res->successful() ? $res->json('ips') : null;   // 404 on a build older than the route
+        if (! is_array($ips)) {
+            return null;
+        }
+
+        return count(array_unique(array_filter(array_map(
+            fn ($row) => is_array($row) ? (string) ($row['ip'] ?? '') : '',
+            $ips,
+        ))));
     }
 
     // ── internals ───────────────────────────────────────────────────────
@@ -524,7 +541,7 @@ class RebeccaAdapter extends AbstractPanelAdapter implements ListsNodes
         }
 
         $limit = (int) ($u['data_limit'] ?? 0);
-        $held = ($u['status'] ?? null) === 'on_hold';
+        $held = self::isHeld($u) || ($u['status'] ?? null) === 'on_hold';
         $links = $u['links'] ?? [];
 
         return new AccountResult(

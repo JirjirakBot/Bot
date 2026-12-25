@@ -9,6 +9,7 @@ use App\Models\Category;
 use App\Models\ManualConfig;
 use App\Models\Plan;
 use App\Models\Tenant;
+use App\Support\ProductShelf;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use ReflectionProperty;
 use SergiX44\Nutgram\Nutgram;
@@ -287,5 +288,38 @@ class NestedProductGroupsTest extends TestCase
         // And a shelf with nothing inside says nothing about children.
         $lonely = $this->group($tenant, 'تنها');
         $this->assertStringNotContainsString('دستهٔ داخلی', $this->tap($tenant, "catdelask:{$lonely->id}"));
+    }
+
+    /** «خیلی کوتاهه ولی بازم نصفه نشون داده میشه»: the names of a real shelf, whose buttons ran to 50 characters. */
+    public function test_a_short_name_is_never_cut_by_the_price_beside_it(): void
+    {
+        $tenant = $this->shop();
+        $shelf = $this->group($tenant, 'ساخت تصویر');
+        foreach (['Midjourney Basic یک‌ماهه' => 3912000, 'Midjourney Standard یک‌ماهه' => 10815000] as $name => $price) {
+            $this->product($tenant, $shelf, $name)->update(['price_retail' => $price]);
+        }
+
+        $list = $this->tap($tenant, "buypcat:{$shelf->id}", self::BUYER);
+
+        $this->assertMatchesRegularExpression('/"text":"[^"]*Midjourney Standard یک‌ماهه"/u', $list, 'the button ends with the whole name');
+        $this->assertStringNotContainsString('۱. ', $list, 'names this short need no number');
+        $this->assertMatchesRegularExpression('/Midjourney Standard یک‌ماهه[^"]*10,815,000 تومان/u', $list, 'and the price is in the message');
+
+        $admin = $this->tap($tenant, 'admin:manual');
+        $this->assertMatchesRegularExpression('/"text":"[^"|]*Midjourney Standard یک‌ماهه"/u', $admin);
+        $this->assertStringContainsString('10,815,000 ت', $admin);
+    }
+
+    /** Two products of one name were told apart by the price on the button; now by a number. */
+    public function test_two_products_of_one_name_are_numbered_when_the_price_leaves_the_button(): void
+    {
+        $plans = collect([1, 2])->map(fn (int $i) => (new Plan(['name' => 'ChatGPT Plus یک‌ماهه', 'price_retail' => 7000000 * $i, 'is_manual' => true]))->forceFill(['id' => $i]));
+        $drawn = ProductShelf::of($plans, [], $this->shop());
+
+        $this->assertCount(2, array_unique($drawn->bare));
+        $this->assertSame(['۱. ', '۲. '], array_values($drawn->numbers));
+        foreach ($drawn->labels as $label) {
+            $this->assertLessThanOrEqual(ProductShelf::FITS, ProductShelf::width($label));
+        }
     }
 }

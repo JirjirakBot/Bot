@@ -2,17 +2,25 @@
 
 namespace App\Bot\Screens;
 
+use App\Accounting\Period;
+use App\Accounting\RailSurcharge;
 use App\Bot\Kernel\BotContext;
 use App\Bot\Kernel\BotScreen;
 use App\Jobs\ProvisionAccountJob;
 use App\Models\AuditLog;
 use App\Models\BotUser;
 use App\Models\DiscountCode;
+use App\Models\Payment;
+use App\Models\PaymentCashbackRule;
 use App\Models\Tenant;
+use App\Services\ExchangeRate;
+use App\Support\AdminFormat;
 use App\Support\AdminNav;
 use App\Support\AutoReceiptApproval;
 use App\Support\BotSubscription;
 use App\Support\ExpiredPurge;
+use App\Support\HeldPayments;
+use App\Support\Jalali;
 use App\Support\LatinDigits;
 use App\Support\LocationChange;
 use App\Support\MainMenuLayout;
@@ -20,11 +28,15 @@ use App\Support\MiniApp;
 use App\Support\MiniAppBiometric;
 use App\Support\Num;
 use App\Support\PaymentKeyboard;
+use App\Support\PaymentMessages;
 use App\Support\PaymentRails;
 use App\Support\PhoneGate;
 use App\Support\PlanStock;
+use App\Support\RailLimits;
 use App\Support\SubscriptionLinks;
 use App\Support\Switches;
+use App\Support\TransferLimits;
+use App\Support\TrustedCustomers;
 use App\Support\TutorialButton;
 use App\Support\Ui;
 use App\Support\UsernameStyle;
@@ -83,6 +95,26 @@ class SettingsScreen extends BotScreen
     ];
 
     /**
+     * Every rail the two screens offer, by the switch that turns it on, in the order they are drawn.
+     *
+     * @var array<string, list<string>>
+     */
+    private const RAIL_GROUPS = [
+        'direct' => ['payment_card', 'payment_wallet'],
+        'rial' => ['payment_gateway', 'payment_hooshpay', 'payment_tonpays', 'payment_variza', 'payment_cubepay', 'payment_iranpay', 'payment_abangateway', 'payment_customgw'],
+        'crypto' => ['payment_nowpay', 'payment_plisio', 'payment_crypto', 'payment_cubecrypto', 'payment_offlinecrypto'],
+        'telegram' => ['payment_stars'],
+    ];
+
+    /** @var array<string, string> */
+    private const RAIL_GROUP_HINTS = [
+        'direct' => '',
+        'rial' => '🏦 درگاه ریالی: مشتری با کارت بانکی و رمز پویا می‌پردازد و سفارش خودکار تأیید می‌شود. «درگاه آنلاین» یعنی زرین‌پال، زیبال، نکست‌پی، پی‌پینگ یا آقای پرداخت.',
+        'crypto' => '🪙 ارز دیجیتال: با حساب یک سرویس (NowPayments، Plisio و …) خودکار تأیید می‌شود؛ «واریز دستی» فقط آدرس کیف پول می‌خواهد و خودتان تأییدش می‌کنید.',
+        'telegram' => '⭐ داخل تلگرام: با استارز، مشتری از خود تلگرام خارج نمی‌شود.',
+    ];
+
+    /**
      * The settings screens behind each rail, in the order they are offered on its page.
      *
      * Stars is not here: «⭐ استارز تلگرام» has its own on/off and its rate on one screen, so the
@@ -125,67 +157,124 @@ class SettingsScreen extends BotScreen
             return;
         }
 
-        // A rail's button: its mark and name; it opens the rail's page, where its switch is. Called
-        // with the switch key, so SwitchIntegrityTest can see every rail this screen offers.
-        $rail = function (string $key) use ($context): InlineKeyboardButton {
-            $name = substr($key, strlen('payment_'));
-
-            return new InlineKeyboardButton(
-                $this->railMark($context, $name).' '.(self::RAIL_NAMES[$name] ?? $name),
-                callback_data: $name === 'stars' ? 'admin:stars' : "payrail:{$name}",
-            );
-        };
-
-        // Said in the body too, because a ⚠️ on a button reports that something is wrong and not what.
-        //
-        // Named while there are one or two — which is the state a working shop is in when something
-        // slips — and counted past that. A fresh shop has every rail switched on and none of them
-        // configured, and a sentence listing six is a wall nobody reads; the marks on the buttons
-        // are what says WHICH, and they are already there.
-        $broken = PaymentRails::onButUnconfigured($context->tenant);
-        $brokenNote = match (true) {
-            $broken === [] => '',
-            count($broken) <= 2 => '⚠️ «'.implode('» و «', array_map(
-                fn (string $r): string => self::RAIL_NAMES[$r] ?? $r,
-                $broken,
-            )).'» روشن است ولی تنظیم نشده — تا کامل نشود مشتری نمی‌تواند با آن پرداخت کند.',
-            default => '⚠️ '.Num::persian((string) count($broken)).' روش روشن است ولی تنظیم نشده (با ⚠️ مشخص شده‌اند) — '
-                .'تا تنظیماتشان کامل نشود، مشتری نمی‌تواند با آن‌ها پرداخت کند.',
-        };
-
-        // Short names two to a row.
-        $kb = new InlineKeyboardMarkup()
-            ->addRow($rail('payment_card'), $rail('payment_gateway'))
-            ->addRow($rail('payment_customgw'), $rail('payment_crypto'))
-            ->addRow($rail('payment_nowpay'), $rail('payment_plisio'))
-            ->addRow($rail('payment_hooshpay'), $rail('payment_tonpays'))
-            ->addRow($rail('payment_variza'), $rail('payment_cubepay'))
-            ->addRow($rail('payment_iranpay'), $rail('payment_abangateway'))
-            ->addRow($rail('payment_cubecrypto'), $rail('payment_offlinecrypto'))
-            ->addRow($rail('payment_stars'), $rail('payment_wallet'))
-            ->addRow(new InlineKeyboardButton('⚙️ قوانین پرداخت', callback_data: 'admin:payrules'))
-            ->addRow(AdminNav::sectionBack($context->tenant, 'admin:money'));
-
-        $body = [
-            'مشتری با چه روشی پول می‌دهد.',
-            '',
-            '🟢 روشن و آماده · ⚠️ روشن ولی تنظیم نشده · 🔴 خاموش',
-            'روی هر روش بزنید تا روشن/خاموشش کنید و تنظیماتش را ببینید.',
-        ];
-
-        if ($brokenNote !== '') {
-            $body[] = '';
-            $body[] = $brokenNote;
+        // Only the rails this shop uses or has started setting up. All nineteen used to be here, most of them names the
+        // seller had never heard of, each marked «⚠️» because the switches start on: the screen read as a list of faults.
+        $kb = new InlineKeyboardMarkup;
+        $broken = [];
+        foreach (self::RAIL_GROUPS as $keys) {
+            foreach ($keys as $key) {
+                $name = substr($key, strlen('payment_'));
+                if (! $this->railInUse($context, $name)) {
+                    continue;
+                }
+                $kb->addRow($this->railButton($context, $name));
+                if (Switches::enabled($context->tenant, $key) && ! PaymentRails::configured($context->tenant, $name)) {
+                    $broken[] = self::RAIL_NAMES[$name] ?? $name;
+                }
+            }
         }
 
-        $body[] = '';
-        $body[] = '⚙️ قوانین پرداخت — کاربران قابل اعتماد، کش‌بک، کارمزد و ترتیب نمایش.';
+        // Said in the body too, because a ⚠️ on a button reports that something is wrong and not what.
+        $body = [
+            'مشتری با این روش‌ها پول می‌دهد. روی هرکدام بزنید تا روشن/خاموشش کنید یا تنظیماتش را ببینید.',
+            '',
+            '🟢 آماده · ⚠️ روشن ولی ناقص · 🔴 خاموش',
+        ];
+        if ($broken !== []) {
+            $body[] = '';
+            $body[] = '⚠️ «'.implode('» و «', $broken).'» هنوز کامل تنظیم نشده و مشتری آن را نمی‌بیند.';
+        }
+        if (! PaymentRails::anyLive($context->tenant)) {
+            $body[] = '';
+            $body[] = '❗️ الان هیچ راهی برای پرداخت مشتری نیست. ساده‌ترین شروع: «کارت‌به‌کارت» را بزنید و شماره کارتتان را ثبت کنید.';
+        }
+        if (($held = HeldPayments::query($context->tenant)->count()) > 0) {
+            $body[] = '';
+            $body[] = '⚠️ '.Num::persian((string) $held).' پرداخت آنلاین منتظر تصمیم شماست.';
+            $kb->addRow(new InlineKeyboardButton('⚠️ پرداخت‌های معطل ('.Num::persian((string) $held).')', callback_data: 'admin:heldpays', style: Ui::PRIMARY));
+        }
+
+        $kb->addRow(new InlineKeyboardButton('➕ افزودن روش پرداخت', callback_data: 'admin:railadd'))
+            ->addRow(new InlineKeyboardButton('⚙️ قوانین پرداخت', callback_data: 'admin:payrules'))
+            ->addRow(AdminNav::sectionBack($context->tenant, 'admin:money'));
 
         $context->bot->editMessageText(
             text: Ui::screen('💳 روش‌های پرداخت', ...$body),
             reply_markup: $kb,
         );
         $context->bot->answerCallbackQuery();
+    }
+
+    /** «➕ افزودن روش پرداخت» — the rails this shop has not set up yet, grouped by what they are. */
+    public function addRail(BotContext $context): void
+    {
+        if (! $this->requireOwner($context, 'finance')) {
+            return;
+        }
+
+        $kb = new InlineKeyboardMarkup;
+        $body = [];
+        foreach (self::RAIL_GROUPS as $group => $keys) {
+            $row = [];
+            $any = false;
+            foreach ($keys as $key) {
+                $name = substr($key, strlen('payment_'));
+                if ($this->railInUse($context, $name)) {
+                    continue;
+                }
+                $any = true;
+                $label = self::RAIL_NAMES[$name] ?? $name;
+                $button = new InlineKeyboardButton($label, callback_data: $name === 'stars' ? 'admin:stars' : "payrail:{$name}");
+                // Two to a row, unless the name is too long for half of one.
+                if (mb_strlen($label) > 16) {
+                    $kb->addRow($button);
+
+                    continue;
+                }
+                $row[] = $button;
+                if (count($row) === 2) {
+                    $kb->addRow(...$row);
+                    $row = [];
+                }
+            }
+            if ($row !== []) {
+                $kb->addRow(...$row);
+            }
+            if ($any) {
+                $body[] = self::RAIL_GROUP_HINTS[$group];
+                $body[] = '';
+            }
+        }
+        $kb->addRow(AdminNav::sectionBack($context->tenant, 'admin:payments'));
+
+        $context->bot->editMessageText(
+            text: Ui::screen('➕ افزودن روش پرداخت', ...($body === [] ? ['همهٔ روش‌ها را راه انداخته‌اید.'] : [...$body, 'روشی را که حسابش را دارید انتخاب کنید و کلیدش را وارد کنید؛ بعد از آن مشتری همان لحظه می‌بیندش.'])),
+            reply_markup: $kb,
+        );
+        $context->bot->answerCallbackQuery();
+    }
+
+    private function railButton(BotContext $context, string $name): InlineKeyboardButton
+    {
+        return new InlineKeyboardButton(
+            $this->railMark($context, $name).' '.(self::RAIL_NAMES[$name] ?? $name),
+            callback_data: $name === 'stars' ? 'admin:stars' : "payrail:{$name}",
+        );
+    }
+
+    /** Set up, or at least begun: a shop that pasted half of a provider's keys must still see the «⚠️». */
+    private function railInUse(BotContext $context, string $name): bool
+    {
+        if (in_array($name, ['card', 'wallet'], true)) {
+            return true;
+        }
+        if (PaymentRails::configured($context->tenant, $name)) {
+            return true;
+        }
+        $section = $context->tenant->payment_config[$name] ?? [];
+        unset($section['driver'], $section['sandbox'], $section['fee_mode'], $section['next_id']);
+
+        return is_array($section) && array_filter($section, fn ($v) => is_array($v) ? $v !== [] : trim((string) $v) !== '') !== [];
     }
 
     /**
@@ -223,11 +312,21 @@ class SettingsScreen extends BotScreen
         $state = match (true) {
             ! $on => '🔴 خاموش — مشتری این روش را نمی‌بیند.',
             $ready => '🟢 روشن و آماده — مشتری می‌تواند با آن پرداخت کند.',
+            ! app(ExchangeRate::class)->sells($context->tenant, $rail) => '⚠️ نرخ دلار تازه نداریم — تا نرخ بازار برسد یا نرخ خودتان را وارد کنید، مشتری این روش را نمی‌بیند.',
             default => '⚠️ روشن ولی تنظیم نشده — تا تنظیماتش کامل نشود، مشتری نمی‌تواند با آن پرداخت کند.',
         };
 
+        // Does it actually work, and is it worth keeping? The two things a seller opens this page to judge.
+        $paid = Payment::where('tenant_id', $context->tenant->id)->where('rail', $rail)->where('status', 'confirmed');
+        $last = (clone $paid)->max('confirmed_at');
+        $stats = $last === null
+            ? ($ready ? ['', 'هنوز هیچ پرداخت موفقی از این روش ثبت نشده است.'] : [])
+            : ['',
+                Ui::field('💰', 'این ماه', AdminFormat::money((int) Period::currentMonth()->scope(clone $paid, 'confirmed_at')->sum('amount'))),
+                Ui::field('🕓', 'آخرین پرداخت موفق', Jalali::dateTime($last))];
+
         $context->bot->editMessageText(
-            text: Ui::screen('💳 '.$name, $state),
+            text: Ui::screen('💳 '.$name, $state, ...$stats),
             reply_markup: $kb,
         );
         $context->bot->answerCallbackQuery();
@@ -245,54 +344,78 @@ class SettingsScreen extends BotScreen
             return;
         }
 
+        $t = $context->tenant;
+        $state = fn (bool $on, string $detail = ''): string => $on ? '🟢 روشن'.($detail !== '' ? '، '.$detail : '') : '🔴 خاموش';
+        $n = fn (int $v): string => Num::persian(number_format($v));
+        $delay = AutoReceiptApproval::settings($t);
+        $afterN = (int) ($t->branding['gateway_after_n'] ?? 0);
+        $afterDays = (int) ($t->branding['gateway_after_days'] ?? 0);
+        $trusted = array_filter(array_keys(TrustedCustomers::RAILS), fn (string $rail): bool => TrustedCustomers::restricts($t, $rail));
+        $surcharged = count(array_filter(RailSurcharge::RAILS, fn (string $rail): bool => RailSurcharge::for($t, $rail)['mode'] !== RailSurcharge::OFF));
+        $limited = count(array_filter(RailLimits::rails(), fn (string $rail): bool => RailLimits::stored($t, $rail, RailLimits::DEFAULT) !== null || RailLimits::overrides($t, $rail) !== []));
+        $cashback = PaymentCashbackRule::where('tenant_id', $t->id)->where('is_active', true)->count();
+
         $kb = new InlineKeyboardMarkup()
-            ->addRow(new InlineKeyboardButton('↕️ ترتیب نمایش روش‌ها', callback_data: 'admin:railorder'))
-            ->addRow(Switches::button($context->tenant, MiniApp::PAY_IN_BOT, 'ادامهٔ پرداخت مینی‌اپ در ربات'))
-            // Optional fingerprint/face confirmation of the mini app's money-out calls (Support\MiniAppBiometric).
-            ->addRow(Switches::button($context->tenant, MiniAppBiometric::SWITCH, 'تأیید با اثر انگشت در مینی‌اپ'))
-            // Both labels ran ~28 chars in a two-up row and wrapped; the screen text explains
-            // what they gate, so the buttons only need to name the knob.
+            ->addRow(new InlineKeyboardButton('⏱ تأیید خودکار رسید با تأخیر', callback_data: 'admin:autoreceipt'))
+            // Who may see which rail, and when.
             ->addRow(
                 new InlineKeyboardButton('🏦 درگاه پس از N خرید', callback_data: 'setval:gateway_after_n'),
                 new InlineKeyboardButton('⏳ درگاه پس از N روز', callback_data: 'setval:gateway_after_days'),
             )
-            // Who may see card-to-card and the personal gateways — beside the two gateway rules
-            // above, because it is the same kind of question asked of a different rail.
             ->addRow(
                 new InlineKeyboardButton('⭐ کاربران قابل اعتماد', callback_data: 'admin:paytrust'),
-                new InlineKeyboardButton('🧹 حذف پیام‌های پرداخت', callback_data: 'admin:paymsg'),
+                new InlineKeyboardButton('↕️ ترتیب نمایش', callback_data: 'admin:railorder'),
+            )
+            // What the customer pays, up and down.
+            ->addRow(
+                new InlineKeyboardButton('📏 حداقل و حداکثر مبلغ', callback_data: 'admin:raillimits'),
+                new InlineKeyboardButton('🧾 کارمزد با مشتری', callback_data: 'admin:railsurcharge'),
+            )
+            ->addRow(
+                new InlineKeyboardButton('💰 کش‌بک', callback_data: 'admin:cashback'),
+                new InlineKeyboardButton('🧩 پرداخت ترکیبی', callback_data: 'admin:hybrid'),
             )
             ->addRow(
                 new InlineKeyboardButton('🔁 انتقال بین کاربران', callback_data: 'admin:xferlim'),
-                new InlineKeyboardButton('🧩 پرداخت ترکیبی', callback_data: 'admin:hybrid'),
+                new InlineKeyboardButton('🧹 حذف پیام‌های پرداخت', callback_data: 'admin:paymsg'),
             )
-            // Beside cashback because both change what the customer pays on a rail: one hands some
-            // back, the other passes on the gateway's cut (RailSurcharge).
-            ->addRow(
-                new InlineKeyboardButton('💰 کش‌بک شارژ کیف پول', callback_data: 'admin:cashback'),
-                new InlineKeyboardButton('🧾 کارمزد درگاه با مشتری', callback_data: 'admin:railsurcharge'),
-            )
-            ->addRow(new InlineKeyboardButton('⏱ تأیید خودکار رسید با تأخیر', callback_data: 'admin:autoreceipt'))
-            ->addRow(new InlineKeyboardButton('📏 حداقل و حداکثر مبلغ', callback_data: 'admin:raillimits'))
+            ->addRow(Switches::button($t, MiniApp::PAY_IN_BOT, 'ادامهٔ پرداخت مینی‌اپ در ربات'))
+            // Optional fingerprint/face confirmation of the mini app's money-out calls (Support\MiniAppBiometric).
+            ->addRow(Switches::button($t, MiniAppBiometric::SWITCH, 'تأیید با اثر انگشت در مینی‌اپ'))
             ->addRow(new InlineKeyboardButton('💳 روش‌های پرداخت', callback_data: 'admin:payments'))
-            ->addRow(AdminNav::sectionBack($context->tenant, 'admin:money'));
+            ->addRow(AdminNav::sectionBack($t, 'admin:money'));
 
+        // What is in force now, not what each button is for: a seller opens this to see how receipts get approved and who
+        // is offered what, and had to open twelve screens to find out.
         $context->bot->editMessageText(
             text: Ui::screen(
                 '⚙️ قوانین پرداخت',
-                'قانون‌هایی که روی همهٔ روش‌های پرداخت اثر دارند.',
+                '<b>رسیدهای کارت‌به‌کارت چطور تأیید می‌شوند؟</b>',
+                Ui::field('⏱', 'خودکار بعد از مهلت', $state(AutoReceiptApproval::enabled($t), $n((int) $delay['delay']).' دقیقه پس از رسید'
+                    .($delay['max_amount'] > 0 ? '، تا '.Ui::toman((int) $delay['max_amount']) : ''))),
+                'هرچه با این تأیید نشود، منتظر دست شما می‌ماند.',
                 '',
-                Ui::field('↕️', 'ترتیب نمایش', 'مشتری کدام روش را اول ببیند'),
-                Ui::field('🏦', 'درگاه پس از N خرید/روز', 'درگاه آنلاین را فقط به مشتری قدیمی نشان می‌دهد (۰ = همیشه)'),
-                Ui::field('⭐', 'کاربران قابل اعتماد', 'کارت‌به‌کارت یا درگاه سفارشی فقط برای مشتری مورد اعتماد'),
-                Ui::field('🧹', 'حذف پیام‌های پرداخت', 'شماره کارت و لینک پرداخت پس از چند ساعت از چت مشتری پاک شود'),
-                Ui::field('💰', 'کش‌بک شارژ', 'هدیه‌ای که روی شارژ کیف پول به مشتری برمی‌گردد'),
-                Ui::field('🧩', 'پرداخت ترکیبی', 'پرداخت کسری موجودی کیف پول با یک روش دیگر؛ روشن/خاموش و روش‌های مجاز'),
-                Ui::field('🧾', 'کارمزد درگاه با مشتری', 'تمام یا بخشی از کارمزد درگاه آنلاین را مشتری بپردازد'),
-                Ui::field('⏱', 'تأیید خودکار رسید با تأخیر', 'رسید کارت‌به‌کارتی که تا پایان مهلت بی‌تصمیم ماند، خودکار تأیید می‌شود'),
-                Ui::field('📏', 'حداقل و حداکثر مبلغ', 'کمترین و بیشترین مبلغ هر روش پرداخت، برای همه یا هر گروه کاربری'),
+                '<b>مشتری کدام روش را می‌بیند؟</b>',
+                Ui::field('🏦', 'درگاه آنلاین', match (true) {
+                    $afterN > 0 && $afterDays > 0 => 'پس از '.$n($afterN).' خرید و '.$n($afterDays).' روز عضویت',
+                    $afterN > 0 => 'پس از '.$n($afterN).' خرید',
+                    $afterDays > 0 => 'پس از '.$n($afterDays).' روز عضویت',
+                    default => 'برای همه',
+                }),
+                Ui::field('⭐', 'فقط قابل اعتمادها', $trusted === [] ? 'هیچ روشی محدود نیست' : implode('، ', array_map(fn (string $rail): string => TrustedCustomers::RAILS[$rail], $trusted))),
+                '',
+                '<b>چقدر می‌پردازد؟</b>',
+                Ui::field('📏', 'حداقل و حداکثر', $limited > 0 ? 'روی '.$n($limited).' روش' : 'تعیین نشده'),
+                Ui::field('🧾', 'کارمزد با مشتری', $surcharged > 0 ? 'روی '.$n($surcharged).' درگاه' : '🔴 خاموش'),
+                Ui::field('💰', 'کش‌بک', $cashback > 0 ? $n($cashback).' قانون فعال' : 'قانونی ندارید'),
+                Ui::field('🧩', 'پرداخت ترکیبی', $state(Switches::enabled($t, PaymentKeyboard::HYBRID_SWITCH), 'کسری کیف پول با روش دیگر')),
+                '',
+                '<b>بقیه</b>',
+                Ui::field('🔁', 'انتقال بین کاربران', $state(TransferLimits::forTenant($t)['enabled'])),
+                Ui::field('🧹', 'حذف پیام پرداخت', $state(PaymentMessages::enabled($t), 'پس از '.$n(PaymentMessages::hours($t)).' ساعت')),
             ),
             reply_markup: $kb,
+            parse_mode: 'HTML',
         );
         $context->bot->answerCallbackQuery();
     }

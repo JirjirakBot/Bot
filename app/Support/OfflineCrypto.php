@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Tenant;
 use App\Services\ExchangeRate;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * «💎 ارز دیجیتال (واریز دستی)» — rail `offlinecrypto`: the customer sends coins to one of the shop's OWN wallet addresses
@@ -283,7 +284,7 @@ final class OfflineCrypto
     public static function alertStale(Tenant $tenant): bool
     {
         $stale = array_filter(self::all($tenant), fn (array $w) => $w['active'] && self::marketStale($w));
-        if ($stale === [] || ! \Illuminate\Support\Facades\Cache::add(self::staleAlertKey($tenant), true, now()->addHours(6))) {
+        if ($stale === [] || ! Cache::add(self::staleAlertKey($tenant), true, now()->addHours(6))) {
             return false;
         }
         try {
@@ -350,11 +351,12 @@ final class OfflineCrypto
             return false;
         }
 
-        return match (mb_strtolower($network)) {
-            'trc20' => TronAddress::valid($address),
-            'bep20', 'erc20', 'polygon', 'arbitrum' => EvmAddress::valid($address),
+        // The network is typed freely, so its everyday spellings count too: «Tron», «TRC-20» and «BSC» skipped the check.
+        return match ((string) preg_replace('/[^a-z0-9]+/', '', mb_strtolower($network))) {
+            'trc20', 'tron', 'trx', 'trontrc20' => TronAddress::valid($address),
+            'bep20', 'bsc', 'bnb', 'bscbep20', 'bnbsmartchain', 'erc20', 'eth', 'ethereum', 'ethereumerc20', 'polygon', 'matic', 'arbitrum', 'arbitrumone' => EvmAddress::valid($address),
             'ton' => TonAddress::valid($address),
-            'bitcoin' => BtcAddress::valid($address),
+            'bitcoin', 'btc' => BtcAddress::valid($address),
             default => true,
         };
     }

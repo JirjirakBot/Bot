@@ -9,6 +9,7 @@ use App\Models\BotUser;
 use App\Models\UserGroup;
 use App\Support\Num;
 use App\Support\PaymentKeyboard;
+use App\Support\PaymentRails;
 use App\Support\RailLimits;
 use App\Support\Ui;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
@@ -38,6 +39,9 @@ final class RailLimitsScreen extends BotScreen
         foreach (RailLimits::rails() as $rail) {
             $default = RailLimits::stored($tenant, $rail, RailLimits::DEFAULT);
             $groups = count(RailLimits::overrides($tenant, $rail));
+            if ($default === null && $groups === 0 && ! PaymentRails::live($tenant, $rail)) {
+                continue; // nothing to limit until customers can pay by it
+            }
             $mark = ($default !== null || $groups > 0) ? '📏' : '▫️';
             $kb->addRow(new InlineKeyboardButton(
                 $mark.' '.(PaymentKeyboard::RAIL_LABELS[$rail] ?? $rail).($groups > 0 ? ' · '.Num::persian((string) $groups).' گروه' : ''),
@@ -54,6 +58,7 @@ final class RailLimitsScreen extends BotScreen
                 'کف خود درگاه‌ها (هوش‌پی و تون‌پی) را نمی‌توان پایین‌تر آورد.',
                 '',
                 '📏 = محدودیت دارد · ▫️ = بدون محدودیت',
+                'روش خاموش یا تنظیم‌نشده اینجا نیست؛ با راه افتادنش به فهرست اضافه می‌شود.',
             ),
             reply_markup: $kb,
         );

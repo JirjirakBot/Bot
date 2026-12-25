@@ -68,7 +68,7 @@ class RebeccaPanelTest extends TestCase
 
     public function test_services_are_the_sellable_locations(): void
     {
-        Http::fake(['*/api/v2/services' => Http::response([
+        Http::fake(['*/api/v2/services*' => Http::response([
             'services' => [
                 ['id' => 4, 'name' => 'Germany', 'has_hosts' => true, 'broken' => false],
                 ['id' => 7, 'name' => 'France', 'has_hosts' => true, 'broken' => false],
@@ -88,7 +88,7 @@ class RebeccaPanelTest extends TestCase
     {
         // A seller who put a plan on either of these would take money for a subscription that
         // resolves to nothing — the same rule Marzneshin's «service with no inbounds» follows.
-        Http::fake(['*/api/v2/services' => Http::response([
+        Http::fake(['*/api/v2/services*' => Http::response([
             'services' => [
                 ['id' => 1, 'name' => 'no-hosts', 'has_hosts' => false, 'broken' => false],
                 ['id' => 2, 'name' => 'broken', 'has_hosts' => true, 'broken' => true],
@@ -282,7 +282,7 @@ class RebeccaPanelTest extends TestCase
 
     // ── edits are partial, not read-modify-write ────────────────────────
 
-    public function test_extend_moves_a_held_account_onto_a_real_date(): void
+    public function test_extend_writes_the_date_and_leaves_the_status_to_the_panel(): void
     {
         Http::fake(['*' => Http::response($this->user())]);
         $expiry = now()->addDays(60);
@@ -291,7 +291,9 @@ class RebeccaPanelTest extends TestCase
 
         $body = $this->body('PUT');
         $this->assertSame($expiry->getTimestamp(), $body['expire']);
-        $this->assertSame('active', $body['status'], 'extending a hold nobody is counting down would do nothing');
+        // The panel wakes an expired user from the date; «active» here also switched a paused one on.
+        // A held user is FirstUseHoldTest's.
+        $this->assertArrayNotHasKey('status', $body);
     }
 
     public function test_a_device_cap_is_really_pushed_to_the_panel(): void

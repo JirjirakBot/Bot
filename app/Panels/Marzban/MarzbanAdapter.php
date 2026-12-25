@@ -3,6 +3,7 @@
 namespace App\Panels\Marzban;
 
 use App\Panels\AbstractPanelAdapter;
+use App\Panels\Concerns\KeepsFirstUseHold;
 use App\Panels\Contracts\ListsNodes;
 use App\Panels\Data\AccountResult;
 use App\Panels\Data\AccountSpec;
@@ -26,6 +27,7 @@ use Throwable;
  */
 class MarzbanAdapter extends AbstractPanelAdapter implements ListsNodes
 {
+    use KeepsFirstUseHold;
     use ReadsNodes;
 
     private const GB = 1073741824;
@@ -432,6 +434,12 @@ class MarzbanAdapter extends AbstractPanelAdapter implements ListsNodes
         return $this->toResult($u);
     }
 
+    /** @return array<string, mixed> the user as the panel holds it */
+    private function rawUser(string $externalId): array
+    {
+        return (array) $this->ok($this->api()->get('/api/user/'.rawurlencode($externalId)), 'getAccount');
+    }
+
     /** Return the account if this username exists, else null (never throws). */
     private function tryGetAccount(string $externalId): ?AccountResult
     {
@@ -447,11 +455,13 @@ class MarzbanAdapter extends AbstractPanelAdapter implements ListsNodes
         return null;
     }
 
+    /** A user waiting for its first connection has its hold lengthened — see KeepsFirstUseHold. */
     public function extend(string $externalId, DateTimeInterface $newExpiry): AccountResult
     {
-        $this->ok($this->api()->put('/api/user/'.rawurlencode($externalId), [
-            'expire' => $newExpiry->getTimestamp(),
-        ]), 'extend');
+        $this->ok($this->api()->put(
+            '/api/user/'.rawurlencode($externalId),
+            self::extendFields($this->rawUser($externalId), $newExpiry),
+        ), 'extend');
 
         return $this->getAccount($externalId);
     }
@@ -490,18 +500,35 @@ class MarzbanAdapter extends AbstractPanelAdapter implements ListsNodes
         }
     }
 
+    /**
+     * Zero the usage, and put back the status Marzban drops while doing it.
+     *
+     * Its reset means to leave expired and disabled users alone, but the test is written `not in
+     * (expired or disabled)` (crud.py, v0.8.4), which is «not expired»: a paused user came back on, and
+     * one waiting for its first connection became active with no end date.
+     */
     public function resetTraffic(string $externalId): AccountResult
     {
-        $this->ok($this->api()->post('/api/user/'.rawurlencode($externalId).'/reset'), 'resetTraffic');
+        $before = $this->rawUser($externalId);
+        $path = '/api/user/'.rawurlencode($externalId);
+        $this->ok($this->api()->post($path.'/reset'), 'resetTraffic');
+
+        $restore = match ($before['status'] ?? null) {
+            'disabled' => ['status' => 'disabled'],
+            'on_hold' => self::enableFields($before),
+            default => null,
+        };
+        if ($restore !== null) {
+            $this->ok($this->api()->put($path, $restore), 'resetTraffic');
+        }
 
         return $this->getAccount($externalId);
     }
 
     public function setEnabled(string $externalId, bool $enabled): AccountResult
     {
-        $this->ok($this->api()->put('/api/user/'.rawurlencode($externalId), [
-            'status' => $enabled ? 'active' : 'disabled',
-        ]), 'setEnabled');
+        $fields = $enabled ? self::enableFields($this->rawUser($externalId)) : ['status' => 'disabled'];
+        $this->ok($this->api()->put('/api/user/'.rawurlencode($externalId), $fields), 'setEnabled');
 
         return $this->getAccount($externalId);
     }
@@ -624,7 +651,7 @@ class MarzbanAdapter extends AbstractPanelAdapter implements ListsNodes
             dataLimitGb: $limit > 0 ? round($limit / self::GB, 3) : null,
             expiresAt: $expire,
             status: $u['status'] ?? 'active',
-            notStarted: ($u['status'] ?? null) === 'on_hold',
+            notStarted: self::isHeld($u) || ($u['status'] ?? null) === 'on_hold',
             holdDays: self::holdDaysFromSeconds($u['on_hold_expire_duration'] ?? null),
             // Marzban keeps the attachment as {protocol: [tag, …]}; refsFrom flattens it to the
             // tags themselves, which is what a location's `external_ref` holds.

@@ -168,4 +168,46 @@ class ThreeXuiDeviceModeTest extends TestCase
         $this->assertSame(DeviceMode::IP, DeviceMode::of($other), 'a stray key on another panel type is ignored');
         $this->assertFalse(DeviceMode::save($other, DeviceMode::HWID));
     }
+
+    /** `inbounds/list` carries no `limitHwid`: its `limitIp: 0` was written over the real cap by every sync. */
+    public function test_a_bulk_read_that_does_not_state_the_hwid_cap_says_nothing_about_it(): void
+    {
+        $stat = ['email' => 'ali', 'up' => 0, 'down' => 0, 'total' => 0, 'expiryTime' => 0, 'enable' => true];
+        $client = ['email' => 'ali', 'id' => 'u-1', 'subId' => 's', 'limitIp' => 0, 'enable' => true];
+        Http::fake(fn ($r) => Http::response(['success' => true, 'obj' => str_contains((string) $r->url(), '/inbounds/list')
+            ? [['id' => 1, 'protocol' => 'vless', 'settings' => json_encode(['clients' => [$client]]), 'clientStats' => [$stat]]]
+            : []]));
+
+        $read = fn (?string $mode) => (new ThreeXuiAdapter($this->panel($mode)))->getAccounts(['ali'])['ali']->ipLimit;
+
+        $this->assertNull($read(DeviceMode::HWID));
+        $this->assertSame(0, $read(null), 'under the IP cap a 0 is «no cap»');
+    }
+
+    /** trojan and shadowsocks know the client by its password, hysteria by its auth. */
+    public function test_revoking_rotates_the_password_and_auth_too(): void
+    {
+        $key = base64_encode(random_bytes(16));
+        $this->fake('3.13.0', ['password' => $key, 'auth' => 'old-auth']);
+        (new ThreeXuiAdapter($this->panel(null)))->revokeSubscription('ali');
+
+        $sent = $this->body('/clients/update/');
+        $this->assertNotSame($key, $sent['password']);
+        $this->assertSame(16, strlen((string) base64_decode($sent['password'], true)), 'a 2022 cipher takes a key of one width only');
+        $this->assertNotSame('old-auth', $sent['auth']);
+
+        $this->fake('3.13.0');
+        (new ThreeXuiAdapter($this->panel(null)))->revokeSubscription('ali');
+        $this->assertSame('', $this->body('/clients/update/')['password'], 'a client without one is not given one');
+    }
+
+    public function test_the_subscription_address_follows_the_sub_servers_own_certificate(): void
+    {
+        $s = ['subPort' => 2096, 'subCertFile' => '', 'subKeyFile' => ''];
+
+        $this->assertSame('http', ThreeXuiAdapter::subScheme($s, 'https://panel.test'));
+        $this->assertSame('https', ThreeXuiAdapter::subScheme(['subCertFile' => '/c.pem', 'subKeyFile' => '/k.pem'] + $s, 'http://panel.test'));
+        $this->assertSame('https', ThreeXuiAdapter::subScheme(['subPort' => 443] + $s, 'https://panel.test'), 'a proxy in front');
+        $this->assertSame('https', ThreeXuiAdapter::subScheme(['subPort' => 2096], 'https://panel.test'), 'a build that does not say');
+    }
 }

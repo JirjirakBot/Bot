@@ -31,13 +31,11 @@ class CardToCardProvider implements PaymentProvider
         // only across the ones THIS buyer's user-group is meant to pay into — a wholesale group can
         // have an account of its own. BankCards also carries the legacy single-card migration, which
         // this site used to miss by reading payment_config directly.
-        // …and, among those, only the ones kept for what is being paid for («🏪 بخش»): a shop that
-        // sells several kinds of product can collect each in an account of its own.
-        // …and before that, the cards kept for the panel the money is for («🖥 پنل»): partners who
-        // each run a server collect each in their own account.
-        $picked = BankCards::pickFor($payment->tenant, $payment->order?->botUser, BankCards::sectionOf($payment->order), BankCards::panelOf($payment->order));
+        // …and only the ones kept for what is being paid for («🏪 بخش»), then for the panel the money
+        // is for («🖥 پنل») — see BankCards::forBuyer().
+        $picked = BankCards::pickFor($payment->tenant, $payment->order);
         if ($picked === null) {
-            // No card to show — none added, or every one paused by the seller. This used to print
+            // No card to show — none added, every one paused, or all kept for other sections. This used to print
             // «0000-0000-0000-0000» on the invoice and let a customer pay into nothing. The keyboard
             // and BuyScreen::pay already refuse the rail in that state (PaymentKeyboard::railReady);
             // this is only reached by a card paused in the instant between that check and here, and
@@ -53,7 +51,7 @@ class CardToCardProvider implements PaymentProvider
                 'payload' => array_merge($payment->payload ?? [], ['failure' => 'no_active_card']),
             ]);
 
-            throw new RuntimeException('Card-to-card invoice requested but the shop has no active card.');
+            throw new RuntimeException('Card-to-card invoice requested but no active card may take this payment.');
         }
         $card = (string) $picked['number'];
         $holder = $picked['holder'] ?? 'صاحب حساب';

@@ -5,11 +5,13 @@ namespace Tests\Feature;
 use App\Models\Panel;
 use App\Models\Tenant;
 use App\Panels\Data\AccountSpec;
+use App\Panels\Exceptions\PanelRequestFailed;
 use App\Panels\PanelAdapterFactory;
 use App\Panels\PasarGuard\PasarGuardAdapter;
 use App\Services\PanelNodeSyncService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -103,5 +105,39 @@ class PasarGuardDeviceLimitTest extends TestCase
         $this->assertStringContainsString('https://old-domain.ir', $line);
         $this->assertStringContainsString('«Milad»', $line);
         $this->assertStringContainsString('https://new-domain.ir', $line, 'the panel-wide address it overrides is named');
+    }
+
+    /** A renewal onto a plan of fewer devices failed after it was paid: the panel wants them removed first. */
+    public function test_a_cap_below_the_registered_devices_forgets_them_and_is_written(): void
+    {
+        foreach ([true, false] as $mayReset) {
+            $devices = 3;
+            $calls = [];
+            Http::swap(new Factory);
+            Http::fake(function ($r) use (&$devices, &$calls, $mayReset) {
+                $path = (string) parse_url($r->url(), PHP_URL_PATH);
+                if (str_ends_with($path, '/hwids/reset')) {
+                    $calls[] = $path;
+                    $devices = $mayReset ? 0 : $devices;
+
+                    return Http::response([], $mayReset ? 200 : 403);
+                }
+                if ($r->method() === 'PUT' && $devices > (int) $r->data()['hwid_limit']) {
+                    return Http::response(['detail' => "Cannot lower HWID limit below current device count ({$devices}). Remove devices first."], 400);
+                }
+
+                return Http::response(['id' => 7, 'username' => 'cust-1', 'status' => 'active', 'hwid_limit' => 1]);
+            });
+            $adapter = app(PanelAdapterFactory::class)->make($this->panel());
+
+            try {
+                $this->assertSame(1, $adapter->setIpLimit('cust-1', 1)->ipLimit);
+                $this->assertTrue($mayReset);
+            } catch (PanelRequestFailed $e) {
+                $this->assertFalse($mayReset);
+                $this->assertStringContainsString('Cannot lower HWID limit', $e->getMessage(), 'the panel\'s own reason, not the 403');
+            }
+            $this->assertSame(['/api/user/7/hwids/reset'], $calls);
+        }
     }
 }

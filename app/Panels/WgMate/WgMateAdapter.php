@@ -191,6 +191,10 @@ class WgMateAdapter extends AbstractPanelAdapter
     {
         $u = $this->readUser($externalId);
         $this->ok($this->api()->post('/api/users/'.rawurlencode((string) $u['id']).'/reset'), 'resetTraffic');
+        // The panel zeroes the counter and leaves a user its quota switched off as they were.
+        if (($u['status'] ?? '') === 'disabled' && ($u['disableReason'] ?? '') === 'user_quota') {
+            $this->ok($this->api()->post('/api/users/'.rawurlencode((string) $u['id']).'/enable'), 'resetTraffic');
+        }
 
         return $this->getAccount($externalId);
     }

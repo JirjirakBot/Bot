@@ -231,15 +231,15 @@ class HourlyPlanDurationTest extends TestCase
 
     // ── the create wizard ──────────────────────────────────────────────
 
-    public function test_the_wizard_asks_for_a_unit_then_takes_hours(): void
+    public function test_the_wizard_offers_hours_beside_the_days(): void
     {
         $category = Category::create(['tenant_id' => $this->tenant->id, 'name' => 'c', 'is_visible' => true]);
         $this->arm('planname', ['plan_wizard' => ['category_id' => $category->id, 'default_dur' => 30]]);
 
         $out = $this->type('Night pass');
         $this->assertStringContainsString('planunit:h', $out);
-        $this->assertStringContainsString('planunit:d', $out);
-        $this->assertSame('plandurunit', $this->admin()->meta['awaiting']);
+        $this->assertStringContainsString('planq:dur:30', $out, 'days are answered on the same screen');
+        $this->assertSame('plandur', $this->admin()->meta['awaiting']);
 
         $this->tap('planunit:h');
         $this->assertSame('plandurh', $this->admin()->meta['awaiting']);

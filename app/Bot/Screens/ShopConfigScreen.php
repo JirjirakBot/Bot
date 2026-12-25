@@ -13,6 +13,7 @@ use App\Support\CsvExporter;
 use App\Support\Jalali;
 use App\Support\MiniApp;
 use App\Support\MiniAppPalette;
+use App\Support\OrderKind;
 use App\Support\PublicUrl;
 use App\Support\Ui;
 use SergiX44\Nutgram\Telegram\Types\Internal\InputFile;
@@ -39,6 +40,9 @@ class ShopConfigScreen extends BotScreen
     /** How many rows a bot-delivered CSV carries. Bounded so the document stays sendable. */
     protected const EXPORT_LIMIT = 5000;
 
+    /** @var array<string, string> payments.status as the exported sheet says it */
+    private const PAYMENT_STATES = ['pending' => 'در انتظار', 'confirmed' => 'تأییدشده', 'rejected' => 'ردشده', 'failed' => 'ناموفق', 'expired' => 'منقضی', 'refunded' => 'بازگشتی'];
+
     /**
      * Send the tenant's orders/payments as a CSV document (📥 خروجی).
      *
@@ -55,34 +59,43 @@ class ShopConfigScreen extends BotScreen
         $stamp = now()->format('Ymd-Hi');
 
         if ($kind === 'payments') {
-            $headers = ['id', 'tracking', 'rail', 'amount', 'status', 'telegram_id', 'confirmed_at', 'created_at'];
+            $headers = ['شناسه', 'کد پیگیری', 'تاریخ شمسی', 'ساعت و تاریخ میلادی', 'روش پرداخت', 'مبلغ (تومان)', 'کارمزد مشتری', 'کارمزد درگاه', 'وضعیت', 'تاریخ تأیید', 'نام مشتری', 'آیدی عددی', 'کد رهگیری پرداخت'];
             $rows = Payment::where('tenant_id', $context->tenant->id)->with('order.botUser')->latest('id')
                 ->limit(self::EXPORT_LIMIT)->get()
                 ->map(fn (Payment $p) => [
                     $p->id,
                     $p->order?->tracking_number,
-                    $p->rail,
+                    Jalali::date($p->created_at),
+                    $p->created_at?->toDateTimeString(),
+                    Payment::railLabel($p->rail, (string) $p->rail),
                     (int) $p->amount,
-                    $p->status,
+                    (int) $p->surcharge_amount,
+                    $p->fee_amount,
+                    self::PAYMENT_STATES[$p->status] ?? $p->status,
+                    $p->confirmed_at ? Jalali::dateTime($p->confirmed_at) : '',
+                    $p->order?->botUser?->first_name,
                     $p->order?->botUser?->telegram_id,
-                    $p->confirmed_at,
-                    $p->created_at,
+                    $p->txid ?: $p->external_ref,
                 ]);
             $file = "payments-{$context->tenant->slug}-{$stamp}.csv";
         } else {
-            $headers = ['id', 'tracking', 'type', 'status', 'amount', 'discount', 'plan', 'telegram_id', 'created_at'];
+            $headers = ['شناسه', 'کد پیگیری', 'تاریخ شمسی', 'ساعت و تاریخ میلادی', 'نوع', 'وضعیت', 'مبلغ (تومان)', 'بازپرداخت (تومان)', 'تاریخ بازپرداخت', 'کد تخفیف', 'محصول', 'نام مشتری', 'آیدی عددی'];
             $rows = Order::where('tenant_id', $context->tenant->id)->with(['plan', 'botUser'])->latest('id')
                 ->limit(self::EXPORT_LIMIT)->get()
                 ->map(fn (Order $o) => [
                     $o->id,
                     $o->tracking_number,
-                    $o->type,
-                    $o->status,
+                    Jalali::date($o->created_at),
+                    $o->created_at?->toDateTimeString(),
+                    OrderKind::label(OrderKind::of($o)),
+                    Ui::orderStatus((string) $o->status),
                     (int) $o->amount,
+                    $o->status === 'refunded' ? $o->refundedAmount() : '',
+                    $o->refunded_at ? Jalali::date($o->refunded_at) : '',
                     $o->discount_code,
                     $o->plan?->name,
+                    $o->botUser?->first_name,
                     $o->botUser?->telegram_id,
-                    $o->created_at,
                 ]);
             $file = "orders-{$context->tenant->slug}-{$stamp}.csv";
         }

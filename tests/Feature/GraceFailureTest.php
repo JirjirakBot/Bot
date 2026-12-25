@@ -69,12 +69,12 @@ class GraceFailureTest extends TestCase
         ]);
     }
 
-    /** Every write the panel is asked for goes to this status and body; reads are never reached. */
+    /** Every write goes to this status and body. An extension reads the user first (KeepsFirstUseHold). */
     private function panelRefusesWrites(int $status, array $body): void
     {
         Http::fake(fn ($request) => in_array($request->method(), ['PUT', 'POST', 'PATCH'], true)
             ? Http::response($body, $status)
-            : Http::response(['detail' => 'unexpected read'], 500));
+            : Http::response(['username' => 'ali_1', 'status' => 'expired', 'expire' => now()->subHours(3)->getTimestamp()]));
     }
 
     private function writes(): int
@@ -129,6 +129,20 @@ class GraceFailureTest extends TestCase
         // to a validation refusal, so one run is one write.
         $this->assertSame(1, $this->writes());
         $this->assertSame('rejected', $account->fresh()->meta['grace_failed']['reason']);
+    }
+
+    /** The read before the extension already says the service is gone: that is an answer, not an outage. */
+    public function test_an_account_the_read_cannot_find_is_asked_about_once(): void
+    {
+        $account = $this->account();
+        Http::fake(fn () => Http::response(['detail' => 'User not found'], 404));
+
+        $this->runGrace(1);
+        $asked = count(Http::recorded());
+        $this->runGrace(4);
+
+        $this->assertCount($asked, Http::recorded(), 'and never again for this expiry');
+        $this->assertTrue($account->fresh()->meta['grace_failed']['gave_up']);
     }
 
     /** @return array<string, array{0:int}> */

@@ -218,6 +218,9 @@ class ResellerLevelReviewTest extends TestCase
     public function test_stepping_back_to_the_first_step_keeps_the_reseller_only_preset(): void
     {
         $w = $this->world();
+        // Two servers with a choice of location: a question with one answer is not asked.
+        $w['panel']->replicate()->fill(['name' => 'P-2', 'base_url' => 'https://second.test'])->save();
+        Location::where('panel_id', $w['panel']->id)->firstOrFail()->replicate()->fill(['external_ref' => '99'])->save();
 
         $this->tap($w['parent'], 'rlvlplannew');
         $this->tap($w['parent'], "planp:{$w['panel']->id}");

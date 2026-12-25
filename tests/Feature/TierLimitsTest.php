@@ -11,7 +11,7 @@ use App\Models\Tenant;
 use App\Support\ResellerInfo;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use SergiX44\Nutgram\Nutgram;
-use Tests\Support\TelegramRequests;
+use Tests\Support\WalksBot;
 use Tests\TestCase;
 
 /**
@@ -21,7 +21,7 @@ use Tests\TestCase;
 class TierLimitsTest extends TestCase
 {
     use RefreshDatabase;
-    use \Tests\Support\WalksBot;
+    use WalksBot;
 
     private Nutgram $fakeBot;
 
@@ -66,7 +66,7 @@ class TierLimitsTest extends TestCase
         $this->tap($t, 'panelnew', 777);
 
         $this->assertStringNotContainsString('ارتقا', $this->everything());
-        $this->assertStringContainsString('نوع پنل', $this->screenText());
+        $this->assertStringContainsString('کدام پنل نصب است', $this->screenText());
     }
 
     public function test_the_tier_screen_callback_is_gone(): void

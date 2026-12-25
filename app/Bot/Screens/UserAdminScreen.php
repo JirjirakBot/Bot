@@ -785,7 +785,7 @@ class UserAdminScreen extends BotScreen
     public static function parseAdjustment(string $value): ?int
     {
         $neg = Num::isNegative($value);
-        $digits = (string) preg_replace('/\D+/', '', Num::normalize($value));
+        $digits = (string) Num::intOrNull($value);
         $amount = strlen(ltrim($digits, '0')) > 18 ? 0 : (int) $digits;
 
         return $amount === 0 ? null : ($neg ? -$amount : $amount);

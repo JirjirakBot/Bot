@@ -542,4 +542,17 @@ class WgMatePanelTest extends TestCase
         $this->assertContains('/api/users/u1/links', array_column($this->calls, 1));
         $this->assertContains('/api/users/u1/subscription', array_column($this->calls, 1));
     }
+
+    /** The panel zeroes the counter and leaves the quota switch-off on: a renewed service stayed dead. */
+    public function test_a_reset_switches_back_on_a_user_its_quota_switched_off_and_nobody_else(): void
+    {
+        $adapter = $this->adapter();
+        $adapter->createAccount($this->spec());
+        foreach (['user_quota' => 'active', 'admin' => 'disabled'] as $reason => $after) {
+            $this->users['u1']['status'] = 'disabled';
+            $this->users['u1']['disableReason'] = $reason;
+
+            $this->assertSame($after, $adapter->resetTraffic('ali_123')->status, $reason);
+        }
+    }
 }

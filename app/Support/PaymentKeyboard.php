@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Bot\Kernel\Guards;
 use App\Models\BotUser;
 use App\Models\DiscountCode;
 use App\Models\Order;
@@ -14,6 +15,7 @@ use App\Payments\Providers\HooshPayProvider;
 use App\Payments\Providers\IranPayProvider;
 use App\Payments\Providers\TonPaysProvider;
 use App\Payments\Providers\VarizaProvider;
+use App\Services\ExchangeRate;
 use App\Services\PaymentCashbackService;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
@@ -110,7 +112,7 @@ final class PaymentKeyboard
     }
 
     /** Is there at least one rail this buyer can pay a shortfall on, under a list the shop narrowed? */
-    public static function hybridAvailable(Tenant $tenant, ?BotUser $buyer): bool
+    public static function hybridAvailable(Tenant $tenant, ?BotUser $buyer, ?Order $invoice = null): bool
     {
         $allowed = self::hybridRails($tenant);
         // No restriction: the shop's every rail applies, as it always has — a shop with none ready
@@ -121,6 +123,7 @@ final class PaymentKeyboard
         foreach (self::hybridCandidates() as $rail) {
             if (! in_array($rail, $allowed, true)
                 || ! self::railReady($tenant, $rail)
+                || ($rail === 'card' && $invoice !== null && ! self::cardReady($tenant, $invoice))
                 || ! Switches::enabled($tenant, 'payment_'.$rail)
                 || ! self::allowsRailFor($tenant, $buyer, $rail)) {
                 continue;
@@ -254,9 +257,7 @@ final class PaymentKeyboard
      */
     private static function onlineAllowedFor(Tenant $tenant, ?BotUser $buyer): bool
     {
-        $paidCount = $buyer
-            ? Payment::whereHas('order', fn ($q) => $q->where('bot_user_id', $buyer->id))->where('status', 'confirmed')->count()
-            : 0;
+        $paidCount = TrustedCustomers::paidCount($buyer);
         $memberDays = $buyer?->created_at ? $buyer->created_at->diffInDays(now()) : 0;
 
         return $paidCount >= (int) ($tenant->branding['gateway_after_n'] ?? 0)
@@ -279,7 +280,29 @@ final class PaymentKeyboard
         // A rail this server cannot reach is not offered (the shop's last way to be paid excepted) —
         // the keyboard, the stale-button check, the top-up hand-off and the mini app all ask here.
         // Payments already created never come through this predicate.
-        return ! GatewayHealth::hides($tenant, $rail, $buyer) && self::credentialsReady($tenant, $rail, $gateway);
+        return ! GatewayHealth::hides($tenant, $rail, $buyer) && self::credentialsReady($tenant, $rail, $gateway)
+            // …nor one with no rate to price a dollar invoice by.
+            && app(ExchangeRate::class)->sells($tenant, $rail)
+            && self::sandboxShows($tenant, $rail, $buyer);
+    }
+
+    /**
+     * NowPayments' Sandbox takes play money. Left on after a test, it handed every customer a free service; now only the
+     * shop's own admins are offered the rail while it is on.
+     */
+    public static function sandboxShows(Tenant $tenant, string $rail, ?BotUser $buyer): bool
+    {
+        return $rail !== 'nowpay' || empty($tenant->payment_config['nowpay']['sandbox'])
+            || ($buyer !== null && app(Guards::class)->isAdmin($tenant, (int) $buyer->telegram_id));
+    }
+
+    /**
+     * Has the shop a card THIS order may be paid into? railReady() asks whether it has any; a card kept
+     * for another section («🏪 بخش») is not one for this sale.
+     */
+    public static function cardReady(Tenant $tenant, ?Order $order): bool
+    {
+        return BankCards::forOrder($tenant, $order) !== [];
     }
 
     private static function credentialsReady(Tenant $tenant, string $rail, ?int $gateway = null): bool
@@ -452,21 +475,12 @@ final class PaymentKeyboard
         // The «🎁 +۱۲٬۰۰۰ ت» a rail carries when a cashback rule covers it. Shown for PURCHASES as
         // well as top-ups now that a rule can cover both — the preview and the credit ask the same
         // question with the same scope, so the invoice cannot promise a reward the sale then withholds.
-        $cashbackLabel = function (string $base, string $rail) use ($tenant, $order): string {
-            if (! $order || ($order->meta['trial'] ?? false)) {
-                return $base;
-            }
-            $preview = app(PaymentCashbackService::class)->preview(
-                $tenant,
-                $rail,
-                (int) $order->amount,
-                // The same question reward() asks: a hybrid's top-up is a purchase.
-                PaymentCashbackService::scopeOf($order),
-            );
+        $cashbackLabel = function (string $base, string $rail) use ($order): string {
+            $preview = $order ? app(PaymentCashbackService::class)->previewFor($order, $rail, (int) $order->amount) : null;
 
             return $preview ? $base.' · 🎁 +'.number_format($preview['amount']).' ت' : $base;
         };
-        if ($tenant->switch('payment_card', true) && self::railReady($tenant, 'card', buyer: $buyer) && $show('card')) {
+        if ($tenant->switch('payment_card', true) && self::railReady($tenant, 'card', buyer: $buyer) && self::cardReady($tenant, $order) && $show('card')) {
             $rails['card'] = new InlineKeyboardButton($cashbackLabel('💳 کارت‌به‌کارت', 'card'), callback_data: "pay:{$orderId}:card");
         }
 

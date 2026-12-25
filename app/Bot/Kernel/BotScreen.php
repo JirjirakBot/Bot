@@ -258,4 +258,17 @@ abstract class BotScreen implements Screen
     {
         return OfferCode::source($context->tenant);
     }
+
+    /**
+     * Delete the message a secret was typed into: a key left in the chat is on every device that account is signed into.
+     *
+     * Best-effort — Telegram lets a bot delete a private message for 48 hours — and never worth failing a save over.
+     */
+    protected function forgetTyped(BotContext $context): void
+    {
+        try {
+            $context->bot->deleteMessage($context->bot->chatId(), (int) $context->bot->messageId());
+        } catch (\Throwable) {
+        }
+    }
 }

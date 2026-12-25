@@ -3,11 +3,14 @@
 namespace App\Payments\Providers;
 
 use App\Models\Payment;
+use App\Models\Tenant;
 use App\Payments\Contracts\PaymentProvider;
 use App\Payments\Data\InvoiceData;
 use App\Payments\Data\PaymentResult;
 use App\Support\PublicUrl;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+use RuntimeException;
 use Shetabit\Multipay\Exceptions\InvalidPaymentException;
 use Shetabit\Multipay\Exceptions\PreviouslyVerifiedException;
 use Shetabit\Multipay\Invoice;
@@ -43,7 +46,14 @@ class GatewayProvider implements PaymentProvider
         'aqayepardakht' => 'pin',
     ];
 
+    private const PAYPING_PAY_URL = 'https://api.payping.ir/v3/pay';
+
     private const PAYPING_VERIFY_URL = 'https://api.payping.ir/v3/pay/verify';
+
+    private const AQAYE_VERIFY_URL = 'https://panel.aqayepardakht.ir/api/v2/verify';
+
+    /** What «🩺 تست اتصال» asks the gateway to draw: small, and inside every driver's allowed range. */
+    private const PROBE_TOMAN = 10000;
 
     public function rail(): string
     {
@@ -54,14 +64,26 @@ class GatewayProvider implements PaymentProvider
     {
         [$driver, $credential, $key] = $this->settings($payment);
 
-        $invoice = (new Invoice)->amount((int) $payment->amount);
+        [$ref, $url] = $this->purchase($driver, $credential, $key, (int) $payment->amount, PublicUrl::paymentCallback('gateway', $payment->id), (string) $payment->id);
+        $payment->update(['external_ref' => $ref]);
 
+        return new InvoiceData(amount: (int) $payment->amount, currency: 'IRT', payUrl: $url);
+    }
+
+    /** @return array{0:string,1:string} the gateway's transaction id and the address the customer pays at */
+    private function purchase(string $driver, string $credential, string $key, int $toman, string $callback, string $clientRef): array
+    {
+        if ($driver === 'payping') {
+            return $this->purchasePayping($credential, $toman, $callback, $clientRef);
+        }
+
+        $ref = '';
         $redirect = Gateway::via($driver)
             ->config($key, $credential)
             ->config('currency', 'T')
-            ->callbackUrl(PublicUrl::paymentCallback('gateway', $payment->id))
-            ->purchase($invoice, function ($driver, string $transactionId) use ($payment): void {
-                $payment->update(['external_ref' => $transactionId]);
+            ->callbackUrl($callback)
+            ->purchase((new Invoice)->amount($toman), function ($driver, string $transactionId) use (&$ref): void {
+                $ref = $transactionId;
             })
             ->pay();
 
@@ -71,7 +93,72 @@ class GatewayProvider implements PaymentProvider
             $url .= (str_contains($url, '?') ? '&' : '?').http_build_query($redirect->getInputs());
         }
 
-        return new InvoiceData(amount: (int) $payment->amount, currency: 'IRT', payUrl: $url);
+        return [$ref, $url];
+    }
+
+    /**
+     * PayPing v3 «create», asked directly: the installed shetabit driver lower-cases the whole answer and then reads
+     * `paymentCode` from it, a key that no longer exists by then, so every PayPing checkout ended in an error.
+     *
+     * @return array{0:string,1:string}
+     */
+    private function purchasePayping(string $token, int $toman, string $callback, string $clientRef): array
+    {
+        $response = Http::withToken($token)->acceptJson()->asJson()->timeout(20)->post(self::PAYPING_PAY_URL, [
+            'amount' => $toman,
+            'returnUrl' => $callback,
+            'clientRefId' => $clientRef,
+        ]);
+        $code = trim((string) ($response->json('paymentCode') ?? $response->json('code') ?? ''));
+
+        if (! $response->successful() || $code === '') {
+            throw new RuntimeException('PayPing refused the invoice ('.$response->status().'): '
+                .(string) ($response->json('metaData.errors.0.message') ?? $response->json('message') ?? 'no payment code'));
+        }
+
+        return [$code, self::PAYPING_PAY_URL.'/start/'.rawurlencode($code)];
+    }
+
+    /**
+     * «🩺 تست اتصال»: draw one small invoice with this shop's own key and throw it away. These gateways have no
+     * «is my key valid» call, and an unpaid invoice costs nothing — while a mistyped key used to be found by a customer.
+     *
+     * @return array{ok:bool, message:string}
+     */
+    public function health(Tenant $tenant): array
+    {
+        $driver = (string) ($tenant->payment_config['gateway']['driver'] ?? 'zarinpal');
+        $credential = self::credentialFor($tenant, $driver);
+        if ($credential === '') {
+            return ['ok' => false, 'message' => 'هنوز کلیدی برای این درگاه ثبت نشده است.'];
+        }
+
+        try {
+            [$ref] = $this->purchase($driver, $credential, self::CREDENTIAL_KEY[$driver] ?? 'merchantId', self::PROBE_TOMAN,
+                PublicUrl::paymentCallback('gateway', 0), 'test-'.now()->timestamp);
+        } catch (Throwable $e) {
+            return ['ok' => false, 'message' => 'درگاه فاکتور آزمایشی را نپذیرفت: '.Str::limit(trim(strip_tags($e->getMessage())) ?: 'بدون توضیح', 160)];
+        }
+
+        return $ref !== ''
+            ? ['ok' => true, 'message' => 'درگاه با کلید شما یک فاکتور آزمایشی ساخت (پرداخت نمی‌شود و خودش باطل می‌شود).']
+            : ['ok' => false, 'message' => 'درگاه پاسخ داد ولی شناسهٔ پرداخت نفرستاد.'];
+    }
+
+    /**
+     * This shop's key for one driver.
+     *
+     * Kept per driver: switching from زرین‌پال to زیبال used to carry the old key over, so the screen said «✅» about a
+     * key the new gateway refuses, and the invoices still open at the old one could no longer be verified.
+     */
+    public static function credentialFor(Tenant $tenant, string $driver): string
+    {
+        $c = $tenant->payment_config['gateway'] ?? [];
+        $current = (string) ($c['driver'] ?? 'zarinpal');
+
+        return trim((string) ($driver === $current
+            ? ($c['merchant_id'] ?? $c['zarinpal_merchant_id'] ?? $c['keys'][$driver] ?? '')
+            : ($c['keys'][$driver] ?? '')));
     }
 
     /**
@@ -109,10 +196,13 @@ class GatewayProvider implements PaymentProvider
 
         // This driver verifies the `transid` POSTed to the callback, not the transactionId set below,
         // so another payment's transid would be checked in place of ours. Read exactly what it reads;
-        // an empty one the driver already refuses as «پرداخت ناموفق». Pending: a forged id says nothing.
-        $transid = (string) MultipayRequest::post('transid');
-        if ($driver === 'aqayepardakht' && $transid !== '' && $transid !== (string) $payment->external_ref) {
-            return new PaymentResult('pending', $payment->external_ref);
+        // Pending: a forged id says nothing. With none at all we ask about our own — see verifyAqaye().
+        if ($driver === 'aqayepardakht') {
+            $transid = (string) MultipayRequest::post('transid');
+
+            return $transid !== '' && $transid !== (string) $payment->external_ref
+                ? new PaymentResult('pending', $payment->external_ref)
+                : $this->verifyAqaye($payment, $credential);
         }
 
         try {
@@ -147,6 +237,42 @@ class GatewayProvider implements PaymentProvider
 
             return new PaymentResult('pending', $payment->external_ref);
         }
+    }
+
+    /**
+     * آقای پرداخت, asked about the transaction id stored when the invoice was drawn.
+     *
+     * The shetabit driver reads both ids from the browser's POST, so a customer who paid and closed the page could never
+     * be confirmed: the sweep for lost callbacks has no browser, and got «ناموفق» about money the gateway had taken.
+     */
+    private function verifyAqaye(Payment $payment, string $pin): PaymentResult
+    {
+        $ref = (string) $payment->external_ref;
+
+        try {
+            $response = Http::acceptJson()->asJson()->timeout(20)->post(self::AQAYE_VERIFY_URL, [
+                'pin' => $pin, 'amount' => (int) $payment->amount, 'transid' => $ref,
+            ]);
+        } catch (Throwable $e) {
+            report($e);
+
+            return new PaymentResult('pending', $ref);
+        }
+
+        $code = $response->json('code');
+        // 1: paid. 2: verified already — our own transaction, so the first answer was lost on this side.
+        if (is_numeric($code) && in_array((int) $code, [1, 2], true)) {
+            $tracking = trim((string) MultipayRequest::post('tracking_number'));
+
+            return new PaymentResult('confirmed', $tracking !== '' ? $tracking : $ref, (int) $payment->amount, (int) $code === 2 ? ['recovered' => 'aqaye 2'] : []);
+        }
+        // 0: not paid. Anything else (a refused pin, a paused gateway, a 500) says nothing about the money.
+        if (is_numeric($code) && (int) $code === 0) {
+            return new PaymentResult('failed', $ref, raw: ['reason' => 'پرداخت انجام نشد.']);
+        }
+        report(new RuntimeException("Aqayepardakht could not verify payment {$payment->id}: HTTP {$response->status()}, code ".json_encode($code)));
+
+        return new PaymentResult('pending', $ref);
     }
 
     /**
@@ -208,7 +334,7 @@ class GatewayProvider implements PaymentProvider
             $echoedRef = $response->json('paymentRefId');
             if ((is_numeric($amount) && (int) $amount !== (int) $payment->amount)
                 || ($echoedRef !== null && (string) $echoedRef !== $refId)) {
-                report(new \RuntimeException("PayPing verified payment {$payment->id} with amount {$amount} / ref {$echoedRef}"));
+                report(new RuntimeException("PayPing verified payment {$payment->id} with amount {$amount} / ref {$echoedRef}"));
 
                 return new PaymentResult('pending', $payment->external_ref);
             }
@@ -234,13 +360,12 @@ class GatewayProvider implements PaymentProvider
     /** @return array{0:string,1:string,2:string} driver, credential, and the driver's config key. */
     private function settings(Payment $payment): array
     {
-        $c = $payment->tenant->payment_config['gateway'] ?? [];
-        $driver = $c['driver'] ?? 'zarinpal';
+        // The driver this invoice was DRAWN with, recorded on it at creation: the shop may have moved to another since.
+        $driver = (string) ($payment->provider ?? '');
+        if (! isset(self::CREDENTIAL_KEY[$driver])) {
+            $driver = (string) ($payment->tenant->payment_config['gateway']['driver'] ?? 'zarinpal');
+        }
 
-        return [
-            $driver,
-            (string) ($c['merchant_id'] ?? $c['zarinpal_merchant_id'] ?? ''),
-            self::CREDENTIAL_KEY[$driver] ?? 'merchantId',
-        ];
+        return [$driver, self::credentialFor($payment->tenant, $driver), self::CREDENTIAL_KEY[$driver] ?? 'merchantId'];
     }
 }

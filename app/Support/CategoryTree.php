@@ -15,6 +15,9 @@ use Illuminate\Support\Collection;
  */
 final class CategoryTree
 {
+    /** Rows a picker draws: Telegram refuses a keyboard over 100 buttons, and a picker has a few of its own. */
+    public const PICKER_LIMIT = 90;
+
     /**
      * @param  Collection<int, Category>  $categories  every category, already ordered by sort_order
      * @return list<array{0:Category,1:bool}> the category, and whether it sits inside another

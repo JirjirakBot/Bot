@@ -85,11 +85,14 @@ final class PlanStock
         return self::scarceShown($plan, $tenant) ? '🔥 ' : '';
     }
 
-    /** «🔥 ۳۶ گیگ: فقط ۱ عدد» — the line under the screen's title, or null. */
-    public static function note(Plan $plan, Tenant $tenant): ?string
+    /**
+     * «🔥 ۳۶ گیگ: فقط ۱ عدد» — the line under the screen's title, or null. In a numbered list
+     * (ProductShelf) the row is named by its number: the full name is already written above.
+     */
+    public static function note(Plan $plan, Tenant $tenant, string $number = ''): ?string
     {
         return self::scarceShown($plan, $tenant)
-            ? '🔥 '.$plan->name.': فقط '.Num::persian((string) self::remaining($plan)).' عدد'
+            ? '🔥 '.($number !== '' ? 'شمارهٔ '.rtrim($number, '. ') : $plan->name).': فقط '.Num::persian((string) self::remaining($plan)).' عدد'
             : null;
     }
 

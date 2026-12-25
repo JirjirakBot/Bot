@@ -299,7 +299,13 @@ class ThreeXuiAdapter extends AbstractPanelAdapter implements AttachesLocations,
         }
         $hwid = array_key_exists('limitHwid', $client) ? max(0, (int) $client['limitHwid']) : null;
 
-        return ($hwid ?? 0) > 0 ? $hwid : ($ip ?? $hwid);
+        if (($hwid ?? 0) > 0) {
+            return $hwid;
+        }
+
+        // The bulk list's copy of a client has no `limitHwid` at all. An IP cap of 0 there is not «no
+        // cap», it is the field this panel does not use — and the sync wrote it over the real one.
+        return $hwid === null && ($ip ?? 0) === 0 ? null : ($ip ?? $hwid);
     }
 
     /**
@@ -604,14 +610,35 @@ class ThreeXuiAdapter extends AbstractPanelAdapter implements AttachesLocations,
         return $this->getAccount($externalId);
     }
 
+    /**
+     * A new password of the same kind, or null when the client has none. The 2022 shadowsocks ciphers take
+     * a base64 key of an exact width, and a wrong one stops the whole inbound, so the width is kept.
+     */
+    private static function rotated(string $password): ?string
+    {
+        if ($password === '') {
+            return null;
+        }
+        $key = base64_decode($password, true);
+
+        return $key !== false && in_array(strlen($key), [16, 32], true) && base64_encode($key) === $password
+            ? base64_encode(random_bytes(strlen($key)))
+            : Str::random(max(16, min(64, strlen($password))));
+    }
+
     public function revokeSubscription(string $externalId): AccountResult
     {
         // updateClient maps `id` → the UUID credential, so a new id rotates the vless/vmess
         // UUID; a new subId rotates the subscription URL. Both kill the leaked link/config.
-        $this->updateClient($externalId, [
+        // A trojan or shadowsocks inbound knows the client by its password and hysteria by its auth:
+        // left alone, those configs kept working after the customer was told they would not.
+        $client = $this->rawClient($externalId);
+        $this->updateClient($externalId, array_filter([
             'id' => (string) Str::uuid(),
             'subId' => Str::random(16),
-        ]);
+            'password' => self::rotated((string) ($client['password'] ?? '')),
+            'auth' => (string) ($client['auth'] ?? '') !== '' ? str_replace('-', '', (string) Str::uuid()) : null,
+        ]), $client);
 
         return $this->getAccount($externalId);
     }

@@ -532,7 +532,7 @@ final class CancelRouter
             'raftitle', 'rafdesc' => 'admin:raffles',
             'rafval', 'rafdays', 'raftext', 'rafenddays', 'raftitleed', 'rafdesced' => ctype_digit(explode(':', (string) $context)[0])
                 ? 'araf:'.explode(':', (string) $context)[0] : 'admin:raffles',
-            'planname', 'plandur', 'plandurunit', 'plandurh', 'plangb', 'planiplimit', 'planprice' => 'admin:plans',
+            'planname', 'plancatname', 'plandur', 'plandurunit', 'plandurh', 'plangb', 'planiplimit', 'planprice' => 'admin:plans',
             'pbvol', 'pbrate' => 'admin:plans',
             'planreset' => 'admin:plans',
             // An info block's add wizard returns to its owner's list («p:12» → ibp:12); an edit to the block.
@@ -550,7 +550,7 @@ final class CancelRouter
             'pdtext' => ctype_digit($last) ? 'aplan:'.$last : 'admin:plans',
             'tutbtnurl', 'tutbtnlbl' => 'admin:tutbtn',
             'panelname', 'panelurl', 'paneltoken',
-            'paneluser', 'panelpass' => 'admin:panels',
+            'paneluser', 'panelpass', 'panelproxy' => 'admin:panels',
             // …and one asked from the server's «💵 فروش و هزینه» page, to that page.
             'paneltplname' => ctype_digit((string) $context) ? 'paneltpl:'.$context : 'admin:panels',
             'pefield' => ctype_digit($last)

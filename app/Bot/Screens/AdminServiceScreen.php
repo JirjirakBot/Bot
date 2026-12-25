@@ -945,6 +945,13 @@ class AdminServiceScreen extends BotScreen
         // from whenever that message was drawn, and this message stays on the operator's phone: the
         // customer can burn the rest of their traffic between the two taps.
         $amount = $full ? null : ProRata::unused($account, $order)['refund'];
+        // Used up between the drawing and the tap — see RefundRequestScreen::approveRequest().
+        if ($amount !== null && $amount <= 0) {
+            $context->bot->answerCallbackQuery(text: 'سرویس در این فاصله کامل مصرف شده و سهم مصرف‌نشده صفر است.', show_alert: true);
+            $this->refundOptions($context, $id);
+
+            return;
+        }
 
         $owner = $account->botUser;
         $name = $account->displayName();

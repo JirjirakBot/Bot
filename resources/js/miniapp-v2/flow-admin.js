@@ -418,7 +418,7 @@
   }));
 
   /* ── admin-06 «آمار» ────────────────────────────────────────────── */
-  const ST = { data: null, at: 0, period: 'today' };
+  const ST = { data: null, by: {}, period: 'today' };
   const PERIODS = [['today', 'امروز', 'امروز', 'فروش امروز'], ['yesterday', 'دیروز', 'دیروز', 'فروش دیروز'], ['last7', '۷ روز', '۷ روز اخیر', 'فروش ۷ روز'], ['last30', '۳۰ روز', '۳۰ روز اخیر', 'فروش ۳۰ روز']];
   function statsView() {
     const s = ST.data, i = Math.max(0, PERIODS.findIndex(p => p[0] === ST.period)), w = s[PERIODS[i][0]];
@@ -441,8 +441,9 @@
   }
   route('admin-stats', (p) => {
     if (p.period) ST.period = p.period;
-    if (ST.data && Date.now() - ST.at < 60000 && !p.fresh) return statsView();
-    return JK.api('staffStats', { days: 30 }).then(r => { ST.data = r; ST.at = Date.now(); return statsView(); });
+    const period = ST.period, had = ST.by[period];
+    if (had && Date.now() - had.at < 60000 && !p.fresh) { ST.data = had.data; return statsView(); }
+    return JK.api('staffStats', { days: 30, period }).then(r => { ST.by[period] = { data: r, at: Date.now() }; ST.data = (ST.by[ST.period] || ST.by[period]).data; return statsView(); });
   }, skelPage('آمار فروش', 'امروز در برابر میانگین ۳۰ روز', 'Plain'));
   JK.on('adm-period', (el) => JK.replace('admin-stats', { period: PERIODS[+el.getAttribute('data-i')][0] }));
 

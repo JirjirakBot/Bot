@@ -640,4 +640,28 @@ class PanelRenewModeTest extends TestCase
         $this->assertStringContainsString('پیدا نشد', $body);
         $this->assertSame(RenewMode::ADD, RenewMode::of($theirs['panel']->fresh()));
     }
+
+    /** Thirty held days were thrown away: «افزودن» counted from now() because the row has no date yet. */
+    public function test_adding_to_a_service_not_yet_connected_keeps_its_held_days(): void
+    {
+        $world = $this->world(RenewMode::ADD);
+        [, $order] = $this->renewal($world, ['expires_at' => null, 'starts_on_first_use' => true, 'hold_days' => 30, 'used_traffic_bytes' => 0]);
+
+        $fresh = $this->renew($order);
+
+        $this->assertSame(now()->addDays(60)->toDateString(), $fresh->expires_at->toDateString());
+        $this->assertFalse((bool) $fresh->starts_on_first_use, 'its clock runs: the next sync must not announce a first connection');
+    }
+
+    public function test_a_volume_only_renewal_leaves_a_waiting_service_waiting(): void
+    {
+        $world = $this->world(RenewMode::VOLUME);
+        [, $order] = $this->renewal($world, ['expires_at' => null, 'starts_on_first_use' => true, 'hold_days' => 30]);
+
+        $fresh = $this->renew($order);
+
+        $this->assertNull($fresh->expires_at);
+        $this->assertTrue((bool) $fresh->starts_on_first_use);
+        $this->assertSame(30, (int) $fresh->hold_days);
+    }
 }

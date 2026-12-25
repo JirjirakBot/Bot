@@ -749,7 +749,7 @@ class BotUiIntegrityTest extends TestCase
             // (ResellerFormScreen), and `rshrrdel` removes one saved refusal reason — a single line of
             // text shown whole on the row, typed back in two taps, and nothing decided rests on it.
             // Deleting a form QUESTION still confirms (`rfqdelask`).
-            ['aresdisc', 'cghdel', 'cgxdel', 'emojiglyphdel', 'emojikwdel', 'pfoptdel', 'pfoptdrop', 'refunddel', 'rfqoptdel', 'rfqwoptdel', 'rshrrdel'],
+            ['aresdisc', 'cghdel', 'cgxdel', 'emojiglyphdel', 'emojikwdel', 'pfoptdel', 'pfoptdrop', 'rfqoptdel', 'rfqwoptdel', 'rshrrdel'],
             array_values(array_unique($unconfirmed)),
             'A new one-tap delete appeared, or a known one was fixed — update this list.',
         );

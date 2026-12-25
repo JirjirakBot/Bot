@@ -9,6 +9,7 @@ use App\Panels\Data\ConfigFile;
 use App\Panels\Data\LocationInfo;
 use App\Panels\Data\PanelHealth;
 use App\Panels\Exceptions\PanelRequestFailed;
+use App\Panels\ThreeXui\ThreeXuiAdapter;
 use App\Support\SubscriptionLinks;
 use DateTimeInterface;
 use Illuminate\Http\Client\PendingRequest;
@@ -1345,6 +1346,8 @@ class VpnUiAdapter extends AbstractPanelAdapter
 
         return $this->updateClient($externalId, array_merge([
             'subId' => Str::random(16),
+            // mtproto's own credential, on the accounts that have one.
+            ...((string) ($row['secret'] ?? '') !== '' ? ['secret' => bin2hex(random_bytes(16))] : []),
             // Carried, and lifted onto the account for every membership whose protocol keys on
             // them — except the addressed one, which owns its column directly.
             'uuid' => $uuid,
@@ -1734,6 +1737,12 @@ class VpnUiAdapter extends AbstractPanelAdapter
         try {
             $res = $this->call('post', '/panel/setting/all');
             $obj = $res->successful() ? $res->json('obj') : null;
+            if (! is_array($obj)) {
+                // An admin with limited permissions may not read the settings, and every service it built
+                // came back without a link. The panel answers the few its own pages need to anybody.
+                $res = $this->call('post', '/panel/setting/defaultSettings');
+                $obj = $res->successful() ? $res->json('obj') : null;
+            }
         } catch (Throwable) {
             $obj = null;
         }
@@ -1768,8 +1777,8 @@ class VpnUiAdapter extends AbstractPanelAdapter
             return null;
         }
 
-        $scheme = str_starts_with((string) $this->panel->base_url, 'https') ? 'https' : 'http';
         $port = (int) ($s['subPort'] ?? 0);
+        $scheme = ThreeXuiAdapter::subScheme($s, (string) $this->panel->base_url);
         $portPart = ($port && ! in_array($port, [80, 443], true)) ? ':'.$port : '';
         $path = '/'.trim((string) ($s['subPath'] ?? '/sub/'), '/').'/';
 

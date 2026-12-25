@@ -6,13 +6,16 @@ use App\Bot\BotHandlers;
 use App\Models\AuditLog;
 use App\Models\BotUser;
 use App\Models\Category;
+use App\Models\Location;
 use App\Models\Order;
+use App\Models\Panel;
 use App\Models\Payment;
 use App\Models\Plan;
 use App\Models\Tenant;
 use App\Models\UserGroup;
 use App\Payments\Providers\CardToCardProvider;
 use App\Support\BankCards;
+use App\Support\PaymentKeyboard;
 use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use ReflectionMethod;
@@ -29,9 +32,10 @@ use Tests\TestCase;
  * that sells all three wants each one's deposits in an account of its own, and until now a card could
  * only be fenced by WHO pays (a customer group), never by what is paid for.
  *
- * The rule is the group rule, one step later: a section with cards of its own is shown only those; a
- * section with none — and a payment that belongs to no section — is shown the «همه بخش‌ها» cards; and
- * no arrangement of fences ever leaves an invoice with no card on it.
+ * A section with cards of its own is shown only those; a section with none is shown the «همه بخش‌ها»
+ * cards; and a card kept for some sections never takes a sale of another one — with no card left, the
+ * sale is not offered card-to-card at all. A plain wallet charge belongs to no section, and is the one
+ * payment that always finds a card.
  */
 class CardSectionTest extends TestCase
 {
@@ -127,7 +131,7 @@ class CardSectionTest extends TestCase
     private function offered(Tenant $tenant, Order $order): array
     {
         $numbers = array_column(
-            BankCards::forBuyer($tenant->fresh(), $order->botUser, BankCards::sectionOf($order)),
+            BankCards::forOrder($tenant->fresh(), $order->fresh()),
             'number',
         );
         sort($numbers);
@@ -196,13 +200,100 @@ class CardSectionTest extends TestCase
         $this->assertSame([self::OPEN], $this->offered($tenant, $this->storeOrder($tenant)));
     }
 
-    /** Fencing every card must not leave an invoice with no card number on it. */
-    public function test_when_every_card_is_kept_for_another_section_the_whole_list_is_offered(): void
+    /** A fence is a fence: the account set aside for the store never receives a VPN sale. */
+    public function test_a_card_kept_for_another_section_is_never_offered_for_a_sale(): void
     {
         $tenant = $this->shop([$this->card(self::STORE, ['section' => 'product'])]);
 
-        $this->assertSame([self::STORE], $this->offered($tenant, $this->vpnOrder($tenant)));
-        $this->assertSame([self::STORE], $this->offered($tenant, $this->walletCharge($tenant)));
+        $sale = $this->vpnOrder($tenant);
+        $this->assertSame([], $this->offered($tenant, $sale));
+        $this->assertFalse(PaymentKeyboard::cardReady($tenant, $sale));
+        $this->assertStringNotContainsString("pay:{$sale->id}:card", json_encode(PaymentKeyboard::forOrder($tenant, $sale->id, 'menu:buy')));
+        $this->assertSame([self::STORE], $this->offered($tenant, $this->walletCharge($tenant)), 'a wallet charge still finds one');
+    }
+
+    /** The invoice drawn before the seller fenced the cards still has the button. */
+    public function test_a_stale_card_button_says_the_rail_is_not_available(): void
+    {
+        $tenant = $this->shop([$this->card(self::STORE, ['section' => 'product'])]);
+        $sale = $this->vpnOrder($tenant);
+
+        $said = $this->tap($tenant, "pay:{$sale->id}:card", from: self::BUYER);
+
+        $this->assertStringContainsString('کارت‌به‌کارت برای این خرید فعال نیست', $said);
+        $this->assertStringNotContainsString(self::STORE, $said);
+        $this->assertSame(0, Payment::where('order_id', $sale->id)->count());
+    }
+
+    /**
+     * The first card for VPN, the second for another section on one server: a VPN sale on that server
+     * never goes to the second.
+     */
+    public function test_a_store_card_on_a_panel_never_takes_a_vpn_payment_of_that_panel(): void
+    {
+        $tenant = $this->shop([$this->card(self::VPN, ['section' => 'vpn'])]);
+        $panel = Panel::create([
+            'tenant_id' => $tenant->id, 'type' => 'pasarguard', 'name' => 'DE', 'base_url' => 'https://de.test',
+            'token' => 'tok', 'status' => 'active', 'audience' => 'all',
+        ]);
+        BankCards::change($tenant, function (array &$cards) use ($panel): void {
+            $cards[] = $this->card(self::STORE, ['sections' => ['product'], 'panel_ids' => [$panel->id]]);
+        });
+        $location = Location::create([
+            'tenant_id' => $tenant->id, 'panel_id' => $panel->id, 'name' => 'DE', 'external_ref' => '7', 'sale_enabled' => true,
+        ]);
+        $sale = $this->vpnOrder($tenant);
+        $sale->update(['meta' => ['location_id' => $location->id]]);
+        $this->assertSame($panel->id, BankCards::panelOf($sale->fresh()), 'the sale is on the store card\'s panel');
+        $hybrid = $this->order($tenant, ['type' => 'topup', 'meta' => ['wallet_topup' => true, 'then_pay_order' => $sale->id]]);
+
+        $this->assertSame([self::VPN], $this->offered($tenant, $sale));
+        $this->assertSame([self::VPN], $this->offered($tenant, $hybrid));
+        $this->assertSame([self::VPN], $this->offered($tenant, $this->walletCharge($tenant)));
+        $this->assertSame([self::STORE], $this->offered($tenant, $this->storeOrder($tenant)), 'nothing in the store is on a panel');
+    }
+
+    /** A group whose only card is kept for the store pays for VPN like everybody else. */
+    public function test_a_groups_card_of_another_section_leaves_the_sale_to_the_general_cards(): void
+    {
+        $tenant = $this->shop([$this->card(self::OPEN)]);
+        $group = UserGroup::create(['tenant_id' => $tenant->id, 'name' => 'عمده']);
+        BankCards::change($tenant, function (array &$cards) use ($group): void {
+            $cards[] = ['number' => self::STORE, 'holder' => 'عمده', 'group_id' => $group->id, 'sections' => ['product']];
+        });
+        $this->buyer($tenant)->update(['group_id' => $group->id]);
+
+        $this->assertSame([self::OPEN], $this->offered($tenant, $this->vpnOrder($tenant)));
+        $this->assertSame([self::STORE], $this->offered($tenant, $this->storeOrder($tenant)));
+    }
+
+    /** Both sides ticked is «همه بخش‌ها»; the same tap delivered twice changes nothing. */
+    public function test_the_admin_ticks_and_unticks_sections_on_one_picker(): void
+    {
+        $tenant = $this->shop([$this->card(self::VPN, ['section' => 'vpn']), $this->card(self::OPEN)]);
+        $ref = $this->ref($tenant, 1);
+
+        $picker = $this->tap($tenant, "cardsecset:{$ref}:product");
+        $this->tap($tenant, "cardsecset:{$ref}:product");
+        $this->assertSame(['product'], $this->cards($tenant)[1]['sections']);
+        $this->assertStringContainsString("cardsecset:{$ref}:-product", $picker, 'the picker stays open, a ticked section offers to untick');
+
+        $this->tap($tenant, "cardsecset:{$ref}:vpn");
+        $this->assertArrayNotHasKey('sections', $this->cards($tenant)[1]);
+        $this->tap($tenant, "cardsecset:{$ref}:vpn");
+        $this->tap($tenant, "cardsecset:{$ref}:-vpn");
+        $this->assertArrayNotHasKey('sections', $this->cards($tenant)[1]);
+    }
+
+    /** The seller is told which side of the shop lost card-to-card — and only a side that is on sale. */
+    public function test_the_card_screens_name_a_section_on_sale_that_has_no_card(): void
+    {
+        $tenant = $this->shop([$this->card(self::STORE, ['section' => 'product'])]);
+        $this->assertSame([], BankCards::sectionsWithoutCard($tenant), 'nothing is on sale yet');
+        $this->vpnOrder($tenant);
+
+        $this->assertSame(['vpn'], BankCards::sectionsWithoutCard($tenant));
+        $this->assertStringContainsString('برای «سرویس‌های VPN» کارتی ندارید', $this->tap($tenant, 'admin:paycard'));
     }
 
     public function test_a_paused_section_card_sends_its_section_back_to_the_open_cards(): void
@@ -272,7 +363,7 @@ class CardSectionTest extends TestCase
     {
         $tenant = $this->shop([$this->card(self::OPEN, ['section' => 'gold'])]);
 
-        $this->assertNull(BankCards::section(BankCards::of($tenant)[0]));
+        $this->assertSame([], BankCards::sections(BankCards::of($tenant)[0]));
         $this->assertSame([self::OPEN], $this->offered($tenant, $this->vpnOrder($tenant)));
     }
 
@@ -309,15 +400,15 @@ class CardSectionTest extends TestCase
         }
 
         $card = $this->tap($tenant, "cardsecset:{$ref}:product");
-        $this->assertSame('product', $this->cards($tenant)[1]['section']);
-        $this->assertArrayNotHasKey('section', $this->cards($tenant)[0], 'only the card that was named');
+        $this->assertSame(['product'], $this->cards($tenant)[1]['sections']);
+        $this->assertArrayNotHasKey('sections', $this->cards($tenant)[0], 'only the card that was named');
         $this->assertStringContainsString('سرویس‌های آماده', $card, 'and the card it returns to says so');
         $this->assertStringContainsString('سرویس‌های آماده', $this->tap($tenant, 'admin:paycard'), 'as does the list');
         $this->assertTrue(AuditLog::where('tenant_id', $tenant->id)->where('action', 'card.section_set')->exists());
 
         // The reference fingerprints the number and the holder, so it survives a change of section.
         $this->tap($tenant, "cardsecset:{$ref}:all");
-        $this->assertArrayNotHasKey('section', $this->cards($tenant)[1]);
+        $this->assertArrayNotHasKey('sections', $this->cards($tenant)[1]);
     }
 
     public function test_a_section_that_does_not_exist_is_refused(): void
@@ -328,7 +419,7 @@ class CardSectionTest extends TestCase
         $said = $this->tap($tenant, "cardsecset:{$ref}:gold");
 
         $this->assertStringContainsString('بخش یافت نشد', $said);
-        $this->assertArrayNotHasKey('section', $this->cards($tenant)[0]);
+        $this->assertSame([], BankCards::sections($this->cards($tenant)[0]));
     }
 
     /** A button drawn before the list changed names no card, rather than whichever slid into its slot. */
@@ -342,7 +433,7 @@ class CardSectionTest extends TestCase
 
         $this->tap($tenant->fresh(), "cardsecset:{$stale}:vpn");
 
-        $this->assertArrayNotHasKey('section', $this->cards($tenant)[0]);
+        $this->assertSame([], BankCards::sections($this->cards($tenant)[0]));
     }
 
     /** Buttons drawn before references existed carry a bare index; an action never trusts one. */
@@ -352,20 +443,20 @@ class CardSectionTest extends TestCase
 
         $this->tap($tenant, 'cardsecset:0:vpn');
 
-        $this->assertArrayNotHasKey('section', $this->cards($tenant)[0]);
+        $this->assertSame([], BankCards::sections($this->cards($tenant)[0]));
     }
 
     /** Fencing the last open card still sells — and quietly sends wallet charges to a section's account. */
     public function test_the_card_screens_say_when_no_open_card_is_left(): void
     {
         $tenant = $this->shop([$this->card(self::OPEN), $this->card(self::VPN, ['section' => 'vpn'])]);
-        $this->assertStringNotContainsString('هیچ کارت فعالی برای «همه بخش‌ها» نمانده', $this->tap($tenant, 'admin:paycard'));
+        $this->assertStringNotContainsString('هیچ کارتی روی «همه بخش‌ها» نیست', $this->tap($tenant, 'admin:paycard'));
 
         $this->tap($tenant, 'cardsecset:'.$this->ref($tenant, 0).':product');
 
         $list = $this->tap($tenant, 'admin:paycard');
-        $this->assertStringContainsString('هیچ کارت فعالی برای «همه بخش‌ها» نمانده', $list);
-        $this->assertStringContainsString('هیچ کارت فعالی برای «همه بخش‌ها» نمانده', $this->tap($tenant, 'cardview:'.$this->ref($tenant, 0)));
+        $this->assertStringContainsString('هیچ کارتی روی «همه بخش‌ها» نیست', $list);
+        $this->assertStringContainsString('هیچ کارتی روی «همه بخش‌ها» نیست', $this->tap($tenant, 'cardview:'.$this->ref($tenant, 0)));
 
         // A paused open card is not an open card a customer can pay into.
         $paused = $this->shop([$this->card(self::OPEN, ['active' => false]), $this->card(self::VPN, ['section' => 'vpn'])]);
@@ -383,6 +474,6 @@ class CardSectionTest extends TestCase
 
         $this->tap($tenant, "cardsecset:{$ref}:vpn", from: self::BUYER);
 
-        $this->assertArrayNotHasKey('section', $this->cards($tenant)[0]);
+        $this->assertSame([], BankCards::sections($this->cards($tenant)[0]));
     }
 }

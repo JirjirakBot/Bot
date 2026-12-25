@@ -164,6 +164,36 @@ class ReferralRewardModeTest extends TestCase
         $this->assertSame(20000, (int) $w['referrer']->fresh()->wallet_balance);
     }
 
+    /** Buy, refund, and the referrer kept the reward: with a fresh account each time that was money for nothing. */
+    public function test_the_one_time_reward_goes_back_with_a_refund_and_can_be_earned_again(): void
+    {
+        $w = $this->world(['referral_reward' => 20000]);
+        $first = $this->firstPurchase($w);
+        $this->assertSame(20000, (int) $w['referrer']->fresh()->wallet_balance);
+
+        app(SaleReversal::class)->reverse($first);
+        app(SaleReversal::class)->reverse($first);
+        $this->assertSame(0, (int) $w['referrer']->fresh()->wallet_balance);
+
+        $this->firstPurchase($w);
+        $this->firstPurchase($w);
+        $this->assertSame(20000, (int) $w['referrer']->fresh()->wallet_balance, 'earned by the purchase that stayed, once');
+    }
+
+    /** Spent already: what is left is taken, and the friend does not earn a second reward. */
+    public function test_a_spent_one_time_reward_is_not_paid_twice(): void
+    {
+        $w = $this->world(['referral_reward' => 20000]);
+        $first = $this->firstPurchase($w);
+        $w['referrer']->fresh()->forceFill(['wallet_balance' => 5000])->save();
+
+        app(SaleReversal::class)->reverse($first);
+        $this->assertSame(0, (int) $w['referrer']->fresh()->wallet_balance);
+
+        $this->firstPurchase($w);
+        $this->assertSame(0, (int) $w['referrer']->fresh()->wallet_balance);
+    }
+
     public function test_a_paid_renewal_rewards_the_referrer_and_a_partial_refund_reclaims_its_share(): void
     {
         $w = $this->world(['referral_percent' => 10, 'referral_recurring_percent' => true]);

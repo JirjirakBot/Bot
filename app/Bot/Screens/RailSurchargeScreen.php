@@ -9,6 +9,7 @@ use App\Models\AuditLog;
 use App\Models\BotUser;
 use App\Models\Payment;
 use App\Support\Jalali;
+use App\Support\PaymentRails;
 use App\Support\Ui;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
@@ -39,6 +40,11 @@ class RailSurchargeScreen extends BotScreen
             '',
         ];
         foreach (RailSurcharge::RAILS as $rail) {
+            // Only rails this shop takes money on, and any that still carries a surcharge.
+            if (! PaymentRails::live($tenant, $rail) && RailSurcharge::for($tenant, $rail)['mode'] === RailSurcharge::OFF) {
+                continue;
+            }
+            $shown = true;
             $label = Payment::railLabel($rail, $rail);
             $lines[] = '• '.$label.': '.RailSurcharge::describe($tenant, $rail);
             $on = RailSurcharge::for($tenant, $rail)['mode'] !== RailSurcharge::OFF;
@@ -46,6 +52,9 @@ class RailSurchargeScreen extends BotScreen
                 Ui::label(($on ? '🟢 ' : '🔴 ').$label.' — '.RailSurcharge::describe($tenant, $rail)),
                 callback_data: "rsur:{$rail}",
             ));
+        }
+        if (! isset($shown)) {
+            $lines[] = 'هنوز درگاه آنلاینی روشن و آماده ندارید. اول یکی را از «💳 روش‌های پرداخت» راه بیندازید.';
         }
         $lines[] = '';
         $lines[] = 'تخفیف‌ها پیش از کارمزد اعمال می‌شوند؛ شارژ کیف پول به‌اندازهٔ مبلغ اصلی است، نه با کارمزد. کارت‌به‌کارت و استارز کارمزدی ندارند.';

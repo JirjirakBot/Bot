@@ -1190,14 +1190,16 @@ class ProvisioningService
         $this->panelWritten = true;
         $expiry = $result->expiresAt ?? $target;
         // Days handed to an expired service are days it can be used on — which on x-ui means switched
-        // back on, see ReEnable. Not for a pull-back that retires it.
-        if ($expiry > now()) {
+        // back on, see ReEnable. Not for a pull-back that retires it — judged by what was asked for: a panel that
+        // refuses a past date (Remnawave) is given the next minute, which is not a new period.
+        $over = $target <= now() || $expiry <= now();
+        if (! $over) {
             ReEnable::afterNewPeriod($adapter, $account, $result);
         }
 
         $account->update([
             'expires_at' => $expiry,
-            'status' => $expiry <= now() ? 'expired' : (ReEnable::heldOff($account) ? 'disabled' : 'active'),
+            'status' => $over ? 'expired' : (ReEnable::heldOff($account) ? 'disabled' : 'active'),
             'last_sync_at' => now(),
             // A service pushed forward should warn again on the way to the new date, and one pulled
             // back must not be reported as expiring twice.
@@ -1897,6 +1899,11 @@ class ProvisioningService
         $base = (RenewMode::keepsRemainder($mode) && ! $inGrace && $account->expires_at && $account->expires_at->isFuture())
             ? $account->expires_at
             : now();
+        // «افزودن به اشتراک» on a service still waiting for its first connection: what it has left is
+        // its whole held length, not nothing. Counted from now(), the days bought first were gone.
+        if (RenewMode::keepsRemainder($mode) && $account->starts_on_first_use && ! $account->expires_at && (int) $account->hold_days > 0) {
+            $base = now()->addDays((int) $account->hold_days);
+        }
         // The plan's whole length — days and hours — from the one helper every expiry uses.
         $newExpiry = $order->plan ? $order->plan->addDurationTo($base) : $base->copy()->addDays(30);
 
@@ -2073,6 +2080,9 @@ class ProvisioningService
 
         $account->update([
             'expires_at' => $finalExpiry,
+            // Started by this renewal — not by a connection the next sync would announce as one. A
+            // volume-only renewal touched no date, so the service waits on.
+            'starts_on_first_use' => $result === null ? $account->starts_on_first_use : $stillHeld,
             'hold_days' => $stillHeld ? ($result->holdDays ?? $account->hold_days) : $account->hold_days,
             'data_limit_gb' => $newCap,
             'used_traffic_bytes' => $resetVolume ? 0 : $account->used_traffic_bytes,

@@ -3,6 +3,7 @@
 namespace App\Payments\Providers;
 
 use App\Accounting\RailSurcharge;
+use App\Bot\Kernel\Guards;
 use App\Models\Payment;
 use App\Models\Tenant;
 use App\Payments\Contracts\PaymentProvider;
@@ -50,6 +51,9 @@ class NowPaymentsProvider implements PaymentProvider
      */
     public const WALLET_CREDITS = PaymentReviewService::UNDERPAID_CREDITS;
 
+    /** Payload key: the NowPayments payment this invoice became, once an authenticated record named it. */
+    private const PAYMENT_ID = 'np_payment_id';
+
     /** An overpayment worth less than this is exchange-rate rounding, not money the buyer sent on purpose. */
     public const MIN_EXCESS_TOMAN = 1000;
 
@@ -61,6 +65,12 @@ class NowPaymentsProvider implements PaymentProvider
     public function createInvoice(Payment $payment): InvoiceData
     {
         [$apiKey] = $this->credentials($payment);
+
+        // Play money buys nothing for a customer, whichever surface the tap came from — see PaymentKeyboard::sandboxShows().
+        if (self::baseFor($payment->tenant) === self::SANDBOX_BASE
+            && ! app(Guards::class)->isAdmin($payment->tenant, (int) $payment->order?->botUser?->telegram_id)) {
+            throw new RuntimeException('NowPayments is in Sandbox mode: only an admin may pay with it.');
+        }
 
         // No key, no invoice. Refusing here rather than sending an empty `x-api-key` is what keeps
         // the shop's own account the only account this rail can ever pay into — see credentials().
@@ -101,7 +111,7 @@ class NowPaymentsProvider implements PaymentProvider
     {
         // NowPayments retries an IPN until it gets a 2xx, so replays are routine.
         if ($payment->status === 'confirmed') {
-            return new PaymentResult('confirmed', $payment->external_ref, (int) $payment->amount);
+            return $this->laterDeposit($payment) ?? new PaymentResult('confirmed', $payment->external_ref, (int) $payment->amount);
         }
 
         [, $ipnSecret] = $this->credentials($payment);
@@ -110,9 +120,12 @@ class NowPaymentsProvider implements PaymentProvider
         $sig = (string) request()->header('x-nowpayments-sig');
         $data = json_decode($raw, true);
 
-        // No body at all (e.g. a bare GET) → nothing to reason about.
+        // No body at all — a bare GET, or the sweep that looks for lost callbacks. An earlier notice said which of
+        // NowPayments' payments this invoice became, so that one is asked about; with none, there is nothing to ask.
         if (! is_array($data)) {
-            return new PaymentResult('pending');
+            $known = trim((string) ($payment->payload[self::PAYMENT_ID] ?? ''));
+
+            return $known !== '' ? $this->confirmByAsking($payment, ['payment_id' => $known]) : new PaymentResult('pending');
         }
 
         // A shop that set no IPN secret is confirmed the other way round: by ASKING NowPayments.
@@ -144,7 +157,10 @@ class NowPaymentsProvider implements PaymentProvider
         // we cannot authenticate, on a public endpoint with sequential ids. It must therefore say
         // nothing about the payment ('pending'), not report a failure: a 'failed' verdict is acted on.
         if (! hash_equals($expected, $sig)) {
-            return new PaymentResult('pending', raw: $data);
+            // …but it may be NowPayments all the same: a secret mistyped, or rotated on their side. Every payment then
+            // stayed «pending» with the money taken and nothing said. The body still proves nothing, so the shop's own
+            // key asks, exactly as for a shop with no secret.
+            return $this->confirmByAsking($payment, $data);
         }
 
         // A valid HMAC authenticates NowPayments, not THIS invoice. Without the same order_id /
@@ -155,7 +171,45 @@ class NowPaymentsProvider implements PaymentProvider
             return new PaymentResult('pending', raw: $data);
         }
 
+        $this->rememberPaymentId($payment, $data);
+
         return $this->verdictFrom($payment, $data);
+    }
+
+    /** The record is ours and authenticated: keep its id, or a lost final notice can never be asked about again. */
+    private function rememberPaymentId(Payment $payment, array $data): void
+    {
+        $id = trim((string) ($data['payment_id'] ?? ''));
+        if ($id !== '' && preg_match('/^[0-9]{1,32}$/', $id) === 1 && ($payment->payload[self::PAYMENT_ID] ?? null) !== $id) {
+            $payment->update(['payload' => array_merge($payment->fresh()?->payload ?? $payment->payload ?? [], [self::PAYMENT_ID => $id])]);
+        }
+    }
+
+    /**
+     * Coins sent AGAIN to an invoice that is already paid. NowPayments opens a new payment for them under the first
+     * one's `parent_payment_id`; the notice was answered «already confirmed» and the customer's money was nobody's. It
+     * goes to their wallet, as an overpayment. Asked about, never believed; null when this is an ordinary replay.
+     */
+    private function laterDeposit(Payment $payment): ?PaymentResult
+    {
+        $hint = json_decode((string) request()->getContent(), true);
+        if (! is_array($hint) || trim((string) ($hint['parent_payment_id'] ?? '')) === '' || ($payment->payload['overpaid_credited'] ?? false)) {
+            return null;
+        }
+        $data = $this->confirmByAsking($payment, $hint)->raw;
+        $paid = (float) ($data['actually_paid'] ?? 0);
+        $price = (float) ($data['price_amount'] ?? 0);
+        $due = (float) ($data['pay_amount'] ?? 0);
+        if (trim((string) ($data['parent_payment_id'] ?? '')) === '' || ! $this->bindsToOurInvoice($payment, $data)
+            || ! in_array($data['payment_status'] ?? '', ['finished', 'confirmed', 'partially_paid'], true) || $paid <= 0 || $price <= 0 || $due <= 0) {
+            return null;
+        }
+        // Its own price against the invoice's: a second deposit is quoted on its own amount.
+        $toman = (int) floor(RailSurcharge::baseOf($payment) * ($price * $paid / $due) / max(0.01, (float) $payment->foreign_amount ?: $price));
+
+        return $toman >= self::MIN_EXCESS_TOMAN
+            ? new PaymentResult('confirmed', $payment->external_ref, (int) $payment->amount, $data, excess: $toman)
+            : null;
     }
 
     /**
@@ -190,7 +244,13 @@ class NowPaymentsProvider implements PaymentProvider
         } catch (Throwable $e) {
             report($e);
 
-            return new PaymentResult('pending', raw: $hint);
+            return new PaymentResult('pending', raw: ['unreachable' => true] + $hint);
+        }
+
+        // NowPayments is down or throttling us: that says nothing about the payment, so ask for the
+        // notice again instead of swallowing the only one a finished payment sends.
+        if ($res->serverError() || $res->status() === 429) {
+            return new PaymentResult('pending', raw: ['unreachable' => true] + $hint);
         }
 
         $data = $res->successful() ? $res->json() : null;
@@ -202,6 +262,8 @@ class NowPaymentsProvider implements PaymentProvider
         if (! $this->bindsToOurInvoice($payment, $data)) {
             return new PaymentResult('pending', raw: $data);
         }
+
+        $this->rememberPaymentId($payment, $data);
 
         return $this->verdictFrom($payment, $data);
     }
@@ -243,6 +305,11 @@ class NowPaymentsProvider implements PaymentProvider
         $expectedPay = (float) ($data['pay_amount'] ?? 0);
         $ref = (string) ($data['payment_id'] ?? $payment->external_ref);
         $landed = in_array($status, ['finished', 'confirmed'], true);
+        // An invoice priced below ours is not the one we issued, whatever id it carries.
+        $priced = (float) ($data['price_amount'] ?? 0);
+        if ($priced > 0 && strtolower((string) ($data['price_currency'] ?? 'usd')) === 'usd' && $priced + 0.01 < (float) ($payment->foreign_amount ?? 0)) {
+            return new PaymentResult('pending', raw: $data);
+        }
         $alreadyToWallet = ! empty(($payment->payload ?? [])[self::WALLET_CREDITS] ?? null);
 
         // Paid in full (or more): the order is fulfilled, and anything sent on top goes to the wallet.
@@ -396,7 +463,10 @@ class NowPaymentsProvider implements PaymentProvider
         // .env», and nobody retypes a number twice an hour — so every crypto sale after setup was
         // priced against a market that had since moved.
         $rate = (float) app(ExchangeRate::class)->usdFor($payment->tenant);
-        $foreign = round($payment->amount / max($rate, 1), 2);
+        if ($rate <= 0) {
+            throw new RuntimeException('NowPayments: no dollar rate to price this invoice with');
+        }
+        $foreign = round($payment->amount / $rate, 2);
 
         // Kept on the payment, not only in the request we are about to send: the accounting layer
         // needs the foreign figure AND the rate it was struck at to tell «the coin moved» apart from

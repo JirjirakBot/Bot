@@ -237,6 +237,7 @@ class IranGatewayScreen extends BotScreen
 
         [$label] = self::RAILS[$rail]['fields'][$field];
         $value = trim($value);
+        $this->forgetTyped($context);
         $clearing = $value === '-';
 
         // Every key either gateway issues is long; a short string is a mis-paste, and storing it

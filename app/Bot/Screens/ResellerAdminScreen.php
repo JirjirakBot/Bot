@@ -427,7 +427,7 @@ class ResellerAdminScreen extends BotScreen
 
             return;
         }
-        $digits = (string) preg_replace('/\D+/', '', Num::normalize($value));
+        $digits = (string) Num::intOrNull($value);
         // A bot count is whole: «2.5» through the digit filter was twenty-five (capped to the
         // maximum) and «-3» three.
         if ($key === 'maxbots' && Num::wholeOrNull($value) === null) {

@@ -20,6 +20,7 @@ use App\Support\ConfigDelivery;
 use App\Support\ProvisionErrorText;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -111,6 +112,9 @@ class WgDashboardPanelTest extends TestCase
         ], $overrides));
     }
 
+    /** A dashboard older than v4.3.4, with the two old job routes. */
+    private bool $oldJobs = false;
+
     // ── the simulated panel ─────────────────────────────────────────────
 
     private function handle(Request $r)
@@ -121,7 +125,7 @@ class WgDashboardPanelTest extends TestCase
         if ($this->down) {
             return Http::response('Bad gateway', 502);
         }
-        $body = $r->method() === 'POST' ? $r->data() : [];
+        $body = $r->method() !== 'GET' ? $r->data() : [];
 
         if ($path === '/api/getDashboardVersion') {
             return $this->env(true, 'v4.3.3');
@@ -144,8 +148,9 @@ class WgDashboardPanelTest extends TestCase
             '/api/getWireguardConfigurations' => $this->env(true, array_values($this->configs)),
             '/api/getWireguardConfigurationInfo' => $this->simInfo((string) ($query['configurationName'] ?? '')),
             '/api/addPeers' => $this->simAddPeer($config, $body),
-            '/api/savePeerScheduleJob' => $this->simSaveJob($body['Job']),
-            '/api/deletePeerScheduleJob' => $this->simDeleteJob($body['Job']),
+            '/api/savePeerScheduleJob' => $this->oldJobs ? $this->simSaveJob($body['Job']) : Http::response('not found', 404),
+            '/api/deletePeerScheduleJob' => $this->oldJobs ? $this->simDeleteJob($body['Job']) : Http::response('not found', 404),
+            '/api/PeerScheduleJob' => $this->oldJobs ? Http::response('<h1>Method Not Allowed</h1>', 405) : $this->simJob($r->method(), $body),
             '/api/restrictPeers' => $this->simMove($config, $body['peers'], true),
             '/api/allowAccessPeers' => $this->simMove($config, $body['peers'], false),
             '/api/updatePeerSettings' => $this->simUpdate($config, $body),
@@ -218,6 +223,20 @@ class WgDashboardPanelTest extends TestCase
     private function newKey(): string
     {
         return substr(base64_encode(random_bytes(32)), 0, 43).'=';
+    }
+
+    /** v4.3.4+: one route, a flat body, POST refuses an id it knows and PUT one it does not. */
+    private function simJob(string $method, array $job)
+    {
+        $known = isset($this->jobs[$job['JobID'] ?? '']) && ! $this->jobs[$job['JobID']]['_dead'];
+        if ($method === 'POST' && $known) {
+            return Http::response(['status' => false, 'message' => 'Job already exists', 'data' => null], 409);
+        }
+        if ($method === 'PUT' && ! $known) {
+            return Http::response(['status' => false, 'message' => 'Job does not exist', 'data' => null], 404);
+        }
+
+        return $method === 'DELETE' ? $this->simDeleteJob($job) : $this->simSaveJob($job);
     }
 
     private function simSaveJob(array $job)
@@ -813,5 +832,49 @@ class WgDashboardPanelTest extends TestCase
         BotHandlers::register($bot, $tenant->fresh());
         $hydrator = (new ReflectionProperty(Nutgram::class, 'hydrator'))->getValue($bot);
         $bot->processUpdate($hydrator->hydrate(Update::class, ['update_id' => random_int(1000, 999999)] + $payload));
+    }
+
+    /** v4.3.3 and older keep the names they had: created, moved and dropped through the old routes. */
+    public function test_an_older_dashboard_is_asked_by_its_own_routes(): void
+    {
+        $this->oldJobs = true;
+        $adapter = $this->adapter();
+        $id = $adapter->createAccount($this->spec())->externalId;
+        $key = explode(':', $id, 2)[1];
+        $this->assertCount(2, $this->liveJobs($key));
+
+        $to = CarbonImmutable::now()->addDays(90)->startOfSecond();
+        $adapter->extend($id, $to);
+        $adapter->setDataLimit($id, null);
+
+        $this->assertSame($to->utc()->format('Y-m-d H:i:s'), $this->jobFor($key, 'date')['Value']);
+        $this->assertCount(1, $this->liveJobs($key));
+        $this->assertCount(1, array_filter($this->calls, fn ($c) => str_ends_with($c, '/api/PeerScheduleJob')), 'the new route is tried once');
+    }
+
+    /** A real refusal by the new route is an error — never a reason to try the old one. */
+    public function test_a_refused_job_is_reported(): void
+    {
+        $adapter = $this->adapter();
+        $id = $adapter->createAccount($this->spec())->externalId;
+        Http::swap(tap(new Factory, fn ($f) => $f->fake(fn (Request $r) => str_ends_with((string) parse_url($r->url(), PHP_URL_PATH), '/api/PeerScheduleJob')
+            ? Http::response(['status' => false, 'message' => 'Peer does not exist', 'data' => null], 404)
+            : $this->handle($r))));
+
+        $this->expectExceptionMessage('Peer does not exist');
+        $adapter->extend($id, CarbonImmutable::now()->addDays(90));
+    }
+
+    /** The first try added the peer and stopped before its jobs: adopted without them, it never ended. */
+    public function test_a_retried_order_gets_the_jobs_its_first_try_did_not_write(): void
+    {
+        $adapter = $this->adapter();
+        $first = $adapter->createAccount($this->spec())->externalId;
+        $this->jobs = [];
+
+        $again = $adapter->createAccount($this->spec(['claim' => fn () => true]))->externalId;
+
+        $this->assertSame($first, $again);
+        $this->assertCount(2, $this->liveJobs(explode(':', $first, 2)[1]));
     }
 }

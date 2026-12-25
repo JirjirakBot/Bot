@@ -8,8 +8,10 @@ use App\Models\AuditLog;
 use App\Models\BotUser;
 use App\Models\Payment;
 use App\Payments\PaymentManager;
+use App\Services\ExchangeRate;
 use App\Services\OrderService;
 use App\Services\PaymentReviewService;
+use App\Support\AdminNav;
 use App\Support\AdminNotifier;
 use App\Support\NoticeAction;
 use App\Support\Num;
@@ -17,6 +19,7 @@ use App\Support\Stars;
 use App\Support\StarSubscriptions;
 use App\Support\Switches;
 use App\Support\Ui;
+use Illuminate\Support\Facades\Cache;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
 use Throwable;
@@ -113,10 +116,25 @@ class StarsScreen extends BotScreen
             return;
         }
 
-        $rate = (int) preg_replace('/\D+/', '', Num::normalize($value));
+        $rate = (int) Num::intOrNull($value);
         if ($rate < 1) {
             $this->wizard->arm($admin, 'starsrate');
             $context->bot->sendMessage(text: '❌ این یک عدد نیست. ارزش هر استار را به تومان و فقط با رقم بفرستید:', reply_markup: $this->stepKeyboard($admin));
+
+            return;
+        }
+
+        // A star is worth about 1.3 cents to the shop. Far outside that is a rial figure or a lost digit.
+        $rates = app(ExchangeRate::class);
+        $market = $rates->isStale() ? null : $rates->market();
+        if ($market !== null && ($rate > $market / 10 || $rate < $market / 1000)) {
+            $this->wizard->arm($admin, 'starsrate');
+            $context->bot->sendMessage(
+                text: '❌ این نرخ با بازار نمی‌خواند. هر استار الان حدود '.Ui::toman((int) round($market * 0.013)).' می‌ارزد'
+                    .($rate > $market / 10 ? '؛ شاید به ریال نوشته‌اید.' : '؛ شاید یک رقم جا افتاده است.').' ارزش هر استار را به تومان بفرستید:',
+                reply_markup: $this->stepKeyboard($admin),
+                parse_mode: 'HTML',
+            );
 
             return;
         }
@@ -274,9 +292,31 @@ class StarsScreen extends BotScreen
             return;
         }
 
+        // An old invoice message can be paid twice. The second charge used to overwrite the first one's id — the only
+        // handle that can ever refund it — and the customer had paid twice for one service with nobody told.
+        $charge = (string) $successful->telegram_payment_charge_id;
+        if ($payment->status === 'confirmed' && (string) $payment->external_ref !== '' && $charge !== '' && $charge !== (string) $payment->external_ref) {
+            if (($payment->payload['stars_returned']['charge'] ?? null) === $charge) {
+                return; // the same update again, already handed back
+            }
+            $this->keepUnusedCharge($payment, $charge, (int) $successful->total_amount);
+            $back = $this->giveStarsBack($context, $payment);
+            AdminNotifier::send($context->tenant, Ui::screen('⭐ پرداخت دوبارهٔ یک فاکتور استارز',
+                Ui::field('🧾', 'پرداخت', '#'.$payment->id),
+                Ui::field('⭐', 'پرداخت دوم', (string) (int) $successful->total_amount),
+                $back ? 'سفارش قبلاً پرداخت شده بود، پس این ستاره‌ها خودکار به مشتری برگشت.' : 'سفارش قبلاً پرداخت شده بود و برگشت خودکار ستاره‌ها انجام نشد.'),
+                $back ? null : $this->starsBackKeyboard($context, $payment), 'sales');
+            $context->bot->sendMessage(text: $back
+                ? '⭐ این فاکتور قبلاً پرداخت شده بود؛ ستاره‌های پرداخت دوم به حسابتان برگشت.'
+                : '⭐ این فاکتور قبلاً پرداخت شده بود. پشتیبانی در جریان است و ستاره‌های پرداخت دوم را برمی‌گرداند.');
+
+            return;
+        }
+
         $expected = (int) ($payment->payload['stars'] ?? 0);
         $paidStars = (int) ($successful->total_amount ?? 0);
         if ($expected <= 0 || $paidStars !== $expected) {
+            $this->keepUnusedCharge($payment, $charge, $paidStars);
             AdminNotifier::send($context->tenant, '⚠️ پرداخت استارز تأیید نشد
 '.Ui::RULE.'
 '
@@ -287,9 +327,7 @@ class StarsScreen extends BotScreen
                 .'مبلغ استارز با فاکتور یکی نیست — سفارش تأیید نشد.',
                 // A payment the shop refused is a customer who thinks they paid. The operator's
                 // move is to look at them, and the alert gave them a payment number to search for.
-                new InlineKeyboardMarkup()->addRow(
-                    NoticeAction::button('👤 پروندهٔ مشتری', 'auser:'.(int) $context->user()->id),
-                ),
+                $this->starsBackKeyboard($context, $payment),
                 'sales');
 
             return;
@@ -359,6 +397,7 @@ class StarsScreen extends BotScreen
         }
 
         if (! $fulfilled) {
+            $this->keepUnusedCharge($payment, $charge, $paidStars);
             // The shop has to hear about this one: the customer's stars are gone and the order is
             // sitting untouched, which is the single worst state this rail can reach and the only
             // one no retry fixes on its own.
@@ -379,8 +418,7 @@ class StarsScreen extends BotScreen
                 // there is the wrong move, and the stars go back instead.
                 // provretry only builds a paid order; on a pending one it only answers «پرداخت نشده».
                 $settled || ! in_array($payment->order()->value('status'), ['paid', 'provisioning', 'failed'], true)
-                    ? new InlineKeyboardMarkup()
-                        ->addRow(NoticeAction::button('👤 پروندهٔ مشتری', 'auser:'.(int) $context->user()->id))
+                    ? $this->starsBackKeyboard($context, $payment)
                     : new InlineKeyboardMarkup()
                         ->addRow(NoticeAction::button('🔄 تلاش مجدد برای تحویل', 'provretry:'.(int) $payment->order_id))
                         ->addRow(NoticeAction::button('👤 پروندهٔ مشتری', 'auser:'.(int) $context->user()->id)),
@@ -406,5 +444,106 @@ class StarsScreen extends BotScreen
         } catch (Throwable $e) {
             report($e);
         }
+    }
+
+    // ── giving stars back ───────────────────────────────────────────────────────────────────
+
+    /** Stars that were taken and bought nothing. Only a charge written here can be handed back from the bot. */
+    private function keepUnusedCharge(Payment $payment, string $charge, int $stars): void
+    {
+        // A confirmed payment's own charge paid for something, however the delivery went: that is a refund of the order, not this.
+        $fresh = $payment->fresh() ?? $payment;
+        if ($charge !== '' && ! ($fresh->status === 'confirmed' && (string) $fresh->external_ref === $charge)) {
+            AuditLog::record((int) $payment->tenant_id, 'stars.unused', null, $payment, ['charge' => $charge, 'stars' => $stars]);
+            $payment->update(['payload' => array_merge($payment->fresh()?->payload ?? $payment->payload ?? [], ['stars_unused' => ['charge' => $charge, 'stars' => $stars]])]);
+        }
+    }
+
+    private function starsBackKeyboard(BotContext $context, Payment $payment): InlineKeyboardMarkup
+    {
+        $keyboard = new InlineKeyboardMarkup;
+        if (isset($payment->fresh()?->payload['stars_unused'])) {
+            $keyboard->addRow(NoticeAction::button('⭐ برگرداندن ستاره‌ها به مشتری', "starback:{$payment->id}"));
+        }
+
+        return $keyboard
+            ->addRow(NoticeAction::button('👤 پروندهٔ مشتری', 'auser:'.(int) $context->user()->id));
+    }
+
+    /** «⭐ برگرداندن ستاره‌ها» under an alert: what will happen, then one button. */
+    public function askStarsBack(BotContext $context, int $paymentId): void
+    {
+        if (! $this->requireAdmin($context, 'finance')) {
+            return;
+        }
+        $payment = Payment::where('tenant_id', $context->tenant->id)->where('rail', 'stars')->with('order.botUser')->find($paymentId);
+        $unused = $payment?->payload['stars_unused'] ?? null;
+        if (! is_array($unused)) {
+            $context->bot->answerCallbackQuery(text: 'ستاره‌ای برای برگرداندن نمانده؛ قبلاً برگشته یا خرج سفارش شده است.', show_alert: true);
+
+            return;
+        }
+
+        $context->bot->sendMessage(
+            text: Ui::screen('⭐ برگرداندن ستاره‌ها',
+                Ui::field('⭐', 'تعداد', number_format((int) $unused['stars'])),
+                Ui::field('👤', 'مشتری', e(trim((string) $payment->order?->botUser?->first_name) ?: (string) $payment->order?->botUser?->telegram_id)),
+                '',
+                'این ستاره‌ها روی هیچ سفارشی ننشسته است. از موجودی ربات کم و به حساب تلگرام مشتری برگردانده می‌شود.'),
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('✅ بله، برگردان', callback_data: "starbackok:{$payment->id}", style: Ui::DESTRUCTIVE))
+                ->addRow(new InlineKeyboardButton('❌ انصراف', callback_data: 'admin:stars')),
+            parse_mode: 'HTML',
+        );
+        $context->bot->answerCallbackQuery();
+    }
+
+    public function starsBack(BotContext $context, int $paymentId): void
+    {
+        if (! $this->requireAdmin($context, 'finance')) {
+            return;
+        }
+        $payment = Payment::where('tenant_id', $context->tenant->id)->where('rail', 'stars')->find($paymentId);
+        if (! $payment || ! $this->giveStarsBack($context, $payment)) {
+            $context->bot->answerCallbackQuery(text: 'برگرداندن انجام نشد: یا قبلاً برگشته، یا تلگرام نپذیرفت (موجودی استار ربات را هم ببینید).', show_alert: true);
+
+            return;
+        }
+        $context->bot->answerCallbackQuery(text: 'ستاره‌ها به مشتری برگشت ✅', show_alert: true);
+        $context->bot->editMessageText(text: '✅ ستاره‌ها به حساب تلگرام مشتری برگشت.', reply_markup: AdminNav::toRoot());
+    }
+
+    /** Telegram first, the record second: a charge it refuses stays returnable. Telegram itself refuses a second refund. */
+    private function giveStarsBack(BotContext $context, Payment $payment): bool
+    {
+        return (bool) Cache::lock("stars:back:{$payment->id}", 30)->get(function () use ($context, $payment): bool {
+            $fresh = $payment->fresh();
+            $unused = $fresh?->payload['stars_unused'] ?? null;
+            // Approved by hand in the meantime: these stars have bought the order after all.
+            if (is_array($unused) && $fresh->status === 'confirmed' && (string) $fresh->external_ref === (string) $unused['charge']) {
+                return false;
+            }
+            $payer = (int) ($payment->order?->botUser?->telegram_id ?? 0);
+            if (! is_array($unused) || $payer <= 0) {
+                return false;
+            }
+            try {
+                if (! $context->bot->refundStarPayment(user_id: $payer, telegram_payment_charge_id: (string) $unused['charge'])) {
+                    return false;
+                }
+            } catch (Throwable $e) {
+                report($e);
+
+                return false;
+            }
+            $payload = $payment->fresh()?->payload ?? [];
+            unset($payload['stars_unused']);
+            $payment->update(['payload' => array_merge($payload, ['stars_returned' => $unused + ['at' => now()->toIso8601String()]])]
+                // Nothing is left behind this invoice, so nobody can approve it later.
+                + ($fresh->status === 'pending' ? ['status' => 'failed'] : []));
+            AuditLog::record((int) $payment->tenant_id, 'stars.returned', $context->telegramId(), $payment, ['stars' => $unused['stars']]);
+
+            return true;
+        });
     }
 }

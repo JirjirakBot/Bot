@@ -121,6 +121,17 @@ final class CustomGateways
         ));
     }
 
+    /**
+     * Can a payment through this gateway ever be confirmed? By asking the seller's server (`verify_url`), or by the
+     * token only the holder of `secret` can sign. With neither, only a person can: «⚠️ پرداخت‌های معطل».
+     *
+     * @param  array<string,mixed>  $gateway
+     */
+    public static function confirmable(array $gateway): bool
+    {
+        return trim((string) ($gateway['verify_url'] ?? '')) !== '' || trim((string) ($gateway['secret'] ?? '')) !== '';
+    }
+
     /** One gateway by its immutable id, or null once the shop has deleted it. */
     public static function find(Tenant $tenant, int $id): ?array
     {

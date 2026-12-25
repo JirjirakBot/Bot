@@ -519,22 +519,43 @@ class StatsScreen extends BotScreen
     }
 
     /** Sales grouped by plan (top 12 by revenue). */
-    public function byPlan(BotContext $context): void
+    public function byPlan(BotContext $context, int $days = 30): void
     {
         if (! $this->requireAdmin($context, 'stats') || ! $this->requireWholeShopView($context)) {
             return;
         }
-        $rows = ShopAnalytics::forTenant($context->tenant)->salesByPlan(limit: 12);
+        $rows = ShopAnalytics::forTenant($context->tenant)->salesByPlan($this->rangeStart($days), limit: 12);
 
-        $lines = ['📦 فروش به تفکیک پلن', '━━━━━━━━━━━━━━'];
+        $lines = ['📦 فروش به تفکیک پلن — '.$this->rangeLabel($days), '━━━━━━━━━━━━━━'];
         foreach ($rows as $r) {
             $lines[] = "• {$r['label']}: {$r['orders']} فروش · ".number_format($r['revenue']).' ت';
         }
         if ($rows === []) {
-            $lines[] = 'فروشی ثبت نشده.';
+            $lines[] = 'در این بازه فروشی ثبت نشده.';
         }
-        $context->bot->editMessageText(text: implode("\n", $lines), reply_markup: $this->backRow());
+        $context->bot->editMessageText(text: implode("\n", $lines), reply_markup: $this->rangeRows('stats:plans', $days));
         $context->bot->answerCallbackQuery();
+    }
+
+    /** Null is «از ابتدا»: 0, or anything a hand-made callback puts there. */
+    private function rangeStart(int $days): ?Carbon
+    {
+        return in_array($days, [7, 30, 90], true) ? now()->subDays($days) : null;
+    }
+
+    private function rangeLabel(int $days): string
+    {
+        return $this->rangeStart($days) === null ? 'از ابتدا' : Num::persian((string) $days).' روز اخیر';
+    }
+
+    /** These breakdowns only ever showed the shop's whole life, where last month's change is invisible. */
+    private function rangeRows(string $of, int $days): InlineKeyboardMarkup
+    {
+        $button = fn (int $d, string $label): InlineKeyboardButton => new InlineKeyboardButton(($d === $days ? '✅ ' : '').$label, callback_data: $of.':'.$d);
+
+        return new InlineKeyboardMarkup()
+            ->addRow($button(7, '۷ روز'), $button(30, '۳۰ روز'), $button(90, '۹۰ روز'), $button(0, 'همه'))
+            ->addRow(new InlineKeyboardButton('🔙 آمار و گزارش', callback_data: 'admin:stats'));
     }
 
     /** Active/total services grouped by server (panel). */
@@ -583,21 +604,27 @@ class StatsScreen extends BotScreen
         $context->bot->answerCallbackQuery();
     }
 
-    /** Confirmed payments grouped by rail (method). */
-    public function byRail(BotContext $context): void
+    /** Sales by the rail that settled them, so the rows add up to the revenue on the page before. */
+    public function byRail(BotContext $context, int $days = 30): void
     {
         if (! $this->requireAdmin($context, 'stats') || ! $this->requireWholeShopView($context)) {
             return;
         }
-        $rows = ShopAnalytics::forTenant($context->tenant)->paymentsByRail();
-        $lines = ['💳 فروش به تفکیک روش پرداخت', '━━━━━━━━━━━━━━'];
+        $rows = ShopAnalytics::forTenant($context->tenant)->salesByRail($this->rangeStart($days));
+        $total = array_sum(array_column($rows, 'revenue'));
+        $lines = ['💳 فروش به تفکیک روش پرداخت — '.$this->rangeLabel($days), '━━━━━━━━━━━━━━'];
         foreach ($rows as $r) {
-            $lines[] = "• {$r['label']}: {$r['payments']} پرداخت · ".number_format($r['amount']).' ت';
+            $share = $total > 0 ? (int) round($r['revenue'] / $total * 100) : 0;
+            $lines[] = "• {$r['label']}: {$r['orders']} فروش · ".number_format($r['revenue'])." ت ({$share}٪)";
         }
         if ($rows === []) {
-            $lines[] = 'پرداختی ثبت نشده.';
+            $lines[] = 'در این بازه فروشی ثبت نشده.';
+        } else {
+            $lines[] = '';
+            $lines[] = '💰 جمع: '.number_format($total).' تومان';
+            $lines[] = 'ℹ️ شارژ کیف پول فروش نیست و اینجا نمی‌آید؛ خریدی که از کیف پول پرداخت شده زیر «کیف پول» است.';
         }
-        $context->bot->editMessageText(text: implode("\n", $lines), reply_markup: $this->backRow());
+        $context->bot->editMessageText(text: implode("\n", $lines), reply_markup: $this->rangeRows('stats:rails', $days));
         $context->bot->answerCallbackQuery();
     }
 

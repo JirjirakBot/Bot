@@ -161,7 +161,7 @@ class MassCreditScreen extends BotScreen
 
             return;
         }
-        $digits = ltrim((string) preg_replace('/\D+/', '', Num::normalize($value)), '0');
+        $digits = ltrim((string) Num::intOrNull($value), '0');
         // Past 18 digits `(int)` saturates to PHP_INT_MAX — a pasted card number became a mass credit
         // of nine quintillion on the confirm card. Refused like any other non-amount, as «💰 کیف پول» does.
         $amount = strlen($digits) > 18 ? 0 : (int) $digits;
@@ -238,11 +238,9 @@ class MassCreditScreen extends BotScreen
             return;
         }
 
-        // One confirmation message is one run. The resume key below cannot stop a double tap: it is
-        // written by the job's fanOut(), so a second tap landing before the first job runs found it
-        // empty and dispatched a second job with its own batch id — and the per-batch ledger marker
-        // then changed every customer twice. Claimed before anything is dispatched, and kept for
-        // the job's own six-hour horizon; a deliberate re-run comes from a fresh confirmation.
+        // One confirmation message is one run: a second tap landing before the first job starts would dispatch another
+        // batch, and the per-batch ledger marker would then change every customer twice. Claimed before anything is
+        // dispatched. A deliberate re-run comes from a fresh confirmation; finishing a broken one is resume().
         $claim = 'mcredit:confirm:'.$context->tenant->id.':'.(int) $context->bot->chatId().':'.(int) $context->bot->messageId();
         if (! Cache::add($claim, true, now()->addHours(6))) {
             $context->bot->answerCallbackQuery(text: 'این عملیات قبلاً با همین تأیید آغاز شده است.', show_alert: true);
@@ -260,8 +258,7 @@ class MassCreditScreen extends BotScreen
             return;
         }
 
-        $resume = (string) Cache::get(MassWalletCreditJob::resumeCacheKey($context->tenant->id, $seg, $amount), '');
-        $batch = $resume !== '' ? $resume : (string) Str::uuid();
+        $batch = (string) Str::uuid();
         // One bulk wallet run per shop at a time — see BulkWalletRun. Refused, the claim is let go so the
         // same confirmation can be tapped again once the other run has reported.
         if (! BulkWalletRun::start($context->tenant->id, $debit ? BulkWalletRun::DEBIT : BulkWalletRun::CREDIT, $batch)) {
@@ -287,6 +284,29 @@ class MassCreditScreen extends BotScreen
             reply_markup: AdminNav::toRoot(),
         );
         $context->bot->answerCallbackQuery();
+    }
+
+    /** «🔁 ادامه برای بقیه» of a run that did not reach everybody: the same batch, so whoever was reached is skipped. */
+    public function resume(BotContext $context, string $batch): void
+    {
+        if (! $this->requireOwner($context, 'finance')) {
+            return;
+        }
+        $left = MassWalletCreditJob::unfinished($context->tenant->id, $batch);
+        if ($left === null) {
+            $context->bot->answerCallbackQuery(text: 'این عملیات قبلاً ادامه داده شده یا بیش از یک روز از آن گذشته است.', show_alert: true);
+
+            return;
+        }
+        if (! BulkWalletRun::start($context->tenant->id, $left['amount'] < 0 ? BulkWalletRun::DEBIT : BulkWalletRun::CREDIT, $batch)) {
+            $context->bot->answerCallbackQuery(text: BulkWalletRun::busyMessage(BulkWalletRun::running($context->tenant->id) ?? []), show_alert: true);
+
+            return;
+        }
+        MassWalletCreditJob::continued($context->tenant->id, $batch);
+        AuditLog::record($context->tenant->id, $left['amount'] < 0 ? 'wallet.mass_debit' : 'wallet.mass_credit', (int) $context->bot->userId(), $context->tenant, ['segment' => $left['segment'], 'amount' => abs($left['amount']), 'batch' => $batch, 'continued' => true]);
+        MassWalletCreditJob::dispatch($context->tenant->id, $left['segment'], $left['amount'], (int) $context->bot->userId(), $batch, null, $left['notify']);
+        $context->bot->answerCallbackQuery(text: '⏳ ادامهٔ عملیات آغاز شد؛ نتیجه برایتان ارسال می‌شود.', show_alert: true);
     }
 
     private static function dirTitle(string $dir): string

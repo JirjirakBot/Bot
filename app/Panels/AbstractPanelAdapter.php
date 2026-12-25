@@ -10,9 +10,9 @@ use App\Panels\Data\AccountSpec;
 use App\Panels\Data\ConfigFile;
 use App\Panels\Data\PanelHealth;
 use App\Panels\Exceptions\PanelRequestFailed;
+use App\Support\PanelUrlValidator;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\ConnectionException;
-use App\Support\PanelUrlValidator;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -814,7 +814,7 @@ abstract class AbstractPanelAdapter implements PanelAdapter, SetsResetStrategy
     {
         $suffix = '_'.Str::lower(Str::random(5));
 
-        return mb_substr($label, 0, self::MAX_USERNAME - mb_strlen($suffix)).$suffix;
+        return self::trimmedBase($label, $suffix).$suffix;
     }
 
     /**
@@ -828,6 +828,12 @@ abstract class AbstractPanelAdapter implements PanelAdapter, SetsResetStrategy
     {
         $suffix = '_'.$n;
 
-        return mb_substr($label, 0, self::MAX_USERNAME - mb_strlen($suffix)).$suffix;
+        return self::trimmedBase($label, $suffix).$suffix;
+    }
+
+    /** Cut to fit, and never left ending in a separator: PasarGuard refuses «ali__2» (two in a row). */
+    private static function trimmedBase(string $label, string $suffix): string
+    {
+        return rtrim(mb_substr($label, 0, self::MAX_USERNAME - mb_strlen($suffix)), '_-.@');
     }
 }

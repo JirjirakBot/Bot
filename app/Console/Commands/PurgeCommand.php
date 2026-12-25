@@ -9,6 +9,7 @@ use App\Models\Payment;
 use App\Models\Tenant;
 use App\Panels\PanelAdapterFactory;
 use App\Services\DiscountReservation;
+use App\Services\PaymentReviewService;
 use App\Support\ExpiredPurge;
 use App\Support\MoneyInFlight;
 use App\Support\SweepScope;
@@ -124,7 +125,8 @@ class PurgeCommand extends Command
             ->where('status', 'pending')
             ->where('created_at', '<', now()->subDays((int) $this->option('order-days')))
             ->whereDoesntHave('payments', fn ($q) => $q->awaitingReview())
-            ->whereDoesntHave('payments', fn ($q) => $q->where('status', 'pending')
+            // A retired one (`failed`: the order's total changed under it) is just as payable at the provider.
+            ->whereDoesntHave('payments', fn ($q) => $q->whereIn('status', ['pending', 'failed'])
                 ->whereIn('rail', Payment::OPEN_INVOICE_RAILS)
                 ->whereNull('payload->dead_status')
                 ->where('created_at', '>=', $window))
@@ -139,7 +141,11 @@ class PurgeCommand extends Command
             // order↔payment correlation and match ANY payment carrying the mark.
             ->whereDoesntHave('payments', fn ($q) => $q->where(fn ($marked) => $marked
                 ->whereNotNull('payload->paid_after_retired')
-                ->orWhereNotNull('payload->paid_on_settled_order')))
+                ->orWhereNotNull('payload->paid_on_settled_order')
+                // Held for the finance staff to decide, or already credited short to the wallet: the
+                // payment is the only record of money that did arrive.
+                ->orWhereNotNull('payload->held_for_support')
+                ->orWhereNotNull('payload->'.PaymentReviewService::UNDERPAID_CREDITS)))
             ->orderBy('id')->limit($limit)->get();
 
         $ordDeleted = 0;

@@ -53,7 +53,9 @@ class SaleReversal
     {
         app(OrderService::class)->reverseResellerCharge($order);
         $clawed = $this->cashback->reverse($order, $share);
-        $this->reverseRecurringReferral($order, $share);
+        $this->reverseReferral($order, $share, 'recurring_referral');
+        // The one-time reward too: buy, refund, and the referrer kept it — with a fresh account each time, for free.
+        $this->reverseReferral($order, $share, 'first_referral');
         $this->releaseBuyerReferralBonus($order);
         if ($share >= 1.0 - 1e-9) {
             DiscountReservation::release($order);
@@ -64,11 +66,11 @@ class SaleReversal
         return $clawed;
     }
 
-    private function reverseRecurringReferral(Order $order, float $share): void
+    private function reverseReferral(Order $order, float $share, string $key): void
     {
-        DB::transaction(function () use ($order, $share): void {
+        DB::transaction(function () use ($order, $share, $key): void {
             $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
-            $reward = $locked->meta['recurring_referral'] ?? null;
+            $reward = $locked->meta[$key] ?? null;
             if ($reward === null) {
                 return;
             }
@@ -84,7 +86,17 @@ class SaleReversal
                 : 0;
             $reward['reversed'] = $target;
             $reward['reclaimed'] = (int) ($reward['reclaimed'] ?? 0) + $taken;
-            $locked->stampMeta(['recurring_referral' => $reward]);
+            $locked->stampMeta([$key => $reward]);
+
+            // All of it came back, so nobody has been paid for this friend: their next real purchase may earn it again.
+            if ($key === 'first_referral' && $reward['reclaimed'] >= (int) $reward['amount']) {
+                $buyer = BotUser::whereKey($locked->bot_user_id)->lockForUpdate()->first();
+                if ($buyer) {
+                    $meta = $buyer->meta ?? [];
+                    unset($meta['referral_rewarded']);
+                    $buyer->forceFill(['meta' => $meta])->save();
+                }
+            }
         });
     }
 

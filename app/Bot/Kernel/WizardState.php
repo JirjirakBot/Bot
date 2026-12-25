@@ -301,7 +301,7 @@ final class WizardState
      */
     public function answersAtRisk(BotUser $user): int
     {
-        $ignored = ['default_dur', 'edit_i', 'edit_ref', 'panel_id', 'panel_id_for_locs', 'location_ids', 'category_id', 'type', 'gw', 'kind', 'role_id', 'all_groups', 'reseller_id', 'visibility', 'account', 'q_ids', 'q_pos', 'q_trail', 'app', 'sg_nonce', 'sg_customer', 'sg_plan', 'sg_location', 'sg_gb', 'sg_days', 'sg_note'];
+        $ignored = ['default_dur', 'edit_i', 'edit_ref', 'panel_id', 'panel_id_for_locs', 'location_ids', 'category_id', 'type', 'gw', 'kind', 'role_id', 'all_groups', 'reseller_id', 'visibility', 'account', 'q_ids', 'q_pos', 'q_trail', 'app', 'sg_nonce', 'sg_customer', 'sg_plan', 'sg_location', 'sg_gb', 'sg_days', 'sg_note', 'auto_name', 'skip', 'like', 'https_assumed'];
         $answers = 0;
 
         foreach ($user->meta ?? [] as $key => $payload) {

@@ -375,7 +375,12 @@ class RecoverStuckOrdersCommand extends Command
             ->forActiveTenant()
             ->where('status', 'pending')
             ->whereIn('rail', ['gateway', 'customgw', 'crypto', 'nowpay', 'plisio', 'hooshpay', 'tonpays', 'cubepay', 'iranpay', 'abangateway', 'cubecrypto'])
-            ->whereHas('order', fn ($q) => $q->where('status', 'pending'))
+            // An order still waiting for its money — or one settled another way in the last two days: a buyer whose
+            // gateway callback was lost pays again from the wallet, and the first payment is theirs to get back.
+            ->where(fn ($q) => $q->whereHas('order', fn ($o) => $o->where('status', 'pending'))
+                ->orWhere(fn ($w) => $w->where('created_at', '>', now()->subDays(2))
+                    ->whereHas('order', fn ($o) => $o->whereNotIn('status', ['pending', 'canceled', 'cancelled']))))
+            ->whereNull('payload->paid_on_settled_order')
             // The provider already answered «expired / cancelled / failed» — asking again for the rest
             // of the five days only burns its rate limit (the row stays pending for a late payment).
             ->whereNull('payload->dead_status')
@@ -408,23 +413,16 @@ class RecoverStuckOrdersCommand extends Command
                 Payment::whereKey($payment->id)->toBase()->update(['last_verified_at' => now()]);
                 $result = app(PaymentManager::class)->forRail($payment->rail)->verify($payment);
 
-                if (! $result->isConfirmed()) {
-                    if ($result->status === 'failed') {
-                        $payment->stampDead((string) ($result->raw['status'] ?? ''));
-                    }
+                if ($result->status === 'failed') {
+                    $payment->stampDead((string) ($result->raw['status'] ?? ''));
 
                     continue;
                 }
 
-                $decision = app(PaymentReviewService::class)->approve($payment, null, $payment->rail, array_filter([
-                    'reference_id' => $result->externalRef,
-                    'reconciled' => true,
-                ], fn ($v) => $v !== null));
-                // Captured money on an order that no longer takes it: the wallet, as the callback does.
-                if ($decision['order_settled'] ?? false) {
-                    app(PaymentReviewService::class)->paidOnSettledOrder($payment, $decision['order'], $payment->rail);
-                }
-                $confirmed += (int) $decision['processed'];
+                // A short payment and money on an order settled another way land in the wallet here, exactly
+                // as the callback would have put them.
+                app(PaymentReviewService::class)->settleVerdict($payment, $result, $payment->rail, ['reconciled' => true]);
+                $confirmed += (int) ($result->isConfirmed() && $payment->fresh()?->status === 'confirmed');
             } catch (Throwable $e) {
                 // One tenant's broken gateway credentials must not stop the sweep for everyone else.
                 report($e);

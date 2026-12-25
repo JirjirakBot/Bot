@@ -202,12 +202,23 @@ class ExchangeRateTest extends TestCase
         $this->assertSame(200300, $this->rates()->usdFor($this->shop()));
     }
 
-    public function test_with_no_market_rate_the_configured_floor_still_answers(): void
+    public function test_with_no_market_rate_nothing_is_priced(): void
     {
-        config(['services.nowpayments.usd_irt_rate' => 60000]);
+        // A constant from the config used to answer here, and it was a third of the real dollar by the time anyone looked.
         PlatformSetting::forget('usd_irt_rate');
 
-        $this->assertSame(60000, $this->rates()->usdFor($this->shop()));
+        $this->assertSame(0, $this->rates()->usdFor($this->shop()));
+        $this->assertFalse($this->rates()->sells($this->shop(), 'nowpay'));
+    }
+
+    public function test_a_typed_rate_far_from_the_market_is_questioned(): void
+    {
+        $this->fakeBonbast();
+        $this->rates()->refresh();
+
+        $this->assertNull($this->rates()->rateProblem(210000));
+        $this->assertStringContainsString('ریال', (string) $this->rates()->rateProblem(2003000));
+        $this->assertStringContainsString('رقم', (string) $this->rates()->rateProblem(20030));
     }
 
     public function test_tether_follows_the_dollar_unless_the_shop_says_otherwise(): void

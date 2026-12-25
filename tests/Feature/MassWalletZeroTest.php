@@ -807,4 +807,70 @@ class MassWalletZeroTest extends TestCase
         $this->assertSame(0, AuditLog::where('action', 'wallet.mass_zero')->count());
         $this->assertNull(BulkWalletRun::running($tenant->id));
     }
+
+    // ── the plain mass credit / debit ───────────────────────────────────────────────────────
+
+    /** A bulk deduction leaves alone the balance a hybrid payment is counting on, and says how many it skipped. */
+    public function test_a_mass_debit_leaves_a_promised_balance(): void
+    {
+        $tenant = $this->shop();
+        $plain = $this->customer($tenant, own: 80000);
+        $paying = $this->customer($tenant, own: 40000);
+        $order = Order::create(['tenant_id' => $tenant->id, 'bot_user_id' => $paying->id, 'type' => 'new', 'status' => 'pending', 'amount' => 100000, 'currency' => 'IRT', 'meta' => []]);
+        $topup = Order::create(['tenant_id' => $tenant->id, 'bot_user_id' => $paying->id, 'type' => 'topup', 'status' => 'pending',
+            'amount' => 60000, 'currency' => 'IRT', 'meta' => ['wallet_topup' => true, 'hybrid' => true, 'then_pay_order' => $order->id]]);
+        $order->update(['meta' => ['hybrid_topup_order' => $topup->id]]);
+        Payment::create(['tenant_id' => $tenant->id, 'order_id' => $topup->id, 'rail' => 'card', 'amount' => 60000, 'currency' => 'IRT', 'status' => 'pending', 'receipt_path' => 'r.jpg']);
+
+        (new MassWalletCreditJob($tenant->id, 'all', -10000, self::ADMIN, 'd1'))->handle(app(WalletService::class));
+
+        $this->assertSame(70000, $this->balance($plain));
+        $this->assertSame(40000, $this->balance($paying));
+    }
+
+    /** One wallet that failed: the summary says so, and running it again reaches only that one. */
+    public function test_a_failed_wallet_is_reported_and_the_rerun_reaches_only_it(): void
+    {
+        $tenant = $this->shop();
+        $fine = $this->customer($tenant);
+        $stuck = $this->customer($tenant);
+        $sends = $this->watchSends();
+        $faulty = new class($stuck->id) extends WalletService
+        {
+            public function __construct(private int $stuckId) {}
+
+            public function credit(BotUser $user, int $amount, string $type, ?string $description = null, mixed ...$rest): WalletTransaction
+            {
+                if ($user->id === $this->stuckId) {
+                    throw new RuntimeException('deadlock');
+                }
+
+                return parent::credit($user, $amount, $type, $description, ...$rest);
+            }
+        };
+        $this->app->instance(WalletService::class, $faulty);
+
+        (new MassWalletCreditJob($tenant->id, 'all', 5000, self::ADMIN, 'c1'))->handle($faulty);
+
+        $report = implode("\n", $this->sentTo($sends, self::ADMIN));
+        $this->assertStringContainsString('ناقص', $report);
+        $this->assertNotNull(MassWalletCreditJob::unfinished($tenant->id, 'c1'), 'the batch can be continued');
+        $this->assertNull(MassWalletCreditJob::unfinished($tenant->id + 1, 'c1'), 'by this shop only');
+
+        $this->app->forgetInstance(WalletService::class);
+        $this->tap($tenant, 'mccont:c1', messageId: 77);
+
+        $this->assertSame(5000, $this->balance($fine), 'never twice');
+        $this->assertSame(5000, $this->balance($stuck));
+
+        // The old report still carries its button, and days later so does the chat: neither pays anybody again.
+        $this->assertStringContainsString('قبلاً ادامه داده شده', $this->tap($tenant, 'mccont:c1', messageId: 77));
+        $this->travel(2)->days();
+        $this->tap($tenant, 'mccont:c1', messageId: 77);
+        $this->assertSame([5000, 5000], [$this->balance($fine), $this->balance($stuck)]);
+
+        // A second gift of the same amount is a run of its own, for everybody.
+        $this->tap($tenant, 'mcgo:all:5000:1', messageId: 90);
+        $this->assertSame([10000, 10000], [$this->balance($fine), $this->balance($stuck)]);
+    }
 }

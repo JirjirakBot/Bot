@@ -1079,4 +1079,31 @@ class VpnUiPanelTest extends TestCase
         $this->assertSame('etc_cron_d_x', VpnUiProtocols::loginName('../../etc/cron.d/x'));
         $this->assertMatchesRegularExpression('/^u[A-Za-z0-9]{10}$/', VpnUiProtocols::loginName('...'));
     }
+
+    /** An admin who may not read the settings still gets the address the panel gives to its own pages. */
+    public function test_a_limited_admin_still_gets_a_subscription_link(): void
+    {
+        $this->baseFakes([
+            '*/panel/setting/all' => Http::response(['success' => false, 'msg' => 'permission denied'], 403),
+            '*/panel/setting/defaultSettings' => Http::response(['success' => true, 'obj' => ['subEnable' => true, 'subURI' => 'https://sub.test/s/']]),
+            '*/panel/api/clients/list*' => Http::response($this->clientsList([$this->row()])),
+        ]);
+
+        $this->assertSame('https://sub.test/s/SUBID123', $this->adapter()->getAccount('cust-1')->subscriptionUrl);
+    }
+
+    public function test_revoking_rotates_the_mtproto_secret_of_an_account_that_has_one(): void
+    {
+        $this->baseFakes([
+            '*/panel/api/clients/list*' => Http::response($this->clientsList([$this->row(['secret' => str_repeat('a', 32)])])),
+            '*/panel/api/inbounds/updateClient/*' => Http::response(['success' => true]),
+        ]);
+        $this->adapter()->revokeSubscription('cust-1');
+
+        Http::assertSent(function ($r) {
+            $secret = str_contains($r->url(), '/updateClient/') ? (json_decode(self::form($r)['settings'], true)['clients'][0]['secret'] ?? '') : '';
+
+            return preg_match('/^[0-9a-f]{32}$/', $secret) === 1 && $secret !== str_repeat('a', 32);
+        });
+    }
 }

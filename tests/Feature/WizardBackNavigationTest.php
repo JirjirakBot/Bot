@@ -104,6 +104,16 @@ class WizardBackNavigationTest extends TestCase
             'tenant_id' => $tenant->id, 'panel_id' => $panel->id, 'name' => 'DE-inbound-1',
             'external_ref' => '1', 'sale_enabled' => true, 'sort_order' => 1,
         ]);
+        // A second location and a second server: a question with one answer is not asked at all
+        // (PlanWizardTest), and this walk is about going back through every one of them.
+        Location::create([
+            'tenant_id' => $tenant->id, 'panel_id' => $panel->id, 'name' => 'DE-inbound-2',
+            'external_ref' => '2', 'sale_enabled' => true, 'sort_order' => 2,
+        ]);
+        Panel::create([
+            'tenant_id' => $tenant->id, 'name' => 'NL-1', 'type' => '3x-ui',
+            'base_url' => 'https://p2.test:2053/x', 'token' => 't2', 'status' => 'active', 'audience' => 'all',
+        ]);
 
         return [$tenant, $panel, $category];
     }

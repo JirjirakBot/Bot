@@ -10,11 +10,13 @@ use App\Models\BotUser;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Payments\Data\InvoiceData;
+use App\Services\ExchangeRate;
 use App\Support\CopyButton;
 use App\Support\Journey;
 use App\Support\Num;
 use App\Support\OfflineCrypto;
 use App\Support\PaymentMessages;
+use App\Support\PayoutAddressNotice;
 use App\Support\Switches;
 use App\Support\Ui;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -479,6 +481,12 @@ class OfflineCryptoScreen extends BotScreen
 
             return;
         }
+        $coin = (string) ($admin->meta['ocwallet_wizard']['coin'] ?? '');
+        if (($problem = app(ExchangeRate::class)->rateProblem($rate, $coin)) !== null) {
+            $this->reask($context, $admin, 'ocwrate', "❌ {$problem}\nنرخ هر واحد را به تومان بفرستید:");
+
+            return;
+        }
 
         $this->finish($context, $admin, $rate, edit: false);
     }
@@ -510,6 +518,7 @@ class OfflineCryptoScreen extends BotScreen
 
         $id = OfflineCrypto::add($context->tenant, $w + ['rate' => $rate]);
         AuditLog::record($context->tenant->id, 'offlinecrypto.added', (int) $admin->telegram_id, $context->tenant, ['coin' => $w['coin'], 'network' => $w['network'], 'address' => $w['address']]);
+        PayoutAddressNotice::send($context->tenant, $admin, 'ارز دیجیتال، واریز دستی ('.$w['coin'].' · '.$w['network'].')', (string) $w['address']);
 
         $meta = $admin->meta ?? [];
         unset($meta['ocwallet_wizard'], $meta['awaiting'], $meta['step_trail']);
@@ -627,6 +636,11 @@ class OfflineCryptoScreen extends BotScreen
 
                     return;
                 }
+                if (($problem = app(ExchangeRate::class)->rateProblem($rate, $w['coin'])) !== null) {
+                    $this->reask($context, $admin, $state, "❌ {$problem}\nنرخ هر واحد را به تومان بفرستید:");
+
+                    return;
+                }
                 $changes = ['rate' => $rate];
             }
         } else {
@@ -656,6 +670,9 @@ class OfflineCryptoScreen extends BotScreen
         }
 
         OfflineCrypto::update($context->tenant, (int) $id, $changes);
+        if (isset($changes['address']) && $changes['address'] !== $w['address']) {
+            PayoutAddressNotice::send($context->tenant, $admin, 'ارز دیجیتال، واریز دستی ('.$w['coin'].' · '.$w['network'].')', (string) $changes['address'], $w['address']);
+        }
         AuditLog::record($context->tenant->id, 'offlinecrypto.edited', (int) $admin->telegram_id, $context->tenant, ['wallet' => (int) $id, 'field' => $field]);
         $meta = $admin->meta ?? [];
         unset($meta['awaiting'], $meta['step_trail']);

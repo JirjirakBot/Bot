@@ -26,7 +26,8 @@ use App\Support\Ui;
  *
  * ── Which rails ─────────────────────────────────────────────────────────────────────────────
  *
- * The online ones: the Iranian gateway, the shop's own gateways and the three crypto processors.
+ * The online ones: the Iranian gateways, the shop's own gateways and the three crypto processors.
+ * Not HooshPay, Variza or CubePay's crypto: they add their fee to the customer themselves, and this would be a second one.
  * Not card-to-card — there is no processor taking a cut, and its exact-amount fingerprint
  * (PayableAmount) must stay the only thing that moves that figure. Not Stars — Telegram prices those
  * itself. Not the wallet or reseller credit, which move money the shop already holds.
@@ -36,7 +37,7 @@ final class RailSurcharge
     private const KEY = 'rail_surcharge';
 
     /** @var list<string> */
-    public const RAILS = ['gateway', 'customgw', 'crypto', 'nowpay', 'plisio'];
+    public const RAILS = ['gateway', 'customgw', 'crypto', 'nowpay', 'plisio', 'tonpays', 'cubepay', 'iranpay', 'abangateway'];
 
     public const OFF = 'off';
 
@@ -83,7 +84,6 @@ final class RailSurcharge
 
     /**
      * The customer's surcharge on this base amount, in whole Toman. Zero for a zero or negative base.
-     *
      */
     public static function on(Tenant $tenant, string $rail, int $base): int
     {

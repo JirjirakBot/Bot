@@ -329,11 +329,11 @@ class SecurityHardeningTest extends TestCase
         $this->assertSame([], $offenders, 'these read env() and will see null under config:cache: '.implode(', ', $offenders));
     }
 
-    /** The crypto FX fallbacks must resolve to a real rate, not to zero. */
-    public function test_the_crypto_exchange_rate_fallbacks_are_usable(): void
+    /** No hard-coded dollar: a constant in the config sold at a stale price whenever the market feed was down. */
+    public function test_there_is_no_hard_coded_crypto_exchange_rate(): void
     {
-        $this->assertGreaterThan(1000, (float) config('services.cryptomus.usdt_irt_rate'));
-        $this->assertGreaterThan(1000, (float) config('services.nowpayments.usd_irt_rate'));
+        $this->assertNull(config('services.cryptomus.usdt_irt_rate'));
+        $this->assertNull(config('services.nowpayments.usd_irt_rate'));
     }
 
     // ── mini-app credential lifetime ────────────────────────────────────

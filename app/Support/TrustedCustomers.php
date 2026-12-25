@@ -98,16 +98,22 @@ final class TrustedCustomers
         return ! self::restricts($tenant, $rail) || self::isTrusted($tenant, $user);
     }
 
-    /** Confirmed payments on this customer's orders — the same count `gateway_after_n` reads. */
+    /**
+     * Confirmed payments on this customer's orders — the same count `gateway_after_n` reads.
+     *
+     * Not on orders that were refunded, and none at all until the customer has once paid from OUTSIDE the shop: a few
+     * cheap purchases from a gift or lottery balance used to unlock the owner's personal card.
+     */
     public static function paidCount(?BotUser $user): int
     {
         if ($user === null) {
             return 0;
         }
 
-        return Payment::whereHas('order', fn ($q) => $q->where('bot_user_id', $user->id))
-            ->where('status', 'confirmed')
-            ->count();
+        $paid = Payment::whereHas('order', fn ($q) => $q->where('bot_user_id', $user->id)->where('status', '!=', 'refunded'))
+            ->where('status', 'confirmed');
+
+        return (clone $paid)->whereNotIn('rail', ['wallet', 'rcredit', 'exempt', 'free'])->exists() ? $paid->count() : 0;
     }
 
     /** Mark or unmark by hand. Kept off mass assignment, like `is_banned`. */

@@ -19,6 +19,8 @@ use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
+use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
+use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
 use Throwable;
 
 /**
@@ -113,6 +115,9 @@ class MassWalletCreditJob implements ShouldQueue
     public function failed(Throwable $e): void
     {
         if ($this->userIds !== null) {
+            // Whoever of this page was not reached is part of the summary: it used to say «انجام شد» over a page that died.
+            $reached = $this->handled(WalletTransaction::whereIn('bot_user_id', $this->userIds))->count();
+            Cache::increment("mcredit:{$this->batchId}:failed", max(0, count($this->userIds) - $reached));
             Cache::increment("mcredit:{$this->batchId}:done");
             $tenant = Tenant::find($this->tenantId);
             if ($tenant) {
@@ -128,8 +133,9 @@ class MassWalletCreditJob implements ShouldQueue
             TelegramSender::toTenantChat($tenant, $this->adminChatId, fn ($bot) => $bot->sendMessage(
                 text: "⚠️ عملیات همگانی کیف پول ناتمام ماند.\n━━━━━━━━━━━━━━\n"
                     ."به‌دلیل خطای فنی، همهٔ کاربران این گروه پردازش نشدند.\n"
-                    .'کاربرانی که پردازش شده‌اند دوباره شارژ/کسر نخواهند شد؛ برای تکمیل، عملیات را دوباره اجرا کنید.',
+                    .'«ادامه» فقط سراغ بقیه می‌رود؛ کسی دو بار حساب نمی‌شود.',
                 chat_id: $this->adminChatId,
+                reply_markup: $this->continueButton(),
             ));
         }
     }
@@ -186,7 +192,6 @@ class MassWalletCreditJob implements ShouldQueue
     private function fanOut(Tenant $tenant): void
     {
         $ttl = now()->addHours(6);
-        Cache::put(self::resumeCacheKey($this->tenantId, $this->segment, $this->amount), $this->batchId, $ttl);
         if (! Cache::has("mcredit:{$this->batchId}:dispatched")) {
             foreach (self::COUNTERS as $k) {
                 Cache::put("mcredit:{$this->batchId}:$k", 0, $ttl);
@@ -216,6 +221,19 @@ class MassWalletCreditJob implements ShouldQueue
         $this->maybeReportCompletion($tenant);
     }
 
+    /**
+     * The ledger rows this batch has already written, among the given ones.
+     *
+     * @param  Builder<WalletTransaction>  $rows
+     * @return Builder<WalletTransaction>
+     */
+    private function handled(Builder $rows): Builder
+    {
+        return $this->amount < 0
+            ? $rows->where('meta->mass_wallet', $this->batchId)
+            : $rows->where('description', 'Mass credit #'.$this->batchId);
+    }
+
     /** Change one page of users and tell each of them (when asked to), then report the page in. */
     private function creditChunk(Tenant $tenant, WalletService $wallet): void
     {
@@ -231,10 +249,7 @@ class MassWalletCreditJob implements ShouldQueue
 
         // One resume-check for the whole chunk instead of one SELECT per user: the cost no longer
         // grows with the size of the ledger.
-        $done = WalletTransaction::whereIn('bot_user_id', $users->pluck('id'));
-        $alreadyDone = ($debit
-            ? $done->where('meta->mass_wallet', $this->batchId)
-            : $done->where('description', 'Mass credit #'.$this->batchId))
+        $alreadyDone = $this->handled(WalletTransaction::whereIn('bot_user_id', $users->pluck('id')))
             ->pluck('bot_user_id')
             ->flip();
 
@@ -243,6 +258,7 @@ class MassWalletCreditJob implements ShouldQueue
         $capped = 0;
         $taken = 0;
         $notified = 0;
+        $failed = 0;
 
         foreach ($users as $u) {
             if ($alreadyDone->has($u->id)) {
@@ -271,6 +287,7 @@ class MassWalletCreditJob implements ShouldQueue
                 continue;
             } catch (Throwable $e) {
                 report($e);
+                $failed++;
 
                 continue;
             }
@@ -292,7 +309,7 @@ class MassWalletCreditJob implements ShouldQueue
             }
         }
 
-        foreach (['credited' => $changed, 'short' => $short, 'capped' => $capped, 'taken' => $taken, 'notified' => $notified] as $k => $n) {
+        foreach (['credited' => $changed, 'short' => $short, 'capped' => $capped, 'taken' => $taken, 'notified' => $notified, 'failed' => $failed] as $k => $n) {
             if ($n > 0) {
                 Cache::increment("mcredit:{$this->batchId}:$k", $n);
             }
@@ -333,11 +350,16 @@ class MassWalletCreditJob implements ShouldQueue
         $taken = (int) Cache::get("mcredit:{$this->batchId}:taken", 0);
         $notified = (int) Cache::get("mcredit:{$this->batchId}:notified", 0);
 
+        // Some wallets were not reached. «انجام شد» hid that, and a second run from scratch would change everybody else twice:
+        // the batch id is kept, so «ادامه» goes only to those left.
+        $failed = (int) Cache::get("mcredit:{$this->batchId}:failed", 0);
+        [$mark, $end] = $failed > 0 ? ['⚠️', 'ناقص ماند'] : ['✅', 'انجام شد'];
+
         if ($this->amount > 0) {
-            $text = "✅ افزایش گروهی کیف پول انجام شد\n━━━━━━━━━━━━━━\n👥 تعداد کاربران: ".number_format($count)
+            $text = "{$mark} افزایش گروهی کیف پول {$end}\n━━━━━━━━━━━━━━\n👥 تعداد کاربران: ".number_format($count)
                 ."\n💰 مبلغ افزوده‌شده برای هر کاربر: ".number_format($this->amount).' تومان';
         } else {
-            $text = "✅ کاهش گروهی کیف پول انجام شد\n━━━━━━━━━━━━━━\n👥 کیف پول‌های کم‌شده: ".number_format($count)
+            $text = "{$mark} کاهش گروهی کیف پول {$end}\n━━━━━━━━━━━━━━\n👥 کیف پول‌های کم‌شده: ".number_format($count)
                 ."\n💰 جمع کسرشده: ".number_format($taken).' تومان'
                 .($capped > 0 ? "\n✂️ کمتر از مبلغ کامل کسر شد (موجودی کمتر بود): ".number_format($capped).' نفر' : '')
                 .($short > 0 ? "\n⏭ کسر نشد (کیف پول خالی یا وسط پرداخت ترکیبی): ".number_format($short).' نفر' : '');
@@ -348,24 +370,32 @@ class MassWalletCreditJob implements ShouldQueue
             default => "\n📨 پیام به ".number_format($notified).' نفر از '.number_format($count).' نفر رسید.',
         };
 
+        if ($failed > 0) {
+            $text .= "\n❗️ به‌خاطر خطای فنی انجام نشد: ".number_format($failed)." نفر\n\n«ادامه» فقط سراغ همین‌ها می‌رود؛ کسی دو بار حساب نمی‌شود.";
+        }
+
         TelegramSender::toTenantChat($tenant, $this->adminChatId, fn ($bot) => $bot->sendMessage(
             text: $text,
             chat_id: $this->adminChatId,
+            reply_markup: $failed > 0 ? $this->continueButton() : null,
         ));
 
-        $this->forgetBatch();
+        $this->forgetBatch(resumable: $failed > 0);
     }
 
-    private function forgetBatch(): void
+    /** `$resumable`: some wallets were not reached, so «ادامه» may run the same batch again. */
+    private function forgetBatch(bool $resumable = false): void
     {
         foreach (self::COUNTERS as $k) {
             Cache::forget("mcredit:{$this->batchId}:$k");
         }
         Cache::forget("mcredit:{$this->batchId}:sealed");
-        Cache::forget(self::resumeCacheKey($this->tenantId, $this->segment, $this->amount));
+        if ($resumable) {
+            Cache::forget("mcredit:{$this->batchId}:reported"); // the second round reports as well
+        }
     }
 
-    private const COUNTERS = ['credited', 'short', 'capped', 'taken', 'notified', 'done', 'dispatched'];
+    private const COUNTERS = ['credited', 'short', 'capped', 'taken', 'notified', 'failed', 'done', 'dispatched'];
 
     /**
      * Who a decrease reaches: the segment's members holding a balance, never a reseller (their wallet
@@ -424,8 +454,33 @@ class MassWalletCreditJob implements ShouldQueue
             : Segment::users($tenant, $this->segment);
     }
 
-    public static function resumeCacheKey(int $tenantId, string $segment, int $amount): string
+    /**
+     * «🔁 ادامه برای بقیه». The button carries the batch itself: found by group and amount, a run continued after its
+     * six hours, or a second gift of the same amount, got the wrong one, and everybody was credited twice or almost
+     * nobody at all. The ledger marker is the batch id, so continuing it can never count a customer twice.
+     */
+    private function continueButton(): InlineKeyboardMarkup
     {
-        return "mcredit:resume:{$tenantId}:{$segment}:{$amount}";
+        Cache::put(self::leftKey($this->tenantId, $this->batchId), ['segment' => $this->segment, 'amount' => $this->amount, 'notify' => $this->notify], now()->addDay());
+
+        return new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🔁 ادامه برای بقیه', callback_data: "mccont:{$this->batchId}"));
+    }
+
+    private static function leftKey(int $tenantId, string $batchId): string
+    {
+        return "mcredit:left:{$tenantId}:{$batchId}";
+    }
+
+    /** @return array{segment: string, amount: int, notify: bool}|null what an unfinished run still has to do; null when it has nothing left */
+    public static function unfinished(int $tenantId, string $batchId): ?array
+    {
+        $left = Cache::get(self::leftKey($tenantId, $batchId));
+
+        return is_array($left) ? $left : null;
+    }
+
+    public static function continued(int $tenantId, string $batchId): void
+    {
+        Cache::forget(self::leftKey($tenantId, $batchId));
     }
 }

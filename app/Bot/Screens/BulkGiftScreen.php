@@ -142,7 +142,7 @@ class BulkGiftScreen extends BotScreen
         }
 
         $max = $wizard['kind'] === 'gb' ? 1000 : 365;
-        $amount = (int) preg_replace('/\D+/', '', Num::normalize($value));
+        $amount = (int) Num::intOrNull($value);
         if ($amount < 1 || $amount > $max) {
             $this->reask($context, $admin, 'bulkgiftamount', "مقدار نامعتبر است. عددی بین ۱ تا {$max} بفرستید:");
 

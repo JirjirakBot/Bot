@@ -236,7 +236,7 @@ class PlisioFlowTest extends TestCase
         Http::fake(['*' => Http::response(['status' => 'success', 'data' => ['txn_id' => 'x', 'invoice_url' => 'https://x/pay']])]);
         $bare = Tenant::create([
             'slug' => 'bare', 'name' => 'Bare', 'type' => 'seller', 'currency' => 'IRT', 'status' => 'active',
-            'bot_token' => 't2', 'bot_username' => 'b2', 'payment_config' => ['plisio' => ['api_key' => self::SECRET]],
+            'bot_token' => 't2', 'bot_username' => 'b2', 'payment_config' => ['plisio' => ['api_key' => self::SECRET, 'usd_irt_rate' => '60000']],
         ]);
         $user = BotUser::create(['tenant_id' => $bare->id, 'telegram_id' => 556]);
         $order = Order::create(['tenant_id' => $bare->id, 'bot_user_id' => $user->id, 'type' => 'new',
@@ -702,7 +702,8 @@ class PlisioFlowTest extends TestCase
         $this->ipn($payment, $this->hook($payment), signature: 'unreproducible')->assertOk();
 
         $this->assertSame('pending', $payment->fresh()->status);
-        $this->assertTrue($this->buyerToldIncomplete($payment), 'a demonstrable shortfall IS worth telling them about');
+        // Not only told: the coins are in the shop's balance, so their share is in the buyer's wallet.
+        $this->assertNotEmpty($payment->fresh()->payload['underpaid_to_wallet'] ?? []);
     }
 
     public function test_a_transaction_id_that_is_not_one_never_becomes_a_url(): void

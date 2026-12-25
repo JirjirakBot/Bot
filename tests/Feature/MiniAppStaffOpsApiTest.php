@@ -16,7 +16,6 @@ use App\Services\WalletService;
 use App\Support\AdminPanelScope;
 use App\Support\TelegramSender;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use PHPUnit\Framework\Attributes\DataProvider;
 use SergiX44\Nutgram\Nutgram;
@@ -203,6 +202,10 @@ class MiniAppStaffOpsApiTest extends TestCase
         $this->assertSame(100000, $json['byPlan'][0]['revenue']);
         $this->assertSame(30, $json['days']);
         $this->assertSame(7, $this->api('staffStats', ['days' => '۷'])->json('days'));
+        // The breakdowns follow the period the screen is on.
+        $of = fn (string $period): int => (int) array_sum(array_column($this->api('staffStats', ['period' => $period], self::ANALYST)->json('bySource'), 'revenue'));
+        $this->assertSame([100000, 50000, 150000], [$of('today'), $of('yesterday'), $of('last7')]);
+        $this->assertSame([], $this->api('staffStats', ['period' => 'yesterday'], self::ANALYST)->json('byPlan'));
         $this->assertSame(30, $this->api('staffStats', ['days' => 5])->json('days'));
     }
 
@@ -454,7 +457,7 @@ class MiniAppStaffOpsApiTest extends TestCase
         $this->assertSame(0, AuditLog::where('action', 'wallet.adjusted')->count());
     }
 
-                                    public function test_a_key_replayed_with_different_parameters_is_refused_not_answered_from_cache(): void
+    public function test_a_key_replayed_with_different_parameters_is_refused_not_answered_from_cache(): void
     {
         $this->adjust(50000, 'bound-key-0001')->assertOk();
 
@@ -465,5 +468,4 @@ class MiniAppStaffOpsApiTest extends TestCase
         // The very same request is still the idempotent retry.
         $this->adjust(50000, 'bound-key-0001')->assertOk()->assertJsonPath('duplicate', true);
     }
-
-    }
+}

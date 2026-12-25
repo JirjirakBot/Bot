@@ -104,10 +104,20 @@ class Panel extends Model
         });
     }
 
-    /** Where an adapter caches the credential it authenticated with. */
+    /**
+     * Where an adapter caches the credential it authenticated with.
+     *
+     * A panel that is only being tried (the add wizard probes it before saving) has no id, and the bare
+     * id made one key for every such panel of every shop: the session one seller's probe had opened was
+     * sent to the next seller's server. An unsaved panel is keyed by its own address and login instead.
+     */
     public function authCacheKey(string $kind): string
     {
-        return "panel:{$this->id}:auth:{$kind}";
+        $who = $this->id ?? 'try-'.hash('sha256', implode("\n", [
+            (string) $this->type, (string) $this->base_url, (string) $this->username, (string) $this->password, (string) $this->token,
+        ]));
+
+        return "panel:{$who}:auth:{$kind}";
     }
 
     public function forgetAuthCache(): void

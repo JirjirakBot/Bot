@@ -47,6 +47,7 @@ class NewPeriodReEnablesPanelClientTest extends TestCase
         XuiLikeAdapter::$enabled = [];
         XuiLikeAdapter::$calls = [];
         XuiLikeAdapter::$failEnable = false;
+        XuiLikeAdapter::$floor = null;
         $this->app->instance(PanelAdapterFactory::class, new class extends PanelAdapterFactory
         {
             public function make(Panel $panel): PanelAdapter
@@ -113,7 +114,7 @@ class NewPeriodReEnablesPanelClientTest extends TestCase
         $this->assertNotContains('setEnabled', XuiLikeAdapter::$calls);
     }
 
-        public function test_a_metered_service_suspended_for_its_wallet_is_left_to_the_wallet(): void
+    public function test_a_metered_service_suspended_for_its_wallet_is_left_to_the_wallet(): void
     {
         $account = $this->expiredAndSwitchedOff();
         $account->forceFill(['metered_suspended' => true])->save();
@@ -187,6 +188,18 @@ class NewPeriodReEnablesPanelClientTest extends TestCase
         $this->provisioning()->adjustDays($account, -5);
 
         $this->assertNotContains('setEnabled', XuiLikeAdapter::$calls);
+    }
+
+    /** Remnawave refuses a past date and is given the next minute, which is not a new period either. */
+    public function test_a_panel_that_rounds_an_ended_date_forward_does_not_wake_the_service(): void
+    {
+        $account = $this->expiredAndSwitchedOff(['expires_at' => now()->addDay()]);
+        XuiLikeAdapter::$floor = 60;
+
+        $this->provisioning()->adjustDays($account, -5);
+
+        $this->assertNotContains('setEnabled', XuiLikeAdapter::$calls);
+        $this->assertSame('expired', $account->fresh()->status);
     }
 
     public function test_an_operator_giving_volume_wakes_it_only_if_it_leaves_something_to_use(): void

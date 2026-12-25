@@ -105,7 +105,7 @@ class PayCardScreen extends BotScreen
             $list[] = '      👤 '.e(Ui::clip((string) ($c['holder'] ?? '—'), 40)).' · '.e(Ui::clip($this->audience($c, $groups), 40))
                 // Said only for a card that is kept for one section: «همه بخش‌ها» on every row of a
                 // shop that never uses sections is noise on a list whose job is telling cards apart.
-                .(BankCards::section($c) !== null ? ' · '.BankCards::sectionLabel(BankCards::section($c)) : '')
+                .(BankCards::sections($c) !== [] ? ' · 🏪 '.BankCards::sectionLabel($c) : '')
                 .($panelIds !== [] ? ' · 🖥 '.e(Ui::clip($this->panelNames($panelIds, $panels), 30)) : '');
 
             $kb->addRow(new InlineKeyboardButton(
@@ -132,7 +132,7 @@ class PayCardScreen extends BotScreen
                         ."برای غیرفعال/فعال کردن، تعیین گروه، ویرایش یا حذف، روی دکمهٔ همان کارت بزنید.\n\n"
                         .'👥 اگر کارتی به یک گروه کاربری اختصاص داده شود، اعضای آن گروه فقط همان کارت(ها) را می‌بینند؛ '
                         ."بقیه مشتریان کارت‌های «🌐 همه» را می‌بینند.\n"
-                        .'🏪 اگر کارتی برای یک بخش (VPN، سرویس‌های آماده یا خرید ارز دیجیتال) کنار گذاشته شود، پرداخت‌های آن بخش فقط به همان کارت(ها) می‌رود؛ '
+                        .'🏪 هر کارت را می‌توانید برای یک یا چند بخش (VPN، سرویس‌های آماده) بگذارید؛ آن کارت برای بخش‌های دیگر نمایش داده نمی‌شود. '
                         ."بخشی که کارت خودش را ندارد، کارت‌های «همه بخش‌ها» را می‌بیند.\n\n"
                     : "برای جزئیات، غیرفعال/فعال کردن، گروه یا حذف، روی دکمهٔ همان کارت بزنید.\n\n");
         $help = "🎯 «مبلغ دقیق» چیست؟\nبه مبلغ هر فاکتور چند تومان یکتا اضافه می‌شود (مثلاً ۲۵۰,۰۰۰ → ۲۵۰,۳۴۷).\n"
@@ -184,7 +184,7 @@ class PayCardScreen extends BotScreen
                 ? new InlineKeyboardButton('⏸ غیرفعال کردن', callback_data: "cardoff:{$ref}")
                 : new InlineKeyboardButton('▶️ فعال کردن', callback_data: "cardon:{$ref}", style: Ui::CONFIRM))
             ->addRow(new InlineKeyboardButton('👥 نمایش به: '.Ui::label($this->audience($card, $groups), 40), callback_data: "cardgrp:{$ref}"))
-            ->addRow(new InlineKeyboardButton('🏪 بخش: '.(BankCards::SECTIONS[(string) BankCards::section($card)] ?? 'همه بخش‌ها'), callback_data: "cardsec:{$ref}"))
+            ->addRow(new InlineKeyboardButton('🏪 بخش: '.Ui::label(BankCards::sectionLabel($card), 40), callback_data: "cardsec:{$ref}"))
             ->addRow(new InlineKeyboardButton('🖥 پنل‌ها: '.Ui::label($panelNames, 40), callback_data: "cardpnl:{$ref}"))
             ->addRow(new InlineKeyboardButton('✏️ ویرایش نام صاحب کارت', callback_data: "cardhold:{$ref}"))
             ->addRow(new InlineKeyboardButton('🗑 حذف کارت', callback_data: "carddelask:{$ref}"))
@@ -199,7 +199,7 @@ class PayCardScreen extends BotScreen
                 Ui::field('📋', 'برای کپی', '<code>'.e((string) $card['number']).'</code>'),
                 Ui::field('👤', 'صاحب کارت', e((string) ($card['holder'] ?? '—'))),
                 Ui::field('👥', 'نمایش به', e($this->audience($card, $groups))),
-                Ui::field('🏪', 'بخش', BankCards::SECTIONS[(string) BankCards::section($card)] ?? 'همه بخش‌ها'),
+                Ui::field('🏪', 'بخش', BankCards::sectionLabel($card)),
                 Ui::field('🖥', 'پنل‌ها', e(Ui::clip($panelNames, 1500))),
                 Ui::field('📍', 'وضعیت', $active
                     ? '🟢 فعال — به مشتریان نمایش داده می‌شود'
@@ -667,24 +667,27 @@ class PayCardScreen extends BotScreen
     }
 
     /**
-     * The note a shop sees when every active card is kept for some section.
-     *
-     * The seller who fences their last open card has, without meaning to, sent wallet charges and
-     * every card-less section to the fenced cards. Checkout still works, so nothing else would ever
-     * tell them.
+     * What the shop's sections and panels leave uncovered: a section with no card at all, where a
+     * wallet charge goes with no open card, and sales no card is kept for by panel. Nothing else would
+     * ever tell the seller.
      */
     private function noOpenCardWarning(BotContext $context): string
     {
-        return (BankCards::sectionsLeaveNoOpenCard($context->tenant)
-            ? "⚠️ هیچ کارت فعالی برای «همه بخش‌ها» نمانده است. شارژ کیف پول و بخش‌هایی که کارت خودشان را ندارند، به کارت‌های بخش‌های دیگر واریز می‌شوند؛ اگر این را نمی‌خواهید، یک کارت را روی «همه بخش‌ها» بگذارید.\n\n"
+        $bare = $context->tenant->switch('payment_card', true) ? BankCards::sectionsWithoutCard($context->tenant) : [];
+
+        return ($bare !== []
+            ? '⚠️ برای «'.implode('» و «', array_map(fn (string $s) => BankCards::SECTIONS[$s], $bare)).'» کارتی ندارید؛ مشتری در این بخش گزینهٔ کارت‌به‌کارت را نمی‌بیند. اگر می‌خواهید ببیند، در «🏪 بخش» یک کارت، آن را هم تیک بزنید.'."\n\n"
             : '')
+            .(BankCards::sectionsLeaveNoOpenCard($context->tenant)
+                ? 'ℹ️ هیچ کارتی روی «همه بخش‌ها» نیست؛ شارژ کیف پول به کارت «'.BankCards::sectionLabel(BankCards::forBuyer($context->tenant, null)[0] ?? [])."» واریز می‌شود.\n\n"
+                : '')
             .(BankCards::panelsLeaveNoOpenCard($context->tenant)
                 ? "⚠️ هیچ کارت فعالی روی «همه پنل‌ها» نیست. پرداخت سرویس‌های آماده و شارژ کیف پولِ مشتری بدون سرویس به یکی از کارت‌های اختصاصی پنل‌ها می‌رود. برای این پرداخت‌ها می‌توانید یک کارت را روی «همه پنل‌ها» بگذارید.\n\n"
                 : '');
     }
 
     /**
-     * «🏪 بخش» — what this card collects for: everything, or one side of the shop.
+     * «🏪 بخش» — what this card collects for: everything, or one or more sides of the shop.
      *
      * A picker on the card's own screen, for the reason the group is one: it is changed long after
      * the card was added, and the answer is one of a known few. All three sections are always
@@ -700,19 +703,26 @@ class PayCardScreen extends BotScreen
             return;
         }
         [$index, $card] = $found;
+        $this->renderSectionPicker($context, $index, $card);
+    }
+
+    private function renderSectionPicker(BotContext $context, int $index, array $card, ?string $notice = null): void
+    {
         $ref = BankCards::ref($index, $card);
-        $current = BankCards::section($card);
+        $current = BankCards::sections($card);
 
         $kb = new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton(
-            ($current === null ? '✅ ' : '').'🏪 همه بخش‌ها',
+            ($current === [] ? '✅ ' : '').'🏪 همه بخش‌ها',
             callback_data: "cardsecset:{$ref}:all",
-            style: $current === null ? Ui::CONFIRM : null,
+            style: $current === [] ? Ui::CONFIRM : null,
         ));
         foreach (BankCards::SECTIONS as $key => $label) {
+            $selected = in_array($key, $current, true);
+            // The button says the state it wants, so a retry of the same tap cannot undo it.
             $kb->addRow(new InlineKeyboardButton(
-                ($current === $key ? '✅ ' : '').$label,
-                callback_data: "cardsecset:{$ref}:{$key}",
-                style: $current === $key ? Ui::CONFIRM : null,
+                ($selected ? '✅ ' : '⬜️ ').$label,
+                callback_data: "cardsecset:{$ref}:".($selected ? '-' : '').$key,
+                style: $selected ? Ui::CONFIRM : null,
             ));
         }
         $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: "cardview:{$ref}"));
@@ -722,15 +732,15 @@ class PayCardScreen extends BotScreen
                 Ui::field('💳', 'شماره کارت', BankCards::format((string) $card['number'])),
                 Ui::field('👤', 'صاحب کارت', e((string) ($card['holder'] ?? '—'))),
                 '',
-                'پرداخت‌های کدام بخش به این کارت واریز شود؟',
+                'پرداخت‌های کدام بخش‌ها به این کارت واریز شود؟ می‌توانید چند بخش را تیک بزنید؛ هر لمس ذخیره می‌شود و لمس دوباره تیک را برمی‌دارد.',
                 '',
-                'اگر بخشی کارت خودش را داشته باشد، پرداخت‌های آن بخش فقط به همان کارت(ها) می‌رود. بخشی که کارت خودش را ندارد و شارژ عادی کیف پول، به کارت‌های «همه بخش‌ها» می‌رود.',
-                'کارت «خرید ارز دیجیتال» برای شارژی است که مشتری هنگام خرید ارز می‌پردازد.',
+                'این کارت برای بخشی که تیک ندارد نمایش داده نمی‌شود. بخشی که کارت خودش را ندارد و شارژ عادی کیف پول، به کارت‌های «همه بخش‌ها» می‌رود.',
+                ...(($warning = trim($this->noOpenCardWarning($context))) !== '' ? ['', $warning] : []),
             ),
             reply_markup: $kb,
             parse_mode: 'HTML',
         );
-        $context->bot->answerCallbackQuery();
+        $context->bot->answerCallbackQuery(text: $notice);
     }
 
     public function panelPicker(BotContext $context, string $ref): void
@@ -852,31 +862,34 @@ class PayCardScreen extends BotScreen
         ));
     }
 
-    /** Keep the card for one section (`all` = every section), then back to the card. */
+    /** Tick a section (`vpn`), untick it (`-vpn`), or clear them (`all` = every section). */
     public function setSection(BotContext $context, string $ref, string $section): void
     {
         if (! $this->requireAdmin($context, 'finance')) {
             return;
         }
         // A key from callback data is never taken on trust: an unknown one stored on the card would
-        // read back as «همه بخش‌ها» (BankCards::section) while the seller believed it was fenced.
-        if ($section !== 'all' && ! isset(BankCards::SECTIONS[$section])) {
+        // read back as «همه بخش‌ها» (BankCards::sections) while the seller believed it was fenced.
+        $key = ltrim($section, '-');
+        if ($section !== 'all' && ! isset(BankCards::SECTIONS[$key])) {
             $context->bot->answerCallbackQuery(text: 'بخش یافت نشد.', show_alert: true);
 
             return;
         }
 
-        $outcome = BankCards::change($context->tenant, function (array &$cards) use ($context, $ref, $section) {
+        $outcome = BankCards::change($context->tenant, function (array &$cards) use ($context, $ref, $section, $key) {
             $found = BankCards::resolve($context->tenant, $ref);
             if ($found === null) {
                 return null;
             }
-            [$index] = $found;
-            if ($section === 'all') {
-                unset($cards[$index]['section']);
-            } else {
-                $cards[$index]['section'] = $section;
-            }
+            [$index, $card] = $found;
+            $current = BankCards::sections($card);
+            $wanted = match (true) {
+                $section === 'all' => [],
+                $section !== $key => array_diff($current, [$key]),
+                default => [...$current, $key],
+            };
+            $cards[$index] = BankCards::withSections($card, array_values($wanted));
 
             return [$index, $cards[$index]];
         });
@@ -886,10 +899,8 @@ class PayCardScreen extends BotScreen
             return;
         }
         [$index, $card] = $outcome;
-        $this->audit($context, 'card.section_set', $card, ['section' => BankCards::section($card)]);
-
-        $context->bot->answerCallbackQuery(text: 'ذخیره شد ✅');
-        $this->detail($context, (string) $index);
+        $this->audit($context, 'card.section_set', $card, ['sections' => BankCards::sections($card)]);
+        $this->renderSectionPicker($context, $index, $card, 'ذخیره شد ✅');
     }
 
     public function confirmDelete(BotContext $context, string $ref): void
@@ -1096,7 +1107,21 @@ class PayCardScreen extends BotScreen
         }
         AuditLog::record($context->tenant->id, 'card.added', (int) $admin->telegram_id, $context->tenant, ['card' => $number]);
 
-        $context->bot->sendMessage(text: "✅ کارت اضافه شد:\n💳 {$number}\n👤 {$holder}", reply_markup: $kb);
+        // The new card is already in rotation for everything the shop sells, so a card meant for one
+        // side of it is one tap away from being kept there.
+        $index = array_find_key(BankCards::of($context->tenant), fn (array $c) => preg_replace('/\D+/', '', Num::normalize((string) $c['number'])) === $number);
+        $done = new InlineKeyboardMarkup;
+        if ($index !== null) {
+            $ref = BankCards::ref($index, BankCards::of($context->tenant)[$index]);
+            $done->addRow(new InlineKeyboardButton('🏪 انتخاب بخش‌های این کارت', callback_data: "cardsec:{$ref}"))
+                ->addRow(new InlineKeyboardButton('💳 تنظیمات کارت', callback_data: "cardview:{$ref}"));
+        }
+        $done->addRow(new InlineKeyboardButton('🔙 کارت‌ها', callback_data: 'admin:paycard'));
+
+        $context->bot->sendMessage(
+            text: "✅ کارت اضافه شد:\n💳 {$number}\n👤 {$holder}\n\n⚠️ این کارت از همین حالا برای همهٔ بخش‌ها و همهٔ مشتریان نمایش داده می‌شود. اگر فقط برای بخش خاصی است، همین حالا بخش‌هایش را انتخاب کنید.",
+            reply_markup: $done,
+        );
     }
 
     /** Is this number (bare digits) already one of the shop's cards, paused ones included? */

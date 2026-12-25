@@ -563,4 +563,13 @@ class AlirezaPanelTest extends TestCase
     {
         $this->assertTrue($this->adapter()->supportsDelayedStart());
     }
+
+    public function test_an_inbound_whose_clients_cannot_be_written_is_not_offered(): void
+    {
+        $this->baseFakes(['*/xui/API/inbounds/' => Http::response(['success' => true, 'obj' => [
+            $this->inbound(), ['protocol' => 'wireguard', 'id' => 91] + $this->inbound(), ['protocol' => 'masque', 'id' => 92] + $this->inbound(),
+        ]])]);
+
+        $this->assertCount(1, $this->adapter()->listLocations());
+    }
 }

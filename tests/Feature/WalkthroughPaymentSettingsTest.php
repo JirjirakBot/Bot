@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\BotUser;
 use App\Models\Tenant;
+use App\Support\AutoReceiptApproval;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\WalksBot;
 use Tests\TestCase;
@@ -48,6 +49,39 @@ class WalkthroughPaymentSettingsTest extends TestCase
 
         $this->assertButton('admin:paytrust');
         $this->assertButton('admin:paymsg');
+    }
+
+    /** The rules page says what is in force, so nobody opens twelve screens to learn how a receipt gets approved. */
+    public function test_the_rules_page_shows_what_is_in_force(): void
+    {
+        $tenant = $this->shop();
+        $this->tap($tenant, 'admin:payrules', self::OWNER);
+        $this->assertStringContainsString('درگاه آنلاین: برای همه', $this->screenText());
+        $this->assertStringContainsString('خودکار بعد از مهلت: 🔴 خاموش', $this->screenText());
+
+        $tenant->update([
+            'branding' => ($tenant->branding ?? []) + ['gateway_after_n' => 2, 'rail_surcharge' => ['gateway' => ['mode' => 'percent', 'value' => 1]]],
+            'switches' => [AutoReceiptApproval::SWITCH => true],
+        ]);
+        $this->tap($tenant->fresh(), 'admin:payrules', self::OWNER);
+
+        $text = $this->screenText();
+        $this->assertStringContainsString('دقیقه پس از رسید', $text);
+        $this->assertStringContainsString('درگاه آنلاین: پس از ۲ خرید', $text);
+        $this->assertStringContainsString('کارمزد با مشتری: روی ۱ درگاه', $text);
+    }
+
+    /** Eighteen rows for the two rails a shop has: the lists show what customers can pay by, and what was already set. */
+    public function test_the_per_rail_lists_show_only_the_rails_this_shop_has(): void
+    {
+        $tenant = $this->shop();
+        $tenant->update(['payment_config' => ['card' => ['cards' => [['number' => '6037991122334455', 'holder' => 'x']]]]]);
+
+        foreach (['admin:raillimits' => 'rlimview:', 'admin:hybrid' => 'hybridrail:'] as $screen => $row) {
+            $this->tap($tenant->fresh(), $screen, self::OWNER);
+            $this->assertButton($row.'card');
+            $this->assertStringNotContainsString($row.'plisio', json_encode($this->buttons()), $screen);
+        }
     }
 
     public function test_trusted_screen_walkthrough_rails_and_auto_after(): void

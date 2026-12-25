@@ -72,8 +72,7 @@ final class GbPricing
      */
     public static function parseRate(string $input): ?int
     {
-        $text = trim((string) preg_replace('/\s*(تومان|ت)$/u', '', trim(Num::normalize($input))));
-        $rate = Num::whole($text);
+        $rate = Num::toman($input);
 
         return $rate !== null && $rate > 0 && $rate <= self::MAX_RATE ? $rate : null;
     }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Accounting\Period;
 use App\Bot\Screens\AdminSearchScreen;
 use App\Bot\Screens\StatsScreen;
 use App\Bot\Screens\UserAdminScreen;
@@ -15,14 +16,10 @@ use App\Support\CustomerSearch;
 use App\Support\Num;
 use App\Support\PremiumEmoji;
 use App\Support\RequiredChannels;
-use App\Support\SaleSource;
 use App\Support\ShopAnalytics;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
-use SergiX44\Nutgram\Telegram\Types\Internal\InputFile;
-use Throwable;
 
 /**
  * The mini app's seller pages that read the shop's numbers and people: stats, servers, customers and
@@ -62,6 +59,15 @@ class MiniAppStaffOpsController extends MiniAppStaffController
 
         [$today, $w7, $w30, $all, $customers, $customersToday, $active, $expired, $pending, $blocked] = StatsScreen::headline($tenant);
         [$yesterday, $customersYesterday] = StatsScreen::yesterdayFigures($tenant->id);
+        // The breakdowns are of the period on the screen: «امروز» used to stand over the plans and rails of the shop's whole life.
+        $dayBefore = now()->subDay()->startOfDay();
+        $when = match (self::text($request, 'period')) {
+            'today' => now()->startOfDay(),
+            'yesterday' => Period::between($dayBefore, $dayBefore->copy()->addDay()),
+            'last7' => now()->subDays(7),
+            'last30' => now()->subDays(30),
+            default => now()->subDays($days),
+        };
         $analytics = ShopAnalytics::forTenant($tenant->id);
 
         return response()->json([
@@ -82,10 +88,10 @@ class MiniAppStaffOpsController extends MiniAppStaffController
             'days' => $days,
             'bySource' => array_map(fn (array $r) => [
                 'label' => (string) $r['label'], 'orders' => (int) $r['orders'], 'revenue' => (int) $r['revenue'], 'average' => (int) $r['aov'],
-            ], SaleSource::report($tenant, $days)),
-            'byPlan' => array_map(fn (array $r) => ['label' => $r['label'], 'orders' => $r['orders'], 'revenue' => $r['revenue']], $analytics->salesByPlan(limit: 12)),
+            ], $analytics->salesBySource($when)),
+            'byPlan' => array_map(fn (array $r) => ['label' => $r['label'], 'orders' => $r['orders'], 'revenue' => $r['revenue']], $analytics->salesByPlan($when, 12)),
             'byPanel' => array_map(fn (array $r) => ['label' => $r['label'], 'active' => $r['active'], 'total' => $r['total']], $analytics->servicesByPanel()),
-            'byRail' => array_map(fn (array $r) => ['label' => $r['label'], 'payments' => $r['payments'], 'amount' => $r['amount']], $analytics->paymentsByRail()),
+            'byRail' => array_map(fn (array $r) => ['label' => $r['label'], 'payments' => $r['payments'], 'amount' => $r['amount']], $analytics->paymentsByRail($when)),
         ]);
     }
 

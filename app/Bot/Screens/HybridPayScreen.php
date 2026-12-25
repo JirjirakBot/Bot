@@ -7,6 +7,7 @@ use App\Bot\Kernel\BotScreen;
 use App\Models\AuditLog;
 use App\Support\Num;
 use App\Support\PaymentKeyboard;
+use App\Support\PaymentRails;
 use App\Support\Switches;
 use App\Support\Ui;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
@@ -121,7 +122,9 @@ final class HybridPayScreen extends BotScreen
     {
         return array_values(array_filter(
             PaymentKeyboard::hybridCandidates(),
-            fn (string $rail) => Switches::enabled($context->tenant, 'payment_'.$rail),
+            // On AND set up: many switches ship on, and one with no key behind it, counted here, let a shop untick its
+            // last rail that really takes money.
+            fn (string $rail) => PaymentRails::live($context->tenant, $rail),
         ));
     }
 }

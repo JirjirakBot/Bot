@@ -321,10 +321,10 @@ class ExchangeRate
         return strtoupper(trim($currency)) === 'TON' ? $this->tonIsStale() : $this->isStale();
     }
 
-    /** Toman per USD for the NowPayments rail: its own figure, else the market, else the floor. */
+    /** Toman per USD for the NowPayments rail: its own figure, else a fresh market, else 0. */
     public function usdFor(?Tenant $tenant): int
     {
-        return $this->rateFor($tenant, 'nowpay', 'usd_irt_rate', 'services.nowpayments.usd_irt_rate');
+        return $this->rateFor($tenant, 'nowpay', 'usd_irt_rate');
     }
 
     /**
@@ -337,7 +337,7 @@ class ExchangeRate
      */
     public function usdtFor(?Tenant $tenant): int
     {
-        return $this->rateFor($tenant, 'crypto', 'usdt_irt_rate', 'services.cryptomus.usdt_irt_rate');
+        return $this->rateFor($tenant, 'crypto', 'usdt_irt_rate');
     }
 
     /**
@@ -349,19 +349,58 @@ class ExchangeRate
      */
     public function plisioUsdFor(?Tenant $tenant): int
     {
-        return $this->rateFor($tenant, 'plisio', 'usd_irt_rate', 'services.plisio.usd_irt_rate');
+        return $this->rateFor($tenant, 'plisio', 'usd_irt_rate');
     }
 
     /**
-     * The precedence every rail shares: the shop's own figure, then the market, then the floor from
-     * config. Written once so a rail added later cannot get the order subtly wrong.
+     * How old the market figure may be and still price an invoice.
+     *
+     * Long enough to ride out an evening the exchanges were unreachable, short enough that a shop does not sell at last
+     * week's dollar. Past it a rail with no rate of its own is not offered — see sells().
      */
-    private function rateFor(?Tenant $tenant, string $rail, string $field, string $configKey): int
+    public const SELLABLE_HOURS = 6;
+
+    /**
+     * The precedence every rail shares: the shop's own figure, then a market figure young enough to sell at, then 0 —
+     * «cannot be priced». Written once so a rail added later cannot get the order subtly wrong.
+     *
+     * The last step used to be a constant from .env, 60,000 Toman to the dollar out of the box: on a server that had
+     * never reached a market, a 600,000-Toman service was invoiced at ten dollars when the dollar was over 200,000.
+     */
+    private function rateFor(?Tenant $tenant, string $rail, string $field): int
     {
         $own = (int) ($tenant?->payment_config[$rail][$field] ?? 0);
+        if ($own > 0) {
+            return $own;
+        }
+        $at = $this->fetchedAt();
 
-        return $own > 0
-            ? $own
-            : ($this->market() ?? (int) config($configKey));
+        return $at !== null && $at->gt(now()->subHours(self::SELLABLE_HOURS)) ? (int) $this->market() : 0;
+    }
+
+    /** Can this rail turn a Toman price into an invoice right now? True for every rail that is not priced in dollars. */
+    public function sells(Tenant $tenant, string $rail): bool
+    {
+        return match ($rail) {
+            'nowpay' => $this->usdFor($tenant) > 0,
+            'plisio' => $this->plisioUsdFor($tenant) > 0,
+            'crypto' => $this->usdtFor($tenant) > 0,
+            default => true,
+        };
+    }
+
+    /**
+     * What is wrong with a rate a seller typed, next to the market — or null. Only what cannot be a margin: a figure in
+     * rials, or one with a digit missing, which would invoice every customer at a tenth of the price or ten times it.
+     */
+    public function rateProblem(int $rate, string $currency = 'USD'): ?string
+    {
+        $market = $this->isStaleFor($currency) ? null : $this->marketFor($currency);
+        if ($market === null || $market <= 0 || ($rate >= $market / 2 && $rate <= $market * 2)) {
+            return null;
+        }
+
+        return 'این نرخ با بازار نمی‌خواند (بازار الان حدود '.number_format($market).' تومان است). '
+            .($rate > $market ? 'شاید به ریال نوشته‌اید یا یک صفر زیاد دارد.' : 'شاید یک رقم جا افتاده است.');
     }
 }

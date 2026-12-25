@@ -179,7 +179,8 @@ final class GatewayHealth
         foreach (self::PAYING_RAILS as $other) {
             if ($other !== $rail && ! self::down($other)
                 && PaymentRails::live($tenant, $other)
-                && PaymentKeyboard::allowsRailFor($tenant, $buyer, $other)) {
+                && PaymentKeyboard::allowsRailFor($tenant, $buyer, $other)
+                && PaymentKeyboard::sandboxShows($tenant, $other, $buyer)) {
                 return true;
             }
         }

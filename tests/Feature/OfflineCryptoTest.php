@@ -9,14 +9,20 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\PlatformSetting;
 use App\Models\Tenant;
+use App\Payments\Exceptions\InvoiceRefused;
 use App\Payments\PaymentManager;
+use App\Services\PaymentReviewService;
+use App\Support\CardInvoiceMessage;
 use App\Support\OfflineCrypto;
 use App\Support\PaymentKeyboard;
 use App\Support\PaymentRails;
 use App\Support\ReceiptNotice;
+use App\Support\TelegramSender;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
 use SergiX44\Nutgram\Nutgram;
+use Tests\Support\TelegramRequests;
 use Tests\Support\WalksBot;
 use Tests\TestCase;
 
@@ -125,6 +131,16 @@ class OfflineCryptoTest extends TestCase
         $this->assertTrue(OfflineCrypto::validAddress('D8vFz4p1L37jdg47HXKt5kyhpUNsCDwRFd', 'Dogecoin'), 'a network the bot has never heard of is only sanity-checked');
         $this->assertFalse(OfflineCrypto::validAddress('short', 'Dogecoin'));
         $this->assertFalse(OfflineCrypto::validAddress('has a space inside it 12345', 'Dogecoin'));
+    }
+
+    /** The network is typed freely: its everyday spellings are checked too. */
+    public function test_a_mistyped_address_is_caught_under_any_spelling_of_the_network(): void
+    {
+        foreach (['TRC20', 'trc-20', 'Tron', 'TRX', 'TRC 20'] as $network) {
+            $this->assertTrue(OfflineCrypto::validAddress(self::TRON, $network), $network);
+            $this->assertFalse(OfflineCrypto::validAddress(substr(self::TRON, 0, 33).'F', $network), $network);
+        }
+        $this->assertFalse(OfflineCrypto::validAddress(self::TRON, 'BSC'));
     }
 
     public function test_a_wallet_is_ready_only_when_on_and_there_is_a_rate_to_price_it_by(): void
@@ -473,7 +489,7 @@ class OfflineCryptoTest extends TestCase
         $payment = Payment::where('rail', 'offlinecrypto')->firstOrFail();
         $this->say($this->tenant, self::TXID, self::BUYER);
 
-        app(\App\Services\PaymentReviewService::class)->reject($payment->fresh(), 'not_found', self::OWNER);
+        app(PaymentReviewService::class)->reject($payment->fresh(), 'not_found', self::OWNER);
         $this->assertSame('failed', $payment->fresh()->status);
         $this->assertNull($payment->fresh()->txid, 'the hash is given back');
         $this->assertSame(0, (int) $user->fresh()->wallet_balance);
@@ -493,7 +509,7 @@ class OfflineCryptoTest extends TestCase
         $payment = Payment::where('rail', 'offlinecrypto')->firstOrFail();
         $this->say($this->tenant, self::TXID, self::BUYER);
 
-        $service = app(\App\Services\PaymentReviewService::class);
+        $service = app(PaymentReviewService::class);
         $first = $service->approve($payment->fresh(), self::OWNER);
         $second = $service->approve($payment->fresh(), self::OWNER);
         $this->assertTrue($first['processed']);
@@ -574,7 +590,7 @@ class OfflineCryptoTest extends TestCase
         $out = [];
         foreach ($fake->getRequestHistory() as $r) {
             if (isset($r['request']) && str_ends_with((string) $r['request']->getUri(), 'editMessageText')) {
-                $body = \Tests\Support\TelegramRequests::decode($r['request']);
+                $body = TelegramRequests::decode($r['request']);
                 if (is_array($body) && (string) ($body['chat_id'] ?? '') === (string) self::BUYER) {
                     $out[] = $body;
                 }
@@ -588,7 +604,7 @@ class OfflineCryptoTest extends TestCase
     {
         $fake = Nutgram::fake();
         BotFactory::fakeUsing(fn () => $fake);
-        \App\Support\TelegramSender::flushBots();
+        TelegramSender::flushBots();
         $id = $this->wallet();
 
         [$order, $user] = $this->order();
@@ -598,7 +614,7 @@ class OfflineCryptoTest extends TestCase
         $this->say($this->tenant, self::TXID, self::BUYER);
         $before = count($this->customerEdits($fake));
 
-        app(\App\Services\PaymentReviewService::class)->approve($paid->fresh(), self::OWNER);
+        app(PaymentReviewService::class)->approve($paid->fresh(), self::OWNER);
         $edits = array_slice($this->customerEdits($fake), $before);
         $this->assertCount(1, $edits);
         $this->assertSame('41', (string) $edits[0]['message_id']);
@@ -612,7 +628,7 @@ class OfflineCryptoTest extends TestCase
         $bad = Payment::where('rail', 'offlinecrypto')->where('id', '!=', $paid->id)->sole();
         $this->say($this->tenant, str_repeat('c', 64), self::BUYER);
         $before = count($this->customerEdits($fake));
-        app(\App\Services\PaymentReviewService::class)->reject($bad->fresh(), 'not_found', self::OWNER);
+        app(PaymentReviewService::class)->reject($bad->fresh(), 'not_found', self::OWNER);
         $edits = array_slice($this->customerEdits($fake), $before);
         $this->assertCount(1, $edits);
         $this->assertSame('52', (string) $edits[0]['message_id']);
@@ -624,16 +640,16 @@ class OfflineCryptoTest extends TestCase
     {
         $fake = Nutgram::fake();
         BotFactory::fakeUsing(fn () => $fake);
-        \App\Support\TelegramSender::flushBots();
+        TelegramSender::flushBots();
         $id = $this->wallet();
         [$order, $user] = $this->order();
         $this->tap($this->tenant, "payoc:{$order->id}:{$id}", self::BUYER, 41);
         $payment = Payment::where('rail', 'offlinecrypto')->sole();
-        \App\Support\CardInvoiceMessage::released($user->fresh(), 41);
+        CardInvoiceMessage::released($user->fresh(), 41);
         $this->say($this->tenant, self::TXID, self::BUYER);
         $before = count($this->customerEdits($fake));
 
-        app(\App\Services\PaymentReviewService::class)->approve($payment->fresh(), self::OWNER);
+        app(PaymentReviewService::class)->approve($payment->fresh(), self::OWNER);
 
         $this->assertSame([], array_slice($this->customerEdits($fake), $before));
     }
@@ -687,7 +703,7 @@ class OfflineCryptoTest extends TestCase
         $this->assertSame(1, Payment::where('rail', 'offlinecrypto')->count());
 
         // The admin was told by the refused tap, and is not told again within the throttle window.
-        $this->assertTrue(\Illuminate\Support\Facades\Cache::has(OfflineCrypto::staleAlertKey($this->tenant)));
+        $this->assertTrue(Cache::has(OfflineCrypto::staleAlertKey($this->tenant)));
         $this->assertFalse(OfflineCrypto::alertStale($this->tenant->fresh()), 'throttled');
 
         // Back to fresh: usable again.
@@ -822,7 +838,7 @@ class OfflineCryptoTest extends TestCase
         $this->assertSame(0, Payment::where('rail', 'offlinecrypto')->count());
 
         $payment = $order->payments()->create(['tenant_id' => $this->tenant->id, 'rail' => 'offlinecrypto', 'amount' => 500, 'currency' => 'IRT', 'status' => 'pending', 'payload' => ['oc_wallet' => $usdt]]);
-        $this->expectException(\App\Payments\Exceptions\InvoiceRefused::class);
+        $this->expectException(InvoiceRefused::class);
         app(PaymentManager::class)->forRail('offlinecrypto')->createInvoice($payment);
     }
 }

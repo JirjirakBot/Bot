@@ -42,6 +42,24 @@ class WalletService
     }
 
     /**
+     * debit(), refused while a «🧩 پرداخت ترکیبی» is counting on the balance — for the bulk deduction, which nobody
+     * looks at customer by customer. Taken anyway, the order the customer is paying for right now no longer settles.
+     *
+     * @throws WalletPromisedException
+     */
+    public function debitUnlessPromised(BotUser $user, int $amount, string $type, ?string $description = null): WalletTransaction
+    {
+        return DB::transaction(function () use ($user, $amount, $type, $description): WalletTransaction {
+            $locked = BotUser::whereKey($user->id)->lockForUpdate()->firstOrFail();
+            if ($promised = MoneyInFlight::walletPromise($locked)) {
+                throw new WalletPromisedException($promised);
+            }
+
+            return $this->debit($locked, $amount, $type, $description, notify: false);
+        });
+    }
+
+    /**
      * Take back as much of an amount as the wallet still holds, and no more. Returns what was taken.
      *
      * For reversing something the shop GAVE — cashback on an order that is being refunded. debit()

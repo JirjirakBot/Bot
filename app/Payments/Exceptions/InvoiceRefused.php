@@ -17,6 +17,8 @@ use RuntimeException;
  */
 final class InvoiceRefused extends RuntimeException
 {
+    private bool $eitherSide = false;
+
     /** The provider's error text says the amount is under its minimum. */
     public static function isBelowMinimum(string $providerMessage): bool
     {
@@ -28,8 +30,21 @@ final class InvoiceRefused extends RuntimeException
         return new self($provider.' refused the invoice: amount below its minimum ('.$providerMessage.')');
     }
 
+    /** Outside the provider's range, and it does not say on which side. */
+    public static function outOfRange(string $provider, string $providerMessage): self
+    {
+        $refused = new self($provider.' refused the invoice: amount outside its range ('.$providerMessage.')');
+        $refused->eitherSide = true;
+
+        return $refused;
+    }
+
     public function customerMessage(): string
     {
+        if ($this->eitherSide) {
+            return 'این درگاه این مبلغ را نمی‌پذیرد؛ از کمترین مقدارش کمتر یا از بیشترینش بیشتر است. مبلغ دیگری وارد کنید یا روش پرداخت دیگری را انتخاب کنید.';
+        }
+
         return 'این مبلغ از حداقل پرداخت این درگاه کمتر است. مبلغ بیشتری وارد کنید یا روش پرداخت دیگری را انتخاب کنید.';
     }
 }

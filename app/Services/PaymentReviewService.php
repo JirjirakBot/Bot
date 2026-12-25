@@ -9,6 +9,7 @@ use App\Models\BotUser;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\PaymentCashbackRedemption;
+use App\Payments\Data\PaymentResult;
 use App\Support\AdminNotifier;
 use App\Support\CardInvoiceMessage;
 use App\Support\ChannelModeration;
@@ -238,6 +239,79 @@ class PaymentReviewService
         }
 
         return $result;
+    }
+
+    /**
+     * Act on what a provider answered about a payment: confirm it, or put the money where it belongs.
+     *
+     * The callback and the sweep for lost callbacks both come through here. They used to carry their own copies, and
+     * the sweep's knew neither a short payment nor an excess one — money it found was left at the provider.
+     *
+     * Never throws: by now the money is real, and a failure in fulfilment must not answer a gateway with an error page.
+     *
+     * @return bool false when money arrived and could NOT be recorded — a webhook asks to be sent again then
+     */
+    public function settleVerdict(Payment $payment, PaymentResult $result, string $rail, array $extra = []): bool
+    {
+        if (! $result->isConfirmed() && ! $result->isUnderpaid()) {
+            return true;
+        }
+
+        try {
+            if ($result->isUnderpaid()) {
+                // Sent LESS than the invoice: the money arrived, so it goes to the wallet and the order stays unpaid.
+                $this->creditUnderpayment($payment, $rail, (string) $result->externalRef, (int) $result->paidAmount);
+            } else {
+                $decision = $this->approve($payment, null, $rail, $extra + array_filter([
+                    'reference_id' => $result->externalRef,
+                    'verified_amount' => $result->paidAmount,
+                ], fn ($v) => $v !== null));
+
+                // Not processed means someone already claimed it — normally a replayed callback, whose order is long
+                // since paid. But it is also what a payment confirmed by an earlier attempt whose fulfilment never ran
+                // looks like, so finish that here: markPaid() is idempotent. The order is read fresh — the relation
+                // may have been cached by verify() before any of this ran.
+                if (! $decision['processed']) {
+                    $order = $payment->order()->first();
+                    $fresh = $payment->fresh();
+                    $claimed = $fresh?->status === 'confirmed';
+                    if (! $claimed && ! empty($fresh?->payload[self::UNDERPAID_CREDITS] ?? null)) {
+                        // Part of this invoice already went to the wallet as an underpayment. The rest follows it
+                        // there, and only the difference is credited.
+                        $this->creditUnderpayment($payment, $rail, (string) $result->externalRef, RailSurcharge::baseOf($payment) + (int) ($result->excess ?? 0));
+                    } elseif ($order && $order->status === 'pending' && $claimed) {
+                        app(OrderService::class)->markPaid($order);
+                    } elseif ($order && ! $claimed) {
+                        // The order was settled some other way (the wallet, a second tab, a card receipt) or refunded
+                        // before this money arrived, or the invoice was RETIRED and paid anyway. The provider has the
+                        // money and nothing will ever confirm this payment, so it goes to the customer's wallet.
+                        $stale = ! ($decision['order_settled'] ?? false) && $order->status === 'pending';
+                        $this->paidOnSettledOrder($payment, $order, $rail, $stale);
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        $fresh = $payment->fresh();
+        $recorded = ! $fresh || $fresh->status === 'confirmed'
+            || ($fresh->payload['paid_on_settled_order'] ?? false)
+            || ! empty($fresh->payload[self::UNDERPAID_CREDITS] ?? null);
+
+        // Sent MORE than the invoice: the extra is the customer's, whether the invoice itself fulfilled the order or
+        // went to the wallet above. Apart from the block above, so a failure in fulfilment does not cost them the extra.
+        if ($fresh && $result->isConfirmed() && $result->excess
+            && ($fresh->status === 'confirmed' || ($fresh->payload['paid_on_settled_order'] ?? false))) {
+            try {
+                $this->creditOverpayment($fresh, $rail, $result->excess);
+            } catch (\Throwable $e) {
+                report($e);
+                $recorded = false;
+            }
+        }
+
+        return $recorded;
     }
 
     /**
@@ -764,7 +838,12 @@ class PaymentReviewService
                 ]),
             ]);
 
-            if ($order?->status === 'pending') {
+            // …unless another receipt for the same order is still waiting, or was just confirmed: cancelling
+            // under it left the seller approving money for an order that could no longer be delivered.
+            $stillOpen = $order?->payments()->whereKeyNot($locked->id)
+                ->where(fn ($q) => $q->where('status', 'confirmed')->orWhere(fn ($w) => $w->awaitingReview()))->exists();
+
+            if ($order?->status === 'pending' && ! $stillOpen) {
                 $order->update([
                     'status' => 'canceled',
                     'meta' => array_merge($order->meta ?? [], [

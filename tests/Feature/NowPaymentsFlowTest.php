@@ -16,6 +16,7 @@ use App\Support\TelegramSender;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use RuntimeException;
 use SergiX44\Nutgram\Nutgram;
 use Tests\Support\TelegramRequests;
 use Tests\TestCase;
@@ -161,8 +162,16 @@ class NowPaymentsFlowTest extends TestCase
         // payment. If this flag did not move the invoice host too, «حالت تست» would be a label on a
         // screen and the invoice would still be real money on a real chain.
         Http::fake(['*' => Http::response(['id' => '1', 'invoice_url' => 'https://sandbox.example/pay'])]);
-        [, , $payment] = $this->world(['sandbox' => true]);
+        [$tenant, $order, $payment] = $this->world(['sandbox' => true]);
 
+        try {
+            app(NowPaymentsProvider::class)->createInvoice($payment->fresh());
+            $this->fail('a customer was sold for play money');
+        } catch (RuntimeException) {
+            Http::assertNothingSent();
+        }
+
+        $tenant->update(['branding' => ['admin_ids' => [(int) $order->botUser->telegram_id]]]);
         app(NowPaymentsProvider::class)->createInvoice($payment->fresh());
 
         Http::assertSent(fn ($r) => str_starts_with($r->url(), NowPaymentsProvider::SANDBOX_BASE));
@@ -641,7 +650,8 @@ class NowPaymentsFlowTest extends TestCase
         [, , $payment] = $this->world(['ipn_secret' => '']);
         $this->fakeLookup([], status: 502);
 
-        $this->postIpn($payment, $this->ipn($payment), signature: '')->assertOk();
+        // …and asks for the notice again: a finished payment sends it once, and a 200 threw it away.
+        $this->postIpn($payment, $this->ipn($payment), signature: '')->assertStatus(503);
 
         $this->assertSame('pending', $payment->fresh()->status);
     }
@@ -658,5 +668,36 @@ class NowPaymentsFlowTest extends TestCase
 
         $this->assertSame('confirmed', $payment->fresh()->status);
         Http::assertNothingSent();
+    }
+
+    /** A mistyped or rotated secret used to leave every payment «pending» with the money taken: our own key asks instead. */
+    public function test_a_paid_notice_whose_signature_does_not_match_is_settled_by_asking(): void
+    {
+        Queue::fake();
+        [, $order, $payment] = $this->world();
+        $payment->update(['external_ref' => '4942043325']);
+        $this->fakeLookup($this->lookupBody($payment));
+
+        $this->postIpn($payment, $this->ipn($payment), signature: str_repeat('0', 128))->assertOk();
+
+        $this->assertSame('paid', $order->fresh()->status);
+    }
+
+    /** Coins sent again to a paid invoice arrive under a child payment; they are the customer's. */
+    public function test_a_later_deposit_to_a_paid_invoice_goes_to_the_wallet_once(): void
+    {
+        Queue::fake();
+        [, $order, $payment] = $this->world();
+        $payment->update(['external_ref' => '4942043325']);
+        $payment->recordForeignPrice(10.0, 'USD', 60000);
+        $this->postIpn($payment, $this->ipn($payment))->assertOk();
+
+        $child = ['payment_id' => 5745459500, 'parent_payment_id' => 5745459419, 'price_amount' => 10.0, 'price_currency' => 'usd', 'pay_amount' => 10.02, 'actually_paid' => 5.01];
+        $this->fakeLookup($this->lookupBody($payment, $child));
+        $this->postIpn($payment, $this->ipn($payment, $child))->assertOk();
+        $this->postIpn($payment, $this->ipn($payment, $child))->assertOk();
+
+        $this->assertEqualsWithDelta(300_000, (int) $order->botUser->fresh()->wallet_balance, 1);
+        Queue::assertPushed(ProvisionAccountJob::class, 1);
     }
 }

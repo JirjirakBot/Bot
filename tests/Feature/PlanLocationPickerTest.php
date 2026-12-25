@@ -356,7 +356,7 @@ class PlanLocationPickerTest extends TestCase
         $s = $this->walkToLocationStep();
 
         $this->assertStringContainsString('این پلن روی کدام اینباند فروخته شود؟', $s['text']);
-        $this->assertStringContainsString('(۲ از ۷)', $s['text']);
+        $this->assertStringContainsString('(۲ از ۸)', $s['text']);
         // The panel-side id is what the admin matches against their own panel.
         $this->assertStringContainsString('x-ui علیرضا-1 · اینباند 1', $s['labels']);
         $this->assertStringContainsString('x-ui علیرضا-2 · اینباند 2', $s['labels']);

@@ -210,6 +210,28 @@ trait XuiConventions
         return max(1, (int) round(abs((int) $expiryTime) / 86400000));
     }
 
+    /**
+     * http or https for the subscription server — which listens on its own port, with its own certificate.
+     *
+     * The panel itself decides by its two certificate settings, and so does this when it states them; the
+     * panel's own address says nothing about it. Port 443 with no certificate is a proxy in front, which
+     * serves https. A build that does not state them is judged by the panel's address, as before.
+     *
+     * @param  array<string,mixed>  $s  the panel's settings
+     */
+    public static function subScheme(array $s, string $baseUrl): string
+    {
+        $guess = str_starts_with($baseUrl, 'https') ? 'https' : 'http';
+        if (! array_key_exists('subCertFile', $s) || ! array_key_exists('subKeyFile', $s)) {
+            return $guess;
+        }
+        if (! empty($s['subCertFile']) && ! empty($s['subKeyFile'])) {
+            return 'https';
+        }
+
+        return (int) ($s['subPort'] ?? 0) === 443 ? $guess : 'http';
+    }
+
     /** Build the panel's subscription URL for a subId, or null if the sub service is off. */
     private function buildSubUrl(?string $subId): ?string
     {
@@ -229,8 +251,8 @@ trait XuiConventions
         if (! $host) {
             return null;
         }
-        $scheme = str_starts_with((string) $this->panel->base_url, 'https') ? 'https' : 'http';
         $port = (int) ($s['subPort'] ?? 0);
+        $scheme = self::subScheme($s, (string) $this->panel->base_url);
         $portPart = ($port && ! in_array($port, [80, 443], true)) ? ':'.$port : '';
         $path = '/'.trim((string) ($s['subPath'] ?? '/sub/'), '/').'/';
 

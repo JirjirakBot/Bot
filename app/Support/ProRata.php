@@ -53,7 +53,14 @@ final class ProRata
         $lines = [];
         $remainders = [];
 
+        // Volume and days added to the service since, bought apart or handed out. They are not part of what THIS order
+        // sold: 10 GB for 100,000 with 90 GB added read as «a tenth used» once the ten were gone, and gave 90,000 back.
+        [$addedGb, $addedDays] = self::added($account, $order);
+
         $limitGb = (float) ($account->data_limit_gb ?? 0);
+        if ($limitGb > $addedGb) {
+            $limitGb -= $addedGb;
+        }
         if ($limitGb > 0) {
             $usedGb = (float) $account->used_traffic_bytes / self::BYTES_PER_GB;
             $remainders[] = max(0.0, min(1.0, 1 - ($usedGb / $limitGb)));
@@ -70,7 +77,7 @@ final class ProRata
         $expiresAt = $account->expires_at;
 
         if ($periodDays > 0 && $expiresAt !== null) {
-            $remainingDays = max(0.0, now()->diffInDays($expiresAt, false));
+            $remainingDays = max(0.0, now()->diffInDays($expiresAt, false) - $addedDays);
             $remainders[] = max(0.0, min(1.0, $remainingDays / $periodDays));
             $measured[] = 'time';
             // A period with hours in it is counted down in hours: «۵ ساعت از ۱۲ ساعت», never
@@ -84,6 +91,13 @@ final class ProRata
             $lines[] = Ui::field('📅', 'زمان', 'هنوز شروع نشده — در محاسبه نمی‌آید');
         } else {
             $lines[] = Ui::field('📅', 'زمان', 'بدون تاریخ انقضا — در محاسبه نمی‌آید');
+        }
+
+        if ($addedGb > 0 || $addedDays > 0) {
+            $lines[] = Ui::field('➕', 'جدا از این حساب', implode(' و ', array_filter([
+                $addedGb > 0 ? Ui::gb($addedGb).' گیگ' : null,
+                $addedDays > 0 ? Num::persian((string) $addedDays).' روز' : null,
+            ])).' اضافه‌شده به سرویس');
         }
 
         // No measurement at all: an unlimited, never-expiring service. Nothing has demonstrably been
@@ -100,6 +114,25 @@ final class ProRata
             'measured' => $measured,
             'lines' => $lines,
         ];
+    }
+
+    /**
+     * Gigabytes and days put on the service after this order, by orders of their own.
+     *
+     * @return array{0: float, 1: int}
+     */
+    private static function added(Account $account, Order $order): array
+    {
+        $gb = 0.0;
+        $days = 0;
+        $later = Order::where('tenant_id', $account->tenant_id)->where('type', 'topup')->where('status', 'active')
+            ->where('id', '>', $order->id)->where('meta->account_id', (int) $account->id)->limit(200)->get();
+        foreach ($later as $one) {
+            $gb += (float) ($one->meta['add_gb'] ?? 0);
+            $days += (int) ($one->meta['add_days'] ?? 0);
+        }
+
+        return [$gb, $days];
     }
 
     /**

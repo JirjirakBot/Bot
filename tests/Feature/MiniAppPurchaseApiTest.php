@@ -480,6 +480,16 @@ class MiniAppPurchaseApiTest extends TestCase
         $this->assertSame('pending', Order::find($id)->status);
     }
 
+    /** «کیف پول» switched off closes paying from it, not a plan that costs nothing. */
+    public function test_a_closed_wallet_refuses_a_priced_plan_and_not_a_free_one(): void
+    {
+        $this->tenant->update(['switches' => $this->tenant->switches + ['payment_wallet' => false]]);
+
+        $this->api('buy', ['plan' => $this->plan->id, 'panel' => $this->panel->id])->assertForbidden();
+        $this->plan->update(['price_retail' => 0]);
+        $this->api('buy', ['plan' => $this->plan->id, 'panel' => $this->panel->id])->assertOk();
+    }
+
     public function test_a_renewal_is_paid_under_its_own_phone_section_not_the_buy_one(): void
     {
         $id = $this->renewalInvoice();

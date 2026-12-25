@@ -2,7 +2,9 @@
 
 namespace App\Payments;
 
+use App\Models\Payment;
 use App\Payments\Contracts\PaymentProvider;
+use App\Payments\Data\PaymentResult;
 use App\Payments\Providers\AbanGatewayProvider;
 use App\Payments\Providers\CardToCardProvider;
 use App\Payments\Providers\CryptomusProvider;
@@ -20,6 +22,7 @@ use App\Payments\Providers\TelegramStarsProvider;
 use App\Payments\Providers\TonPaysProvider;
 use App\Payments\Providers\VarizaProvider;
 use App\Payments\Providers\WalletProvider;
+use Illuminate\Http\Request;
 use InvalidArgumentException;
 
 /** Resolves a payment provider by rail. */
@@ -46,6 +49,28 @@ class PaymentManager
         private readonly CubeCryptoProvider $cubecrypto,
         private readonly OfflineCryptoProvider $offlinecrypto,
     ) {}
+
+    /**
+     * Ask the payment's own gateway about it, outside any callback.
+     *
+     * The providers read a webhook's body from `request()`. A customer's tap in the bot arrives in an HTTP request as
+     * well, whose body is Telegram's update: half of them took it for an unsigned or foreign callback, answered
+     * «pending» without asking anybody, and Variza told finance its key was wrong. So they are asked with an empty
+     * request, the way the recovery sweep asks.
+     */
+    public function ask(Payment $payment): PaymentResult
+    {
+        $app = app();
+        $live = $app->bound('request') ? $app->make('request') : null;
+        $app->instance('request', Request::create((string) config('app.url') ?: 'http://localhost'));
+        try {
+            return $this->forRail((string) $payment->rail)->verify($payment);
+        } finally {
+            if ($live !== null) {
+                $app->instance('request', $live);
+            }
+        }
+    }
 
     public function forRail(string $rail): PaymentProvider
     {

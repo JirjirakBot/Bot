@@ -127,7 +127,8 @@ class VarizaProvider implements PaymentProvider
             // looks exactly like this for EVERY real payment — so finance hears about it, once an hour per shop.
             $this->alertFinanceOnce($payment->tenant, 'badsig', 'امضای اعلان واریزا درست نبود؛ اگر کلید امضا را تازه عوض کرده‌اید، آن را در تنظیمات درگاه با واریزا یکی کنید.');
 
-            return new PaymentResult('pending', raw: ['unsigned' => true]);
+            // Not a 200: this notice is the only proof Variza ever sends, so it has to keep knocking until the secret is right.
+            return new PaymentResult('pending', raw: ['unsigned' => true, 'unreachable' => true]);
         }
 
         if (($hook['event'] ?? null) !== 'payment.paid' || ($hook['status'] ?? null) !== 'paid') {

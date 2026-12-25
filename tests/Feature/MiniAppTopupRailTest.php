@@ -5,7 +5,7 @@ namespace Tests\Feature;
 use App\Models\BotUser;
 use App\Models\Order;
 use App\Models\Payment;
-use App\Models\PaymentCashbackRule;
+use App\Models\PlatformSetting;
 use App\Models\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -121,6 +121,8 @@ class MiniAppTopupRailTest extends TestCase
 
     public function test_a_shop_that_leads_with_crypto_gets_crypto_in_the_webview_too(): void
     {
+        PlatformSetting::put('usd_irt_rate', '60000');
+        PlatformSetting::put('usd_irt_rate_at', now()->toIso8601String());
         Http::fake(['*' => Http::response(['status' => 'success', 'data' => ['txn_id' => 'x', 'invoice_url' => 'https://plisio/pay']])]);
         [$tenant, $user] = $this->world(
             $this->bothRailsConfigured(),

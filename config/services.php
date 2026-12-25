@@ -83,11 +83,9 @@ return [
     // succeeds, the customer is happy, and the seller finds out at settlement. Every shop enters its
     // own key in «تنظیمات پرداخت» and a shop without one is not offered the rail.
     'cryptomus' => [
-        'usdt_irt_rate' => (float) env('USDT_IRT_RATE', 90000),
     ],
 
     'nowpayments' => [
-        'usd_irt_rate' => (float) env('USD_IRT_RATE', 60000),
     ],
 
     /*
@@ -105,7 +103,6 @@ return [
     | rails fall back to.
     */
     'plisio' => [
-        'usd_irt_rate' => (float) env('USD_IRT_RATE', 60000),
     ],
 
     /*

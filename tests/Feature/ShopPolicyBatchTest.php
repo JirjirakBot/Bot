@@ -11,6 +11,7 @@ use App\Models\Order;
 use App\Models\Panel;
 use App\Models\Payment;
 use App\Models\Plan;
+use App\Models\PlatformSetting;
 use App\Models\Tenant;
 use App\Models\UserGroup;
 use App\Panels\PanelAdapterFactory;
@@ -229,11 +230,20 @@ class ShopPolicyBatchTest extends TestCase
     public function test_the_admin_can_move_a_rail_and_reset_the_order(): void
     {
         ['tenant' => $tenant] = $this->world();
+        $tenant->update(['payment_config' => ['card' => ['cards' => [['number' => '6037991122334455', 'holder' => 'x']]], 'plisio' => ['api_key' => 'k', 'usd_irt_rate' => '60000']]]);
 
-        $this->tap($tenant, 'rlmove:card:up');
+        $screen = $this->tap($tenant->fresh(), 'rlmove:card:up');
         $order = PaymentKeyboard::railOrder($tenant->fresh());
         $this->assertSame('wallet', $order[2], 'card and wallet swapped');
         $this->assertSame('card', $order[1]);
+        $this->assertStringNotContainsString('rlmove:hooshpay', $screen, 'a rail no customer can be offered is not in the list');
+        $this->assertStringContainsString('خاموش یا تنظیم‌نشده', $screen);
+
+        // One tap moves past the rails that are not shown, or it would look like nothing happened.
+        $this->tap($tenant->fresh(), 'rlmove:plisio:up');
+        $order = PaymentKeyboard::railOrder($tenant->fresh());
+        $this->assertLessThan(array_search('wallet', $order, true), array_search('plisio', $order, true));
+        $this->assertCount(count(PaymentKeyboard::RAILS), $order);
 
         $this->tap($tenant->fresh(), 'rlreset');
         $this->assertSame(PaymentKeyboard::RAILS, PaymentKeyboard::railOrder($tenant->fresh()));
@@ -443,6 +453,8 @@ class ShopPolicyBatchTest extends TestCase
         $tenant->update(['payment_config' => ['card' => ['cards' => [['number' => '6037991122334455', 'holder' => 'x']]]]]);
         $this->assertTrue(PaymentKeyboard::railReady($tenant->fresh(), 'card'));
 
+        PlatformSetting::put('usd_irt_rate', '60000');
+        PlatformSetting::put('usd_irt_rate_at', now()->toIso8601String());
         $tenant->update(['payment_config' => ['nowpay' => ['api_key' => 'np_live']]]);
         $this->assertTrue(PaymentKeyboard::railReady($tenant->fresh(), 'nowpay'));
     }

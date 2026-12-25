@@ -381,9 +381,20 @@ class PanelAdminTest extends TestCase
 
     // ── the add-panel wizard ────────────────────────────────────────────
 
+    /** A Marzban or PasarGuard that accepts the login: every type is probed before it is saved. */
+    private function panelAnswers(): void
+    {
+        Http::fake([
+            '*/api/admin/token' => Http::response(['access_token' => 'jwt']),
+            '*/api/inbounds' => Http::response(['vless' => [['tag' => 'in-1']]]),
+            '*/api/groups*' => Http::response(['groups' => [['id' => 1, 'name' => 'g']], 'total' => 1]),
+        ]);
+    }
+
     public function test_a_login_panel_takes_five_steps_and_is_saved_with_its_credentials(): void
     {
         Queue::fake();
+        $this->panelAnswers();
         $tenant = $this->shop();
 
         $this->tap($tenant, 'panelnew');
@@ -406,6 +417,7 @@ class PanelAdminTest extends TestCase
         // Duplicate detection compares base_url exactly, so «/» at the end would make one account
         // look like two panels — and node discovery runs on both, doubling every location.
         Queue::fake();
+        $this->panelAnswers();
         $tenant = $this->shop();
 
         $this->tap($tenant, 'paneltype:marzban');
@@ -452,6 +464,7 @@ class PanelAdminTest extends TestCase
     public function test_a_second_admin_account_on_the_same_address_is_allowed(): void
     {
         Queue::fake();
+        $this->panelAnswers();
         $tenant = $this->shop();
         $this->panel($tenant, ['name' => 'حساب اول', 'base_url' => 'https://dup.test:2053', 'username' => 'admin']);
 
@@ -490,6 +503,7 @@ class PanelAdminTest extends TestCase
         // The credential probe has to be synchronous — it decides whether to save at all. Discovery
         // does not, and it is several more sequential calls to the same remote.
         Queue::fake();
+        $this->panelAnswers();
         $tenant = $this->shop();
 
         $this->tap($tenant, 'paneltype:marzban');
@@ -795,6 +809,7 @@ class PanelAdminTest extends TestCase
     public function test_pasarguard_can_be_added_with_an_api_key_instead_of_a_login(): void
     {
         Queue::fake();
+        $this->panelAnswers();
         $tenant = $this->shop();
 
         $this->tap($tenant, 'paneltype:pasarguard');
@@ -815,6 +830,7 @@ class PanelAdminTest extends TestCase
     public function test_pasarguard_still_takes_a_username_and_password(): void
     {
         Queue::fake();
+        $this->panelAnswers();
         $tenant = $this->shop();
 
         $this->tap($tenant, 'paneltype:pasarguard');

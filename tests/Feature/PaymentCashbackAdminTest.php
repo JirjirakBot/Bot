@@ -98,7 +98,7 @@ class PaymentCashbackAdminTest extends TestCase
         return BotUser::where('telegram_id', self::ADMIN)->first()->meta['awaiting'] ?? null;
     }
 
-    /** Walk all eight steps. */
+    /** The six questions; a window is set afterwards, on the rule's card. */
     private function buildRule(
         Tenant $tenant,
         string $name = '۱۰٪ شارژ',
@@ -117,15 +117,21 @@ class PaymentCashbackAdminTest extends TestCase
         $this->tap($tenant, "cbtype:{$type}");
         $this->type($tenant, $value);
         $this->type($tenant, $cap);
-        $this->type($tenant, $start);
-        $this->type($tenant, $end);
 
-        return PaymentCashbackRule::where('tenant_id', $tenant->id)->latest('id')->first();
+        $rule = PaymentCashbackRule::where('tenant_id', $tenant->id)->latest('id')->first();
+        foreach (['start' => $start, 'end' => $end] as $field => $typed) {
+            if ($rule && $typed !== '-') {
+                $this->tap($tenant, "cbset:{$field}:{$rule->id}");
+                $this->type($tenant, $typed);
+            }
+        }
+
+        return $rule?->fresh();
     }
 
     // ── the happy path ──────────────────────────────────────────────────
 
-    public function test_the_wizard_creates_a_rule_from_the_eight_answers(): void
+    public function test_the_wizard_creates_a_rule_from_its_six_answers(): void
     {
         $tenant = $this->shop();
 
@@ -235,27 +241,55 @@ class PaymentCashbackAdminTest extends TestCase
         // A rule live for negative time would silently never pay, which reads as «cashback is broken»
         // rather than as a mistake in the dates.
         $tenant = $this->shop();
-        $this->tap($tenant, 'cbnew');
-        $this->type($tenant, 'window test');
-        $this->tap($tenant, 'cbrail:all');
-        $this->type($tenant, '100000');
-        $this->tap($tenant, 'cbtype:percent');
-        $this->type($tenant, '10');
-        $this->type($tenant, '0');
-        $this->type($tenant, '2026-09-10 00:00');
+        $rule = $this->buildRule($tenant, start: '1405/06/19');
+        $this->tap($tenant, "cbset:end:{$rule->id}");
 
-        $body = $this->type($tenant, '2026-09-01 00:00');
+        $body = $this->type($tenant, '1405/06/10');
 
         $this->assertStringContainsString('بعد از زمان شروع', $body);
-        $this->assertSame(0, PaymentCashbackRule::count());
+        $this->assertNull($rule->fresh()->ends_at);
+        $this->assertSame('cbend', $this->awaiting());
+    }
+
+    public function test_a_shamsi_window_covers_its_last_day_whole(): void
+    {
+        $rule = $this->buildRule($this->shop(), start: '۱۴۰۵/۰۶/۰۱', end: '1405/06/31');
+
+        $this->assertSame('2026-08-23 00:00', $rule->starts_at->format('Y-m-d H:i'));
+        $this->assertSame('2026-09-22 23:59', $rule->ends_at->format('Y-m-d H:i'));
+    }
+
+    /** «50,000» was read with the comma as a point: a fixed reward of fifty Toman. «۵۰ هزار» was refused, «۱۰٪» too. */
+    public function test_amounts_are_read_as_money_and_percentages_with_their_sign(): void
+    {
+        $fixed = $this->buildRule($this->shop(), min: '۲ میلیون', type: 'fixed', value: '50,000', cap: '۱۰۰ هزار');
+        $this->assertSame([50000, 2000000, 100000], [(int) $fixed->reward_value, (int) $fixed->min_amount, (int) $fixed->max_reward]);
+        $this->assertSame(10.0, (float) $this->buildRule($this->shop(), value: '۱۰٪')->reward_value);
+    }
+
+    public function test_the_shortcut_buttons_name_the_rule_and_leave_the_limits_out(): void
+    {
+        $tenant = $this->shop();
+        $this->tap($tenant, 'cbnew');
+        $this->tap($tenant, 'cbq:name');
+        $this->tap($tenant, 'cbrail:card');
+        $this->tap($tenant, 'cbq:min');
+        $this->tap($tenant, 'cbtype:percent');
+        $this->type($tenant, '5');
+        $out = $this->tap($tenant, 'cbq:cap');
+
+        $rule = PaymentCashbackRule::sole();
+        $this->assertSame('۵٪ · کارت‌به‌کارت', $rule->name);
+        $this->assertSame([0, null], [(int) $rule->min_amount, $rule->max_reward]);
+        $this->assertStringContainsString('۵۰,۰۰۰ تومان', $out, 'the card works the rule out on a real figure');
     }
 
     public function test_a_final_step_with_no_wizard_behind_it_creates_nothing(): void
     {
         $tenant = $this->shop();
-        BotUser::where('telegram_id', self::ADMIN)->first()->update(['meta' => ['awaiting' => 'cbend']]);
+        BotUser::where('telegram_id', self::ADMIN)->first()->update(['meta' => ['awaiting' => 'cbcap']]);
 
-        $body = $this->type($tenant, '-');
+        $body = $this->type($tenant, '0');
 
         $this->assertSame(0, PaymentCashbackRule::count());
         $this->assertStringContainsString('ناقص', $body);
@@ -269,22 +303,19 @@ class PaymentCashbackAdminTest extends TestCase
         $rule = $this->buildRule($tenant, name: 'original', value: '10');
         $this->assertSame(1, PaymentCashbackRule::count());
 
-        // The detail screen's edit button carries the id; walk the wizard again.
-        $this->tap($tenant, "cbedit:{$rule->id}");
+        // Each field has its own button on the card, and changing one leaves the others alone.
+        $this->tap($tenant, "cbset:name:{$rule->id}");
         $this->type($tenant, 'renamed');
-        $this->tap($tenant, 'cbrail:card');
-        $this->type($tenant, '250000');
+        $this->tap($tenant, "cbset:type:{$rule->id}");
         $this->tap($tenant, 'cbtype:fixed');
         $this->type($tenant, '30000');
-        $this->type($tenant, '0');
-        $this->type($tenant, '-');
-        $this->type($tenant, '-');
 
         $this->assertSame(1, PaymentCashbackRule::count(), 'an edit must not fork the rule');
         $fresh = $rule->fresh();
         $this->assertSame('renamed', $fresh->name);
         $this->assertSame('fixed', $fresh->reward_type);
         $this->assertSame(30000.0, (float) $fresh->reward_value);
+        $this->assertSame([$rule->rail, (int) $rule->min_amount], [$fresh->rail, (int) $fresh->min_amount]);
     }
 
     // ── lifecycle ───────────────────────────────────────────────────────
@@ -374,7 +405,8 @@ class PaymentCashbackAdminTest extends TestCase
         $tenant = $this->shop();
 
         $this->tap($tenant, 'cbnew');
-        $out = $this->type($tenant, 'قانون تست');
+        $this->type($tenant, 'قانون تست');
+        $out = $this->tap($tenant, 'cbrails');
 
         foreach (PaymentCashbackService::RAILS as $rail) {
             $this->assertStringContainsString("cbrail:{$rail}", $out, "the rail step never offers «{$rail}»");

@@ -88,7 +88,26 @@ class PaymentCashbackService
             $reward = min($reward, (int) $rule->max_reward);
         }
 
-        return max(0, $reward);
+        // Never more than the payment itself: «۵۰٬۰۰۰ تومان ثابت» on a 10,000 top-up paid people to top up.
+        return max(0, min($reward, $amount));
+    }
+
+    /**
+     * What an ORDER would earn on this rail — the figure an invoice may promise.
+     *
+     * The invoice and the credit ask the same questions here, so a 🎁 is never shown and then withheld: a reseller's
+     * credit top-up earns nothing (OrderService credits the line and returns).
+     *
+     * @return array{rule: PaymentCashbackRule, amount: int}|null
+     */
+    public function previewFor(Order $order, string $rail, int $amount): ?array
+    {
+        $meta = $order->meta ?? [];
+        if (($meta['trial'] ?? false) || (int) ($meta['reseller_credit'] ?? 0) > 0) {
+            return null;
+        }
+
+        return $this->preview($order->tenant, $rail, $amount, self::scopeOf($order));
     }
 
     /**
@@ -124,7 +143,7 @@ class PaymentCashbackService
             }
 
             // Priced on what the customer BOUGHT or loaded, not on the gateway fee they paid on top.
-            $preview = $this->preview($order->tenant, $payment->rail, RailSurcharge::baseOf($payment), $scope);
+            $preview = $this->previewFor($order, $payment->rail, RailSurcharge::baseOf($payment));
             if (! $preview) {
                 return null;
             }
@@ -180,7 +199,12 @@ class PaymentCashbackService
         $taken = 0;
         $owed = 0;
 
-        foreach (PaymentCashbackRedemption::where('order_id', $order->id)->get() as $redemption) {
+        // …and the reward of the top-up that paid the rest of this order («پرداخت ترکیبی»): it was earned on the
+        // purchase and is recorded against the top-up, so a refund returned the price and left it behind.
+        $paidBy = Order::where('tenant_id', $order->tenant_id)->where('bot_user_id', $order->bot_user_id)
+            ->where('meta->then_pay_order', $order->id)->pluck('id')->push($order->id);
+
+        foreach (PaymentCashbackRedemption::whereIn('order_id', $paidBy)->get() as $redemption) {
             $amount = (int) round((int) $redemption->reward_amount * $share);
             $owed += $amount;
 

@@ -965,6 +965,14 @@ class MiniAppController
         return response()->json(['qr' => 'data:image/png;base64,'.base64_encode(QrService::png($data, 360))]);
     }
 
+    /** The wallet is a rail like any other: switched off, or withheld from this customer, it is off here too. */
+    private function walletRefusal(Tenant $tenant, BotUser $user): ?JsonResponse
+    {
+        return Switches::enabled($tenant, 'payment_wallet') && PaymentKeyboard::allowsRailFor($tenant, $user, 'wallet')
+            ? null
+            : response()->json(['error' => 'پرداخت از کیف پول در این فروشگاه برای شما در دسترس نیست.'], 403);
+    }
+
     /** Renew a service in-app FROM WALLET (mirrors AutoRenewCommand's atomic charge). */
     public function renew(Request $request, string $slug)
     {
@@ -979,6 +987,9 @@ class MiniAppController
             return $refusal;
         }
         if ($refusal = $this->gateRefusal($tenant, $user, rulesOnly: true, section: 'renew')) {
+            return $refusal;
+        }
+        if ($refusal = $this->walletRefusal($tenant, $user)) {
             return $refusal;
         }
         $account = Account::where('tenant_id', $tenant->id)->where('bot_user_id', $user->id)->find(self::scalar($request, 'id'));
@@ -1175,6 +1186,10 @@ class MiniAppController
         }
 
         $price = app(PricingService::class)->planPrice($plan, $location, $user->activeReseller(), $user);
+        // Asked once the price is known: a free plan takes nothing from the wallet, so a closed wallet does not close it.
+        if ($price > 0 && ($refusal = $this->walletRefusal($tenant, $user))) {
+            return $refusal;
+        }
         // A customer carrying an offer is priced BELOW this, so the catalogue figure is the wrong
         // thing to refuse them on: the discount is exactly what would have let them afford it. The
         // real check is the wallet debit inside the transaction, which cannot be fooled; this one
@@ -1283,9 +1298,11 @@ class MiniAppController
         $usable = [
             'gateway' => $gw !== '' && $tenant->switch('payment_gateway', true),
             'customgw' => $custom !== null && $tenant->switch('payment_customgw', true),
-            'crypto' => ! empty($config['crypto']) && $tenant->switch('payment_crypto', true),
-            'nowpay' => ! empty($config['nowpay']['api_key']) && $tenant->switch('payment_nowpay', true),
-            'plisio' => ! empty($config['plisio']['api_key']) && $tenant->switch('payment_plisio', true),
+            // Asked of the same railReady() the bot asks: «any key of Cryptomus is filled» offered it to a shop that had
+            // only typed a Tether rate, and every top-up ended in an error with card-to-card never offered.
+            'crypto' => PaymentKeyboard::railReady($tenant, 'crypto', buyer: $user) && $tenant->switch('payment_crypto', true),
+            'nowpay' => PaymentKeyboard::railReady($tenant, 'nowpay', buyer: $user) && $tenant->switch('payment_nowpay', true),
+            'plisio' => PaymentKeyboard::railReady($tenant, 'plisio', buyer: $user) && $tenant->switch('payment_plisio', true),
             // HooshPay's pay page is an https checkout the webview can open. TonPays hands out a
             // Telegram link, which is not a page, so it is not offered here.
             // …and not under HooshPay's floor: the invoice would be refused after the row exists.
@@ -1321,7 +1338,10 @@ class MiniAppController
         // migration, so the webview and the bot agree on what is offered. The same per-person gates the
         // bot's invoice asks: the hide list and, when the shop keeps card-to-card for trusted
         // customers, trust. Without this the webview handed out the card number the bot had just withheld.
-        $hasCard = BankCards::active($tenant) !== [];
+        // …and a card kept for what this money is for: the open invoice, or the wallet itself.
+        $hasCard = ($hybridFor
+            ? BankCards::forOrder($tenant, $hybridFor)
+            : BankCards::forBuyer($tenant, $user)) !== [];
         $cardOffered = $tenant->switch('payment_card', true) && $hasCard && PaymentKeyboard::allowsRailFor($tenant, $user, 'card');
         $cardLimit = $cardOffered ? RailLimits::refusal($tenant, $user, 'card', $amount) : null;
         if ($cardLimit !== null) {
@@ -1345,7 +1365,7 @@ class MiniAppController
         }
         [$tenant, $user] = $auth;
 
-        $amount = (int) preg_replace('/\D+/', '', Num::normalize(self::text($request, 'amount')));
+        $amount = (int) Num::intOrNull(self::text($request, 'amount'));
         if ($amount < 10000 || $amount > 50000000) {
             return response()->json(['error' => 'مبلغ نامعتبر است (حداقل ۱۰٬۰۰۰ تومان).'], 422);
         }
@@ -1407,7 +1427,7 @@ class MiniAppController
             }
             $amount = max(0, (int) $hybridFor->amount - (int) ($user)->wallet_balance);
         } else {
-            $amount = (int) preg_replace('/\D+/', '', Num::normalize(self::text($request, 'amount')));
+            $amount = (int) Num::intOrNull(self::text($request, 'amount'));
             if ($amount < 10000 || $amount > 50000000) {
                 return response()->json(['error' => 'مبلغ نامعتبر است (حداقل ۱۰٬۰۰۰ تومان).'], 422);
             }
@@ -1568,7 +1588,7 @@ class MiniAppController
         }
         if (! Switches::enabled($tenant, 'payment_wallet')
             || ! Switches::enabled($tenant, PaymentKeyboard::HYBRID_SWITCH)
-            || ! PaymentKeyboard::hybridAvailable($tenant, $user)) {
+            || ! PaymentKeyboard::hybridAvailable($tenant, $user, $order)) {
             return response()->json(['error' => 'پرداخت ترکیبی در این فروشگاه فعال نیست؛ کیف پول را شارژ کنید و دوباره پرداخت را بزنید.', 'code' => 'hybrid_off'], 403);
         }
         if (OrderPricing::followCatalogue($order) || OrderPricing::dropOutOfScopeDiscount($order)) {

@@ -6,6 +6,7 @@ use App\Bot\BotFactory;
 use App\Models\BotUser;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\PlatformSetting;
 use App\Models\Tenant;
 use App\Payments\PaymentManager;
 use App\Support\GatewayHealth;
@@ -38,6 +39,8 @@ class GatewayHealthTest extends TestCase
     {
         parent::setUp();
         Cache::flush();
+        PlatformSetting::put('usd_irt_rate', '60000');
+        PlatformSetting::put('usd_irt_rate_at', now()->toIso8601String());
         $this->sender = Nutgram::fake();
         BotFactory::fakeUsing(fn () => $this->sender);
         TelegramSender::flushBots();

@@ -109,7 +109,8 @@ class RefundRequestScreen extends BotScreen
         foreach ($pending as $request) {
             $who = trim((string) ($request->botUser?->first_name ?? '')) ?: (string) ($request->botUser?->telegram_id ?? '—');
             $kb->addRow(new InlineKeyboardButton(
-                '📨 '.Ui::label($who, 16).' — '.Ui::toman((int) ($request->order?->amount ?? 0)),
+                '📨 '.Ui::label($who, 16).' — '.Ui::toman((int) ($request->order?->amount ?? 0))
+                    .(($waited = (int) $request->created_at?->diffInDays(now())) > 0 ? ' · '.Num::persian((string) $waited).' روز پیش' : ''),
                 callback_data: "refreq:{$request->id}",
             ));
         }
@@ -378,6 +379,10 @@ class RefundRequestScreen extends BotScreen
         // Recomputed now, not carried in the callback data: this message stays on the operator's
         // phone and the customer can keep using the service while it sits there.
         $amount = $full ? null : ProRata::unused($account, $order)['refund'];
+        // Used up between the drawing and the tap: «بازگشت ۵٬۰۰۰» would have deleted the service and paid nothing.
+        if ($amount !== null && $amount <= 0) {
+            return $this->refusal('nothing_left', 'از وقتی این صفحه باز شده، سرویس کامل مصرف شده و سهم مصرف‌نشده صفر است. «بازگشت کل مبلغ» یا «رد» را انتخاب کنید.', true);
+        }
 
         // The figure the operator confirmed (the mini app sends it) against the one just computed: a
         // service used in between moves the pro-rata share, and the money must not follow a number

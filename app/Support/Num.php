@@ -88,6 +88,12 @@ final class Num
 
     public static function intOrNull(string $value): ?int
     {
+        // «۵۰ هزار» is fifty thousand, not fifty: dropping the word with the other non-digits saved a price a
+        // thousand times too low in every field that reads through here. Not wholly an amount → null, asked again.
+        if (preg_match('/\d\s*(?:هزار|میلیون|میلیارد|[km])(?![\p{L}])/iu', self::normalize($value)) === 1) {
+            return self::toman(ltrim(trim($value), "-+\u{2212}\u{2013}\u{2010}\u{2011}\u{2012}"));
+        }
+
         $digits = preg_replace('/\D+/', '', self::normalize($value));
 
         if ($digits === '' || $digits === null) {
@@ -160,6 +166,48 @@ final class Num
         }
 
         return self::intOrNull($value);
+    }
+
+    /**
+     * An amount in Toman as a seller writes one: «50000», «۵۰٬۰۰۰ تومان», «۵۰ هزار», «۱.۵ میلیون», «50k».
+     *
+     * The digits alone read «۵۰ هزار» as fifty Toman. Anything that is not wholly an amount is null, so
+     * the caller asks again instead of saving part of it.
+     */
+    public static function toman(string $value): ?int
+    {
+        $text = trim((string) preg_replace('/\s*(تومان|تومن|toman|ت)\s*$/iu', '', trim(self::normalize($value))));
+        // «۲ میلیون و ۵۰۰ هزار»: each part is an amount of its own.
+        $parts = preg_split('/\s+و\s+/u', $text) ?: [$text];
+        if (count($parts) > 1) {
+            $sum = 0;
+            foreach ($parts as $part) {
+                $one = str_contains($part, ' و ') ? null : self::toman($part);
+                if ($one === null) {
+                    return null;
+                }
+                $sum += $one;
+            }
+
+            return $sum;
+        }
+
+        $times = 1;
+        if (preg_match('/^(.+?)\s*(هزار|میلیون|میلیارد|k|m)$/iu', $text, $m) === 1) {
+            $times = match (mb_strtolower($m[2])) {
+                'هزار', 'k' => 1_000,
+                'میلیارد' => 1_000_000_000,
+                default => 1_000_000,
+            };
+            $text = trim($m[1]);
+        }
+
+        $amount = self::whole($text) ?? ($times > 1 ? self::decimalOrNull($text) : null);
+        if ($amount === null || $amount * $times > 1.0E12) {
+            return null;
+        }
+
+        return (int) round($amount * $times);
     }
 
     /** The inverse, for numbers shown to the user rather than parsed. */

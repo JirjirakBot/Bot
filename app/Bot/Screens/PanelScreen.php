@@ -34,6 +34,7 @@ use App\Support\Jalali;
 use App\Support\NextPlanRenewal;
 use App\Support\Num;
 use App\Support\PanelAdminLimits;
+use App\Support\PanelConnect;
 use App\Support\PanelDisplay;
 use App\Support\PanelFirstPurchase;
 use App\Support\PanelLeftovers;
@@ -48,6 +49,7 @@ use App\Support\ResellerTrust;
 use App\Support\Switches;
 use App\Support\TrialPolicy;
 use App\Support\Ui;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
@@ -69,6 +71,16 @@ use Throwable;
  */
 class PanelScreen extends BotScreen
 {
+    /** What reaching the panel depends on: changing one of these is checked against the panel at once. */
+    private const CONNECTION_FIELDS = ['url', 'token', 'user', 'pass'];
+
+    private const HIDDIFY_LINK_WRONG = "❌ این لینک ادمین هیدیفای نیست.\n\n"
+        ."لینک باید مسیر مخفی و شناسهٔ ادمین را داشته باشد، مثل:\n"
+        ."<code>https://panel.example.com/PROXY_PATH/ADMIN_UUID/admin/</code>\n\n"
+        .'دوباره بفرستید:';
+
+    private const STALE_STEP = 'این مرحله دیگر معتبر نیست؛ از آخرین پیام ادامه بدهید یا از «➕ افزودن پنل» دوباره شروع کنید.';
+
     /** How recent a stored health reading has to be for «تست اتصال» to answer from it. */
     private const HEALTH_FRESH_MINUTES = 6;
 
@@ -404,7 +416,10 @@ class PanelScreen extends BotScreen
             return;
         }
         $admin = $context->user();
-        $admin->update(['meta' => array_merge($admin->meta ?? [], ['panel_wizard' => []])]);
+        $admin->update(['meta' => array_merge($admin->meta ?? [], ['awaiting' => null, 'step_trail' => [], 'panel_wizard' => []])]);
+        // On the trail, so «◀️ مرحله قبل» from the name step comes back here: a wrong type tapped out of
+        // seventeen used to cost leaving the wizard.
+        $this->wizard->pushNav($admin, 'panelnew');
         // Derived from PanelType, so an adapter added to the factory is selectable the same day.
         // A hardcoded row of buttons is how `marzneshin` shipped fully implemented and unpickable.
         $kb = new InlineKeyboardMarkup;
@@ -422,51 +437,12 @@ class PanelScreen extends BotScreen
         $kb->addRow(new InlineKeyboardButton('❌ لغو', callback_data: 'cancel'));
         $context->bot->editMessageText(
             text: "🖥 افزودن پنل جدید\n━━━━━━━━━━━━━━\n"
-                ."نوع پنل خود را انتخاب کنید:\n\n"
-                .implode("\n", self::typeGuide()),
+                ."روی سرورتان کدام پنل نصب است؟\n\n"
+                .'بعد از این، فقط آدرس پنل و اطلاعات ورودش را می‌خواهیم. اتصال پیش از ذخیره امتحان می‌شود؛ اگر چیزی اشتباه باشد همان‌جا می‌گوییم کدام بخش.',
             reply_markup: $kb,
             parse_mode: 'HTML',
         );
         $context->bot->answerCallbackQuery();
-    }
-
-    /**
-     * «Which of these am I, and what will it ask me for» — derived from PanelType, not written out.
-     *
-     * The buttons above have come from PanelType::LABELS since `marzneshin` shipped fully working
-     * and unpickable, but this paragraph stayed hand-written and immediately fell behind it: it
-     * described 3x-ui, x-ui and the three login panels while the keyboard offered Hiddify, S-UI and
-     * Rebecca as well. A seller tapping a button the text did not mention had no idea what was about
-     * to be asked of them — which is the one thing this text exists to tell them.
-     *
-     * Grouped by what the wizard actually asks for, because that is the only difference between them
-     * that matters at the moment of choosing.
-     *
-     * @return list<string>
-     */
-    private static function typeGuide(): array
-    {
-        $groups = [];
-
-        foreach (PanelType::LABELS as $value => $label) {
-            $groups[match (true) {
-                $value === 'hiddify' => 'ورود با «لینک ادمین پنل»',
-                PanelType::tokenOrLogin($value) => 'ورود با «توکن API» یا «نام کاربری و رمز»',
-                PanelType::acceptsToken($value) => 'ورود با «توکن API»',
-                PanelType::keyPair($value) => 'ورود با «کلید API» (Key ID و Secret)',
-                default => 'ورود با «نام کاربری و رمز»',
-            }][] = ['label' => $label, 'steps' => PanelType::wizardSteps($value)];
-        }
-
-        $lines = [];
-
-        foreach ($groups as $how => $types) {
-            $names = implode(' · ', array_map(fn (array $t) => '<b>'.e($t['label']).'</b>', $types));
-            $steps = Num::persian((string) $types[0]['steps']);
-            $lines[] = "🔹 {$names} — {$how} ({$steps} مرحله)";
-        }
-
-        return $lines;
     }
 
     public function pickType(BotContext $context, string $type): void
@@ -489,18 +465,49 @@ class PanelScreen extends BotScreen
             $context,
             $u->fresh() ?? $u,
             'panelname',
-            "🖥 افزودن پنل\n━━━━━━━━━━━━━━\n"
-                ."یک نام دلخواه برای این پنل بفرستید. این نام فقط برای شناسایی خودتان در لیست پنل‌هاست.\n\n"
-                .'📝 نمونه: آلمان-۱ · Hetzner-DE · پنل اصلی',
+            '🖥 افزودن پنل · '.PanelType::label($type)."\n━━━━━━━━━━━━━━\n"
+                ."نام این سرور را بفرستید. مشتری موقع خرید همین نام را می‌بیند.\n\n"
+                ."📝 نمونه: آلمان · هلند ویژه\n"
+                .'⏭ نام پیشنهادی: «'.$this->suggestedName($context).'»',
             2,
             $total,
             edit: true,
         );
     }
 
+    /** «سرور ۲» — the first such name this shop does not use yet; short, and fit for a customer to read. */
+    private function suggestedName(BotContext $context): string
+    {
+        $taken = $context->tenant->panels()->pluck('name')->map(fn ($n) => trim((string) $n))->all();
+        for ($n = count($taken) + 1; in_array($name = 'سرور '.Num::persian((string) $n), $taken, true); $n++);
+
+        return $name;
+    }
+
+    /** `panelnamedef` — the suggested name, one tap. */
+    public function useSuggestedName(BotContext $context): void
+    {
+        if (! $this->requireAdmin($context, 'panels')) {
+            return;
+        }
+        $admin = $context->user();
+        if ($this->wizard->awaiting($admin) !== 'panelname') {
+            $context->bot->answerCallbackQuery(text: self::STALE_STEP, show_alert: true);
+
+            return;
+        }
+        $context->bot->answerCallbackQuery();
+        $this->saveName($context, $admin, $this->suggestedName($context));
+    }
+
     public function saveName(BotContext $context, BotUser $admin, string $name): void
     {
-        if (! $this->guards->isAdmin($context->tenant, (int) $admin->telegram_id)) {
+        if (! $this->answeredByAdmin($context, $admin, 'panels')) {
+            return;
+        }
+        if (trim(PremiumEmoji::strip(Ui::clean($name))) === '') {
+            $this->reask($context, $admin, 'panelname', '❌ نام خالی است. یک نام کوتاه بفرستید:');
+
             return;
         }
         // PremiumEmoji::truncate() rather than Ui::label(): the name may now carry a
@@ -526,56 +533,54 @@ class PanelScreen extends BotScreen
 
     public function saveUrl(BotContext $context, BotUser $admin, string $url): void
     {
-        if (! $this->guards->isAdmin($context->tenant, (int) $admin->telegram_id)) {
+        if (! $this->answeredByAdmin($context, $admin, 'panels')) {
             return;
         }
+        $w = $admin->meta['panel_wizard'] ?? [];
+        $type = (string) ($w['type'] ?? '');
+        if ($type === 'hiddify') {
+            $this->forgetTyped($context);   // its admin link carries the panel's key
+        }
+        $typed = $url;
+        $url = self::withScheme($url);
         if ($error = PanelUrlValidator::validate($url)) {
             $this->wizard->arm($admin, 'panelurl');
             $context->bot->sendMessage(text: "❌ {$error}\n\nآدرس صحیح پنل را دوباره بفرستید:", reply_markup: $this->stepKeyboard($admin));
 
             return;
         }
-        $w = array_merge($admin->meta['panel_wizard'] ?? [], ['base_url' => self::tidyBaseUrl((string) ($admin->meta['panel_wizard']['type'] ?? ''), $url)]);
+        if (empty($w['name'])) {
+            $this->incomplete($context);
+
+            return;
+        }
+        $w['base_url'] = self::tidyBaseUrl($type, $url);
+        $w['https_assumed'] = $url !== trim($typed);
 
         // Hiddify's admin link is the whole credential set — host, secret proxy path and API key in
         // one string — so this step finishes the wizard instead of leading to a token step. Asking
         // for the three parts separately would be asking a seller to take their own URL apart, and
         // the proxy path is the piece they would get wrong.
-        if (($w['type'] ?? '') === 'hiddify') {
+        if ($type === 'hiddify') {
             $parsed = self::parseHiddifyAdminLink($url);
 
             if ($parsed === null) {
                 $this->wizard->arm($admin, 'panelurl');
-                $context->bot->sendMessage(
-                    text: "❌ این لینک ادمین هیدیفای نیست.\n\n"
-                        ."لینک باید مسیر مخفی و شناسهٔ ادمین را داشته باشد، مثل:\n"
-                        ."<code>https://panel.example.com/PROXY_PATH/ADMIN_UUID/admin/</code>\n\n"
-                        .'دوباره بفرستید:',
-                    reply_markup: $this->stepKeyboard($admin),
-                    parse_mode: 'HTML',
-                );
+                $context->bot->sendMessage(text: self::HIDDIFY_LINK_WRONG, reply_markup: $this->stepKeyboard($admin), parse_mode: 'HTML');
 
                 return;
             }
 
-            if (empty($w['name'])) {
-                $context->bot->sendMessage(
-                    text: "اطلاعات این پنل کامل نیست، پس ذخیره نشد.\n"
-                        .'از «➕ افزودن پنل» دوباره شروع کنید و مراحل را پشت‌هم کامل کنید.',
-                    reply_markup: $this->backTo('admin:panels'),
-                );
+            $w['base_url'] = $parsed['base_url'];
+            $w['meta'] = array_merge((array) ($w['meta'] ?? []), ['proxy_path' => $parsed['proxy_path']]);
+            $this->connect($context, $admin, $w, ['token' => $parsed['api_key']]);
 
-                return;
-            }
+            return;
+        }
 
-            $admin->update(['meta' => array_merge($admin->meta ?? [], ['panel_wizard' => null])]);
-            $this->createAndDiscover($context, [
-                'type' => 'hiddify',
-                'name' => $w['name'],
-                'base_url' => $parsed['base_url'],
-                'token' => $parsed['api_key'],
-                'meta' => ['proxy_path' => $parsed['proxy_path']],
-            ]);
+        // The address was all that was wrong: the login typed a minute ago is tried on the new one.
+        if (($secret = self::heldSecret($w)) !== []) {
+            $this->connect($context, $admin, $w, $secret);
 
             return;
         }
@@ -610,6 +615,152 @@ class PanelScreen extends BotScreen
             $admin->update(['meta' => array_merge($admin->meta ?? [], ['panel_wizard' => $w])]);
             $this->askUsername($context, $admin->fresh() ?? $admin);
         }
+    }
+
+    /**
+     * «panel.example.com:2053/abc» without its `https://` — which is how a phone's address bar copies it.
+     * Only something shaped like a host is completed; «my panel» is still refused as no address at all.
+     */
+    private static function withScheme(string $url): string
+    {
+        $url = trim($url);
+
+        return preg_match('~^[a-z0-9][a-z0-9.-]*\.[a-z0-9-]{2,}(:\d{1,5})?([/?#]\S*)?$~i', $url) === 1
+            || preg_match('~^\d{1,3}(\.\d{1,3}){3}(:\d{1,5})?([/?#]\S*)?$~', $url) === 1
+                ? 'https://'.$url
+                : $url;
+    }
+
+    private function incomplete(BotContext $context): void
+    {
+        $context->bot->sendMessage(
+            text: "اطلاعات این پنل کامل نیست، پس ذخیره نشد.\n"
+                .'از «➕ افزودن پنل» دوباره شروع کنید و مراحل را پشت‌هم کامل کنید.',
+            reply_markup: $this->backTo('admin:panels'),
+        );
+    }
+
+    /**
+     * The login kept from an attempt that failed, so correcting the address does not cost retyping it.
+     * Encrypted, like the panel's own columns: the wizard bag is plain JSON.
+     *
+     * @return array{token?:string, username?:string, password?:string}
+     */
+    private static function heldSecret(array $w): array
+    {
+        if (! is_string($w['secret'] ?? null)) {
+            return [];
+        }
+        try {
+            return (array) json_decode(Crypt::decryptString($w['secret']), true);
+        } catch (Throwable) {
+            return [];
+        }
+    }
+
+    /**
+     * Try the wizard's answers with this login. The bag is written BEFORE the attempt, so a failure — or a
+     * request that dies in the middle of one — leaves everything typed so far in place.
+     *
+     * @param  array{token?:string, username?:string, password?:string}  $secret
+     */
+    private function connect(BotContext $context, BotUser $admin, array $w, #[\SensitiveParameter] array $secret): void
+    {
+        $w['secret'] = Crypt::encryptString((string) json_encode($secret));
+        $admin->update(['meta' => array_merge($admin->meta ?? [], ['awaiting' => null, 'panel_wizard' => $w])]);
+
+        $this->createAndDiscover($context, array_filter([
+            'type' => $w['type'] ?? null, 'name' => $w['name'] ?? null, 'base_url' => $w['base_url'] ?? null,
+            'meta' => $w['meta'] ?? null,
+        ]) + $secret);
+    }
+
+    /**
+     * `panelfix:{what}` — the ways on from a connection that failed: try again, correct one answer, accept
+     * a certificate nobody signed, or go through a proxy. Every other answer is kept.
+     */
+    public function fixConnection(BotContext $context, string $what): void
+    {
+        if (! $this->requireAdmin($context, 'panels')) {
+            return;
+        }
+        $admin = $context->user();
+        $w = $admin->meta['panel_wizard'] ?? [];
+        $secret = is_array($w) ? self::heldSecret($w) : [];
+        $type = (string) ($w['type'] ?? '');
+        if ($secret === [] || empty($w['name']) || empty($w['base_url'])) {
+            $context->bot->answerCallbackQuery(text: self::STALE_STEP, show_alert: true);
+
+            return;
+        }
+
+        if ($what === 'url') {
+            $this->ask(
+                $context, $admin, 'panelurl',
+                "🌐 آدرس درست پنل را بفرستید.\n\nآدرسی که امتحان شد:\n<code>".e((string) $w['base_url'])."</code>\n\n"
+                    .$this->setupHints($type)['url'],
+                edit: true, parseMode: 'HTML',
+            );
+
+            return;
+        }
+        if ($what === 'cred') {
+            if (PanelType::tokenOrLogin($type)) {
+                $context->bot->answerCallbackQuery();
+                $this->credentialChoice($context, $admin);
+            } elseif (PanelType::tokenOnly($type)) {
+                $this->ask($context, $admin, 'paneltoken', "🔑 توکن درست را بفرستید.\n\n".$this->setupHints($type)['credential'], edit: true, parseMode: 'HTML');
+            } else {
+                $context->bot->answerCallbackQuery();
+                $this->askUsername($context, $admin);
+            }
+
+            return;
+        }
+        if ($what === 'proxy') {
+            $this->ask(
+                $context, $admin, 'panelproxy',
+                "🧦 آدرس پروکسی را بفرستید تا ربات از آن به پنل وصل شود.\n\nنمونه: socks5://user:pass@1.2.3.4:1080\n\n"
+                    .'همهٔ درخواست‌های ربات به این پنل از همین پروکسی می‌گذرد؛ بعداً از «⚙️ تنظیمات پیشرفته»ی پنل عوض می‌شود.',
+                edit: true,
+            );
+
+            return;
+        }
+        if (! in_array($what, ['retry', 'tls'], true)) {
+            $context->bot->answerCallbackQuery();
+
+            return;
+        }
+
+        $context->bot->answerCallbackQuery(text: '⏳ در حال امتحان اتصال…');
+        if ($what === 'tls') {
+            $w['meta'] = array_merge((array) ($w['meta'] ?? []), ['verify_tls' => false]);
+        }
+        $this->connect($context, $admin, $w, $secret);
+    }
+
+    /** TextRouter `panelproxy` — the add wizard's «from a proxy» way on. */
+    public function saveWizardProxy(BotContext $context, BotUser $admin, string $proxy): void
+    {
+        if (! $this->answeredByAdmin($context, $admin, 'panels')) {
+            return;
+        }
+        $this->forgetTyped($context);
+        $w = $admin->meta['panel_wizard'] ?? [];
+        $secret = self::heldSecret($w);
+        if ($secret === []) {
+            $this->incomplete($context);
+
+            return;
+        }
+        if (($error = ProxyUrlValidator::validate($proxy)) !== null) {
+            $this->reask($context, $admin, 'panelproxy', "❌ {$error}\nدوباره بفرستید:");
+
+            return;
+        }
+        $w['meta'] = array_merge((array) ($w['meta'] ?? []), ['proxy' => trim($proxy)]);
+        $this->connect($context, $admin, $w, $secret);
     }
 
     /**
@@ -685,7 +836,8 @@ class PanelScreen extends BotScreen
             'paneluser',
             "🖥 افزودن پنل\n━━━━━━━━━━━━━━\n"
                 .(PanelType::keyPair((string) ($w['type'] ?? '')) ? 'شناسهٔ کلید API (Key ID) را بفرستید.' : 'نام کاربری ادمین پنل را بفرستید.')."\n\n"
-                .$this->setupHints((string) ($w['type'] ?? ''))['credential'],
+                .$this->setupHints((string) ($w['type'] ?? ''))['credential']
+                ."\n\n💡 می‌توانید هر دو را در یک پیام بفرستید: ".(PanelType::keyPair((string) ($w['type'] ?? '')) ? 'خط اول Key ID، خط دوم Secret.' : 'خط اول نام کاربری، خط دوم رمز.'),
             4,
             5,
             parseMode: 'HTML',
@@ -786,18 +938,15 @@ class PanelScreen extends BotScreen
         ];
     }
 
-    public function saveToken(BotContext $context, BotUser $admin, string $token): void
+    public function saveToken(BotContext $context, BotUser $admin, #[\SensitiveParameter] string $token): void
     {
-        if (! $this->guards->isAdmin($context->tenant, (int) $admin->telegram_id)) {
+        if (! $this->answeredByAdmin($context, $admin, 'panels')) {
             return;
         }
+        $this->forgetTyped($context);
         $w = $admin->meta['panel_wizard'] ?? [];
         if (empty($w['name']) || empty($w['base_url'])) {
-            $context->bot->sendMessage(
-                text: "اطلاعات این پنل کامل نیست، پس ذخیره نشد.\n"
-                    .'از «➕ افزودن پنل» دوباره شروع کنید و مراحل را پشت‌هم کامل کنید.',
-                reply_markup: $this->backTo('admin:panels'),
-            );
+            $this->incomplete($context);
 
             return;
         }
@@ -818,13 +967,21 @@ class PanelScreen extends BotScreen
 
             return;
         }
-        $admin->update(['meta' => array_merge($admin->meta ?? [], ['panel_wizard' => null])]);
-        $this->createAndDiscover($context, ['type' => $type, 'name' => $w['name'], 'base_url' => $w['base_url'], 'token' => $token]);
+        $this->connect($context, $admin, ['type' => $type] + $w, ['token' => $token]);
     }
 
     public function saveUsername(BotContext $context, BotUser $admin, string $username): void
     {
-        if (! $this->guards->isAdmin($context->tenant, (int) $admin->telegram_id)) {
+        if (! $this->answeredByAdmin($context, $admin, 'panels')) {
+            return;
+        }
+        // Both on one message, a line each: the way a login is kept in a note, and one step less.
+        $lines = array_values(array_filter(array_map('trim', preg_split('/\R/u', $username) ?: []), fn ($l) => $l !== ''));
+        if (count($lines) === 2) {
+            $w = array_merge($admin->meta['panel_wizard'] ?? [], ['username' => $lines[0]]);
+            $admin->update(['meta' => array_merge($admin->meta ?? [], ['panel_wizard' => $w])]);
+            $this->savePassword($context, $admin->fresh() ?? $admin, $lines[1]);
+
             return;
         }
         $w = array_merge($admin->meta['panel_wizard'] ?? [], ['username' => $username]);
@@ -835,45 +992,32 @@ class PanelScreen extends BotScreen
             'panelpass',
             "🖥 افزودن پنل\n━━━━━━━━━━━━━━\n"
                 .(PanelType::keyPair((string) ($w['type'] ?? '')) ? 'Secret همان کلید API را بفرستید.' : 'رمز عبور همان ادمین را بفرستید.')."\n\n"
-                ."🔒 رمز به‌صورت رمزنگاری‌شده ذخیره می‌شود.\n"
-                .'🧹 پیشنهاد امنیتی: پس از افزوده‌شدن پنل، پیام حاوی رمز را از این گفتگو پاک کنید.',
+                .'🔒 پیام شما همان لحظه از گفتگو پاک می‌شود و رمز، رمزنگاری‌شده ذخیره می‌شود.',
             5,
             5,
         );
     }
 
-    public function savePassword(BotContext $context, BotUser $admin, string $password): void
+    public function savePassword(BotContext $context, BotUser $admin, #[\SensitiveParameter] string $password): void
     {
-        if (! $this->guards->isAdmin($context->tenant, (int) $admin->telegram_id)) {
+        if (! $this->answeredByAdmin($context, $admin, 'panels')) {
             return;
         }
+        $this->forgetTyped($context);
         $w = $admin->meta['panel_wizard'] ?? [];
         if (empty($w['name']) || empty($w['base_url']) || empty($w['username'])) {
-            $context->bot->sendMessage(
-                text: "اطلاعات این پنل کامل نیست، پس ذخیره نشد.\n"
-                    .'از «➕ افزودن پنل» دوباره شروع کنید و مراحل را پشت‌هم کامل کنید.',
-                reply_markup: $this->backTo('admin:panels'),
-            );
+            $this->incomplete($context);
 
             return;
         }
-        $admin->update(['meta' => array_merge($admin->meta ?? [], ['panel_wizard' => null])]);
-        $this->createAndDiscover($context, [
-            // x-ui (علیرضا), PasarGuard and Marzban all authenticate with username/password —
-            // keep whichever the admin chose.
-            'type' => PanelType::needsLogin((string) ($w['type'] ?? '')) ? $w['type'] : 'pasarguard',
-            'name' => $w['name'], 'base_url' => $w['base_url'],
-            'username' => $w['username'], 'password' => $password,
-        ]);
+        // x-ui (علیرضا), PasarGuard and Marzban all authenticate with username/password — keep
+        // whichever the admin chose.
+        $w['type'] = PanelType::needsLogin((string) ($w['type'] ?? '')) ? $w['type'] : 'pasarguard';
+        $this->connect($context, $admin, $w, ['username' => $w['username'], 'password' => $password]);
     }
 
     public function createAndDiscover(BotContext $context, array $data): void
     {
-        // Both x-ui forks are probed before saving, because on both the failure is silent later:
-        //  • 3x-ui — only ≥ 3.0.0 may be added at all, since it must answer the token REST API.
-        //    Older builds use a different (cookie-session) API and fail this probe.
-        //  • x-ui (علیرضا) — the credentials ARE the API key, so wrong ones would be stored happily
-        //    and only surface as a failed order.
         // ── One address, two admin accounts ──────────────────────────────────────────────────
         //
         // Adding the SAME CONNECTION twice is still refused: node discovery would run on both, every
@@ -900,6 +1044,7 @@ class PanelScreen extends BotScreen
             : ($data['username'] ?? null) !== null && $p->username === $data['username']);
 
         if ($twin) {
+            $this->endWizard($context);
             $context->bot->sendMessage(
                 text: "⚠️ همین پنل با همین حساب قبلاً ثبت شده است: «{$twin->name}».\n\n"
                     .'ثبت دوبارهٔ یک حساب، لوکیشن‌ها را تکراری می‌کند و چیزی به فروشگاه اضافه نمی‌کند. '
@@ -913,134 +1058,34 @@ class PanelScreen extends BotScreen
             return;
         }
 
-        $type = $data['type'] ?? null;
-        // Hiddify joins the probed set for exactly the alireza reason: what the seller pasted IS the
-        // credential, so a wrong proxy path or a stale admin uuid would be saved happily and surface
-        // only as a customer's failed order.
-        // WGPanel too: a key id and secret typed by hand are a credential nothing else checks.
-        if (in_array($type, ['3x-ui', 'alireza', 'hiddify', 'wgdashboard', 'wgpanel', 'nexora', 'remnawave', 'mikrotik', 'ibsng', 'wgmate', 'ovira'], true)) {
-            $probe = new Panel(array_merge(['tenant_id' => $context->tenant->id, 'status' => 'active', 'audience' => 'all'], $data));
-            $ok = false;
-            $probeError = null;
-            try {
-                $health = app(PanelAdapterFactory::class)->make($probe)->health();
-                $ok = $health->reachable;
-                $probeError = $health->error;
-            } catch (Throwable $e) {
-                report($e);
-            }
-            if (! $ok) {
-                if ($type === 'ovira') {
-                    // The panel's own reason first (a wrong IP list, an expired token, a blocked reseller) — the
-                    // checklist below is for when it said nothing useful.
-                    $why = OviraErrors::persian(OviraErrors::keyIn($probeError), $probeError);
-                    $context->bot->sendMessage(text: "❌ ارتباط با پنل Ovira برقرار نشد؛ پنل اضافه نشد.\n━━━━━━━━━━━━━━\n"
-                        .($why !== null ? "{$why}\n\n" : '')
-                        ."موارد زیر را بررسی کنید:\n"
-                        ."۱) آدرس همراه با مسیر مخفی پنل باشد — بهترین راه کپی «API base URL» از Settings ← API است\n"
-                        ."۲) پورت و http/https درست باشد و پنل از این سرور در دسترس باشد\n"
-                        ."۳) توکن API کامل کپی شده (با ovk_ شروع شود) و حذف یا منقضی نشده باشد\n"
-                        ."۴) آی‌پی سرور ربات در «Allowed IPs» توکن باشد (یا آن فهرست خالی باشد)\n"
-                        .'۵) حساب صاحب توکن غیرفعال، منقضی یا بدون حجم نباشد');
+        // Every type is probed before it is saved: what the seller typed IS the credential, and a wrong one
+        // saved happily surfaces only as a customer's failed order. Marzban, PasarGuard, Marzneshin, S-UI,
+        // Rebecca and VPN-UI used to be saved unprobed, answered «✅ اضافه شد» and failed a minute later.
+        $type = (string) ($data['type'] ?? '');
+        $probe = new Panel(array_merge(['tenant_id' => $context->tenant->id, 'status' => 'active', 'audience' => 'all'], $data));
+        $ok = false;
+        $health = null;
+        $probeError = null;
+        try {
+            $health = app(PanelAdapterFactory::class)->make($probe)->health();
+            $ok = $health->reachable;
+            $probeError = $health->error;
+        } catch (Throwable $e) {
+            report($e);
+            $probeError = $e->getMessage();
+        }
+        if (! $ok) {
+            $this->connectionFailed($context, $type, $probeError, $probe);
 
-                    return;
-                }
-                if ($type === 'wgdashboard') {
-                    $context->bot->sendMessage(text: "❌ ارتباط با WGDashboard برقرار نشد؛ پنل اضافه نشد.\n━━━━━━━━━━━━━━\n"
-                        ."موارد زیر را بررسی کنید:\n"
-                        ."۱) آدرس و پورت درست باشد (پیش‌فرض ۱۰۰۸۶) و داشبورد از این سرور در دسترس باشد\n"
-                        ."۲) در Settings بخش «API Keys» روشن باشد\n"
-                        .'۳) کلید API کامل کپی شده و منقضی یا حذف نشده باشد');
-
-                    return;
-                }
-                if ($type === 'nexora') {
-                    $context->bot->sendMessage(text: "❌ ارتباط با پنل نکسورا برقرار نشد؛ پنل اضافه نشد.\n━━━━━━━━━━━━━━\n"
-                        ."موارد زیر را بررسی کنید:\n"
-                        ."۱) مسیر مخفی (base path) پنل در انتهای آدرس آمده باشد — مثل https://host:28431/secret-path\n"
-                        ."۲) پورت و http/https درست باشد و پنل از این سرور در دسترس باشد\n"
-                        ."۳) توکن API کامل کپی شده و حذف یا منقضی نشده باشد\n"
-                        .'۴) توکن دسترسی خواندن «users» داشته باشد');
-
-                    return;
-                }
-                if ($type === 'remnawave') {
-                    $context->bot->sendMessage(text: "❌ ارتباط با پنل Remnawave برقرار نشد؛ پنل اضافه نشد.\n━━━━━━━━━━━━━━\n"
-                        ."موارد زیر را بررسی کنید:\n"
-                        ."۱) آدرس همان آدرس دامنه‌ای باشد که داشبورد با آن باز می‌شود (مثل https://panel.example.com)، بدون مسیر صفحه‌ها\n"
-                        ."۲) توکن «API Token» باشد، نه توکن ورود ادمین، و کامل کپی شده باشد\n"
-                        ."۳) توکن دسترسی خواندن «users» داشته باشد\n"
-                        .'۴) نسخهٔ پنل ۲٫۱ یا بالاتر باشد');
-
-                    return;
-                }
-                if ($type === 'ibsng') {
-                    $context->bot->sendMessage(text: "❌ ورود به IBSng انجام نشد؛ پنل اضافه نشد.\n━━━━━━━━━━━━━━\n"
-                        ."موارد زیر را بررسی کنید:\n"
-                        ."۱) آدرس همان سایتی باشد که /IBSng/admin روی آن باز می‌شود و از این سرور در دسترس باشد\n"
-                        ."۲) نام کاربری و رمز، همان ادمینی باشند که با آن وارد IBSng می‌شوید\n"
-                        .'۳) آدرس با http یا https درست شروع شود (پورت را هم اگر غیر استاندارد است بیاورید)');
-
-                    return;
-                }
-                if ($type === 'wgmate') {
-                    $context->bot->sendMessage(text: "❌ ارتباط با WG-Mate برقرار نشد؛ پنل اضافه نشد.\n━━━━━━━━━━━━━━\n"
-                        ."موارد زیر را بررسی کنید:\n"
-                        ."۱) آدرس پنل درست باشد، بدون /api، و از این سرور در دسترس باشد\n"
-                        ."۲) کلید API کامل کپی شده و حذف یا منقضی نشده باشد\n"
-                        .'۳) پورت و http/https درست باشد');
-
-                    return;
-                }
-                if ($type === 'mikrotik') {
-                    $context->bot->sendMessage(text: "❌ ارتباط با روتر MikroTik برقرار نشد؛ پنل اضافه نشد.\n━━━━━━━━━━━━━━\n"
-                        ."موارد زیر را بررسی کنید:\n"
-                        ."۱) سرویس www-ssl (یا www) در IP ← Services روشن و از این سرور در دسترس باشد\n"
-                        ."۲) نام کاربری و رمز همان کاربر روتر باشد و دسترسی REST/API و policy مناسب داشته باشد\n"
-                        ."۳) RouterOS نسخهٔ ۷ باشد و بستهٔ user-manager نصب و فعال باشد\n"
-                        .'۴) گواهی SSL پیش‌فرض روتر خودامضاست و ربات آن را رد می‌کند؛ گواهی معتبر نصب کنید، یا (روی شبکهٔ خصوصی/تونل) با سرویس www و آدرس http:// وصل شوید');
-
-                    return;
-                }
-                if ($type === 'wgpanel') {
-                    $context->bot->sendMessage(text: "❌ ارتباط با WGPanel جیرجیرک برقرار نشد؛ پنل اضافه نشد.\n━━━━━━━━━━━━━━\n"
-                        ."موارد زیر را بررسی کنید:\n"
-                        ."۱) آدرس پنل درست باشد و از این سرور در دسترس باشد\n"
-                        ."۲) Key ID و Secret کامل کپی شده و کلید revoke نشده باشد\n"
-                        ."۳) کلید دسترسی read داشته باشد\n"
-                        .'۴) ساعت سرور ربات دقیق باشد (پنل اختلاف بیش از ۵ دقیقه را رد می‌کند)');
-
-                    return;
-                }
-                if ($type === 'hiddify') {
-                    // A different checklist entirely: nothing here was typed by hand, so «check the
-                    // token» is unhelpful — what can be wrong is the link itself or the panel's reach.
-                    $context->bot->sendMessage(text: "❌ ارتباط با پنل هیدیفای برقرار نشد؛ پنل اضافه نشد.\n━━━━━━━━━━━━━━\n"
-                        ."موارد زیر را بررسی کنید:\n"
-                        ."۱) لینک ادمین را کامل و تازه کپی کرده باشید (مسیر مخفی پنل با هر بار تغییر تنظیمات عوض می‌شود)\n"
-                        ."۲) همان لینک در مرورگر پنل مدیریت را باز کند\n"
-                        ."۳) پنل از این سرور در دسترس باشد (فایروال/دامنه)\n"
-                        .'۴) دسترسی API در پنل فعال باشد');
-
-                    return;
-                }
-
-                // Name the likely causes in the order they actually occur — «check your token»
-                // alone sent admins hunting through the panel when the URL was the problem.
-                $context->bot->sendMessage(text: "❌ ارتباط با پنل برقرار نشد؛ پنل اضافه نشد.\n━━━━━━━━━━━━━━\n"
-                    ."موارد زیر را بررسی کنید:\n"
-                    ."۱) مسیر پایهٔ پنل (web base path) در انتهای آدرس آمده باشد — مثل https://host:2053/aBcD1234\n"
-                    ."۲) پورت و http/https درست باشد و پنل از این سرور در دسترس باشد\n"
-                    .($type === 'alireza'
-                        ? "۳) نام کاربری و رمز، همان‌هایی باشند که با آن‌ها وارد پنل می‌شوید\n"
-                        : "۳) توکن API معتبر و کامل کپی شده باشد\n"
-                            .'۴) نسخهٔ 3x-ui ۳.۰.۰ یا بالاتر باشد (نسخه‌های قدیمی‌تر API Token ندارند)'));
-
-                return;
-            }
+            return;
         }
 
-        $panel = Panel::create(array_merge(['tenant_id' => $context->tenant->id, 'status' => 'active', 'audience' => 'all'], $data));
+        // With the reading just taken: a panel that has this second answered is not «🟡 هنوز بررسی نشده».
+        $panel = Panel::create(array_merge([
+            'tenant_id' => $context->tenant->id, 'status' => 'active', 'audience' => 'all',
+            'health' => ['reachable' => true, 'version' => $health?->version, 'latencyMs' => $health?->latencyMs, 'error' => null, 'fails' => 0],
+            'last_health_at' => now(),
+        ], $data));
 
         // A second account on a host the shop already has is allowed, but it is worth saying out
         // loud: the seller is about to see two of every location and will wonder which is which.
@@ -1054,7 +1099,8 @@ class PanelScreen extends BotScreen
         // all, and an admin who has just typed a password deserves the verdict rather than a maybe.
         // Discovering the nodes does not: the panel exists either way, and the discovery is several
         // more sequential calls to the same remote. So it reports separately.
-        SyncPanelNodesJob::dispatch($panel->id, (int) $context->bot->userId());
+        SyncPanelNodesJob::dispatch($panel->id, (int) $context->bot->userId(), justAdded: true);
+        $this->endWizard($context);
         // WGPanel can push quota and expiry events instead of waiting for the next poll. Registered here,
         // off the request; the seller hears about it only if something needs them (a key without the
         // `webhooks` permission, an older panel) — the panel works either way.
@@ -1068,10 +1114,51 @@ class PanelScreen extends BotScreen
         }
 
         $context->bot->sendMessage(
-            text: "✅ پنل «{$panel->name}» اضافه شد.\n\n⏳ در حال شناسایی لوکیشن‌های آن؛ نتیجه را در پیام بعدی می‌فرستیم.".$note,
+            text: "✅ اتصال برقرار شد و پنل «{$panel->name}» اضافه شد.\n\n⏳ در حال شناسایی لوکیشن‌های آن؛ نتیجه و قدم بعدی را در پیام بعدی می‌فرستیم.".$note,
             reply_markup: new InlineKeyboardMarkup()->addRow(
                 new InlineKeyboardButton('🔙 بازگشت', callback_data: "apanel:{$panel->id}"),
             ),
+        );
+    }
+
+    /** The wizard is over: nothing of it — the encrypted login least of all — outlives the panel it made. */
+    private function endWizard(BotContext $context): void
+    {
+        // Re-read: the step that got here may have written the bag through another copy of this user.
+        $admin = $context->user()->refresh();
+        if (isset($admin->meta['panel_wizard'])) {
+            $admin->update(['meta' => $this->wizard->withoutTransient($admin->meta ?? [])]);
+        }
+    }
+
+    /** What went wrong, and a button for each way on. */
+    private function connectionFailed(BotContext $context, string $type, ?string $error, Panel $probe): void
+    {
+        $w = $context->user()->refresh()->meta['panel_wizard'] ?? [];
+        $kind = PanelConnect::kind($error);
+        $kb = new InlineKeyboardMarkup;
+        if (is_array($w) && self::heldSecret($w) !== []) {
+            if ($kind === PanelConnect::CERTIFICATE && ($probe->meta['verify_tls'] ?? true)) {
+                $kb->addRow(new InlineKeyboardButton('🔓 وصل شو بدون بررسی گواهی', callback_data: 'panelfix:tls', style: Ui::PRIMARY));
+            }
+            if ($type === 'hiddify') {
+                $kb->addRow(new InlineKeyboardButton('🔗 اصلاح لینک ادمین', callback_data: 'panelfix:url'));
+            } else {
+                $kb->addRow(
+                    new InlineKeyboardButton('🌐 اصلاح آدرس', callback_data: 'panelfix:url'),
+                    new InlineKeyboardButton('🔑 اصلاح ورود', callback_data: 'panelfix:cred'),
+                );
+            }
+            $kb->addRow(new InlineKeyboardButton('🔄 دوباره امتحان کن', callback_data: 'panelfix:retry'));
+            if (in_array($kind, [PanelConnect::UNREACHABLE, null], true)) {
+                $kb->addRow(new InlineKeyboardButton('🧦 اتصال از پروکسی', callback_data: 'panelfix:proxy'));
+            }
+        }
+        $kb->addRow(new InlineKeyboardButton('❌ لغو', callback_data: 'cancel'));
+
+        $context->bot->sendMessage(
+            text: PanelConnect::failure($type, $error, (bool) ($w['https_assumed'] ?? false)),
+            reply_markup: $kb,
         );
     }
 
@@ -1096,9 +1183,11 @@ class PanelScreen extends BotScreen
         $u = $context->user();
         $u->update(['meta' => array_merge($u->meta ?? [], ['awaiting' => "pefield:{$field}:{$id}"])]);
         $labels = [
-            'name' => 'نام جدید پنل را بفرستید:',
-            'url' => 'آدرس جدید پنل را با http/https بفرستید (مثال: https://panel.example.com:2053):',
-            'token' => 'توکن API جدید پنل را بفرستید:',
+            'name' => "نام جدید پنل را بفرستید. مشتری هم همین نام را می‌بیند.\n\n✏️ الان: ".PremiumEmoji::strip((string) $target?->name),
+            'url' => $target?->type === 'hiddify'
+                ? "🔗 لینک ادمین تازهٔ هیدیفای را کامل بفرستید (آدرس، مسیر مخفی و کلید همه در همین لینک است):\nhttps://panel.example.com/PROXY_PATH/ADMIN_UUID/admin/"
+                : "آدرس جدید پنل را همان‌طور که در مرورگر باز می‌کنید بفرستید (مثال: https://panel.com:2053).\n\n✏️ الان: ".$target?->base_url,
+            'token' => "توکن API جدید پنل را بفرستید.\n\n🔒 پیام شما همان لحظه از گفتگو پاک می‌شود.",
             'user' => PanelType::keyPair((string) $target?->type) ? 'شناسهٔ کلید API جدید (Key ID) را بفرستید:' : 'نام کاربری ادمین جدید را بفرستید:',
             'pass' => PanelType::keyPair((string) $target?->type) ? 'Secret کلید API را بفرستید (پس از rotate، Secret جدید):' : 'رمز عبور ادمین جدید را بفرستید:',
             // «-» is how a panel goes back to following the shop, and it has to be said out loud:
@@ -1173,14 +1262,32 @@ class PanelScreen extends BotScreen
             return;
         }
         $value = trim($value);
+        if (in_array($field, ['token', 'pass', 'proxy'], true) || ($field === 'url' && $panel->type === 'hiddify')) {
+            $this->forgetTyped($context);
+        }
 
+        $hiddifyLink = null;
         if ($field === 'url') {
+            $value = self::withScheme($value);
             if ($error = PanelUrlValidator::validate($value)) {
                 $this->wizard->arm($admin, "pefield:url:{$id}");
                 $context->bot->sendMessage(text: "❌ {$error}\nدوباره بفرستید:", reply_markup: $this->stepKeyboard($admin));
 
                 return;
             }
+            // Hiddify moves its secret path whenever its settings change, and the link is how the seller
+            // brings the new one. Saved as a plain address it kept the old path and key, and broke the panel.
+            if ($panel->type === 'hiddify' && ($hiddifyLink = self::parseHiddifyAdminLink($value)) === null) {
+                $this->wizard->arm($admin, "pefield:url:{$id}");
+                $context->bot->sendMessage(text: self::HIDDIFY_LINK_WRONG, reply_markup: $this->stepKeyboard($admin), parse_mode: 'HTML');
+
+                return;
+            }
+        }
+        if ($field === 'name' && trim(PremiumEmoji::strip(Ui::clean($value))) === '') {
+            $this->reask($context, $admin, "pefield:name:{$id}", '❌ نام خالی است. یک نام کوتاه بفرستید:');
+
+            return;
         }
 
         if ($field === 'sort') {
@@ -1470,45 +1577,78 @@ class PanelScreen extends BotScreen
         }
 
         match ($field) {
-            'name' => $panel->update(['name' => mb_substr($value, 0, 60)]),
-            'url' => $panel->update(['base_url' => self::tidyBaseUrl((string) $panel->type, $value)]),
+            'name' => $panel->update(['name' => PremiumEmoji::truncate(Ui::clean($value), 60)]),
+            'url' => $panel->update($hiddifyLink !== null
+                ? [
+                    'base_url' => $hiddifyLink['base_url'], 'token' => $hiddifyLink['api_key'],
+                    'meta' => array_merge($panel->meta ?? [], ['proxy_path' => $hiddifyLink['proxy_path']]),
+                ]
+                : ['base_url' => self::tidyBaseUrl((string) $panel->type, $value)]),
             'token' => $panel->update(['token' => $value]),
             'user' => $panel->update(['username' => $value]),
             'pass' => $panel->update(['password' => $value]),
             default => null,
         };
 
+        $kb = new InlineKeyboardMarkup;
+        $note = '';
+        if (in_array($field, self::CONNECTION_FIELDS, true)) {
+            [$note, $connected] = $this->editCheck($panel->refresh());
+            // The name alone was changed and the old password does not fit it: ask for the other half here.
+            if (! $connected && $field === 'user') {
+                $kb->addRow(new InlineKeyboardButton(PanelType::keyPair((string) $panel->type) ? '🔒 Secret جدید' : '🔒 رمز جدید', callback_data: "peset:pass:{$panel->id}", style: Ui::PRIMARY));
+            }
+        }
         $context->bot->sendMessage(
-            text: '✅ پنل به‌روزرسانی شد.'.$this->oviraEditCheck($panel, $field),
-            reply_markup: new InlineKeyboardMarkup()->addRow($this->fieldBack($field, $panel)),
+            text: '✅ پنل به‌روزرسانی شد.'.$note,
+            reply_markup: $kb->addRow($this->fieldBack($field, $panel)),
         );
     }
 
     /**
-     * An Ovira panel that already sells has every service behind its address and token, so a changed one is asked once, right
-     * away: a wrong secret path or a token the panel refuses is told to the admin now, not found by the first customer's
-     * renewal. One request; the answer never undoes the edit.
+     * A panel that already sells has every service behind its address and login, so a changed one is asked
+     * once, right away: a wrong secret path or a refused password is told to the admin now, not found by
+     * the first customer's renewal. One request; the answer never undoes the edit.
+     *
+     * The reading is kept: «تست اتصال» and the list showed the OLD address's health for minutes after it.
+     *
+     * @return array{0:string, 1:bool} the line to add, and whether the panel answered
      */
-    private function oviraEditCheck(Panel $panel, string $field): string
+    private function editCheck(Panel $panel): array
     {
-        if ($panel->type !== 'ovira' || ! in_array($field, ['url', 'token'], true)) {
-            return '';
-        }
-
+        $health = null;
+        $error = null;
         try {
-            $health = app(PanelAdapterFactory::class)->make($panel->refresh())->health();
+            $health = app(PanelAdapterFactory::class)->make($panel)->health();
+            $error = $health->error;
         } catch (Throwable $e) {
             report($e);
-
-            return "\n\n⚠️ ارتباط با پنل بررسی نشد.";
+            $error = $e->getMessage();
         }
-        if ($health->reachable) {
-            return "\n🟢 ارتباط با پنل برقرار است.";
+        $ok = (bool) $health?->reachable;
+        $panel->update([
+            // The failure streak and the status stay the monitor's (CheckPanelHealthJob).
+            'health' => [
+                'reachable' => $ok, 'version' => $health?->version, 'latencyMs' => $health?->latencyMs,
+                'error' => $error === null ? null : mb_scrub($error), 'fails' => (int) ($panel->health['fails'] ?? 0),
+            ],
+            'last_health_at' => now(),
+        ]);
+        if ($ok) {
+            // Fixed: reopen the sales of a panel the monitor had closed now, not at its next tick.
+            if ($panel->status === 'unreachable') {
+                CheckPanelHealthJob::dispatch($panel->id, onDemand: true);
+            }
+
+            return ["\n🟢 ارتباط با پنل برقرار است.", true];
         }
 
-        $why = OviraErrors::persian(OviraErrors::keyIn($health->error), $health->error);
+        $why = $panel->type === 'ovira'
+            ? OviraErrors::persian(OviraErrors::keyIn($error), $error)
+            : PanelConnect::reason(PanelConnect::kind($error), (string) $panel->type);
 
-        return "\n\n⚠️ با این مقدار، ارتباط با پنل برقرار نشد؛ سرویس‌های فعلی تا اصلاح آن از پنل خوانده نمی‌شوند.\n".($why ?? 'آدرس (همراه با مسیر مخفی) و توکن را بررسی کنید.');
+        return ["\n\n⚠️ با این مقدار، ارتباط با پنل برقرار نشد؛ سرویس‌های فعلی تا اصلاح آن از پنل خوانده نمی‌شوند.\n"
+            .($why ?? 'آدرس (همراه با مسیر مخفی، اگر دارد) و اطلاعات ورود را بررسی کنید.'), false];
     }
 
     public function detail(BotContext $context, int $id): void
@@ -1524,7 +1664,10 @@ class PanelScreen extends BotScreen
         }
         $audienceLabels = ['all' => 'همه', 'reseller' => 'نماینده', 'customer' => 'مشتری'];
         $creds = match (true) {
-            PanelType::tokenOnly($p->type) => '🔑 توکن: '.($p->token ? '••••'.mb_substr((string) $p->token, -4) : '—')."\n",
+            // Its key came with the admin link; there is no login to show or to change.
+            $p->type === 'hiddify' => '🔗 لینک ادمین: '.($p->token ? 'ثبت شده ••••'.mb_substr((string) $p->token, -4) : '—')."\n",
+            // A PasarGuard on an API key shows the key: its login is empty, and read as «not set up».
+            PanelType::tokenOnly($p->type) || (PanelType::tokenOrLogin($p->type) && $p->token) => '🔑 توکن: '.($p->token ? '••••'.mb_substr((string) $p->token, -4) : '—')."\n",
             PanelType::keyPair($p->type) => '🔑 Key ID: '.($p->username ?: '—')."\n🔒 Secret: ".($p->password ? '••••••' : '—')."\n",
             default => '👤 نام کاربری: '.($p->username ?: '—')."\n🔒 رمز عبور: ".($p->password ? '••••••' : '—')."\n",
         };
@@ -1545,7 +1688,7 @@ class PanelScreen extends BotScreen
             ->whereHas('locations', fn ($l) => $l->where('panel_id', $p->id))->count();
 
         $text = "🖥 پنل: {$p->name}\n━━━━━━━━━━━━━━\n"
-            ."🔖 نوع: {$p->type}\n"
+            .'🔖 نوع: '.PanelType::label((string) $p->type)."\n"
             ."🌐 آدرس: {$p->base_url}\n"
             .$creds
             .'👥 دسترسی: '.($audienceLabels[$p->audience] ?? $p->audience)."\n"
@@ -1574,9 +1717,14 @@ class PanelScreen extends BotScreen
             .' · 🚪 خروج از این سرور '.($p->allowsMoveOut() ? '🟢' : '🔴')."\n"
             .($transferRules > 0 ? '🔀 قوانین انتقال: '.$transferRules." مسیر\n" : '')
             .(($note = $p->shelfNote()) !== null ? '📝 توضیح پلن‌ها: '.Ui::clip($note, 60)."\n" : '')
-            .'وضعیت: '.($p->status === 'active' ? '🟢 فعال' : '🔴 غیرفعال')
-            // What the panel allows the bot's admin — quota, expiry cap, delete right (PanelAdminLimits).
-            .implode('', array_map(fn (string $l) => "\n".$l, PanelAdminLimits::cardLines($p)));
+            .$this->connectionLine($p)
+            .'وضعیت فروش: '.match ($p->status) {
+                'active' => '🟢 فعال',
+                'unreachable' => '🔴 تا وصل‌شدن دوبارهٔ پنل متوقف است',
+                default => '🔴 غیرفعال (خودتان خاموش کرده‌اید)',
+            }
+        // What the panel allows the bot's admin — quota, expiry cap, delete right (PanelAdminLimits).
+        .implode('', array_map(fn (string $l) => "\n".$l, PanelAdminLimits::cardLines($p)));
 
         // Nine flat rows mixing connectivity, credentials, audience, TLS, delivery and deletion is a
         // wall to read and a mis-tap away from «🗑 حذف پنل». What an admin comes here to do — check
@@ -1609,7 +1757,7 @@ class PanelScreen extends BotScreen
         $kb
             ->addRow(
                 new InlineKeyboardButton('✏️ نام', callback_data: "peset:name:{$p->id}"),
-                new InlineKeyboardButton('🌐 آدرس', callback_data: "peset:url:{$p->id}"),
+                new InlineKeyboardButton($p->type === 'hiddify' ? '🔗 لینک ادمین' : '🌐 آدرس', callback_data: "peset:url:{$p->id}"),
             );
 
         // Straight into the plan list, filtered to this server — PlanScreen::setServerFilter(). Only for
@@ -1633,7 +1781,7 @@ class PanelScreen extends BotScreen
         if (PanelType::acceptsToken($p->type)) {
             $kb->addRow(new InlineKeyboardButton('🔑 توکن API', callback_data: "peset:token:{$p->id}"));
         }
-        if (! PanelType::tokenOnly($p->type)) {
+        if (! PanelType::tokenOnly($p->type) && $p->type !== 'hiddify') {
             $kb->addRow(
                 new InlineKeyboardButton(PanelType::keyPair($p->type) ? '🔑 Key ID' : '👤 نام کاربری', callback_data: "peset:user:{$p->id}"),
                 new InlineKeyboardButton(PanelType::keyPair($p->type) ? '🔒 Secret' : '🔒 رمز', callback_data: "peset:pass:{$p->id}"),
@@ -1669,10 +1817,11 @@ class PanelScreen extends BotScreen
 
         $kb->addRow(new InlineKeyboardButton('⚙️ تنظیمات پیشرفته', callback_data: "apaneladv:{$p->id}"))
             ->addRow(new InlineKeyboardButton(
-                $p->status === 'active' ? '🔴 غیرفعال کن' : '🟢 فعال کن',
+                $p->status === 'disabled' ? '🟢 فعال کن' : '🔴 غیرفعال کن',
                 // The state the tap asks FOR, not «flip it»: a second tap, or a tap on an older copy
                 // of this card, used to turn a panel the owner had just switched off back on.
-                callback_data: $p->status === 'active' ? "paneloff:{$p->id}" : "panelon:{$p->id}",
+                // An unreachable panel offers «off» too: «on» was all it offered, and it is not off.
+                callback_data: $p->status === 'disabled' ? "panelon:{$p->id}" : "paneloff:{$p->id}",
             ))
             // Alone on its row, and last: it cascades every service record on the panel.
             ->addRow(new InlineKeyboardButton('🗑 حذف پنل', callback_data: "paneldelask:{$p->id}", style: Ui::DESTRUCTIVE))
@@ -1691,6 +1840,25 @@ class PanelScreen extends BotScreen
      */
     /** The `peset:`/`pefield:` fields whose button is on sale(): their wizard returns there. */
     public const SALE_FIELDS = ['cgb', 'cday', 'sort', 'note', 'lcmul'];
+
+    /**
+     * Does the panel answer, as last read. The card said «🟢 فعال» — the seller's own switch — of a server
+     * that had been down for an hour, while the list beside it was already red.
+     */
+    private function connectionLine(Panel $p): string
+    {
+        $health = is_array($p->health) ? $p->health : [];
+        if (! $p->last_health_at || $health === []) {
+            return "🔌 اتصال: 🟡 هنوز بررسی نشده\n";
+        }
+        $when = ' ('.$p->last_health_at->diffForHumans().')';
+        if ($health['reachable'] ?? false) {
+            return "🔌 اتصال: 🟢 برقرار{$when}\n";
+        }
+        $why = PanelConnect::reason(PanelConnect::kind($health['error'] ?? null), (string) $p->type);
+
+        return "🔌 اتصال: 🔴 قطع{$when}\n".($why !== null ? '   └ '.$why."\n" : '');
+    }
 
     /** Back after a field is saved: to the page its button is on. */
     private function fieldBack(?string $field, Panel $panel): InlineKeyboardButton

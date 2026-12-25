@@ -329,11 +329,9 @@ class PlanGbPricingTest extends TestCase
         $this->assertSame('pbvol', $this->admin()->meta['awaiting']);
 
         $days = $this->tap($tenant, 'wizback');
-        $this->assertStringContainsString('مدت را به روز بفرستید', $days);
+        $this->assertStringContainsString('تعداد روز را بفرستید', $days);
+        $this->assertStringContainsString('planunit:h', $days, 'hours and «no expiry» are on the same screen');
         $this->assertSame('plandur', $this->admin()->meta['awaiting']);
-
-        $unit = $this->tap($tenant, 'wizback');
-        $this->assertStringContainsString('planunit:d', $unit);
 
         $cat = $this->tap($tenant, 'wizback');
         $this->assertStringContainsString("plancat:{$category->id}", $cat);
