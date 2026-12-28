@@ -48,7 +48,7 @@
     const body = C.Hero({ Tone: 'Mint', Art: 'trial', Title: 'اول امتحان کن', Body: 'یک سرور را انتخاب کن؛ کانفیگ تست همین‌جا ساخته می‌شود.', _cls: '' }) +
       '<div class="jk-list">' + rows + '</div>' + (r.remaining != null ? U().micro('تست باقی‌مانده: ' + fmt.n(r.remaining) + (r.max ? ' از ' + fmt.n(r.max) : '')) : '');
     trialState = r;
-    return ui.page(ui.header('تست رایگان', sub, 'Back'), body);
+    return ui.page(ui.header('تست رایگان', sub, 'Back'), body, '', { sky: { tone: 'dawn', art: 'trial' } });
   }
   let trialState = null;
 

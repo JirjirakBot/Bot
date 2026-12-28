@@ -507,6 +507,7 @@
     if (JK.me && r.wallet != null) JK.me.wallet = r.wallet;
     const seen = store.get('seen') || {}; delete seen[order.id]; store.set('seen', seen);
     const waits = store.get('wait') || {}; delete waits[order.id]; store.set('wait', waits);
+    awaited[order.id] = true;
     if (S !== s) { JK.toast('خریدت ثبت شد؛ در «سوابق خرید» هست.'); return; }
     JK.sheet.close(); S = null;
     if (done) done(order); else JK.go('order', { id: order.id });
@@ -582,6 +583,7 @@
     const rec = (store.get('wait') || {})[o.id];
     const seenPrice = (store.get('seen') || {})[o.id];
     if (o.stage === 'ready') { clearInterval(pollTimer); return successPage(o); }
+    awaited[o.id] = true;
     const html = statusFor(o, rec, seenPrice, p);
     startPoll(o, o.stage === 'review' || o.stage === 'preparing' || (o.stage === 'open' && rec && rec.kind === 'gateway'));
     return html;
@@ -650,19 +652,20 @@
   /* ═══════════════════════════ success ═══════════════════════════════ */
   const DONE_TITLE = { new: 'سرویست آماده است!', renew: 'تمدید انجام شد', topup: 'شارژ انجام شد' };
   const successLine = (o) => o.plan && o.type === 'new' ? planTitle(o.plan) + (o.server ? fmt.sep + o.server.name : '') : fmt.text(o.title);
+  // Orders this visit paid for or watched being prepared. An old one opened from «سوابق خرید» is not news.
+  const awaited = {};
   function successPage(o) {
+    if (awaited[o.id] && JK.celebrate) { delete awaited[o.id]; JK.after(() => setTimeout(JK.celebrate, 260)); }   // one party per order
     const connect = o.account ? JK.btn('اتصال به سرویس', { go: 'connect', params: { id: o.account } }) : JK.btn('سرویس‌های من', { go: 'services' });
     const later = JK.btn('بعداً؛ رفتن به خانه', { root: 'home' }, { type: 'Secondary' });
     const title = DONE_TITLE[o.type] || (o.kind && o.kind !== 'plan' ? 'انجام شد' : 'سرویست آماده است!');
-    // buy-11 «موفقیت»: the mint hero has no header; its frame is the design «Stack» 56/20/24 with a mint fill
-    const hero = '<div class="jk-col" style="gap:8px;padding:56px 20px 24px;background:var(--jk-mint);border-radius:0 0 var(--jk-radius-xl) var(--jk-radius-xl)">' + art('success', 230) +
-      '<span class="jk-title jk-center" style="color:var(--jk-green-strong)">' + esc(title) + '</span>' +
-      '<span class="jk-center" style="font:var(--jk-text-body);color:var(--jk-green)">' + esc(successLine(o)) + '</span></div>';
+    // buy-11 «موفقیت»: no header; the news and the one who brings it fill the sky.
+    const hero = '<div class="jk-cheer"><h1>' + esc(title) + '</h1><span>' + esc(successLine(o)) + '</span></div>';
     const steps = o.account && o.type === 'new' ? section('دو قدم تا اتصال') + '<div class="jk-card">' +
       C.Step({ State: 'Current', Title: 'برنامه‌ی اتصال را باز کن', Subtitle: 'با دکمه‌ی زیر، لینک خودش اضافه می‌شود', _cls: '' }) +
       C.Step({ State: 'Todo', Title: 'دکمه‌ی اتصال را در برنامه بزن', Subtitle: 'برنامه نداری؟ از «برنامه‌ها» نصب کن', _cls: '' }) + '</div>' : '';
     const foot = micro(trackingLabel(o) + fmt.sep + fmt.toman(o.amount) + ' از کیف پول');
-    return '<div class="jk-page"><div class="jk-top">' + hero + '<div class="jk-body" style="padding-top:20px">' + steps + foot + '</div></div>' + ui.actions(connect, later) + '</div>';
+    return ui.page('', hero + steps + foot, ui.actions(connect, later), { gap: 14, sky: { tone: 'cheer', art: 'success', cls: 'is-cheer' } });
   }
   JK.route('success', (p) => api('order', { id: p.id }).then((r) => {
     if (r.order.stage !== 'ready') return JK.routes.order.render(p);

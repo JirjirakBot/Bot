@@ -69,7 +69,7 @@
     }, Object.assign({ loading }, opts || {}));
   }
   const skelRows = (n, h) => '<div class="jk-card jk-g12">' + Array.from({ length: n }, () => ui.skel(h || 56, 'md')).join('') + '</div>';
-  const skelPage = (title, sub, type) => () => ui.page(ui.header(title, sub, type || 'Plain'), ui.skel(60, 'xl') + skelRows(4));
+  const skelPage = (title, sub, type, sky) => () => ui.page(ui.header(title, sub, type || 'Plain'), ui.skel(sky ? 104 : 60, 'xl') + skelRows(4), '', sky ? { sky: { tone: 'staff' } } : null);
   const empty = (art, title, body) => C.StateCard({ Tone: 'Surface', Art: art, Title: title, Body: body, _cls: '' });
   const moreBtn = (list, st) => st.more ? JK.btn('نمایش بیشتر', { act: 'adm-more', data: { list } }, { type: 'Secondary' }) : '';
   const row = (iconTone, icon, title, sub, attrs, trailing, micro) =>
@@ -100,7 +100,7 @@
     const m = [...html.matchAll(re)];
     if (m.length < 2) return html;
     let i = -1;
-    return html.replace(re, (all, a, b, c) => { i++; const on = i === active; return '<div class="' + (on ? m[0][1] : m[1][1]) + ' ' + b + '" data-l="Segment" data-act="' + act + '" data-i="' + i + '" role="button" tabindex="0"><span class="' + (on ? m[0][3] : m[1][3]) + ' jr">'; });
+    return html.replace(re, (all, a, b, c) => { i++; const on = i === active; return '<div class="' + (on ? m[0][1] : m[1][1]) + ' ' + b + '" data-l="Segment" data-state="' + (on ? 'On' : 'Off') + '" data-act="' + act + '" data-i="' + i + '" role="button" tabindex="0"><span class="' + (on ? m[0][3] : m[1][3]) + ' jr">'; });
   }
 
   /* ── admin-00 «امروز» ───────────────────────────────────────────── */
@@ -108,7 +108,7 @@
     const scopes = t.scopes || [];
     const stats = scopes.includes('stats') ? JK.api('staffStats', { days: 30 }).catch(() => null) : Promise.resolve(null);
     return stats.then((s) => today(t, s));
-  }), () => ui.page(ui.header('امروز', ((JK.me && JK.me.brand) || '') + fmt.sep + 'فقط مدیر', 'Plain'), ui.skel(132, 'xl') + '<div class="jk-split">' + [0, 1, 2].map(() => ui.skel(66, 'xl')).join('') + '</div>' + skelRows(5)));
+  }), () => ui.page(ui.header('امروز', ((JK.me && JK.me.brand) || '') + fmt.sep + 'فقط مدیر', 'Plain'), ui.skel(104, 'xl') + '<div class="jk-split">' + [0, 1, 2].map(() => ui.skel(66, 'xl')).join('') + '</div>' + skelRows(5), '', { gap: 14, sky: { tone: 'staff', art: 'stats' } }));
 
   function today(t, s) {
     const c = t.counts || {}, scopes = t.scopes || [];
@@ -130,7 +130,7 @@
     if (scopes.includes('users')) more.push(C.ListItem({ Tone: 'Mint', Icon: 'account', Title: 'مشتری‌ها', Subtitle: 'جست‌وجو با نام، شناسه یا کد پیگیری', _attrs: JK.go_('admin-customers'), _cls: '' }));
     if (more.length) body += '<span class="jk-label">گزارش و مشتری</span>' + group(more);
     if (!body) body = empty('empty', 'فعلاً چیزی منتظر تو نیست', 'هر چیزی که به بخش‌های تو برسد همین‌جا نمایش داده می‌شود.');
-    return ui.page(ui.header('امروز', ((JK.me && JK.me.brand) || '') + fmt.sep + 'فقط مدیر', 'Plain'), body, '', { gap: 14 });
+    return ui.page(ui.header('امروز', ((JK.me && JK.me.brand) || '') + fmt.sep + 'فقط مدیر', 'Plain'), body, '', { gap: 14, sky: { tone: 'staff', art: 'stats' } });
   }
 
   // «👤 پرونده‌ی مشتری در ربات» on a ticket: the server hands the start payload only to staff who may open the card.
@@ -432,19 +432,18 @@
     const sources = s.bySource.length ? '<div class="jk-card jk-g8">' + s.bySource.map(x => kv(fmt.text(x.label), fmt.n(x.orders) + ' سفارش' + fmt.sep + fmt.toman(x.revenue))).join('') + '</div>' : '';
     JK.after((app) => app.querySelectorAll('.c-ProgressBar[data-pct]').forEach(b => { const f = b.querySelector('[data-l="fill"]'); if (f) f.style.width = b.getAttribute('data-pct') + '%'; }));
     return ui.page(ui.header('آمار فروش', s.limited ? PERIODS[i][2] + fmt.sep + 'پنل‌های شما' : ST.period === 'today' ? 'امروز در برابر میانگین ۳۰ روز' : PERIODS[i][2], 'Plain'),
-      segmented(PERIODS.map(p => p[1]), i, 'adm-period') +
-      C.ValueCard({ Label: PERIODS[i][3], Value: fmt.n(w.revenue), _cls: '' }) +
+      C.ValueCard({ Label: PERIODS[i][3], Value: fmt.n(w.revenue), _cls: '' }) + segmented(PERIODS.map(p => p[1]), i, 'adm-period') +
       '<div class="jk-split">' + stat(fmt.n(w.count), 'سفارش') + stat(basket, 'میانگین سبد') + third + '</div>' +
       (plans ? '<span class="jk-label">به تفکیک پلن</span>' + plans : '') +
       (rails ? '<span class="jk-label">به تفکیک روش پرداخت</span>' + rails : '') +
-      (sources ? '<span class="jk-label">به تفکیک کانال فروش</span>' + sources : ''));
+      (sources ? '<span class="jk-label">به تفکیک کانال فروش</span>' + sources : ''), '', { sky: { tone: 'staff', art: 'stats' } });
   }
   route('admin-stats', (p) => {
     if (p.period) ST.period = p.period;
     const period = ST.period, had = ST.by[period];
     if (had && Date.now() - had.at < 60000 && !p.fresh) { ST.data = had.data; return statsView(); }
     return JK.api('staffStats', { days: 30, period }).then(r => { ST.by[period] = { data: r, at: Date.now() }; ST.data = (ST.by[ST.period] || ST.by[period]).data; return statsView(); });
-  }, skelPage('آمار فروش', 'امروز در برابر میانگین ۳۰ روز', 'Plain'));
+  }, skelPage('آمار فروش', 'امروز در برابر میانگین ۳۰ روز', 'Plain', true));
   JK.on('adm-period', (el) => JK.replace('admin-stats', { period: PERIODS[+el.getAttribute('data-i')][0] }));
 
   /* ── admin-07 «بازگشت وجه» ──────────────────────────────────────── */

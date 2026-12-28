@@ -12,7 +12,8 @@
     C.StateCard({ Tone: 'Surface', Art: 'disconnected', Title: 'این صفحه باز نشد', Body: T((e && e.error) || 'دوباره امتحان کن.'), _cls: '' }),
     ui.actions(JK.btn('تلاش دوباره', { act: 'reload-route' }), JK.btn('بازگشت', { go: 'back' }, { type: 'Secondary' })));
   const off = (title, text) => ui.page(ui.header(title, '', 'Back'), C.StateCard({ Tone: 'Surface', Art: 'sleep', Title: 'این بخش فعلاً در دسترس نیست', Body: T(text || 'این بخش در حال حاضر غیرفعال است.'), _cls: '' }), ui.actions(JK.btn('بازگشت', { go: 'back' })));
-  const skel = (title) => ui.page(ui.header(title, '', 'Back'), ui.skel(56, 'full') + ui.skel(120, 'xl') + ui.skel(120, 'xl'), '');
+  /** `sky`: the page that is coming opens on one, so its waiting does too — no flash from light to dark. */
+  const skel = (title, sky) => ui.page(ui.header(title, '', 'Back'), ui.skel(sky ? 112 : 56, sky ? 'xl' : 'full') + ui.skel(120, 'xl') + ui.skel(120, 'xl'), '', sky ? { sky: { tone: 'gift' } } : null);
   const sheet = (title, sub, body, onClose) => JK.sheet.open(C.SheetHeader({ Title: title, Subtitle: T(sub || ''), _cls: '' }) + body, onClose);
   /** A sheet's close hook that repaints the page under it: skipped when the page is being left. */
   const redrawPage = () => JK.refresh(); redrawPage.redraw = true;
@@ -86,7 +87,7 @@
   const LAYER = { rim: [2, 2, 236], disc: [10, 10, 220], hub: [94, 94, 52], pointer: [105.5, 2.5, 29] };
   const layer = (n, extra) => { const b = LAYER[n]; return '<img class="jk-art" id="jk-wheel-' + n + '" src="' + W.art + 'wheel-' + n + '.svg" alt="" style="position:absolute;left:' + (b[0] / 2.4) + '%;top:' + (b[1] / 2.4) + '%;width:' + (b[2] / 2.4) + '%;height:' + (b[2] / 2.4) + '%' + (extra || '') + '">'; };
   // While the next turn is not due the whole picture is drawn faded (design rewards-06).
-  const wheelArt = (faded) => '<div class="jk-art jk-pad"><div role="img" aria-label="گردونه شانس" style="position:relative;width:260px;height:260px' + (faded ? ';opacity:.55' : '') + '">' + layer('rim') + layer('disc', ';transform-origin:50% 50%') + layer('hub') + layer('pointer') + '</div></div>';
+  const wheelArt = (faded) => '<div class="jk-art jk-wheel"><div role="img" aria-label="گردونه شانس" style="position:relative;width:min(286px,74vw);aspect-ratio:1' + (faded ? ';filter:saturate(.3) brightness(.86)' : '') + '">' + layer('rim') + layer('disc', ';transform-origin:50% 50%') + layer('hub') + layer('pointer') + '</div></div>';
   /* The server sends no landing index (the bot has no wheel picture) and the wedges carry no labels, so the
    * wedge follows the result kind by colour: strong wedges 0 (violet), 2 (green), 4 (lilac), 6 (green) are
    * prizes — service 0, code 4, wallet 2 or 6 — and the pale wedges 1, 3, 5, 7 are «nothing», picked
@@ -103,7 +104,7 @@
     const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
     return (h ? fmt.n(h) + ' ساعت' + (m ? ' و ' : '') : '') + (m || !h ? fmt.n(Math.max(m, h ? 0 : 1)) + ' دقیقه' : '') + ' مانده';
   };
-  JK.route('wheel', () => JK.api('lottery').then(d => { wheel = d; return wheelPage(); }, e => fail(e, 'گردونه شانس')), { loading: () => skel('گردونه شانس') });
+  JK.route('wheel', () => JK.api('lottery').then(d => { wheel = d; return wheelPage(); }, e => fail(e, 'گردونه شانس')), { loading: () => skel('گردونه شانس', true) });
   function wheelPage() {
     const d = wheel;
     if (!d.offered) return off('گردونه شانس', d.reason);
@@ -113,7 +114,7 @@
     const body = wheelArt(wait) + (wait ? '<span class="jk-title jk-center" style="display:block">نوبت بعدی: ' + esc(d.next.label || '') + '</span>' : '<span class="jk-title jk-center" style="display:block">بچرخان و شانست را امتحان کن</span><span class="jk-muted jk-center" style="display:block">با هر چرخش ممکن است اعتبار کیف پول یا کد تخفیف ببری.</span>') +
       (last ? '<div class="jk-card jk-g8">' + last + '</div>' : '');
     const btn = d.canSpin ? JK.btn('بچرخان!', { act: 'wheel-spin' }) : JK.btn(remaining(d.next) || 'فعلاً نوبتی نیست', null, { disabled: true });
-    return ui.page(ui.header('گردونه شانس', cool, 'Back'), body, ui.actions(btn));
+    return ui.page(ui.header('گردونه شانس', cool, 'Back'), body, ui.actions(btn), { sky: { tone: 'gift', cls: 'is-stage' } });
   }
   JK.on('wheel-spin', (el) => {
     const done = JK.busy(el);
@@ -160,6 +161,7 @@
     const note = res.kind === 'code' ? '<span class="jk-muted jk-center" style="display:block">' + escT((res.expiresLabel ? 'تا ' + res.expiresLabel + ' معتبر است؛ ' : '') + 'موقع پرداخت «کد تخفیف دارم» را بزن.') + '</span>'
       : r.message ? '<span class="jk-muted jk-center" style="display:block">' + escT(r.message) + '</span>' : '';
     const main = res.kind === 'code' ? JK.btn('استفاده در خرید', { root: 'buy' }) : res.kind === 'service' && res.orderId ? JK.btn('دیدن سفارش', { go: 'order', params: { id: res.orderId } }) : '';
+    if (JK.celebrate) JK.celebrate();
     sheet('تبریک!', res.label || '', art(res.kind === 'code' ? 'gift' : res.kind === 'wallet' ? 'wallet' : 'success', 140) + code + note + main + closeBtn('بستن', main ? 'Secondary' : 'Primary'), redrawPage);
   }
 
@@ -181,7 +183,7 @@
       '<span class="jk-micro jk-center" style="display:block">' + fmt.n(x.entries) + ' نفر تا حالا ثبت‌نام کرده‌اند</span>';
     const can = x.canJoin && !x.joined;
     const bar = ui.actions(JK.btn(x.joined ? 'ثبت‌نام شدی' : 'شرکت در قرعه‌کشی', can ? { act: 'raffle-join', data: { id: x.id } } : null, { disabled: !can }), !can && !x.joined && x.refusal ? '<span class="jk-micro jk-center" style="display:block">' + escT(x.needsChannels ? 'اول شرایط بالا را کامل کن.' : x.refusal) + '</span>' : '');
-    return ui.page(ui.header(x.title, [x.endsLabel, fmt.n((x.prizes || []).length) + ' برنده'].filter(Boolean).join(fmt.sep), 'Back'), body, bar);
+    return ui.page(ui.header(x.title, [x.endsLabel, fmt.n((x.prizes || []).length) + ' برنده'].filter(Boolean).join(fmt.sep), 'Back'), body, bar, { sky: { tone: 'gift', art: 'raffle' } });
   }
   JK.on('raffle-join', (el) => {
     const id = +el.getAttribute('data-id'), done = JK.busy(el);
@@ -193,11 +195,11 @@
 
   /* ── referral page (rewards-09) ────────────────────────────────── */
   let club = null;
-  JK.route('invite', () => JK.api('referralClub').then(d => { club = d; return clubPage(d); }, e => fail(e, 'دعوت دوستان')), { loading: () => skel('دعوت دوستان') });
+  JK.route('invite', () => JK.api('referralClub').then(d => { club = d; return clubPage(d); }, e => fail(e, 'دعوت دوستان')), { loading: () => skel('دعوت دوستان', true) });
   function clubPage(d) {
     let body = C.InviteCard({ Art: 'friends', Title: 'دوستت رو دعوت کن', Body: T('هر دعوت موفق ' + d.reward + ' پاداش' + fmt.sep + 'تا حالا ' + fmt.n(d.count) + ' دعوت'), Label: 'ارسال لینک دعوت', Label2: 'کپی لینک', _cls: '' });
     if (d.welcomeCode) body += C.Note({ Tone: 'Mint', Title: T('کد خوش‌آمد دوستانت: ' + d.welcomeCode.code), Body: T(d.welcomeCode.expiresLabel ? 'تا ' + d.welcomeCode.expiresLabel + ' معتبر است.' : ''), _cls: '' });
-    return ui.page(ui.header('دعوت دوستان', 'دعوت کن، جایزه بگیر', 'Back'), body, '');
+    return ui.page(ui.header('دعوت دوستان', 'دعوت کن، جایزه بگیر', 'Back'), body, '', { sky: { tone: 'gift', art: 'friends' } });
   }
   document.addEventListener('click', (ev) => {
     const b = ev.target.closest && ev.target.closest('.c-InviteCard [data-l="Button"]');
@@ -210,7 +212,7 @@
 
   /* ── reseller (rewards-12, rewards-13) ─────────────────────────── */
   let rs = null;
-  JK.route('reseller', () => JK.api('reseller').then(d => { rs = d; return resellerPage(d); }, e => fail(e, 'نمایندگی')), { loading: () => skel('نمایندگی') });
+  JK.route('reseller', () => JK.api('reseller').then(d => { rs = d; return resellerPage(d); }, e => fail(e, 'نمایندگی')), { loading: () => skel('نمایندگی', true) });
   const answers = {};
   function question(q) {
     const label = q.label + (q.required || /اختیاری/.test(q.label) ? '' : ' (اختیاری)');
@@ -235,7 +237,7 @@
     // can_apply
     const blocked = d.blocker || !d.canApply;
     let body = C.Hero({ Title: 'نماینده‌ی ' + String((JK.me && JK.me.brand) || '').replace(/^فروشگاه\s+/, '') + ' شو', Body: T(botText(d.intro)), Art: 'partner', _cls: '' }) + (d.blocker ? C.Note({ Tone: 'Peach', Title: T(d.blocker.text), Body: '', _cls: '' }) : '') + (d.questions || []).map(question).join('');
-    return ui.page(ui.header(TITLE, 'با قیمت همکار بخر و بفروش', 'Back'), body, ui.actions(JK.btn('ثبت درخواست نمایندگی', blocked ? null : { act: 'rs-apply' }, { disabled: !!blocked }), JK.btn('گفت‌وگو با مدیر', { root: 'support' }, { type: 'Secondary' })));
+    return ui.page(ui.header(TITLE, 'با قیمت همکار بخر و بفروش', 'Back'), body, ui.actions(JK.btn('ثبت درخواست نمایندگی', blocked ? null : { act: 'rs-apply' }, { disabled: !!blocked }), JK.btn('گفت‌وگو با مدیر', { root: 'support' }, { type: 'Secondary' })), { sky: { tone: 'gift', art: 'partner' } });
   }
   JK.on('rs-apply', (el) => {
     readAns(); const done = JK.busy(el);
@@ -259,7 +261,7 @@
     if (d.expiresAtJ) rows.push(kv(d.expired ? 'منقضی شد در' : 'اعتبار سطح تا', d.expiresAtJ, d.expired ? 'Warning' : 'Default'));
     const tiles = '<div class="jk-split" style="gap:8px">' + C.ActionTile({ Tone: 'Mint', Label: 'شارژ اعتبار', Icon: 'plus', _attrs: d.canTopUp ? JK.act_('rs-credit') : 'aria-disabled="true"', _cls: '' }) + C.ActionTile({ Label: 'خرید همکار', Icon: 'buy', _attrs: JK.go_('buy'), _cls: '' }) +
       C.ActionTile({ Tone: 'Cream', Label: 'سطح من', Icon: 'shield', _attrs: JK.act_('rs-level'), _cls: '' }) + C.ActionTile({ Tone: 'Peach', Label: 'ربات من', Icon: 'send', _attrs: JK.act_('rs-bots'), _cls: '' }) + '</div>';
-    return ui.page(ui.header('پنل نمایندگی', 'سطح ' + (d.tier.label || ''), 'Back'), C.ValueCard({ Label: 'اعتبار فعلی', Value: fmt.n(d.credit), _cls: '' }) + tiles + '<div class="jk-card jk-g8">' + rows.join('') + '</div>', '');
+    return ui.page(ui.header('پنل نمایندگی', 'سطح ' + (d.tier.label || ''), 'Back'), C.ValueCard({ Label: 'اعتبار فعلی', Value: fmt.n(d.credit), _cls: '' }) + tiles + '<div class="jk-card jk-g8">' + rows.join('') + '</div>', '', { sky: { tone: 'gift', art: 'partner' } });
   }
   JK.on('rs-level', () => sheet('سطح من', rs.tier.label, '<div class="jk-card jk-g12">' + (rs.capabilities || []).map(c => C.Step({ State: c.on ? 'Done' : 'Todo', Title: T(c.label), Subtitle: T(c.detail || ''), _cls: '' })).join('') + '</div>' + closeBtn('بستن', 'Secondary')));
   JK.on('rs-bots', () => {

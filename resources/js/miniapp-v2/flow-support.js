@@ -73,7 +73,7 @@
     let cta = '';
     if (!L.reason) cta = dockCta(JK.btn(L.tickets.length ? 'تیکت جدید' : 'اولین تیکت را بنویس', { go: 'ticket-new' }));
     else if (link || contact) cta = dockCta(JK.btn('پیام مستقیم به پشتیبانی', { act: 'tk-contact' }, { type: 'Secondary' }));
-    return ui.page(listHeader(sub), body, dock(cta + ui.tabs('Support')));
+    return ui.page(listHeader(sub), body, dock(cta + ui.tabs('Support')), L.tickets.length ? { sky: { tone: 'help', art: 'support' } } : null);
   }
 
   JK.route('support', () => {

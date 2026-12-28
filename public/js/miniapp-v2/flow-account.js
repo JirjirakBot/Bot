@@ -102,9 +102,9 @@
         me.isAdmin && me.canEditMenu !== false ? navRow('sort', 'Cream', 'چیدمان منوی مشتری', 'فقط مدیر فروشگاه', 'menu') : '',
         me.canEditPanels ? navRow('server', 'Cream', 'ترتیب و رنگ سرورها', 'فقط مدیر ربات نمایندگی', 'menu-panels') : '',
       ]);
-    return ui.page(ui.header('حساب من', me.brand, 'Home'), body, ui.tabs('Account'));
+    return ui.page(ui.header('حساب من', me.brand, 'Home'), body, ui.tabs('Account'), { sky: { tone: 'day', cls: 'is-person' } });
   }
-  const accountSkeleton = () => ui.page(ui.header('حساب من', (JK.me && JK.me.brand) || '', 'Home'), ui.skel(90, 'xl') + ui.skel(66, 'xl') + ui.skel(176, 'xl') + ui.skel(197), ui.tabs('Account'));
+  const accountSkeleton = () => ui.page(ui.header('حساب من', (JK.me && JK.me.brand) || '', 'Home'), ui.skel(64, 'xl') + ui.skel(76, 'xl') + ui.skel(176, 'xl') + ui.skel(197), ui.tabs('Account'), { sky: { tone: 'day', cls: 'is-person' } });
   JK.route('account', () => JK.loadMe().then(accountPage, () => JK.me ? accountPage(JK.me) : Promise.reject({ error: 'اتصال برقرار نشد.' })), { root: true, loading: accountSkeleton });
 
   /** The invite card's own two buttons, found by layer order: send, then copy. */
@@ -126,7 +126,7 @@
   const device = () => JK.cfg.device || (/android/i.test(navigator.userAgent) ? 'android' : /iphone|ipad|ipod|macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1 ? 'ios' : '');
   JK.route('apps', () => {
     const me = JK.me || {}; const apps = (me.apps || []).filter(a => a && a.url);
-    const header = ui.header('برنامه‌های اتصال', 'برنامه‌ی مناسب دستگاهت را نصب کن', 'Back');
+    const header = ui.header('برنامه‌های اتصال', 'نصب روی دستگاهت', 'Back');
     if (!apps.length) {
       return ui.page(header, C.StateCard({ Tone: 'Surface', Art: 'empty', Title: 'برنامه‌ای معرفی نشده', Body: 'فروشگاه هنوز برنامه‌ای برای دانلود معرفی نکرده؛ از پشتیبانی بپرس.', _cls: '' }),
         ui.actions(JK.btn('پرسیدن از پشتیبانی', { go: 'support' })));
@@ -137,7 +137,7 @@
     let body = C.Hero({ Tone: 'Mint', Title: 'اتصال، فقط چند قدم', Body: 'برنامه را نصب کن؛ لینک اشتراک با یک لمس اضافه می‌شود.', Art: 'connect', _cls: '' });
     if (mine.length) body += '<span class="jk-label">پیشنهاد برای این دستگاه</span><div class="jk-list">' + mine.map(a => row(a, 'Mint')).join(C.Divider({ _cls: '' })) + '</div>';
     if (rest.length) body += (mine.length ? '<span class="jk-label">بقیه‌ی برنامه‌ها</span>' : '') + '<div class="jk-list">' + rest.map(a => row(a)).join(C.Divider({ _cls: '' })) + '</div>';
-    return ui.page(header, body, '');
+    return ui.page(header, body, '', { sky: { tone: 'help', art: 'connect' } });
   });
   JK.on('ac-app', (el) => JK.openLink(el.getAttribute('data-url')));
 

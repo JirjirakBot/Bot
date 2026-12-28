@@ -8,10 +8,10 @@
   /** home-05 «Loading»: the shape of Home while `me` is on its way. */
   JK.route('loading', () => ui.page(
     ui.header(brand(), 'در حال دریافت اطلاعات…', 'Home'),
-    ui.skel(232, 'xl') +
+    ui.skel(236, 'xl') +
     ui.skel(104, 'xl') +
     ui.skel(88, 'xl') + ui.skel(140),
-    '', { gap: 14 }));
+    '', { gap: 14, sky: { tone: 'day' } }));
 
   /** home-06 «خطای اتصال». */
   JK.route('offline', () => ui.page(

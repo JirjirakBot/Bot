@@ -261,11 +261,11 @@
   const daysTo = (iso) => { const n = Math.ceil((Date.parse(iso) - Date.now()) / 86400000); return n <= 0 ? 'امروز' : fmt.n(n) + ' روز دیگر'; };
   const textarea = (id, value, ph, max, state) => C.TextArea({ State: state || 'Focused', _html: { Value: '<textarea class="jk-input" id="' + id + '" rows="3" maxlength="' + max + '" placeholder="' + esc(ph) + '" aria-label="' + esc(ph) + '" style="resize:none;height:128px">' + esc(value) + '</textarea>' } });
   const refundPending = (s, q) => ui.page(ui.header(s.label, 'جزئیات و مدیریت سرویس', 'Plain'),
-    svc().pass(s) + (q.request.pending
+    svc().pass(s, { more: false }) + (q.request.pending
       ? C.Note({ Tone: 'Cream', Title: 'درخواست بازگشت وجه در انتظار بررسی است', Body: 'تا پاسخ فروشنده، سرویس مثل قبل کار می‌کند.', _cls: '' }) +
         '<div class="jk-card">' + C.Step({ State: 'Done', Title: 'ثبت درخواست', Subtitle: K.when(q.request.at, q.request.atJ) || q.request.atJ || '', _cls: '' }) + C.Step({ State: 'Current', Title: 'بررسی فروشنده', Subtitle: 'معمولاً کمتر از یک روز', _cls: '' }) +
         C.Step({ State: 'Todo', Title: 'واریز به کیف پول', Subtitle: q.estimate ? 'حدود ' + toman(q.estimate) : 'پس از تأیید', _cls: '' }) + '</div>'
-      : C.Note({ Tone: 'Cream', Title: 'درخواست بازگشت وجه', Body: fmt.text(q.reason || q.request.note || ''), _cls: '' })));
+      : C.Note({ Tone: 'Cream', Title: 'درخواست بازگشت وجه', Body: fmt.text(q.reason || q.request.note || ''), _cls: '' })), '', { sky: svc().sky(s) });
   defer(() => K.sheetRoute('refund', (s, q) => {
     if (!q.offered) return K.sheetHead('درخواست بازگشت وجه', s.label) + C.Note({ Tone: 'Cream', Title: 'درخواست بازگشت وجه', Body: fmt.text(q.reason || ''), _cls: '' }) + JK.btn('متوجه شدم', { act: 'sheet-close' });
     return K.sheetHead('درخواست بازگشت وجه', s.label) +

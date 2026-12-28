@@ -55,15 +55,13 @@
     const time = s.held ? 'شروع با اولین اتصال' : st === 'Paused' ? 'متوقف' : s.left ? fmt.id(s.left) + ' مانده' : '';
     return [vol, time].filter(Boolean).join(fmt.sep);
   };
-  const RING = { Active: '#9EE0BF', Expiring: '#FFD98A', Held: '#9EE0BF', Paused: '#FFD98A', Expired: null };
-
   /** ServicePass: home-00 (Active), home-01 (Expiring), home-02 (Expired), Held. */
-  svc.pass = (s) => {
+  svc.pass = (s, opts) => {
     const st = svc.state(s);
     const d = svc.days(s);
     const leftGb = svc.leftGb(s);
     let vol, vl;
-    if (st === 'Expired') { vol = fmt.gb(0); vl = 'اعتبار این سرویس تمام شده'; }
+    if (st === 'Expired') { vol = ''; vl = s.vanished ? 'پشتیبانی می‌تواند بررسی کند' : s.status === 'limited' ? 'حجم این سرویس تمام شده' : 'اعتبار این سرویس تمام شده'; }
     else if (s.fairUse) { vol = 'نامحدود'; vl = 'مصرف منصفانه'; }
     else if (leftGb === null) { vol = fmt.gb(s.usedGb || 0); vl = 'مصرف‌شده'; }
     else if (st === 'Held') { vol = fmt.gb(s.limitGb); vl = 'با اولین اتصال شروع می‌شود'; }
@@ -71,17 +69,24 @@
     // Under a day the tile counts hours, never «۰ روز» with time still on the clock (ShortPlanEdges).
     let big = d === null ? '∞' : fmt.n(d), small = 'روز مانده';
     if (st === 'Held') { big = s.holdDays ? fmt.n(s.holdDays) : big; }
-    else if (st !== 'Expired' && s.left && !/روز/.test(s.left)) { big = fmt.id(String(s.left).replace(/[^\d۰-۹]/g, '') || '۰'); small = /ساعت/.test(s.left) ? 'ساعت مانده' : 'کمتر از یک ساعت'; }
-    if (st === 'Expired') big = fmt.n(0);
+    else if (st !== 'Expired' && s.left && !/روز/.test(s.left)) { big = fmt.id(String(s.left).replace(/[^\d۰-۹]/g, '') || '۰'); small = /کمتر/.test(s.left) ? 'کمتر از یک ساعت' : 'ساعت مانده'; }
     const fraction = s.fairUse ? 1 : leftGb === null ? 1 : s.limitGb ? leftGb / s.limitGb : 0;
     const labels = { Active: ['اتصال', 'تمدید'], Expiring: ['تمدید اشتراک', 'اتصال'], Expired: ['تمدید اشتراک', null], Held: ['اتصال', null], Paused: ['مدیریت در ربات', 'تمدید'] }[st];
-    return C.ServicePass({
-      State: st === 'Paused' ? 'Active' : st, Name: s.label, meta: svc.meta(s), statusPill: svc.pill[st], vol, vl, days: big, daysLeft: small,
-      buttonOnBrand: labels[0], buttonOnBrandSoft: labels[1] || '',
-      _slot: { UsageRing: ui.ring(st === 'Expired' ? 0 : fraction, RING[st]) },
-      _attrs: 'data-service="' + s.id + '"', _cls: '',
-    });
+    // «۳۸ گیگ»: the figure large, its unit beside it. A service that is over has no figure to show, only the fact.
+    const cut = st === 'Expired' ? [s.vanished ? 'پیدا نشد' : 'تمام شد', ''] : / /.test(vol) ? [vol.slice(0, vol.lastIndexOf(' ')), vol.slice(vol.lastIndexOf(' ') + 1)] : [vol, ''];
+    const clock = st === 'Expired' ? '' : big === '∞' ? 'بدون تاریخ پایان' : small === 'کمتر از یک ساعت' ? small + ' مانده' : big + ' ' + small;
+    const button = (layer, label, icon) => '<div class="b" data-l="Button/' + layer + '" role="button" tabindex="0">' + (icon ? ui.icon(icon, 'sm') : '') + '<span>' + JK.esc(label) + '</span></div>';
+    const icon = /تمدید/.test(labels[0]) ? 'refresh' : /ربات/.test(labels[0]) ? 'send' : 'bolt';
+    return '<div class="c-ServicePass jk-pass" data-state="' + st + '" data-service="' + s.id + '">' +
+      '<div class="hd"><div class="jk-col jk-grow"><h2>' + JK.esc(s.label) + '</h2><span class="s">' + JK.esc(svc.meta(s)) + '</span></div><span class="pill"><i></i>' + svc.pill[st] + '</span></div>' +
+      '<div class="mid"><div class="fig"><b' + (cut[1] ? '' : ' class="w"') + '>' + JK.esc(cut[0]) + '</b>' + (cut[1] ? '<span>' + JK.esc(cut[1]) + '</span>' : '') + '</div><span class="of">' + JK.esc(vl) + '</span>' +
+      (st === 'Expired' ? '' : '<div class="vol" role="img" aria-label="' + JK.esc(vol + ' ' + vl) + '"><i style="width:' + Math.max(3, Math.min(100, fraction * 100)).toFixed(1) + '%"></i></div>') +
+      (clock ? '<span class="time">' + ui.icon('clock', 'sm') + JK.esc(clock) + '</span>' : '') + '</div>' +
+      '<div class="jk-dock">' + button('OnBrand', labels[0], icon) + (labels[1] ? button('OnBrandSoft', labels[1]) : '') +
+      (opts && opts.more === false ? '' : '<div class="b more" data-l="More" role="button" tabindex="0" aria-label="مدیریت سرویس">' + ui.icon('settings') + '</div>') + '</div></div>';
   };
+  /** The sky over a pass, by its state. */
+  svc.sky = (s) => ({ Active: { tone: 'day', art: 'welcome' }, Expiring: { tone: 'dusk', art: 'waiting' }, Expired: { tone: 'night', art: 'sleep' }, Held: { tone: 'dawn', art: 'trial' }, Paused: { tone: 'mist', art: 'sleep' } }[svc.state(s)]);
   /** A row in «سرویس‌های دیگر» and the services list. */
   svc.row = (s) => {
     const st = svc.state(s);
@@ -90,6 +95,7 @@
   /** The service the home page leads with: the newest one still running (the list is newest first). */
   svc.primary = (list) => list.find(s => !['Expired', 'Paused'].includes(svc.state(s))) || list.find(s => svc.state(s) !== 'Expired') || list[0];
 
+  document.addEventListener('keydown', (ev) => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches && ev.target.matches('.c-ServicePass [data-l]')) { ev.preventDefault(); ev.target.click(); } });
   /* The pass's own buttons, found by layer name. */
   document.addEventListener('click', (ev) => {
     const btn = ev.target.closest && ev.target.closest('.c-ServicePass [data-l="Button/OnBrand"], .c-ServicePass [data-l="Button/OnBrandSoft"], .c-ServicePass [data-l="More"]');
@@ -133,7 +139,7 @@
       body += C.SectionHeader({ Title: 'سرویس‌های دیگر', Side: me.servicesTotal > 1 ? 'همه' : '', _attrs: JK.go_('services', null, ''), _cls: '' });
       body += '<div class="jk-card jk-g12">' + others.map(svc.row).join(C.Divider({ _cls: '' })) + '</div>';
     }
-    return ui.page(top, body, ui.tabs('Home'), { gap: 14 });
+    return ui.page(top, body, ui.tabs('Home'), { gap: 14, sky: svc.sky(lead) });
   }
 
   /**
@@ -144,7 +150,8 @@
   function first(me, top) {
     const benefit = (icon, tone, title, text) => '<div class="jk-row jk-g12">' + C.IconBox({ Tone: tone, Size: 'sm', Icon: icon }) +
       '<div class="jk-col jk-grow"><span class="jk-label">' + JK.esc(title) + '</span><span class="jk-muted">' + JK.esc(text) + '</span></div></div>';
-    const body = circles(me) + C.OnboardingHero({ _cls: '' }) +
+    // The welcome stands in the sky.
+    const body = C.OnboardingHero({ _cls: '' }) + circles(me) +
       '<div class="jk-card jk-g12">' +
         benefit('server', 'Lavender', 'موقعیت دلخواه', 'سرورهای فروشگاه را خودت انتخاب می‌کنی') +
         benefit('wallet', 'Lavender', 'پرداخت از کیف پول', 'شارژ با درگاه یا کارت‌به‌کارت') +
@@ -152,6 +159,6 @@
       '</div>' + (me.trialOn ? C.Note({ Tone: 'Mint', Title: 'تست رایگان داری', Body: 'قبل از خرید، سرویس را رایگان امتحان کن.', _attrs: JK.go_('trial'), _cls: '' }) : '') +
       '<div class="jk-split">' + JK.btn('انتخاب پلن', { go: 'buy' }) + JK.btn('شارژ کیف پول', { go: 'topup' }, { type: 'Secondary' }) + '</div>' +
       invite(me);
-    return ui.page(top, body, ui.tabs('Home'), { gap: 14 });
+    return ui.page(top, body, ui.tabs('Home'), { gap: 14, sky: { tone: 'day', art: 'welcome' } });
   }
 })();

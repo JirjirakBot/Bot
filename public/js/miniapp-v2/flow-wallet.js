@@ -46,9 +46,9 @@
     if (pend) body += C.Note({ Tone: 'Cream', Title: 'یک رسید در حال بررسی است', Body: fmt.toman(pend) + wc.sep + 'معمولاً کمتر از یک ساعت طول می‌کشد.', _cls: '' });
     if (!txns.length) body += C.StateCard({ Tone: 'Surface', Art: 'wallet', Title: 'هنوز تراکنشی نداری', Body: 'با اولین شارژ، خرید و تمدید فقط یک لمس فاصله دارد.', _cls: '' });
     else body += C.SectionHeader({ Title: 'تراکنش‌های اخیر', Side: 'همه', _attrs: JK.go_('history'), _cls: '' }) + rowsCard(txns.slice(0, 3));
-    return ui.page(top, body, ui.tabs('Wallet'), { gap: 14 });
+    return ui.page(top, body, ui.tabs('Wallet'), { gap: 14, sky: { tone: 'wallet', art: 'wallet' } });
   }
-  const walletLoading = () => ui.page(ui.header('کیف پول', 'شارژ، انتقال و کد هدیه', 'Home'), ui.skel(196, 'xl') + ui.skel(180), ui.tabs('Wallet'), { gap: 14 });
+  const walletLoading = () => ui.page(ui.header('کیف پول', 'شارژ، انتقال و کد هدیه', 'Home'), ui.skel(176, 'xl') + ui.skel(180), ui.tabs('Wallet'), { gap: 14, sky: { tone: 'wallet' } });
   JK.route('wallet', () => JK.loadMe().then(walletPage, () => JK.me ? walletPage(JK.me) : Promise.reject({ error: 'اتصال برقرار نشد.' })), { root: true, loading: walletLoading });
 
   /* the BalanceCard's three buttons, found by layer name */
@@ -448,6 +448,7 @@
     const done = JK.busy(el);
     return JK.api('wallet', { op: 'gift', code }, { raw: true }).then((r) => {
       JK.haptic('success'); if (JK.me) JK.me.wallet = r.wallet;
+      if (JK.celebrate) JK.celebrate();
       if (r.product) {
         JK.sheet.update(C.SheetHeader({ Title: 'هدیه‌ات مبارک!', Subtitle: '', _cls: '' }) + wc.art('gift', 160) +
           '<span class="t-body jk-center">' + wc.esc('«' + wc.text(r.product) + '» به‌صورت هدیه برایت ثبت شد.') + '</span>' +

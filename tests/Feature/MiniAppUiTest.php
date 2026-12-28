@@ -351,6 +351,7 @@ class MiniAppUiTest extends TestCase
             'css/miniapp-tokens.css' => resource_path('css/miniapp-tokens.css'),
             'css/miniapp-components.css' => resource_path('css/miniapp-components.css'),
             'css/miniapp-v2.css' => resource_path('css/miniapp-v2.css'),
+            'css/miniapp-look.css' => resource_path('css/miniapp-look.css'),
         ];
         foreach (glob(resource_path('js/miniapp-v2/*.js')) ?: [] as $script) {
             $pairs['js/miniapp-v2/'.basename($script)] = $script;

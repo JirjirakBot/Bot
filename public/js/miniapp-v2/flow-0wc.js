@@ -98,14 +98,35 @@
   wc.aval = (id) => { const el = document.getElementById('a-' + id); return el ? el.value.trim() : ''; };
   wc.aset = (id, text) => { const el = document.getElementById('a-' + id); if (el) { el.value = text; wc.fit(el); } };
   let ctx = null;
+  /**
+   * As wide as its text. A hidden twin of the text stands beside the input and is measured by the browser itself: a
+   * canvas guesses while the heavy cut of the typeface is still on its way (and Safari's canvas after it came), and
+   * the first digit was cut off. When the cut arrives the twin changes size, and the input follows it.
+   */
   wc.fit = (el) => {
+    const text = el.value || el.placeholder || '', box = el.parentNode;
+    if (box && box.appendChild && document.body) {
+      let twin = el._twin;
+      if (!twin || twin.parentNode !== box) {
+        twin = el._twin = document.createElement('span'); twin.setAttribute('aria-hidden', 'true');
+        twin.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;white-space:pre;width:max-content;left:0;top:0';
+        box.appendChild(twin);
+        if (window.ResizeObserver) new window.ResizeObserver(() => { el.style.width = Math.ceil(twin.offsetWidth + 4) + 'px'; }).observe(twin);
+      }
+      const cs = getComputedStyle(el); twin.style.font = cs.font || (cs.fontWeight + ' ' + cs.fontSize + '/1 ' + cs.fontFamily); twin.style.letterSpacing = cs.letterSpacing;
+      twin.textContent = text; el.style.width = Math.ceil(twin.offsetWidth + 4) + 'px';
+      return;
+    }
     ctx = ctx || document.createElement('canvas').getContext('2d');
     const cs = getComputedStyle(el); ctx.font = cs.font || (cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily);
-    el.style.width = Math.ceil(ctx.measureText(el.value || el.placeholder || '').width + 4) + 'px';
+    el.style.width = Math.ceil(ctx.measureText(text).width + 4) + 'px';
   };
   /** Every big amount on a page or a sheet, whoever drew its input: as wide as its text, so the unit stays beside it. */
   wc.fitAll = (root) => (root || document).querySelectorAll('.c-AmountInput .jk-input').forEach(wc.fit);
   document.addEventListener('input', (ev) => { if (ev.target.matches && ev.target.matches('.c-AmountInput .jk-input')) wc.fit(ev.target); });
+  // The first amount of a visit is measured before the heavy cut of the typeface has arrived, and its first digit was
+  // cut off when the wider one came in: measure again whenever a cut arrives.
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => wc.fitAll());
   /** Grouped Persian digits as the customer types: «200000» → «۲۰۰٬۰۰۰». */
   wc.groupDigits = (raw) => { const n = fmt.num(raw); return n ? fmt.n(n) : ''; };
 
@@ -127,7 +148,7 @@
     const look = segLook(); let i = -1;
     return C.Segmented(p).replace(/<div class="[^"]*" data-l="Segment"><span class="[^"]*"/g, () => {
       i++; const c = i === selected ? look.on : look.off;
-      return '<div class="' + c[0] + '" data-l="Segment" data-act="seg" data-g="' + group + '" data-v="' + i + '" role="button" tabindex="0"><span class="' + c[1] + '"';
+      return '<div class="' + c[0] + '" data-l="Segment" data-act="seg" data-state="' + (i === selected ? 'On' : 'Off') + '" data-g="' + group + '" data-v="' + i + '" role="button" tabindex="0"><span class="' + c[1] + '"';
     });
   };
   wc.onSeg = {};

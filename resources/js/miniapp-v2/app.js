@@ -171,7 +171,7 @@
     const dark = CFG.theme ? CFG.theme === 'dark' : !!(tg && tg.colorScheme === 'dark');
     document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
     const canvas = getComputedStyle(document.documentElement).getPropertyValue('--jk-canvas').trim();
-    try { if (tg) { tg.setHeaderColor && tg.setHeaderColor(canvas); tg.setBackgroundColor && tg.setBackgroundColor(canvas); tg.setBottomBarColor && tg.setBottomBarColor(canvas); } } catch (e) { /* older clients */ }
+    try { if (tg) { tg.setHeaderColor && tg.setHeaderColor(canvas); JK.bar && document.querySelector && JK.bar(document.querySelector('.jk-sky')); tg.setBackgroundColor && tg.setBackgroundColor(canvas); tg.setBottomBarColor && tg.setBottomBarColor(canvas); } } catch (e) { /* older clients */ }
   };
 
   /* ── router ─────────────────────────────────────────────────────── */
@@ -202,6 +202,10 @@
   JK.refresh = () => show(true);
   /** Draw the open route again with new params, in place: no jump to the top, no entrance animation. */
   JK.repaint = (params) => { const c = JK.current(); if (c && params) c.params = params; return show(true, 0, true); };
+  /** The place a route belongs to: it tints the light at the top of the page (miniapp-look.css). */
+  const ZONES = [[/^(wallet|history|topup|transfer|giftcode|orders|report)/, 'wallet'], [/^(wheel|raffle|invite|affiliate|reseller|joingift|giftclaim)/, 'gift'],
+    [/^(support|ticket|help|apps)/, 'help'], [/^(admin|menu)/, 'staff']];
+  const zoneOf = (name) => (ZONES.find(([re]) => re.test(name)) || [0, 'home'])[1];
   let renderSeq = 0;
   function show(keepScroll, returnTo, quiet) {
     const top = JK.current();
@@ -210,7 +214,7 @@
     if (!route) { mount(JK.screens.missing()); return Promise.resolve(); }
     if (tg && tg.BackButton) { if (canBack() || JK.sheet.isOpen()) tg.BackButton.show(); else tg.BackButton.hide(); }
     const y = keepScroll ? window.scrollY : (returnTo || 0);
-    const host = document.getElementById('app'); if (host && host.classList) { host.classList.toggle('jk-still', !!keepScroll); host.setAttribute('data-nav', nav); nav = 'ready'; }
+    const host = document.getElementById('app'); if (host && host.classList) { host.classList.toggle('jk-still', !!keepScroll); host.setAttribute('data-nav', nav); host.setAttribute('data-zone', zoneOf(top.name)); nav = 'ready'; }
     let out;
     try { out = route.render(top.params); } catch (e) { console.error(e); out = JK.screens.error(e); }
     if (out && typeof out.then === 'function') {
@@ -231,6 +235,7 @@
     const app = document.getElementById('app');
     app.innerHTML = html;
     JK.decorate(app);
+    if (JK.bar && app.querySelector) JK.bar(app.querySelector('.jk-sky'));
     // The entrance plays once: whatever a page redraws on its own afterwards (a poll, a filter) appears in place.
     clearTimeout(settle); settle = setTimeout(() => app.classList && app.classList.add('jk-still'), 900);
     const after = JK._after.splice(0);
@@ -375,7 +380,11 @@
     const props = { Unread: unread > 0, Count: fmt.id(unread > 9 ? '9+' : unread), _cls: '', _attrs: 'role="navigation" aria-label="ناوبری اصلی"' };
     return C.TabBar(Object.assign({ Shop: 'Standard', Active: active }, props)).replace('data-l="Tab/' + active + '"', 'data-l="Tab/' + active + '" data-lit');
   };
-  ui.page = (top, body, bottom, opts) => '<div class="jk-page">' + '<div class="jk-top">' + top + '<div class="jk-body' + (opts && opts.gap ? ' jk-gap-' + opts.gap : '') + '">' + body + '</div></div>' + (bottom || '') + '</div>';
+  ui.page = (top, body, bottom, opts) => {
+    const sky = opts && opts.sky && ui.sky ? opts.sky : null;
+    if (sky) { const [hero, rest] = ui.lead(body); top = ui.sky(sky, top, hero, rest); body = rest; }
+    return '<div class="jk-page' + (sky ? ' has-sky' : '') + '">' + '<div class="jk-top">' + top + '<div class="jk-body' + (opts && opts.gap ? ' jk-gap-' + opts.gap : '') + '">' + body + '</div></div>' + (bottom || '') + '</div>';
+  };
   /** The sticky actions under a page: the custom CTA bar. */
   ui.actions = (...buttons) => '<div class="jk-actions">' + C.Divider({ _cls: '' }) + '<div class="jk-actions-in">' + buttons.join('') + '</div></div>';
   /** An illustration at a pixel size the design frame gives it (the component sizes are fixed). */

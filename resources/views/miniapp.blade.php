@@ -11,7 +11,7 @@
 <script src="/js/telegram-web-app.js?v={{ \App\Support\MiniApp::assetVersion('js/telegram-web-app.js') }}"></script>
 <script>window.Telegram&&window.Telegram.WebApp||document.write('<script src="https://telegram.org/js/telegram-web-app.js"><\/script>');</script>
 <link rel="stylesheet" href="/css/fonts/vazirmatn.css?v={{ \App\Support\MiniApp::assetVersion('css/fonts/vazirmatn.css') }}">
-@foreach (['miniapp-tokens', 'miniapp-components', 'miniapp-v2'] as $sheet)
+@foreach (['miniapp-tokens', 'miniapp-components', 'miniapp-v2', 'miniapp-look'] as $sheet)
 <link rel="stylesheet" href="/css/{{ $sheet }}.css?v={{ \App\Support\MiniApp::assetVersion('css/'.$sheet.'.css') }}">
 @endforeach
 @if (! empty($background))

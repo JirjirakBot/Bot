@@ -253,7 +253,7 @@
     return n <= 0 ? 'امروز تمام شد' : fmt.n(n) + ' روز پیش تمام شد';
   };
   const passFor = (s) => {
-    let html = svc().pass(s);
+    let html = svc().pass(s, { more: false });   // the page itself is where «مدیریت» leads
     if (svc().state(s) === 'Expired' && !s.vanished && s.status !== 'limited') {
       const was = esc(svc().meta(s)), ago = endedAgo(s);
       if (ago) html = html.replace(was, esc([s.devices ? fmt.users(s.devices) : '', ago].filter(Boolean).join(' \u200F·\u200F ')));
@@ -290,8 +290,8 @@
   /** The page of a service. `ex` is what flow-addons.js read for the add-on rows (or null). */
   K.detailPage = (s, ex, view) => {
     const st = svc().state(s);
-    const head = ui.header(s.label, 'جزئیات و مدیریت سرویس', 'Plain');
-    if (view === 'extras' && K.extrasBody) return ui.page(head, passFor(s) + K.extrasBody(s, ex));
+    const head = ui.header(s.vanished ? s.label : 'سرویس من', 'جزئیات و مدیریت', 'Plain'), sky = { sky: svc().sky(s) };   // the name leads the pass
+    if (view === 'extras' && K.extrasBody) return ui.page(head, passFor(s) + K.extrasBody(s, ex), '', sky);
     if (s.vanished) {
       return ui.page(head,
         C.Note({ Tone: 'Cream', Title: 'سرویس روی سرور پیدا نشد', Body: 'مصرف و تاریخ قابل به‌روزرسانی نیست؛ پشتیبانی می‌تواند بررسی کند.', _cls: '' }) +
@@ -306,17 +306,17 @@
       body += details(s, [kv('مصرف', usageValue(s)), kv('پایان اعتبار', K.endLabel(s) || '—')]);
       if (limited && K.extrasBody) body += K.extrasBody(s, ex);
       body += manageRows(s, false);
-      return ui.page(head, body);
+      return ui.page(head, body, '', sky);
     }
     if (st === 'Paused') body += C.Note({ Tone: 'Cream', Title: 'این سرویس متوقف است', Body: 'اتصال بسته است و اعتبارش می‌ماند. از داخل ربات می‌توانی دوباره وصلش کنی.', _cls: '' });
     if (s.nextPlan) body += C.Note({ Tone: 'Mint', Title: 'تمدید رزرو شده', Body: s.nextPlan.name + ' — ' + fmt.text(s.nextPlan.text) + ' بعد از پایان زمان یا حجم فعلی، خودکار شروع می‌شود.', _cls: '' });
     body += tiles(s) + details(s, usageRows(s)) + autoRenewRow(s);
     if (K.extrasBody) body += K.extrasBody(s, ex);
     body += manageRows(s, true);
-    return ui.page(head, body);
+    return ui.page(head, body, '', sky);
   };
   K.detailSkeleton = () => ui.page(ui.header('در حال دریافت…', 'جزئیات و مدیریت سرویس', 'Plain'),
-    ui.skel(258, 'xl') + '<div class="jk-split">' + [0, 1, 2, 3].map(() => ui.skel(96)).join('') + '</div>' + ui.skel(152) + ui.skel(75) + ui.skel(202));
+    ui.skel(236, 'xl') + '<div class="jk-split">' + [0, 1, 2, 3].map(() => ui.skel(96)).join('') + '</div>' + ui.skel(152) + ui.skel(75) + ui.skel(202), '', { sky: { tone: 'day' } });
 
   /** Load a service and what its page shows besides it (`light`: the service alone; `keep`: the `me` just loaded). */
   K.loadDetail = (id, opts) => {

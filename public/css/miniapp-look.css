@@ -1,0 +1,275 @@
+/* Jirjirak mini app — the look: light, depth and place, laid over the generated components.
+ *
+ * miniapp-components.css draws each part to the measure; this sheet, loaded last, gives the parts their surface.
+ * Three ideas, and nothing outside them:
+ *   sky      a root page opens on a sky of its own (flow-0sky.js); its cards rise over the hill
+ *   depth    a card is lifted by a soft shadow, not fenced by a line; what can be pressed looks pressable
+ *   place    a page inside a section carries that section's light at its top (#app[data-zone])
+ */
+:root {
+  --lk-primary: var(--jk-primary); --lk-on-primary: var(--jk-on-primary); --lk-surface: var(--jk-surface); --lk-soft: var(--jk-lavender);
+  --lk-button: linear-gradient(180deg, #7565e6 0%, #6150d2 55%, #5645c4 100%);
+  --lk-button-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), 0 1px 2px rgba(47, 34, 130, .3), 0 10px 20px -10px rgba(86, 69, 196, .75);
+  --lk-card: 0 1px 2px rgba(38, 42, 82, .05), 0 10px 26px -14px rgba(38, 42, 82, .18);
+  --lk-card-up: 0 2px 4px rgba(38, 42, 82, .05), 0 18px 36px -16px rgba(38, 42, 82, .3);
+  --lk-edge: transparent;
+  --jk-canvas: #f3f4fb;
+  --lk-spring: cubic-bezier(.2, 1.35, .4, 1);
+  --zone: 101, 84, 216;
+  --lk-ring: #868da6;
+}
+:root[data-theme="dark"] {
+  --lk-button: linear-gradient(180deg, #a69bf6 0%, #978bf0 60%, #897ce6 100%);
+  --lk-button-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 10px 22px -12px rgba(120, 104, 230, .55);
+  --lk-card: 0 1px 0 rgba(255, 255, 255, .04) inset, 0 12px 28px -16px rgba(0, 0, 0, .7);
+  --lk-card-up: 0 1px 0 rgba(255, 255, 255, .06) inset, 0 20px 38px -16px rgba(0, 0, 0, .8);
+  --lk-edge: rgba(255, 255, 255, .055);
+  --jk-canvas: #12141c;
+  --lk-ring: #757d95;
+}
+
+/* ── place: the light at the top of an inner page ─────────────────── */
+#app[data-zone="wallet"] { --zone: 20, 140, 104; } #app[data-zone="gift"] { --zone: 214, 88, 120; }
+#app[data-zone="help"] { --zone: 24, 142, 172; } #app[data-zone="staff"] { --zone: 84, 98, 150; }
+.jk-page { background: radial-gradient(130% 260px at 85% -40px, rgba(var(--zone), .17), rgba(var(--zone), 0) 72%), radial-gradient(90% 200px at 0% -30px, rgba(var(--zone), .09), rgba(var(--zone), 0) 70%), var(--jk-canvas); background-repeat: no-repeat; }
+.jk-page.has-sky { background: var(--jk-canvas); }
+.has-bg .jk-page { background: color-mix(in srgb, var(--jk-canvas) 88%, transparent); }
+
+/* A shop with a picture of its own behind the pages: the sky ends in a hill cut out of it, not in a band of canvas. */
+.has-bg .jk-sky { background: none; } .has-bg .jk-sky::after { content: ""; position: absolute; inset: 0; z-index: -2; background: linear-gradient(180deg, var(--sky-a) 0%, var(--sky-b) 78%); } .has-bg .sk-edge { display: none; }
+.has-bg .jk-sky::before, .has-bg .jk-sky::after, .has-bg .jk-land {
+  --cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 390 28' preserveAspectRatio='none'%3E%3Cpath d='M0 0H390V2C345 9 290 14 220 6C160 -1 70 -3 0 8Z'/%3E%3C/svg%3E");
+  -webkit-mask: linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 27px) no-repeat, var(--cut) 0 100% / 100% 28px no-repeat; mask: linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 27px) no-repeat, var(--cut) 0 100% / 100% 28px no-repeat; }
+
+/* ── sky ──────────────────────────────────────────────────────────── */
+.jk-sky { position: relative; isolation: isolate; color: #fff; background: linear-gradient(180deg, var(--sky-a) 0%, var(--sky-b) 78%); padding-bottom: 108px; }
+.jk-sky.is-low { padding-bottom: 124px; } .jk-sky.has-dock { padding-bottom: 0; }
+.jk-land { position: absolute; inset: auto 0 -1px; width: 100%; height: 300px; z-index: -1; pointer-events: none; }
+:root[data-theme="dark"] .jk-sky::before { content: ""; position: absolute; inset: 0; z-index: -1; background: rgba(10, 11, 24, .28); }
+:root[data-theme="dark"] .jk-land { filter: brightness(.86) saturate(.92); }
+.jk-me { position: absolute; z-index: 0; left: 6px; bottom: 26px; width: 148px; height: 148px; pointer-events: none; transform: translateY(calc(var(--sy, 0px) * .1)); filter: drop-shadow(0 6px 8px rgba(15, 12, 45, .22)); }
+.has-dock .jk-me { bottom: 88px; } .is-low .jk-me { width: 122px; height: 122px; } :is(.is-low, .is-stage) .sk-float { display: none; }
+/* The sun, the moon and the upper cloud hang only where the sky is tall enough to keep them off the text. */
+.jk-sky:not(.has-dock, .is-cheer) :is(.sk-orb > :last-child, .sk-cloud.is-up), .is-person :is(.sk-cloud, .sk-fly, .sk-orb) { display: none; }
+.sk-orb { transform: translateY(calc(var(--sy, 0px) * .28)); } .sk-far { transform: translateY(calc(var(--sy, 0px) * .14)); } .sk-mid { transform: translateY(calc(var(--sy, 0px) * .07)); }
+.sk-blade { transform-box: fill-box; transform-origin: 50% 100%; } .sk-star { transform-box: fill-box; transform-origin: center; }
+.sk-fly { opacity: .55; }
+.jk-sky > .c-AppHeader { position: relative; z-index: 2; padding-top: calc(16px + env(safe-area-inset-top)); --jk-ink: #fff; --jk-muted: rgba(255, 255, 255, .86); }
+.jk-sky > .c-AppHeader > [data-l="IconBox"], .jk-sky > .c-AppHeader > [data-l="WalletChip"] { background: rgba(12, 10, 40, .44); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border: 1px solid rgba(255, 255, 255, .2); --jk-ink: #fff; --jk-primary: #fff; }
+.jk-sky > .c-AppHeader [data-l="plus"] { background: #fff; } .jk-sky > .c-AppHeader [data-l="plus"] svg { color: var(--sky-a); }
+.jk-sky-in { position: relative; z-index: 1; padding: 4px 20px 0; }
+.jk-sky + .jk-body { position: relative; z-index: 2; margin-top: -22px; padding-top: 0; } .jk-sky.is-flat + .jk-body { margin-top: 0; }
+.jk-sky.has-dock + .jk-body { margin-top: 0; padding-top: 14px; }
+
+/* Where a sentence stands in front of the sun, the sun steps back (4.5:1 for every word). */
+.jk-sky:not(.has-dock, .is-cheer, .is-low, .is-stage) .sk-orb { opacity: .5; } .jk-sky:not(.has-dock, .is-cheer, .is-stage) .sk-haze { opacity: .55; }
+.is-person .sk-haze { opacity: 0; }
+
+/* A dock: what to do now, on one raised plate across the edge of the hill. */
+.jk-dock, .jk-sky .c-BalanceCard > :last-child { display: flex; gap: 8px; padding: 8px; background: var(--lk-surface); border-radius: 24px; box-shadow: var(--lk-card-up), 0 0 0 1px var(--lk-edge); }
+.jk-dock .b { display: flex; align-items: center; justify-content: center; gap: 8px; height: 52px; flex: 1 1 0; min-width: 0; border-radius: 17px; font: 700 14px/22px var(--jk-font); cursor: pointer; white-space: nowrap; }
+.jk-dock .b { background: var(--lk-soft); color: var(--lk-primary); } .jk-dock .b.more { flex: 0 0 52px; }
+.jk-dock .b[data-l="Button/OnBrand"] { flex-grow: 1.45; background: var(--lk-button); color: var(--lk-on-primary); box-shadow: var(--lk-button-shadow); }
+
+/* The pass */
+.jk-pass .hd { display: flex; align-items: flex-start; gap: 10px; } .jk-pass .hd > .jk-col { flex: 1 1 0; }
+.jk-pass h2 { margin: 0; font: 700 18px/28px var(--jk-font); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.jk-pass .s { font: var(--jk-text-text); color: rgba(255, 255, 255, .88); }
+.jk-pass .pill { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; margin-top: 1px; border-radius: 99px; flex: none; font: 600 12px/18px var(--jk-font); background: rgba(12, 10, 40, .3); border: 1px solid rgba(255, 255, 255, .22); }
+.jk-pass .pill i { width: 7px; height: 7px; border-radius: 50%; background: #8CF0B8; }
+.jk-pass[data-state="Expiring"] .pill i { background: #FFD27A; } .jk-pass[data-state="Expired"] .pill i { background: #FF9BA8; } .jk-pass[data-state="Paused"] .pill i { background: #D5DBEE; }
+.jk-pass .mid { display: flex; flex-direction: column; align-items: flex-start; min-height: 172px; padding: 14px 0 22px; padding-inline-end: 134px; }
+.jk-pass .fig { display: flex; align-items: baseline; gap: 6px; max-width: 100%; }
+.jk-pass .fig b { font: 800 52px/62px var(--jk-font); letter-spacing: -.02em; } .jk-pass .fig b.w { font-size: 34px; line-height: 54px; letter-spacing: 0; white-space: nowrap; } .jk-pass .fig span { font: 700 18px/28px var(--jk-font); }
+.jk-pass .of { font: var(--jk-text-text); color: rgba(255, 255, 255, .92); }
+.jk-pass .vol { width: 100%; height: 10px; margin: 10px 0 10px; border-radius: 99px; background: rgba(10, 8, 40, .34); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .25); overflow: hidden; }
+.jk-pass .vol i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #C9F6A2, #7FE3A8); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6); }
+.jk-pass[data-state="Expiring"] .vol i { background: linear-gradient(90deg, #FFE7A3, #FFBE55); } .jk-pass[data-state="Paused"] .vol i { background: linear-gradient(90deg, #F3F5FF, #C3CCE6); }
+.jk-pass .time { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 99px; background: rgba(12, 10, 40, .32); font: 600 13px/20px var(--jk-font); white-space: nowrap; } .jk-pass .time .jk-ic { width: 16px; height: 16px; }
+
+/* Money, and the components that lead a page, standing in the sky: no box of their own. */
+.jk-sky :is(.c-BalanceCard, .c-ValueCard) { background: none; box-shadow: none; padding: 0; gap: 0; border-radius: 0; }
+.jk-sky :is(.c-BalanceCard, .c-ValueCard) > :first-child { color: rgba(255, 255, 255, .9); }
+.jk-sky :is(.c-BalanceCard, .c-ValueCard) > :nth-child(2) > span { color: #fff; }
+.jk-sky .c-BalanceCard > :nth-child(2) { margin-bottom: 112px; } .jk-sky .c-ValueCard { min-height: 116px; }
+.jk-sky .c-BalanceCard > :last-child > [data-l] { height: 52px; border-radius: 17px; background: var(--lk-soft); } .jk-sky .c-BalanceCard > :last-child > [data-l] > * { color: var(--lk-primary); font-weight: 700; }
+.jk-sky .c-BalanceCard > :last-child > [data-l="Button/OnBrand"] { background: var(--lk-button); box-shadow: var(--lk-button-shadow); } .jk-sky .c-BalanceCard > :last-child > [data-l="Button/OnBrand"] > * { color: var(--lk-on-primary); }
+.jk-sky :is(.c-Hero, .c-OnboardingHero) { background: none; padding: 6px 0 0; min-height: 112px; align-items: flex-start; border-radius: 0; }
+.jk-sky :is(.c-Hero, .c-OnboardingHero) img { display: none; } .jk-sky .c-OnboardingHero > :first-child { display: none; }
+.jk-sky :is(.c-Hero, .c-OnboardingHero) span { color: rgba(255, 255, 255, .92); text-align: start; max-width: calc(100% - 118px); }
+.jk-sky .c-Hero > div > :first-child, .jk-sky .c-OnboardingHero > :nth-child(2) { font: 800 21px/33px var(--jk-font); color: #fff; } .jk-sky .c-Hero > div { flex: 1 1 100%; }
+.jk-sky .c-OnboardingHero > :nth-child(2) { font-size: 24px; line-height: 38px; } .jk-sky .c-OnboardingHero { min-height: 138px; }
+.is-long :is(.c-BalanceCard, .c-ValueCard) > :nth-child(2) > span:last-of-type { font-size: 32px; line-height: 48px; } .is-long .c-ValueCard { min-height: 150px; } .is-long .c-BalanceCard > :nth-child(2) { margin-bottom: 156px; }
+/* The person, on their own page */
+.jk-sky .jk-card { background: none; border: 0; box-shadow: none; padding: 4px 0 12px; } .jk-sky .jk-card .jk-title { color: #fff; } .jk-sky .jk-card .jk-muted, .jk-sky .jk-card .jk-ltr { color: #fff; }
+.jk-sky .c-Avatar { width: 60px; height: 60px; border-radius: 22px; background: #fff; box-shadow: 0 0 0 4px rgba(255, 255, 255, .18); } .jk-sky .c-Avatar span { color: var(--sky-a); font: 800 24px/36px var(--jk-font); min-height: 0; }
+
+/* The unit follows the number: «۴۵۰٬۰۰۰ تومان», on one baseline. */
+:is(.c-BalanceCard, .c-ValueCard) > :nth-child(2), .c-AmountInput > :nth-last-child(2) { flex-direction: row-reverse; align-items: baseline; }
+:is(.c-BalanceCard, .c-ValueCard) > :nth-child(2) { justify-content: flex-end; }
+.c-AmountInput { position: relative; overflow-x: clip; } .c-AmountInput > :nth-last-child(2) .jk-input { padding: 0 3px; box-sizing: content-box; }
+
+/* ── depth: cards ─────────────────────────────────────────────────── */
+.jk-card, .jk-list, .jk-ticket, .jk-add,
+:is(.c-ServiceCard, .c-TicketCard, .c-Stat, .c-ActionTile, .c-CopyCard, .c-BankCardInfo, .c-FaqItem, .c-UploadZone) {
+  border-color: var(--lk-edge); box-shadow: var(--lk-card); }
+.jk-card, .jk-list, .jk-ticket, .jk-add, :is(.c-ServiceCard, .c-TicketCard, .c-ActionTile, .c-BankCardInfo) { border-radius: 24px; }
+.jk-list { padding: 6px 16px; } .jk-list > .jk-row { padding-block: 8px; } .jk-card.jk-canvas, .jk-sheet :is(.jk-card, .jk-list, .c-CopyCard, .c-BankCardInfo, .c-UploadZone, .c-FaqItem) { box-shadow: none; }
+.jk-sheet :is(.jk-card:not(.jk-canvas), .jk-list, .c-CopyCard, .c-BankCardInfo, .c-FaqItem) { border-color: var(--jk-line); }
+.c-UploadZone { border: 2px dashed rgba(var(--zone), .35); border-radius: 24px; }
+/* A choice: quiet until it is taken, then ringed, tinted and lifted. */
+:is(.c-PlanOption, .c-LocationCard, .c-PaymentMethod), .jk-opt, .jk-quality, .jk-bundle { border-radius: 22px; border-color: var(--lk-edge); box-shadow: var(--lk-card); transition: box-shadow .2s, border-color .2s, background-color .2s, transform var(--jk-dur-press); }
+.jk-sheet :is(.c-PaymentMethod, .jk-opt) { box-shadow: none; }
+.c-PaymentMethod[data-state="Selected"] { border-color: var(--jk-primary); } .c-PaymentMethod[data-state="Short"] { border-color: var(--jk-amber); } .c-PaymentMethod[data-state="Default"] { border-color: var(--jk-line); } .jk-sheet .jk-opt:not(.on) { border-color: var(--jk-line); }
+:is(.jk-opt, .jk-quality, .jk-bundle).on { border-color: var(--jk-primary); box-shadow: 0 0 0 3px rgba(101, 84, 216, .12), var(--lk-card); }
+.c-PlanOption[data-state="Selected"], .c-LocationCard[data-state="Selected"] { border-color: var(--jk-primary); box-shadow: 0 0 0 3px rgba(101, 84, 216, .12), var(--lk-card); }
+
+/* ── type ─────────────────────────────────────────────────────────── */
+.c-SectionHeader > :first-child { font: 800 17px/28px var(--jk-font); } .c-SectionHeader { margin-top: 8px; } .c-SectionHeader[data-go], .c-SectionHeader[data-act] { margin: -1px 0 -9px; }
+.c-SectionHeader[data-go] > :last-child, .c-SectionHeader[data-act] > :last-child { color: var(--jk-primary); font: 600 13px/20px var(--jk-font); }
+.jk-group > h2 { margin: 10px 4px 2px; font: 800 15px/26px var(--jk-font); color: var(--jk-ink); }
+.c-AppHeader > div > :first-child:not(svg) { font-weight: 800; }
+
+/* A label over a group of choices is a small heading. */
+.jk-body > .jk-label, .jk-page .jk-body .jk-row > .jk-label:first-child { font: 800 15px/26px var(--jk-font); margin-top: 6px; }
+
+/* ── what is pressed ──────────────────────────────────────────────── */
+.c-Button { min-height: 52px; border-radius: 18px; } .c-Button > span { font-weight: 700; }
+.jk-sheet .c-Button { flex: none; } .jk-split > .c-Button { flex: 1 1 0; }
+.c-Button[data-type="Primary"]:not([aria-disabled="true"]):not([data-state="Disabled"]), .c-StickyBar [data-l="Button"], .c-InviteCard [data-l="Button"]:first-child, .c-Composer [data-l="Button"] { background: var(--lk-button); box-shadow: var(--lk-button-shadow); }
+.c-StickyBar [data-l="Button"] { border-radius: 18px; }
+.c-Button[data-type="Secondary"], .c-InviteCard [data-l="Button"]:last-child, .c-BankCardInfo [data-l="Button"] { background: var(--jk-surface); border-color: transparent; box-shadow: inset 0 0 0 1.5px rgba(101, 84, 216, .24); }
+:root[data-theme="dark"] :is(.c-Button[data-type="Secondary"], .c-InviteCard [data-l="Button"]:last-child, .c-BankCardInfo [data-l="Button"]) { box-shadow: inset 0 0 0 1.5px rgba(152, 140, 241, .34); }
+.jk-actions { background: linear-gradient(to top, var(--jk-canvas) 78%, transparent); } .jk-actions > .c-Divider { display: none; } .jk-actions-in { padding-top: 22px; }
+.jk-paybar, .jk-page > .c-StickyBar { background: var(--jk-surface); border-radius: 26px 26px 0 0; box-shadow: 0 -12px 30px -16px rgba(38, 42, 82, .3); } .jk-paybar .jk-actions-in { padding-top: 14px; } .c-StickyBar > [data-l="Divider"] { opacity: 0; }
+
+/* Not yet: the button keeps its body and says so in grey, it does not fade away. */
+.c-Button:is([aria-disabled="true"], [data-state="Disabled"]) { background: color-mix(in srgb, var(--jk-ink) 9%, var(--jk-canvas)); box-shadow: none; } .c-Button:is([aria-disabled="true"], [data-state="Disabled"]) > span { color: var(--jk-muted); }
+/* The four shortcuts: solid keys, one colour each. */
+.jk-card.jk-quick { padding: 16px 8px 14px; }
+.c-ActionCircle > :first-child { width: 56px; height: 56px; border-radius: 20px; background: linear-gradient(160deg, #8a7bf0, #5a48cb); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), 0 10px 16px -10px #5a48cb; }
+.c-ActionCircle > :first-child svg { color: #fff; width: 26px; height: 26px; } .c-ActionCircle > :first-child .dt { fill-opacity: .32; }
+.c-ActionCircle > span { font: 600 12px/20px var(--jk-font); }
+.c-ActionCircle[data-kind="Wallet"] > :first-child { background: linear-gradient(160deg, #3fc495, #14805f); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), 0 10px 16px -10px #14805f; }
+.c-ActionCircle[data-kind="Invite"] > :first-child { background: linear-gradient(160deg, #ff9d80, #cf4f4c); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), 0 10px 16px -10px #cf4f4c; }
+.c-ActionCircle[data-kind="Support"] > :first-child { background: linear-gradient(160deg, #4cb8d8, #14708c); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), 0 10px 16px -10px #14708c; }
+.c-ActionCircle[data-kind="Crypto"] > :first-child { background: linear-gradient(160deg, #f8c552, #c07a12); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 10px 16px -10px #c07a12; }
+.c-ActionCircle[data-kind="Store"] > :first-child { background: linear-gradient(160deg, #cf86ee, #8a3fb8); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), 0 10px 16px -10px #8a3fb8; }
+/* A picture tile is a tile: square, lit from above. */
+:is(.c-ListItem, .c-ServiceRow, .c-ServiceCard, .c-ActionTile, .c-TransactionRow, .c-PaymentMethod, .c-UploadZone) [data-l="IconBox"], .c-IconBox { border-radius: 14px; background-image: linear-gradient(160deg, rgba(255, 255, 255, .55), rgba(255, 255, 255, 0) 60%); box-shadow: inset 0 0 0 1px rgba(38, 42, 82, .035); }
+:root[data-theme="dark"] :is(.c-ListItem, .c-ServiceRow, .c-ServiceCard, .c-ActionTile, .c-TransactionRow, .c-PaymentMethod, .c-UploadZone) [data-l="IconBox"], :root[data-theme="dark"] .c-IconBox { background-image: linear-gradient(160deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, 0) 60%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .04); }
+:is(.c-ListItem, .c-ServiceRow) > [data-l="IconBox"] { width: 42px; height: 42px; } .c-ListItem { min-height: 66px; }
+.c-ListItem > div > :first-child, .c-ServiceRow > div > :first-child { font-weight: 700; }
+.c-ActionTile { padding-top: 14px; padding-bottom: 12px; }
+
+/* Segments and chips */
+.jk-segmented, .c-Segmented { border-radius: 18px; background: rgba(var(--zone), .1); }
+.jk-segmented > .c-Segment[data-state="On"], .c-Segmented > :is([aria-pressed="true"], [aria-selected="true"], [aria-checked="true"]) { border-radius: 14px; box-shadow: 0 1px 2px rgba(38, 42, 82, .1), 0 6px 12px -8px rgba(38, 42, 82, .35); }
+:root[data-theme="dark"] :is(.jk-segmented, .c-Segmented) > :is([data-state="On"], [aria-pressed="true"], [aria-selected="true"], [aria-checked="true"]) { background: #343a50; }
+.c-Chip { border-radius: 14px; } .c-Chip[data-state="On"] { box-shadow: inset 0 0 0 1.5px var(--jk-primary); } .c-Chip[data-state="On"] > span { font-weight: 700; }
+.c-FilterChip { border-color: var(--lk-edge); box-shadow: var(--lk-card); } .c-FilterChip[data-state="On"] { background: var(--lk-button); box-shadow: var(--lk-button-shadow); }
+
+/* A row that scrolls sideways leaves room for the shadows under its chips. */
+.jk-filters, .jk-chips { padding-block: 4px 14px; margin-block: -4px -14px; }
+/* A switch that is off is still seen: 3:1 against the card. */
+.c-ListItem [data-l="Track"] { width: 42px; height: 26px; border-radius: 99px; padding: 3px; } .c-ListItem [data-l="Track"] > [data-l="Ellipse"] { width: 20px; height: 20px; background: #fff; box-shadow: 0 1px 3px rgba(20, 16, 60, .3); }
+.c-ListItem[data-trailing="SwitchOff"] [data-l="Track"] { background: #868da6; } .c-ListItem { padding-block: 8px; }
+
+/* A ring that waits for a choice is drawn, not hinted: 3:1 in both themes. */
+:is(.c-Radio, [data-l="Radio"], .c-Step > div:first-child):empty, .jk-opt:not(.on) > .jk-dot { border-color: var(--lk-ring); }
+/* 44px for a finger, whatever the drawing measures. */
+:is(.c-Chip, .c-FilterChip, .jk-pill) { min-height: 44px; }
+.c-Field [data-l="Input"] > * > .jk-input, .c-Field [data-l="Input"] > .jk-input { min-height: 46px; margin-block: -10px; }
+:root[data-theme="dark"] :is(.jk-segmented, .c-Segmented) > :is([data-state="On"], [aria-pressed="true"], [aria-selected="true"], [aria-checked="true"]), :root[data-theme="dark"] :is(.jk-segmented, .c-Segmented) > :is([data-state="On"], [aria-pressed="true"], [aria-selected="true"], [aria-checked="true"]) > *, :root[data-theme="dark"] .c-TabBar [data-lit] > span { color: #c6bdff; }
+
+/* Fields */
+.c-Field [data-l="Input"], .c-TextArea > div { border-radius: 18px; transition: box-shadow .2s, border-color .2s; }
+.c-Field [data-l="Input"]:focus-within { border-color: var(--jk-primary); box-shadow: 0 0 0 4px rgba(101, 84, 216, .14); }
+
+/* Notes: the tone is said by a sign too, not by the ground alone. */
+.c-Note { position: relative; gap: 2px; border-radius: 22px; padding-inline-start: 58px; min-height: 58px; justify-content: center; }
+.c-Note::before { content: ""; position: absolute; inset-inline-start: 14px; top: 14px; width: 32px; height: 32px; border-radius: 12px; background: currentColor; opacity: .14; }
+.c-Note::after { content: ""; position: absolute; inset-inline-start: 20px; top: 20px; width: 20px; height: 20px; background: currentColor; -webkit-mask: var(--sign) center / contain no-repeat; mask: var(--sign) center / contain no-repeat; }
+.c-Note { color: var(--jk-primary); --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v5M12 7.600v.1'/%3E%3C/svg%3E"); }
+.c-Note[data-tone="Mint"] { color: var(--jk-green); --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.400' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.500l4.500 4.500L19 7.500'/%3E%3C/svg%3E"); }
+.c-Note[data-tone="Cream"] { color: var(--jk-amber); --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.200' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E"); }
+.c-Note[data-tone="Rose"] { color: var(--jk-red); --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.200' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4l9 16H3z'/%3E%3Cpath d='M12 10v4M12 17v.1'/%3E%3C/svg%3E"); }
+.c-Note[data-tone="Canvas"], .c-Note[data-tone="Disabled"] { color: var(--jk-muted); }
+.c-Note[data-tone="Canvas"] { background: rgba(var(--zone), .07); }
+
+/* An empty page is a picture and a sentence, in the middle of the room it has. */
+.jk-body > .c-StateCard { background: none; border: 0; box-shadow: none; padding: 20px 12px 8px; gap: 8px; }
+.jk-body > .c-StateCard img, .jk-body > .c-OnboardingHero img { width: 212px; height: 212px; }
+.jk-body > .c-StateCard > :nth-child(2) { font: 800 21px/34px var(--jk-font); } .c-StateCard > :last-child { max-width: 300px; margin: 0 auto; }
+.jk-body > .c-StateCard:only-child { padding-top: min(9vh, 72px); }
+.jk-shero { padding: 20px 20px 24px; } .jk-shero h1 { font-weight: 800; }
+
+/* ── the bar of places ────────────────────────────────────────────── */
+.c-TabBar > div { border-color: var(--lk-edge); border-radius: 28px; box-shadow: 0 2px 4px rgba(38, 42, 82, .06), 0 18px 34px -12px rgba(38, 42, 82, .32); }
+.c-TabBar [data-l^="Tab/"] { border-radius: 22px; } .c-TabBar [data-lit] { background: linear-gradient(180deg, rgba(101, 84, 216, .16), rgba(101, 84, 216, .08)); }
+.c-TabBar [data-lit] > span { font-weight: 700; } .c-TabBar [data-lit] .dt { fill-opacity: .42; } .c-TabBar .dt { fill-opacity: .1; }
+:root[data-theme="dark"] .c-TabBar > div { box-shadow: 0 18px 34px -12px rgba(0, 0, 0, .8); } :root[data-theme="dark"] .c-TabBar [data-lit] { background: rgba(152, 140, 241, .18); }
+
+/* ── sheet, toast, skeleton ───────────────────────────────────────── */
+.jk-sheet { border-radius: 32px 32px 0 0; padding-top: 14px; box-shadow: 0 -20px 50px -20px rgba(20, 16, 60, .4); }
+.c-SheetHeader > div > :first-child:not([data-l]) { font-weight: 800; }
+.c-Toast { border-radius: 20px; box-shadow: var(--lk-card-up); }
+.jk-skel { background: linear-gradient(100deg, rgba(var(--zone), .09) 40%, rgba(var(--zone), .03) 50%, rgba(var(--zone), .09) 60%) 100% 0 / 300% 100%; border-radius: 24px; }
+.jk-sky .jk-skel { background: linear-gradient(100deg, rgba(255, 255, 255, .16) 40%, rgba(255, 255, 255, .3) 50%, rgba(255, 255, 255, .16) 60%) 100% 0 / 300% 100%; }
+
+
+
+/* Tiles with a picture */
+.jk-perk { min-height: 128px; border-radius: 24px; background-image: linear-gradient(160deg, rgba(255, 255, 255, .55), rgba(255, 255, 255, 0) 60%); box-shadow: var(--lk-card); } :root[data-theme="dark"] .jk-perk { background-image: linear-gradient(160deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, 0) 60%); }
+.jk-perk .t { font: 700 14px/22px var(--jk-font); }
+:is(.c-InviteBanner, .c-InviteCard) { border-radius: 24px; background-image: linear-gradient(110deg, rgba(255, 255, 255, .5), rgba(255, 255, 255, 0) 55%); box-shadow: var(--lk-card); } :root[data-theme="dark"] :is(.c-InviteBanner, .c-InviteCard) { background-image: none; }
+.c-InviteBanner > div > :first-child { font-weight: 700; } .c-InviteBanner > img { width: 84px; height: 84px; margin: -2px 0; }
+
+/* The person's numbers and the shop's: figures first. */
+.c-Stat { border-radius: 22px; padding-top: 14px; padding-bottom: 12px; } .c-Stat > :first-child { font: 800 20px/30px var(--jk-font); }
+.jk-ticket { overflow: hidden; } .jk-ticket .perf { position: relative; margin: 2px -20px; border-top-width: 2px; }
+.jk-ticket .perf::before, .jk-ticket .perf::after { content: ""; position: absolute; top: -10px; width: 18px; height: 18px; border-radius: 50%; background: var(--jk-canvas); } .jk-ticket .perf::before { right: -9px; } .jk-ticket .perf::after { left: -9px; }
+.c-ServiceCard [data-l="ProgressBar"] { height: 9px; background: rgba(var(--zone), .12); } .c-ServiceCard [data-l="fill"] { height: 9px; }
+
+/* ── motion ───────────────────────────────────────────────────────── */
+#jk-party { position: fixed; inset: 0; z-index: 70; pointer-events: none; overflow: hidden; }
+#jk-party i { position: absolute; left: 50%; top: 46%; width: 10px; height: 6px; border-radius: 3px; opacity: 0; animation: jk-burst 1.9s cubic-bezier(.12, .7, .3, 1) both; }
+@keyframes jk-burst { 0% { opacity: 0; transform: translate(0, 0) scale(.4); } 8% { opacity: 1; } 45% { opacity: 1; transform: translate(var(--x), var(--y)) rotate(var(--r)) scale(1); } 100% { opacity: 0; transform: translate(calc(var(--x) * 1.12), calc(var(--y) + 340px)) rotate(calc(var(--r) * 2)) scale(.9); } }
+@media (prefers-reduced-motion: no-preference) {
+  .sk-star { animation: sk-star 3s ease-in-out 30; } .sk-cloud { animation: sk-cloud 26s ease-in-out 4 alternate; } .sk-fly { animation: sk-fly 5.4s ease-in-out 16; }
+  .sk-float { animation: sk-float 4s ease-in-out 20; } .sk-blade { animation: sk-sway 3.6s ease-in-out 22; }
+  #app:not(.jk-still) .jk-me { animation: jk-arrive .62s var(--lk-spring) .08s backwards; }
+  #app:not(.jk-still) .jk-pass .vol i { animation: jk-fill .8s var(--jk-ease-sheet) .15s backwards; transform-origin: right; }
+  #app:not(.jk-still) :is(.jk-dock, .jk-sky .c-BalanceCard > :last-child) { animation: jk-rise .4s var(--jk-ease-sheet) .1s backwards; }
+  .jk-ov.open .jk-sheet > * { animation: jk-rise .32s var(--jk-ease-sheet) backwards; } .jk-ov.open .jk-sheet > :nth-child(2) { animation-delay: .04s; } .jk-ov.open .jk-sheet > :nth-child(3) { animation-delay: .07s; } .jk-ov.open .jk-sheet > :nth-child(n+4) { animation-delay: .1s; }
+  .jk-ov { --jk-ease-sheet: cubic-bezier(.2, 1.06, .32, 1); --jk-dur-sheet: 340ms; }
+  .jk-dock .b { transition: transform var(--jk-dur-press) ease-out, filter .15s; } .jk-dock .b:active, .c-BalanceCard [data-l^="Button/"]:active { transform: scale(.96); filter: brightness(.96); }
+}
+@keyframes sk-star { 50% { opacity: .25; transform: scale(.6); } }
+@keyframes sk-cloud { from { transform: translateX(-14px); } to { transform: translateX(26px); } }
+@keyframes sk-fly { 0%, 100% { opacity: 0; transform: translate(0, 6px); } 30%, 60% { opacity: .95; } 50% { transform: translate(9px, -14px); } }
+@keyframes sk-float { 50% { transform: translateY(-7px); } }
+@keyframes sk-sway { 50% { transform: skewX(-7deg); } }
+@keyframes jk-arrive { from { opacity: 0; transform: translateY(26px) scale(.9); } }
+@media (prefers-reduced-motion: reduce) { .jk-me, .sk-orb, .sk-far, .sk-mid { transform: none; } }
+
+/* ── a narrow phone ───────────────────────────────────────────────── */
+@media (max-width: 359px) { .jk-me { width: 124px; height: 124px; } .jk-pass .mid { padding-inline-end: 112px; } .jk-pass .fig b { font-size: 44px; } .jk-dock .b { font-size: 13px; }
+  .sk-orb > :last-child { display: none; }
+  .c-AppHeader > div > :first-child:not(svg) { font-size: 15px; line-height: 24px; } .c-AppHeader > [data-l="WalletChip"] { padding-inline: 8px 6px; gap: 5px; } .c-AppHeader > [data-l="WalletChip"] > span { font-size: 11px; } }
+
+/* A tablet or Telegram on a computer: the column is a card on the canvas, so its sky has corners. */
+@media (min-width: 460px) { .jk-page > .jk-top > .jk-sky:first-child { margin-top: 12px; clip-path: inset(0 0 -60px 0 round 28px 28px 0 0); } }
+
+/* The wheel on its stage, and the invitation that takes the place of a hero. */
+.jk-sky.is-stage { padding-bottom: 34px; } .is-stage .jk-wheel { display: flex; justify-content: center; padding: 8px 0 10px; } .is-stage .jk-wheel > div { filter: drop-shadow(0 18px 22px rgba(30, 8, 50, .45)); }
+.jk-sky.is-stage + .jk-body { margin-top: 4px; }
+.jk-sky.is-person { padding-bottom: 88px; } .jk-sky.is-person + .jk-body { margin-top: -46px; }
+.jk-sky + .jk-body > .c-InviteCard:first-child { background: var(--jk-surface); box-shadow: var(--lk-card-up); } .jk-sky + .jk-body > .c-InviteCard:first-child img { display: none; }
+
+/* Good news: one centred sentence, and the cricket in the middle of the hill. */
+.jk-sky.is-cheer { padding: calc(40px + env(safe-area-inset-top)) 0 268px; } .jk-cheer { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+.jk-cheer h1 { margin: 0; font: 800 28px/44px var(--jk-font); } .jk-cheer span { font: var(--jk-text-body); color: rgba(255, 255, 255, .92); }
+.is-cheer .jk-me { width: 236px; height: 236px; left: 50%; margin-left: -118px; bottom: 30px; } .is-cheer .sk-orb { transform: translateX(57px); }
+/* The reply box takes the tap over its whole height. */
+.c-Composer textarea.jk-input { box-sizing: border-box; padding-block: 9px; margin-block: -9px; }
