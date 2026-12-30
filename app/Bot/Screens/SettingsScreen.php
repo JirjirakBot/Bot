@@ -595,7 +595,10 @@ class SettingsScreen extends BotScreen
         $modeLabel = ['sublink' => 'فقط لینک اشتراک', 'configs' => 'فقط کانفیگ‌ها', 'both' => 'هر دو'][$mode] ?? 'هر دو';
         $kb->addRow(new InlineKeyboardButton("📦 حالت تحویل: {$modeLabel}", callback_data: 'admin:deliverymode'));
         // The filename and caption of the WireGuard / OpenVPN files a service is delivered as.
-        $kb->addRow(new InlineKeyboardButton('📄 نام و توضیح فایل کانفیگ', callback_data: 'admin:cfgfile'));
+        // The shop owner's: a reseller's bot reaching for it was sent back to the reseller menu.
+        if ($context->tenant->type !== 'reseller') {
+            $kb->addRow(new InlineKeyboardButton('📄 نام و توضیح فایل کانفیگ', callback_data: 'admin:cfgfile'));
+        }
         // Beside the delivery mode because it is the other half of the same question: on «فقط لینک
         // اشتراک» this is what still lets a customer list (and copy) the configs inside the link.
         $kb->addRow(Switches::button($context->tenant, SubscriptionLinks::SWITCH, 'دکمهٔ «همهٔ لینک‌های ساب» برای مشتری'));

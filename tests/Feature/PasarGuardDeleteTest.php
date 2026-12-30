@@ -10,6 +10,8 @@ use App\Models\Tenant;
 use App\Panels\Exceptions\PanelRequestFailed;
 use App\Panels\PanelAdapterFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Factory;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -24,10 +26,10 @@ class PasarGuardDeleteTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function panel(): Panel
+    private function panel(string $slug = 'pg-del'): Panel
     {
         $tenant = Tenant::create([
-            'slug' => 'pg-del', 'name' => 'S', 'type' => 'seller', 'status' => 'active', 'currency' => 'IRT',
+            'slug' => $slug, 'name' => 'S', 'type' => 'seller', 'status' => 'active', 'currency' => 'IRT',
         ]);
 
         return Panel::create([
@@ -53,6 +55,34 @@ class PasarGuardDeleteTest extends TestCase
         $this->expectException(PanelRequestFailed::class);
 
         app(PanelAdapterFactory::class)->make($this->panel())->deleteAccount('ali_1');
+    }
+
+    public function test_a_user_already_gone_is_deleted_even_for_an_account_that_may_not_delete(): void
+    {
+        Http::fake(fn (Request $r) => $r->method() === 'DELETE'
+            ? Http::response(['detail' => 'Permission denied: users.delete'], 403)
+            : Http::response(['detail' => 'User not found'], 404));
+
+        app(PanelAdapterFactory::class)->make($this->panel())->deleteAccount('gone_1');
+
+        Http::assertSent(fn (Request $r) => $r->method() === 'GET' && str_contains($r->url(), 'gone_1'));
+    }
+
+    public function test_a_refused_delete_of_a_user_still_there_is_a_failure(): void
+    {
+        foreach ([200, 403, 500] as $lookup) {
+            Http::swap(new Factory);
+            Http::fake(fn (Request $r) => $r->method() === 'DELETE'
+                ? Http::response(['detail' => 'Permission denied: users.delete'], 403)
+                : Http::response(['username' => 'ali_1'], $lookup));
+
+            try {
+                app(PanelAdapterFactory::class)->make($this->panel('pg-del-'.$lookup))->deleteAccount('ali_1');
+                $this->fail("a lookup answering {$lookup} is no proof that the user is gone");
+            } catch (PanelRequestFailed $e) {
+                $this->assertStringContainsString('users.delete', $e->getMessage());
+            }
+        }
     }
 
     public function test_the_purge_sweep_lets_the_row_go_on_the_first_run(): void

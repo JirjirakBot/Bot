@@ -53,13 +53,21 @@ class ReferralAdminScreen extends BotScreen
         $banner = trim((string) ($b['referral_banner'] ?? ''));
         $customText = trim((string) ($b['texts']['invite'] ?? '')) !== '';
 
-        $kb = new InlineKeyboardMarkup()
+        // Rewards in days or gigabytes, the invitee's gift, the club and the bot's texts are the shop
+        // owner's screens: in a reseller's own bot each of these buttons only threw the reseller back to
+        // their menu, so they are not drawn there. The percent reward, minimum and banner are theirs.
+        $owner = $context->tenant->type !== 'reseller';
+
+        $kb = new InlineKeyboardMarkup;
+        if ($owner) {
             // The reward first, because it is the decision the rest qualify.
-            ->addRow(new InlineKeyboardButton(
+            $kb->addRow(new InlineKeyboardButton(
                 '🎁 پاداش معرف: '.(ReferralRewardScreen::MODES[$mode][0] ?? '—'),
                 callback_data: 'admin:refreward',
                 style: Ui::PRIMARY,
-            ))
+            ));
+        }
+        $kb
             ->addRow(
                 new InlineKeyboardButton('٪ پاداش درصدی', callback_data: 'setval:referral_percent'),
                 new InlineKeyboardButton('🎯 حداقل خرید', callback_data: 'setval:referral_min_purchase'),
@@ -68,24 +76,24 @@ class ReferralAdminScreen extends BotScreen
                 '🔁 پاداش درصدی: '.($recurring ? 'هر خرید و تمدید' : 'خرید اول'),
                 callback_data: 'refpayfrequency',
             ))
-            ->addRow(
+            ->addRow(...array_filter([
                 // The invitee's half of the programme. It used to be this row's raw Toman figure —
                 // «🎉 هدیه ثبت‌نام» — which is one of its three modes, not the setting itself.
-                new InlineKeyboardButton('🎁 هدیه کاربر دعوت‌شده', callback_data: 'admin:refgift'),
+                $owner ? new InlineKeyboardButton('🎁 هدیه کاربر دعوت‌شده', callback_data: 'admin:refgift') : null,
                 // «بنر» with a picture on it, and for a long time it asked for TEXT: an admin who sent
                 // the banner image they had just designed got «در حال حاضر سفارشی در انتظار رسید
                 // ندارید», because a photo with nothing expecting one is a payment receipt. It now
                 // opens a screen that holds both halves — see banner().
                 new InlineKeyboardButton('🖼 بنر صفحهٔ دعوت', callback_data: 'refbanner'),
-            )
+            ]))
             // Both texts of the invite screen, from the screen where referrals are configured. The
             // invite TEXT was only reachable through «تغییر متن‌های ربات», so a seller looking for
             // «متن دعوت» found the banner and wrote their whole message into that instead — and the
             // invite text kept printing below it.
-            ->addRow(
-                new InlineKeyboardButton('📝 متن دعوت', callback_data: 'txtedit:bot:invite'),
+            ->addRow(...array_filter([
+                $owner ? new InlineKeyboardButton('📝 متن دعوت', callback_data: 'txtedit:bot:invite') : null,
                 new InlineKeyboardButton('👁 پیش‌نمایش', callback_data: 'refpreview'),
-            )
+            ]))
             ->addRow(new InlineKeyboardButton('🏅 کاربران برتر دعوت', callback_data: 'topu:refs'))
             ->addRow(new InlineKeyboardButton(
                 '🚨 هشدار دعوت مشکوک'.(($openAlerts = ReferralAlert::where('tenant_id', $context->tenant->id)->where('status', ReferralAlert::OPEN)->count()) > 0 ? ' ('.Num::persian((string) $openAlerts).')' : ''),
@@ -343,10 +351,10 @@ class ReferralAdminScreen extends BotScreen
         ['card' => $card, 'explain' => $explain] = InviteScreen::messages($tenant, $body, $link);
 
         $kb = new InlineKeyboardMarkup()
-            ->addRow(
+            ->addRow(...array_filter([
                 new InlineKeyboardButton('🖼 ویرایش بنر', callback_data: 'refbanner'),
-                new InlineKeyboardButton('📝 ویرایش متن', callback_data: 'txtedit:bot:invite'),
-            )
+                $tenant->type !== 'reseller' ? new InlineKeyboardButton('📝 ویرایش متن', callback_data: 'txtedit:bot:invite') : null,
+            ]))
             ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:referral'));
 
         // Two messages, because that is what the customer gets — the card they forward and the

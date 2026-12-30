@@ -20,10 +20,12 @@ use App\Services\PanelServiceSync;
 use App\Services\Provisioning\ProvisioningService;
 use App\Services\RefundService;
 use App\Services\WalletService;
+use App\Support\InboundMode;
 use App\Support\RenewMode;
 use App\Support\Switches;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionProperty;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Common\Update;
@@ -162,6 +164,29 @@ class RenewOnAnotherPlanTest extends TestCase
             );
         }
         $this->assertSame(0, Order::where('type', 'renew')->count(), 'nothing is bought by looking');
+    }
+
+    #[DataProvider('locationModes')]
+    public function test_a_plan_sold_on_other_locations_of_the_server_is_not_offered(string $mode): void
+    {
+        $this->switchOn();
+        InboundMode::save($this->account->panel, $mode);
+        $fr = Location::create([
+            'tenant_id' => $this->tenant->id, 'panel_id' => $this->account->panel_id, 'name' => 'FR',
+            'external_ref' => '2', 'sale_enabled' => true,
+        ]);
+        $there = $this->plan('25GB-FR', 25, 30, 85000, [], $fr);
+
+        $out = $this->tap("svcrenewalt:{$this->account->id}");
+
+        $this->assertStringContainsString("svcrenewp:{$this->account->id}:{$this->plans['20']->id}\"", $out);
+        // Under «همهٔ لوکیشن‌های پنل» the server decides, so the plan's own tick excludes nothing.
+        $this->assertSame($mode === InboundMode::ALL, str_contains($out, "svcrenewp:{$this->account->id}:{$there->id}\""));
+    }
+
+    public static function locationModes(): array
+    {
+        return ['one' => [InboundMode::ONE], 'plan' => [InboundMode::PLAN], 'all' => [InboundMode::ALL]];
     }
 
     public function test_a_crafted_button_for_an_excluded_plan_is_refused_even_switched_on(): void

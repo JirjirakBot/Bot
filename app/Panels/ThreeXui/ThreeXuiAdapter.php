@@ -9,6 +9,7 @@ use App\Panels\Contracts\ControlsVisionFlow;
 use App\Panels\Contracts\FindsAccountsByCredential;
 use App\Panels\Contracts\GroupsClients;
 use App\Panels\Contracts\ListsNodes;
+use App\Panels\Contracts\PlacesAccounts;
 use App\Panels\Data\AccountResult;
 use App\Panels\Data\AccountSpec;
 use App\Panels\Data\LocationInfo;
@@ -33,7 +34,7 @@ use Throwable;
  * The x-ui data conventions it shares with the alireza0 fork (negative-expiry delayed start,
  * Vision flow selection, subscription-URL assembly) live in XuiConventions.
  */
-class ThreeXuiAdapter extends AbstractPanelAdapter implements AttachesLocations, ControlsVisionFlow, FindsAccountsByCredential, GroupsClients, ListsNodes
+class ThreeXuiAdapter extends AbstractPanelAdapter implements AttachesLocations, ControlsVisionFlow, FindsAccountsByCredential, GroupsClients, ListsNodes, PlacesAccounts
 {
     use ReadsNodes;
     use XuiConventions;
@@ -941,6 +942,29 @@ class ThreeXuiAdapter extends AbstractPanelAdapter implements AttachesLocations,
         $this->clientRowsCache = null;
 
         return $this->membership('bulkDetach', 'detach', $externalIds, $ref);
+    }
+
+    /** Attached before detached, so the client is never on no inbound at all. */
+    public function placeAccount(string $externalId, array $refs): AccountResult
+    {
+        $have = $this->getAccount($externalId)->locationRefs ?? [];
+
+        foreach (array_diff($refs, $have) as $ref) {
+            $this->placed($externalId, $ref, $this->attachLocation([$externalId], $ref));
+        }
+        foreach (array_diff($have, $refs) as $ref) {
+            $this->placed($externalId, $ref, $this->detachLocation([$externalId], $ref));
+        }
+
+        return $this->getAccount($externalId);
+    }
+
+    /** @param  array{done: list<string>, skipped: list<string>, errors: list<string>}  $outcome */
+    private function placed(string $externalId, string $ref, array $outcome): void
+    {
+        if ($outcome['errors'] !== []) {
+            throw new RuntimeException("3x-ui placeAccount [{$externalId}] on inbound {$ref}: ".implode(' · ', $outcome['errors']));
+        }
     }
 
     /**

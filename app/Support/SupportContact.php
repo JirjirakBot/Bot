@@ -30,10 +30,17 @@ final class SupportContact
     /** Telegram's own rule: 5–32 of [A-Za-z0-9_], not starting with a digit. */
     private const USERNAME = '/^[A-Za-z][A-Za-z0-9_]{4,31}$/';
 
-    /** The raw value the seller typed, trimmed; '' when they have not set one. */
+    /**
+     * The raw value typed in THIS bot, trimmed; '' when none is set.
+     *
+     * Never the parent shop's in a reseller's bot: the reseller answers their own customers and types
+     * their own id on «🆘 آیدی پشتیبانی». Reading the parent's printed the main shop's account to the
+     * customers of a white-label bot, whatever the reseller had typed, and an empty one stays empty for
+     * the same reason.
+     */
     public static function raw(Tenant $tenant): string
     {
-        return trim((string) (OfferCode::source($tenant)->branding['support'] ?? ''));
+        return trim((string) ($tenant->branding['support'] ?? ''));
     }
 
     public static function isSet(Tenant $tenant): bool

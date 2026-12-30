@@ -13,6 +13,7 @@ use App\Models\Tenant;
 use App\Services\PricingService;
 use App\Support\BuyGate;
 use App\Support\FixedTerms;
+use App\Support\InboundMode;
 use App\Support\InvoiceView;
 use App\Support\NextPlanRenewal;
 use App\Support\OfferCode;
@@ -280,9 +281,30 @@ class InvoiceScreen extends BotScreen
                 && (bool) $plan->is_manual === (bool) $current->is_manual
                 && $plan->hasExpiry() === $current->hasExpiry()
                 && ((float) $plan->data_limit_gb > 0) === ((float) $current->data_limit_gb > 0)
-                && FixedTerms::renewalRefusal($account, $plan) === null);
+                && FixedTerms::renewalRefusal($account, $plan) === null
+                && self::sameLocations($account, $current, $plan));
 
         return $own->concat($alternatives)->values();
+    }
+
+    /**
+     * Would this service be where `$plan` is sold? A renewal does not move a paid service, so a plan
+     * sold on other locations of the same server would be charged and never delivered.
+     */
+    private static function sameLocations(Account $account, Plan $current, Plan $plan): bool
+    {
+        $mode = InboundMode::of($account->panel);
+        if ($mode === InboundMode::ONE) {
+            $on = fn (Plan $p): bool => $p->locations()->where('locations.id', (int) $account->location_id)->exists();
+
+            return ! $account->location_id || ! $on($current) || $on($plan);
+        }
+        if ($mode !== InboundMode::PLAN) {
+            return true; // the server decides, not the plan
+        }
+        $refs = fn (Plan $p): array => InboundMode::refsFor($mode, (int) $account->panel_id, $p);
+
+        return array_diff($refs($current), $refs($plan)) === [] && array_diff($refs($plan), $refs($current)) === [];
     }
 
     /**

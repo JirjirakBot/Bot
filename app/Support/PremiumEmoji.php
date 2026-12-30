@@ -146,8 +146,21 @@ final class PremiumEmoji
     public static function tag(string $id, string $fallback): string
     {
         $fallback = trim($fallback) !== '' ? $fallback : '⭐';
+        if (! self::isEmoji($fallback)) {
+            return self::escape($fallback);
+        }
 
         return '<tg-emoji emoji-id="'.preg_replace('/\D+/', '', $id).'">'.self::escape($fallback).'</tg-emoji>';
+    }
+
+    /**
+     * Telegram takes a custom emoji only over text that is itself an emoji, and refuses the WHOLE message
+     * (ENTITY_TEXT_INVALID) otherwise: «₿» is a currency sign, and one library entry on it took a page down.
+     * A flag and a keycap (1️⃣) are emoji without being pictographs.
+     */
+    public static function isEmoji(string $text): bool
+    {
+        return preg_match('/^(?:\p{Extended_Pictographic}|[\x{1F1E6}-\x{1F1FF}]|[0-9#*]\x{FE0F}?\x{20E3})/u', trim($text)) === 1;
     }
 
     /**
@@ -453,7 +466,7 @@ final class PremiumEmoji
 
         foreach (array_merge([$entry['fallback'] ?? ''], array_values((array) ($entry['glyphs'] ?? []))) as $glyph) {
             $glyph = trim((string) $glyph);
-            if ($glyph !== '' && ! preg_match('/[\x00-\x7F]/', $glyph) && ! in_array($glyph, $out, true)) {
+            if ($glyph !== '' && ! preg_match('/[\x00-\x7F]/', $glyph) && self::isEmoji($glyph) && ! in_array($glyph, $out, true)) {
                 $out[] = $glyph;
             }
         }

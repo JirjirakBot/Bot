@@ -6,6 +6,7 @@ use App\Panels\AbstractPanelAdapter;
 use App\Panels\Concerns\KeepsFirstUseHold;
 use App\Panels\Contracts\FindsAccountsByCredential;
 use App\Panels\Contracts\ListsNodes;
+use App\Panels\Contracts\PlacesAccounts;
 use App\Panels\Contracts\ReservesNextPlan;
 use App\Panels\Data\AccountResult;
 use App\Panels\Data\AccountSpec;
@@ -38,7 +39,7 @@ use Throwable;
  * `subscription_url` — which is why toResult() fetches the per-config URIs from the subscription
  * service instead of reading them off the user, the way the Marzban adapter can.
  */
-class PasarGuardAdapter extends AbstractPanelAdapter implements FindsAccountsByCredential, ListsNodes, ReservesNextPlan
+class PasarGuardAdapter extends AbstractPanelAdapter implements FindsAccountsByCredential, ListsNodes, PlacesAccounts, ReservesNextPlan
 {
     use KeepsFirstUseHold;
     use ReadsNodes;
@@ -925,6 +926,21 @@ class PasarGuardAdapter extends AbstractPanelAdapter implements FindsAccountsByC
         return $this->getAccount($externalId);
     }
 
+    /** A location is a group here, so the whole set is one field of the user. */
+    public function placeAccount(string $externalId, array $refs): AccountResult
+    {
+        $groups = array_values(array_unique(array_filter(array_map('intval', $refs), fn (int $id) => $id > 0)));
+        if ($groups === []) {
+            throw new RuntimeException("PasarGuard placeAccount: no group given for [{$externalId}].");
+        }
+
+        $this->ok($this->request($externalId, '', fn (string $p) => $this->api()->put($p, [
+            'group_ids' => $groups,
+        ])), 'placeAccount');
+
+        return $this->getAccount($externalId);
+    }
+
     /** «نوع ریست حجم» on a live user — the same partial PUT as setDataLimit(). */
     public function setResetStrategy(string $externalId, ?string $strategy): void
     {
@@ -981,12 +997,19 @@ class PasarGuardAdapter extends AbstractPanelAdapter implements FindsAccountsByC
      * route». Raised as an error it was the commonest line in a busy log: a seller's panel auto-deletes expired users, then bot:purge asked to delete the
      * same user every night until it gave up, and «🗑 حذف سرویس» logged an ERROR for a delete that had
      * in fact happened.
+     *
+     * 403: the panel checks the right before it looks for the user, so a reseller's account without
+     * `users.delete` hears «permission denied» for a user that is long gone (the panel's owner removes
+     * finished trials there). The user is looked up before that is called a failure.
      */
     public function deleteAccount(string $externalId): void
     {
         $res = $this->request($externalId, '', fn (string $p) => $this->api()->delete($p));
 
         if ($res->status() === 404) {
+            return;
+        }
+        if ($res->status() === 403 && $this->request($externalId, '', fn (string $p) => $this->api()->get($p))->status() === 404) {
             return;
         }
 

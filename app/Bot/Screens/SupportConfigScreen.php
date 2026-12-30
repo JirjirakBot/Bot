@@ -52,13 +52,15 @@ class SupportConfigScreen extends BotScreen
             ->addRow(new InlineKeyboardButton('✏️ آیدی پشتیبانی: '.Ui::label($contact, 32), callback_data: 'setval:support'))
             ->addRow(AdminNav::sectionBack($context->tenant, 'admin:people'));
 
-        // The two states worth warning about, because in both of them a customer taps «🆘 پشتیبانی»
+        // The states worth warning about: in the first two a customer taps «🆘 پشتیبانی»
         // and finds a screen that cannot help them — and the seller has no way to see that from here
         // without being told.
         $warning = match (true) {
             $direct && ! SupportContact::isSet($context->tenant) => "\n⚠️ پشتیبانی مستقیم روشن است اما آیدی ثبت نشده؛ تا وقتی آیدی را وارد نکنید چیزی به مشتری نشان داده نمی‌شود.",
             ! $tickets && ! $direct => "\n⚠️ هر دو خاموش‌اند؛ صفحهٔ پشتیبانی برای مشتری خالی است. اگر پشتیبانی نمی‌دهید، دکمهٔ «🆘 پشتیبانی» را از «چیدمان منوی کاربر» خاموش کنید.",
             $direct && ! $linkable && SupportContact::isSet($context->tenant) => "\n⚠️ این مقدار لینک‌شدنی نیست (نام کاربری تلگرام نیست)، پس به‌صورت متن قابل‌کپی به مشتری نشان داده می‌شود.",
+            // Typed and never shown: the switch is off by default, so saving an id alone changes nothing.
+            ! $direct && SupportContact::isSet($context->tenant) => "\n⚠️ آیدی ثبت شده اما «پشتیبانی مستقیم» خاموش است؛ تا روشنش نکنید مشتری آیدی را نمی‌بیند.",
             default => '',
         };
 

@@ -11,6 +11,7 @@ use App\Models\Panel;
 use App\Models\Plan;
 use App\Panels\AbstractPanelAdapter;
 use App\Panels\Contracts\PanelAdapter;
+use App\Panels\Contracts\PlacesAccounts;
 use App\Panels\Contracts\ReservesNextPlan;
 use App\Panels\Contracts\SetsResetStrategy;
 use App\Panels\Data\AccountResult;
@@ -46,6 +47,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use RuntimeException;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
@@ -1877,6 +1879,9 @@ class ProvisioningService
             throw new UnsupportedPanelOperation(self::RENEW_REFUSED.$why);
         }
 
+        // Before anything is written: a failure here is retried on a renewal nothing was applied of.
+        $this->homeFreebie($order, $account);
+
         // «🗓 تمدید رزروی»: a renewal of a service that is still running may be queued as the user's
         // next plan instead of applied now. Everything else — and every refusal — falls through to the
         // normal renewal below, so the paid period is never lost. See NextPlanRenewal.
@@ -1966,10 +1971,8 @@ class ProvisioningService
         // flagged, bot:cleanup-trials deleted it as «burnt» the moment its paid volume ran out or it
         // lapsed — panel and all, with no chance to top up or renew. False rather than unset: the
         // sweep reads the account's flag before its order's, and the order still says «trial».
-        foreach (['trial', 'emergency'] as $freebie) {
-            if ($account->meta[$freebie] ?? $account->order?->meta[$freebie] ?? false) {
-                $meta[$freebie] = false;
-            }
+        foreach (self::freebieFlags($account) as $freebie) {
+            $meta[$freebie] = false;
         }
         // «فقط زمان» and «افزودن به اشتراک» both leave the meter alone: on an unlimited-traffic
         // product the zeroing is a write that means nothing, and on an additive renewal it would
@@ -2118,6 +2121,101 @@ class ProvisioningService
         return $account;
     }
 
+    /** On a renewal order: it put the service on other locations (homeFreebie). */
+    public const PLACED_MARK = 'renew_placed';
+
+    /**
+     * Which free kind this service still is — a free test, an emergency config — or none once renewed.
+     *
+     * @return list<string>
+     */
+    private static function freebieFlags(Account $account): array
+    {
+        return array_values(array_filter(
+            ['trial', 'emergency'],
+            fn (string $flag) => (bool) ($account->meta[$flag] ?? $account->order?->meta[$flag] ?? false),
+        ));
+    }
+
+    /**
+     * A free test or emergency config renewed for the first time becomes the plan that was bought, so
+     * it goes on the locations a new sale of that plan is built on.
+     *
+     * A freebie is pinned to what it was given, often one location outside the plan. A renewal only
+     * extends the account that is there, so a customer who paid for «تانل ۵۰ گیگ» on top of an
+     * emergency config kept that one CDN location for the whole paid period. Same account and same
+     * subscription link; only what is behind the link changes.
+     *
+     * Left alone: a plan with nothing usable on this panel, and a location the bot does not know (the
+     * seller put it there by hand).
+     */
+    private function homeFreebie(Order $order, Account $account): void
+    {
+        $plan = $order->plan;
+        $panel = $account->panel;
+        if (! $plan || ! $panel || self::freebieFlags($account) === []) {
+            return;
+        }
+        $adapter = $this->adapterFor($account);
+        $home = app(InvoiceScreen::class)->renewLocation($account, $plan);
+        if (! $adapter instanceof PlacesAccounts || ! $home) {
+            return;
+        }
+
+        $mode = InboundMode::of($panel);
+        if (InboundMode::fansOut($mode)) {
+            $targets = InboundMode::resolve(
+                $panel,
+                $plan,
+                $mode === InboundMode::TEMPLATE ? $this->templateRefs($adapter, $panel) : null,
+                (string) $home->external_ref,
+            );
+            $this->reportFallback($panel, $mode, $targets);
+            $want = $targets['widened'] ? [] : $targets['refs'];
+        } else {
+            $want = array_values(array_filter([trim((string) $home->external_ref)], fn (string $ref) => $ref !== ''));
+        }
+        if ($want === []) {
+            return;
+        }
+
+        $rows = Location::where('panel_id', $panel->id)->get(['id', 'external_ref', 'protocol'])
+            ->keyBy(fn (Location $l) => trim((string) $l->external_ref));
+        $known = $rows->map(fn (Location $l) => (int) $l->id)->all();
+        $have = array_map('strval', $adapter->getAccount($account->external_id)->locationRefs ?? []);
+        // A WireGuard location hands out keys the account was not built with, so a service that is not
+        // WireGuard yet cannot simply be put there: it would be left with nothing that connects.
+        $wireguard = fn (array $refs): bool => $rows->only($refs)
+            ->contains(fn (Location $l) => str_contains(strtolower((string) $l->protocol), 'wireguard'));
+        if ($wireguard($want) && ! $wireguard($have)) {
+            Log::warning('A renewed free config was left where it is: its plan is sold on WireGuard.', [
+                'account_id' => $account->id, 'order_id' => $order->id, 'panel_id' => $panel->id,
+            ]);
+
+            return;
+        }
+
+        $byHand = array_filter($have, fn (string $ref) => ! isset($known[$ref]));
+        $refs = array_values(array_unique([...$want, ...$byHand]));
+
+        $moved = array_diff($refs, $have) !== [] || array_diff($have, $refs) !== [];
+        $result = $moved ? $adapter->placeAccount($account->external_id, $refs) : null;
+        if ($moved) {
+            // Read by the renewal notice: what the customer installed stops working until a refresh.
+            $order->stampMeta([self::PLACED_MARK => true]);
+        }
+
+        $locationId = in_array(trim((string) $home->external_ref), $want, true) ? (int) $home->id : ($known[$want[0]] ?? (int) $home->id);
+        $account->update([
+            'location_id' => $locationId,
+            'location_refs' => $refs,
+            // Even when the panel answered none: the old ones no longer connect, the link does.
+            ...($result !== null ? ['configs' => $result->configs] : []),
+        ]);
+        // The sale's order is where a renewal reads its price's location from — as after a move.
+        $account->order?->stampMeta(['location_id' => $locationId]);
+    }
+
     /**
      * Queue this renewal as the user's next plan. True = done (nothing more to apply); false = apply
      * it now. Never throws for a refusal — that is the fallback — and never leaves a half state: the
@@ -2193,7 +2291,13 @@ class ProvisioningService
     {
         $already = (int) (NextPlanRenewal::reserved($account)['order_id'] ?? 0) === (int) $order->id;
         if (! $already) {
-            $account->update(['meta' => array_merge($account->meta ?? [], ['next_plan' => $record])]);
+            // Paid from here on: left flagged, bot:cleanup-trials deleted it as a burnt test the moment
+            // its free hours ended — before the reserved period, already paid, could be read back.
+            $account->update(['meta' => array_merge(
+                $account->meta ?? [],
+                array_fill_keys(self::freebieFlags($account), false),
+                ['next_plan' => $record],
+            )]);
             // The volume is handed out at the sale, like any renewal's — the seller's meter counts it now.
             if ((float) ($record['gb'] ?? 0) > 0) {
                 PanelQuota::record($account->panel, (float) $record['gb']);

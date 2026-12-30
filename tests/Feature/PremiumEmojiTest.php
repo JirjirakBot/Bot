@@ -860,4 +860,14 @@ class PremiumEmojiTest extends TestCase
         $this->assertSame('🛒 خرید سرویس', $button->text);
         $this->assertNull($button->icon_custom_emoji_id);
     }
+
+    /** Telegram refuses the whole message when the text under a custom emoji is not itself an emoji. */
+    public function test_a_library_entry_on_a_currency_sign_is_never_wrapped(): void
+    {
+        $this->assertSame([], PremiumEmoji::glyphsOf(['id' => '536', 'fallback' => '₿', 'glyphs' => ['₿']]));
+        $this->assertSame('₿', PremiumEmoji::tag('536', '₿'));
+        foreach (['🇩🇪', '1️⃣', '⭐', '❤️'] as $emoji) {
+            $this->assertStringContainsString('<tg-emoji', PremiumEmoji::tag('536', $emoji), $emoji);
+        }
+    }
 }

@@ -899,6 +899,11 @@ class ProvisionAccountJob implements ShouldBeUnique, ShouldQueue
                     .'📅 پایان دورهٔ فعلی: '.Jalali::date($account->expires_at)
                 : "✅ سرویس «{$svc}» با موفقیت تمدید شد.\n".self::newExpiryLine($account)
                     .($fallback === 'refused' ? "\nℹ️ رزرو تمدید روی سرور ممکن نشد، برای همین تمدید همین الان اعمال شد." : '');
+            // A free test or emergency config that became this plan moved to the plan's servers.
+            if ($order->meta[ProvisioningService::PLACED_MARK] ?? false) {
+                $renewedText .= "\n\n🔄 سرورهای این سرویس با پلن شما هماهنگ شد و کانفیگ‌های قبلی دیگر وصل نمی‌شوند. "
+                    .'لینک اشتراک را یک بار در برنامه آپدیت کنید؛ خود لینک عوض نشده است.';
+            }
             [$renewedText, $keyboard] = ReferralReceipt::append($order, $renewedText, ServiceKeyboard::forAccount($account));
             $renewed = TelegramSender::toTenantChat($tenant, $chatId, fn ($bot) => $bot->sendMessage(
                 text: $renewedText,

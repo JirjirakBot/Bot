@@ -331,8 +331,9 @@ final class ReplyNav
             $rows[] = $tabs;
         }
         // The group's own price where it has one (or a reseller's level price) — the same figure the
-        // inline list shows.
-        $special = app(PricingService::class)->shelfPrices($context->user(), $plans);
+        // inline list shows. With the server, as there: a reseller bot's margin is per server, and without
+        // it this keyboard offered the parent's price beside an inline button and an invoice that did not.
+        $special = app(PricingService::class)->shelfPrices($context->user(), $plans, $panelId);
         foreach ($plans as $plan) {
             // The same label the inline button carries, so the two menus read alike and a customer
             // comparing them is comparing the same products.

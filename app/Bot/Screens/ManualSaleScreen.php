@@ -111,11 +111,12 @@ class ManualSaleScreen extends BotScreen
             $keyboard->addRow(...$nav);
         }
         $keyboard->addRow(new InlineKeyboardButton('➕ محصول جدید', callback_data: 'manualnew', style: Ui::CONFIRM));
-        // Categories hold ready products as well as VPN plans, so they are linked from here too.
-        $keyboard->addRow(
-            new InlineKeyboardButton('📂 دسته‌بندی‌ها', callback_data: 'admin:cats'),
+        // Categories hold ready products as well as VPN plans, so they are linked from here too. They are
+        // the shop owner's screen; a reseller's bot has none.
+        $keyboard->addRow(...array_filter([
+            $tenant->type !== 'reseller' ? new InlineKeyboardButton('📂 دسته‌بندی‌ها', callback_data: 'admin:cats') : null,
             new InlineKeyboardButton('⚙️ تنظیمات', callback_data: 'vssettings'),
-        )
+        ]))
             ->addRow(AdminNav::sectionBack($tenant, 'admin:vpn'));
 
         $lines = $plans->isEmpty()

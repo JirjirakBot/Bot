@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Bot\BotFactory;
+use App\Bot\Kernel\BotContext;
+use App\Bot\Kernel\ReplyNav;
 use App\Models\BotUser;
 use App\Models\Order;
 use App\Models\UserGroup;
@@ -14,6 +16,7 @@ use App\Support\ResellerPricing;
 use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
+use ReflectionMethod;
 use SergiX44\Nutgram\Nutgram;
 use Tests\Support\FakePanelAdapter;
 use Tests\Support\FakePanelAdapterFactory;
@@ -178,5 +181,21 @@ class ResellerPanelMarkupTest extends TestCase
         $this->say($this->sub, '12', self::RESELLER);
 
         $this->assertSame([], ResellerPricing::panelPercents($this->sub->fresh()));
+    }
+
+    public function test_the_bottom_keyboard_shows_the_same_price_as_the_button(): void
+    {
+        ResellerPricing::setPanelPercent($this->sub, (int) $this->panel->id, 35);
+
+        $rows = TenantContext::for($this->sub, function () {
+            $customer = BotUser::where('tenant_id', $this->sub->id)->where('telegram_id', self::CUSTOMER)->firstOrFail();
+            $context = new BotContext(Nutgram::fake(), $this->sub->fresh(), $customer);
+
+            return (new ReflectionMethod(ReplyNav::class, 'planRows'))->invoke(app(ReplyNav::class), $context, (int) $this->panel->id, (int) $this->category->id);
+        });
+
+        $shown = (string) json_encode($rows, JSON_UNESCAPED_UNICODE);
+        $this->assertStringContainsString('135,000', $shown);
+        $this->assertStringNotContainsString('100,000', $shown);
     }
 }

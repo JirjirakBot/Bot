@@ -40,7 +40,7 @@ class MenuLabelScreen extends BotScreen
 {
     public function index(BotContext $context): void
     {
-        if (! $this->requireOwner($context, 'settings')) {
+        if (! $this->requireAdmin($context, 'settings')) {
             return;
         }
 
@@ -65,7 +65,10 @@ class MenuLabelScreen extends BotScreen
 
         $kb->addRow(new InlineKeyboardButton('🧩 دکمه‌های دلخواه', callback_data: 'admin:custombtns'));
         $kb->addRow(new InlineKeyboardButton('📐 چیدمان منوی کاربر', callback_data: 'admin:menulayout'));
-        $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:texts'));
+        // «متن‌های ربات» is the shop owner's; in a reseller's bot the way back is the layout above.
+        if ($context->tenant->type !== 'reseller') {
+            $kb->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:texts'));
+        }
 
         $context->bot->editMessageText(
             text: Ui::screen(
@@ -87,7 +90,7 @@ class MenuLabelScreen extends BotScreen
     /** Ask for one button's new name. Reachable from here and from the layout editor's button screen. */
     public function askName(BotContext $context, string $id): void
     {
-        if (! $this->requireOwner($context, 'settings')) {
+        if (! $this->requireAdmin($context, 'settings')) {
             return;
         }
         if (! isset(MainMenuLayout::BUTTONS[$id])) {
@@ -119,7 +122,7 @@ class MenuLabelScreen extends BotScreen
 
     public function save(BotContext $context, BotUser $admin, string $payload, string $text): void
     {
-        if (! $this->guards->isAdmin($context->tenant, (int) $admin->telegram_id)) {
+        if (! $this->guards->hasScope($context->tenant, (int) $admin->telegram_id, 'settings')) {
             return;
         }
         if (! isset(MainMenuLayout::BUTTONS[$payload])) {
@@ -144,7 +147,7 @@ class MenuLabelScreen extends BotScreen
 
     public function reset(BotContext $context, string $id): void
     {
-        if (! $this->requireOwner($context, 'settings')) {
+        if (! $this->requireAdmin($context, 'settings')) {
             return;
         }
         if (! isset(MainMenuLayout::BUTTONS[$id])) {
