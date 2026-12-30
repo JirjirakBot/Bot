@@ -62,6 +62,8 @@ class PriceTierScreen extends BotScreen
             new InlineKeyboardButton('🎨 رنگ دکمه', callback_data: 'customcolor', style: CustomServiceName::style($context->tenant)),
         );
 
+        $keyboard->addRow(new InlineKeyboardButton('👥 کاربر اضافه بعد از خرید', callback_data: 'ucntafter'));
+
         foreach ($tiers as $tier) {
             $group = $tier->group?->name ?? 'همه گروه‌ها';
             $panelType = $tier->panel_type ?: 'همه پنل‌ها';

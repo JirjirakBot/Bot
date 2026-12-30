@@ -199,6 +199,7 @@ use App\Support\ReplyMenu;
 use App\Support\ResellerCredit;
 use App\Support\TopUpHandoff;
 use App\Support\Ui;
+use App\Support\UserCount;
 use Illuminate\Support\Facades\Cache;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Exceptions\TelegramException;
@@ -1505,6 +1506,13 @@ class BotHandlers
         $bot->onCallbackQueryData('ucntbuy', fn (Nutgram $bot) => app(UserCountScreen::class)->toggle(self::context($bot, $tenant), 'buy'));
         $bot->onCallbackQueryData('ucntplans:{page}', fn (Nutgram $bot, string $page) => app(UserCountScreen::class)->plans(self::context($bot, $tenant), (int) $page))->whereNumber('page');
         $bot->onCallbackQueryData('ucntplan:{id}:{page}', fn (Nutgram $bot, string $id, string $page) => app(UserCountScreen::class)->togglePlan(self::context($bot, $tenant), (int) $id, (int) $page))->whereNumber('id')->whereNumber('page');
+        // «👥 کاربر اضافه بعد از خرید» — on every service, on the picked plans and categories, or off.
+        $bot->onCallbackQueryData('ucntafter', fn (Nutgram $bot) => app(UserCountScreen::class)->after(self::context($bot, $tenant)));
+        $bot->onCallbackQueryData('ucntafter:{mode}', fn (Nutgram $bot, string $mode) => app(UserCountScreen::class)->setAfter(self::context($bot, $tenant), $mode))->whereIn('mode', UserCount::AFTER_MODES);
+        $bot->onCallbackQueryData('ucntap:{page}', fn (Nutgram $bot, string $page) => app(UserCountScreen::class)->afterPlans(self::context($bot, $tenant), (int) $page))->whereNumber('page');
+        $bot->onCallbackQueryData('ucntapt:{id}:{page}', fn (Nutgram $bot, string $id, string $page) => app(UserCountScreen::class)->toggleAfterPlan(self::context($bot, $tenant), (int) $id, (int) $page))->whereNumber('id')->whereNumber('page');
+        $bot->onCallbackQueryData('ucntac:{page}', fn (Nutgram $bot, string $page) => app(UserCountScreen::class)->afterCategories(self::context($bot, $tenant), (int) $page))->whereNumber('page');
+        $bot->onCallbackQueryData('ucntact:{id}:{page}', fn (Nutgram $bot, string $id, string $page) => app(UserCountScreen::class)->toggleAfterCategory(self::context($bot, $tenant), (int) $id, (int) $page))->whereNumber('id')->whereNumber('page');
         $bot->onCallbackQueryData('ousers:{orderId}', fn (Nutgram $bot, string $orderId) => app(UserCountScreen::class)->pick(self::context($bot, $tenant), (int) $orderId))->whereNumber('orderId');
         $bot->onCallbackQueryData('ouset:{orderId}:{n}', fn (Nutgram $bot, string $orderId, string $n) => app(UserCountScreen::class)->set(self::context($bot, $tenant), (int) $orderId, (int) $n))->whereNumber('orderId')->whereNumber('n');
         $bot->onCallbackQueryData('admin:manual', fn (Nutgram $bot) => app(ManualSaleScreen::class)->index(self::context($bot, $tenant)));

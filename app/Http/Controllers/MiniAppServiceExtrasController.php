@@ -20,6 +20,7 @@ use App\Support\Num;
 use App\Support\PremiumEmoji;
 use App\Support\TopUpPresets;
 use App\Support\TransferRules;
+use App\Support\UserCount;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -147,7 +148,7 @@ class MiniAppServiceExtrasController extends MiniAppController
                 // «Closed» is the shop's or the server's switch. The users sentence is also the answer for
                 // a service that simply has no device cap to raise, which is the service's state instead.
                 $closed = in_array($why, [ServiceTopUpScreen::GB_OFF, ServiceTopUpScreen::DAYS_OFF, ServiceTopUpScreen::USERS_OFF], true)
-                    && ! ($kind === 'users' && $screen->userUnitPrice($tenant) > 0);
+                    && ! ($kind === 'users' && $screen->userUnitPrice($tenant) > 0 && UserCount::afterOpenOn($tenant, $account));
 
                 return response()->json(['error' => $why, 'code' => $closed ? 'off' : 'refused'], $closed ? 403 : 422);
             }

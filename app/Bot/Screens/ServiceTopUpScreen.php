@@ -18,6 +18,7 @@ use App\Support\PaymentKeyboard;
 use App\Support\ServiceView;
 use App\Support\TopUpPresets;
 use App\Support\TopUpPrice;
+use App\Support\UserCount;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
 
@@ -433,7 +434,7 @@ class ServiceTopUpScreen extends BotScreen
      * Why extra users (devices) cannot be sold on this service, or null.
      *
      * Read the capability, not the type string: the service menu (serviceDetail) decides whether to
-     * show this button from supportsIpLimit(), so comparing to '3x-ui' by hand here meant the button
+     * show this button from the same rule (UserCount::sellsAfter), so comparing to '3x-ui' by hand here meant the button
      * appeared on the x-ui (علیرضا) fork — which does enforce limitIp — and then refused. A service
      * with no finite device limit (ip_limit 0/null = unlimited on x-ui) has no cap to raise:
      * addUsers() would turn that unlimited service INTO a capped one — the customer paying to be
@@ -441,7 +442,7 @@ class ServiceTopUpScreen extends BotScreen
      */
     public function usersRefusal(Tenant $tenant, Account $account): ?string
     {
-        if (! $account->panel?->supportsIpLimit() || $this->userUnitPrice($tenant) <= 0 || (int) ($account->ip_limit ?? 0) < 1) {
+        if (! UserCount::sellsAfter($tenant, $account)) {
             return self::USERS_OFF;
         }
         if (! $account->panel->acceptsWrites()) {

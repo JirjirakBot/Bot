@@ -255,6 +255,7 @@ class NewCallbackAuthorizationTest extends TestCase
             // «سرویس دلخواه» per server, and «👥 تعداد کاربر» — owner/catalogue, panels, users
             ['cspanels', 'owner'], ["cspanel:{$i['p1']}", 'id'], ["panelcustom:{$i['p1']}", 'id'], ["peset:cgb:{$i['p1']}", 'id'],
             ['admin:usercount', 'owner'], ['ucntcustom', 'owner'], ['ucntbuy', 'owner'], ['ucntplans:0', 'owner'],
+            ['ucntafter', 'owner'], ['ucntafter:off', 'owner'], ['ucntap:0', 'owner'], ['ucntac:0', 'owner'], ["ucntapt:{$i['plan']}:0", 'id'],
             ["ucntplan:{$i['plan']}:0", 'id'], ["planusers:{$i['plan']}", 'id'], ["asvcusers:{$i['account']}", 'id'],
         ];
     }

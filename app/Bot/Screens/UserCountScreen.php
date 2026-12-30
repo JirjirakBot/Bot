@@ -7,11 +7,13 @@ use App\Bot\Kernel\BotScreen;
 use App\Models\Account;
 use App\Models\AuditLog;
 use App\Models\BotUser;
+use App\Models\Category;
 use App\Models\Order;
 use App\Models\Plan;
 use App\Models\Tenant;
 use App\Services\PricingService;
 use App\Services\Provisioning\ProvisioningService;
+use App\Support\CategoryTree;
 use App\Support\CustomerNotice;
 use App\Support\CustomServiceLimits;
 use App\Support\CustomServiceName;
@@ -67,6 +69,7 @@ class UserCountScreen extends BotScreen
                 '📦 پلن‌های انتخابی ('.Num::persian((string) count($s['plans'])).')',
                 callback_data: 'ucntplans:0',
             ))
+            ->addRow(new InlineKeyboardButton('👥 کاربر اضافه بعد از خرید', callback_data: 'ucntafter'))
             ->addRow(new InlineKeyboardButton('📏 محدودهٔ تعداد کاربر', callback_data: 'cslimits'))
             ->addRow(new InlineKeyboardButton('👤 قیمت هر کاربر اضافه: '.Ui::toman($per), callback_data: 'setval:price_per_user'))
             ->addRow(new InlineKeyboardButton('🔙 بازگشت', callback_data: 'admin:tiers'));
@@ -159,6 +162,197 @@ class UserCountScreen extends BotScreen
         AuditLog::record($context->tenant->id, 'user_count.plan_toggled', $context->telegramId(), $plan, ['enabled' => $now]);
         $context->bot->answerCallbackQuery(text: $now ? 'روی این پلن روشن شد ✅' : 'روی این پلن خاموش شد');
         $this->plans($context, $page);
+    }
+
+    // ── the seller, after the purchase ──────────────────────────────────────────────────────
+
+    /** `ucntafter` — «👥 کاربر اضافه» on running services: everywhere, on picked plans, or off. */
+    public function after(BotContext $context): void
+    {
+        if (! $this->requireOwner($context, 'catalog')) {
+            return;
+        }
+
+        $s = UserCount::settings($context->tenant);
+        $per = UserCount::perUser($context->tenant);
+        $picked = $s['after'] === UserCount::AFTER_PICKED;
+        // Counted against what still exists: a deleted plan leaves its id in the list.
+        $plans = $this->plansQuery($context)->whereKey($s['after_plans'])->count();
+        $cats = count(array_intersect($s['after_cats'], array_map(fn (array $row) => (int) $row[0]->id, $this->afterCategoryRows($context))));
+
+        $kb = new InlineKeyboardMarkup;
+        foreach ([
+            UserCount::AFTER_ALL => 'همهٔ سرویس‌های دارای سقف کاربر',
+            UserCount::AFTER_PICKED => 'فقط دسته‌ها و پلن‌های انتخابی',
+            UserCount::AFTER_OFF => 'خاموش',
+        ] as $mode => $label) {
+            $kb->addRow(new InlineKeyboardButton(($s['after'] === $mode ? '✅ ' : '').$label, callback_data: "ucntafter:{$mode}"));
+        }
+        if ($picked) {
+            $kb->addRow(
+                new InlineKeyboardButton('🗂 دسته‌ها ('.Num::persian((string) $cats).')', callback_data: 'ucntac:0'),
+                new InlineKeyboardButton('📦 پلن‌ها ('.Num::persian((string) $plans).')', callback_data: 'ucntap:0'),
+            );
+        }
+        $kb->addRow(new InlineKeyboardButton('👤 قیمت هر کاربر اضافه: '.Ui::toman($per), callback_data: 'setval:price_per_user'))
+            ->addRow(new InlineKeyboardButton('🔙 تعداد کاربر', callback_data: 'admin:usercount'));
+
+        $context->bot->editMessageText(
+            text: Ui::screen('👥 کاربر اضافه بعد از خرید',
+                'مشتری از صفحهٔ سرویس خودش، با دکمهٔ «👥 کاربر اضافه»، تعداد کاربر سرویس فعالش را بیشتر می‌کند.',
+                '',
+                Ui::field('👤', 'هر کاربر اضافه', Ui::toman($per)),
+                match (true) {
+                    $s['after'] === UserCount::AFTER_OFF => '',
+                    $per <= 0 => '⚠️ قیمت هر کاربر اضافه تعیین نشده؛ تا قیمت نگذارید این دکمه به هیچ مشتری نشان داده نمی‌شود.',
+                    $picked && $plans + $cats === 0 => '⚠️ هنوز دسته یا پلنی انتخاب نکرده‌اید؛ دکمه به هیچ مشتری نشان داده نمی‌شود.',
+                    default => '',
+                },
+                '',
+                'ℹ️ فقط سرویسی این دکمه را دارد که «حداکثر اتصال هم‌زمان» محدود داشته باشد و پنلش آن را اجرا کند. سرویسی که سقف کاربر ندارد، چیزی برای اضافه کردن ندارد.',
+                $picked ? 'ℹ️ اکانت تست و «سرویس دلخواه» پلن ندارند، پس در حالت انتخابی این دکمه را ندارند.' : '',
+                'ℹ️ کاربر اضافه یک بار پرداخت می‌شود و با تمدید سرویس می‌ماند.',
+            ),
+            reply_markup: $kb,
+        );
+        $context->bot->answerCallbackQuery();
+    }
+
+    /** `ucntafter:{all|picked|off}` */
+    public function setAfter(BotContext $context, string $mode): void
+    {
+        if (! $this->requireOwner($context, 'catalog')) {
+            return;
+        }
+        if (in_array($mode, UserCount::AFTER_MODES, true) && UserCount::settings($context->tenant)['after'] !== $mode) {
+            UserCount::save($context->tenant, ['after' => $mode]);
+            AuditLog::record($context->tenant->id, 'user_count.after_changed', $context->telegramId(), $context->tenant, ['after' => $mode]);
+        }
+        $this->after($context);
+    }
+
+    /** `ucntap:{page}` — the plans with a finite count, each in or out. */
+    public function afterPlans(BotContext $context, int $page = 0): void
+    {
+        if (! $this->requireOwner($context, 'catalog')) {
+            return;
+        }
+
+        $query = $this->plansQuery($context)->with('category');
+        $total = (clone $query)->count();
+        $page = Pager::clamp($page, $total, self::PLANS_PER_PAGE);
+        $s = UserCount::settings($context->tenant);
+        $covered = CategoryTree::withDescendants($s['after_cats'], CategoryTree::parents((int) $context->tenant->id));
+
+        $kb = new InlineKeyboardMarkup;
+        foreach ($query->skip(Pager::offset($page, self::PLANS_PER_PAGE))->take(self::PLANS_PER_PAGE)->get() as $plan) {
+            $mark = in_array((int) $plan->id, $s['after_plans'], true) ? '🟢 ' : (in_array((int) $plan->category_id, $covered, true) ? '🗂 ' : '🔴 ');
+            $kb->addRow(new InlineKeyboardButton(
+                $mark.Ui::label($plan->name, 24).($plan->category ? ' · '.Ui::label($plan->category->name, 14) : '').' · '.Num::persian((string) (int) $plan->ip_limit).' کاربر',
+                callback_data: "ucntapt:{$plan->id}:{$page}",
+            ));
+        }
+        Pager::addNav($kb, $total, $page, fn (int $p) => "ucntap:{$p}", self::PLANS_PER_PAGE);
+        $kb->addRow(new InlineKeyboardButton('🔙 کاربر اضافه بعد از خرید', callback_data: 'ucntafter'));
+
+        $context->bot->editMessageText(
+            text: Ui::screen('📦 پلن‌های دارای «کاربر اضافه»',
+                $total === 0
+                    ? 'هیچ پلنی با «حداکثر اتصال هم‌زمان» محدود ندارید. اول روی صفحهٔ پلن، «🔌 اتصال هم‌زمان» را تعیین کنید.'
+                    : 'روی هر پلن بزنید تا روشن یا خاموش شود.',
+                $covered !== [] ? '🗂 یعنی این پلن از راه دسته‌اش روشن است.' : '',
+                $total > 0 ? 'ℹ️ پلنی که در این فهرست نیست، سقف کاربر ندارد.' : '',
+            ),
+            reply_markup: $kb,
+        );
+        $context->bot->answerCallbackQuery();
+    }
+
+    /** `ucntapt:{planId}:{page}` */
+    public function toggleAfterPlan(BotContext $context, int $planId, int $page = 0): void
+    {
+        if (! $this->requireOwner($context, 'catalog')) {
+            return;
+        }
+        $plan = $this->plansQuery($context)->whereKey($planId)->first();
+        if (! $plan) {
+            $context->bot->answerCallbackQuery(text: 'این پلن پیدا نشد یا دیگر سقف کاربر ندارد.', show_alert: true);
+
+            return;
+        }
+        $now = UserCount::toggleAfter($context->tenant, 'after_plans', (int) $plan->id);
+        AuditLog::record($context->tenant->id, 'user_count.after_plan_toggled', $context->telegramId(), $plan, ['enabled' => $now]);
+        $this->afterPlans($context, $page);
+    }
+
+    /** `ucntac:{page}` — the categories holding such a plan at any depth; one switch covers all inside. */
+    public function afterCategories(BotContext $context, int $page = 0): void
+    {
+        if (! $this->requireOwner($context, 'catalog')) {
+            return;
+        }
+
+        $rows = $this->afterCategoryRows($context);
+        $page = Pager::clamp($page, count($rows), self::PLANS_PER_PAGE);
+        $s = UserCount::settings($context->tenant);
+        $covered = CategoryTree::withDescendants($s['after_cats'], CategoryTree::parents((int) $context->tenant->id));
+
+        $kb = new InlineKeyboardMarkup;
+        foreach (array_slice($rows, Pager::offset($page, self::PLANS_PER_PAGE), self::PLANS_PER_PAGE) as [$category, $nested]) {
+            $mark = in_array((int) $category->id, $s['after_cats'], true) ? '🟢 ' : (in_array((int) $category->id, $covered, true) ? '🗂 ' : '🔴 ');
+            $kb->addRow(new InlineKeyboardButton(
+                ($nested ? '↳ ' : '').$mark.Ui::label($category->name, 30),
+                callback_data: "ucntact:{$category->id}:{$page}",
+            ));
+        }
+        Pager::addNav($kb, count($rows), $page, fn (int $p) => "ucntac:{$p}", self::PLANS_PER_PAGE);
+        $kb->addRow(new InlineKeyboardButton('🔙 کاربر اضافه بعد از خرید', callback_data: 'ucntafter'));
+
+        $context->bot->editMessageText(
+            text: Ui::screen('🗂 دسته‌های دارای «کاربر اضافه»',
+                $rows === []
+                    ? 'هیچ دسته‌ای پلنی با «حداکثر اتصال هم‌زمان» محدود ندارد. اول روی صفحهٔ پلن، «🔌 اتصال هم‌زمان» را تعیین کنید.'
+                    : 'روی هر دسته بزنید تا همهٔ پلن‌های محدود داخلش، حتی پلن‌هایی که بعداً می‌سازید، روشن یا خاموش شوند.',
+                $rows !== [] && count($covered) > count($s['after_cats']) ? '🗂 یعنی از راه دستهٔ بالاترش روشن است.' : '',
+            ),
+            reply_markup: $kb,
+        );
+        $context->bot->answerCallbackQuery();
+    }
+
+    /** `ucntact:{categoryId}:{page}` */
+    public function toggleAfterCategory(BotContext $context, int $categoryId, int $page = 0): void
+    {
+        if (! $this->requireOwner($context, 'catalog')) {
+            return;
+        }
+        $row = array_find($this->afterCategoryRows($context), fn (array $r) => (int) $r[0]->id === $categoryId);
+        if ($row === null) {
+            $context->bot->answerCallbackQuery(text: 'این دسته پیدا نشد یا دیگر پلنی با سقف کاربر ندارد.', show_alert: true);
+
+            return;
+        }
+        $now = UserCount::toggleAfter($context->tenant, 'after_cats', $categoryId);
+        AuditLog::record($context->tenant->id, 'user_count.after_category_toggled', $context->telegramId(), $row[0], ['enabled' => $now]);
+        $this->afterCategories($context, $page);
+    }
+
+    /**
+     * Categories with a finite-count plan in them or below them, in tree order.
+     *
+     * @return list<array{0:Category,1:bool}>
+     */
+    private function afterCategoryRows(BotContext $context): array
+    {
+        $parents = CategoryTree::parents((int) $context->tenant->id);
+        $wanted = [];
+        foreach ($this->plansQuery($context)->whereNotNull('category_id')->pluck('category_id')->unique() as $id) {
+            $wanted += array_fill_keys(CategoryTree::path((int) $id, $parents), true);
+        }
+
+        return $wanted === [] ? [] : CategoryTree::rows(
+            Category::where('tenant_id', $context->tenant->id)->whereKey(array_keys($wanted))->orderBy('sort_order')->orderBy('id')->get(),
+        );
     }
 
     /** Plans that have a finite count to start from — the only ones the chooser can apply to. */

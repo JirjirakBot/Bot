@@ -38,6 +38,7 @@ use App\Support\StarSubscriptions;
 use App\Support\SubscriptionLinks;
 use App\Support\Switches;
 use App\Support\Ui;
+use App\Support\UserCount;
 use App\Support\WgSubscriptionPage;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -586,11 +587,6 @@ class ServiceScreen extends BotScreen
             || ($account->panel->sellsExtraDays() && $account->panel->acceptsWrites() && ($account->expires_at || $account->starts_on_first_use) && ! FixedTerms::partialTimeBlocked($account));
 
         $autoRenew = (bool) ($account->meta['auto_renew'] ?? false);
-        // Concurrent-connection limit is a 3x-ui capability; only offer "buy extra user" for a
-        // 3x-ui service that already has a finite limit (adding users to an unlimited one is moot).
-        $supportsUsers = (bool) $account->panel?->supportsIpLimit()
-            && (int) ($this->source($context)->branding['price_per_user'] ?? 0) > 0
-            && (int) ($account->ip_limit ?? 0) >= 1;
 
         // Four rows, whatever the service is (menu redesign): the link and how to use it, renew, the
         // two add-ons, and one door to everything else — «⚙️ مدیریت سرویس». Nothing a customer needs
@@ -743,11 +739,7 @@ class ServiceScreen extends BotScreen
         }
 
         $autoRenew = (bool) ($account->meta['auto_renew'] ?? false);
-        // Concurrent-connection limit is a 3x-ui capability; only offer "buy extra user" for a
-        // 3x-ui service that already has a finite limit (adding users to an unlimited one is moot).
-        $supportsUsers = (bool) $account->panel?->supportsIpLimit()
-            && (int) ($this->source($context)->branding['price_per_user'] ?? 0) > 0
-            && (int) ($account->ip_limit ?? 0) >= 1;
+        $supportsUsers = UserCount::sellsAfter($context->tenant, $account);
 
         $manage = [];
         // Short «✅/❌» state beats «: روشن/خاموش» — it survives a two-up row without wrapping.

@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Account;
 use App\Models\Location;
 use App\Models\Order;
 use App\Models\Panel;
@@ -42,28 +43,52 @@ use App\Models\Tenant;
  * `branding['user_count']` = ['custom' => bool, 'buy' => bool, 'plans' => [planId, …]], all off by
  * default: a shop that never opens the screen sells exactly what it sold before. Read off the OFFER
  * SOURCE, like the price list it belongs to — inside a reseller's sub-bot the parent's settings apply.
+ *
+ * ── After the purchase ──────────────────────────────────────────────────────────────────────
+ *
+ * «👥 کاربر اضافه» on a running service has its own switch, `after`: every service with a finite
+ * count (the default, and what every shop did before the switch existed), only the services of the
+ * plans and categories the seller picked, or nobody. sellsAfter() is the one place that decides; the
+ * menu, the order builder and the mini app all ask it.
  */
 final class UserCount
 {
     public const KEY = 'user_count';
 
-    /** @return array{custom:bool,buy:bool,plans:list<int>} */
+    /** «کاربر اضافه» after the purchase: on every service with a finite count. */
+    public const AFTER_ALL = 'all';
+
+    /** … only on services of the picked plans and categories. */
+    public const AFTER_PICKED = 'picked';
+
+    /** … on none. */
+    public const AFTER_OFF = 'off';
+
+    public const AFTER_MODES = [self::AFTER_ALL, self::AFTER_PICKED, self::AFTER_OFF];
+
+    /** @return array{custom:bool,buy:bool,plans:list<int>,after:string,after_plans:list<int>,after_cats:list<int>} */
     public static function settings(Tenant $tenant): array
     {
         $raw = $tenant->branding[self::KEY] ?? [];
         $raw = is_array($raw) ? $raw : [];
 
+        $ids = fn (string $key): array => array_values(array_unique(array_map('intval', array_filter((array) ($raw[$key] ?? []), 'is_numeric'))));
+        $after = $raw['after'] ?? null;
+
         return [
             'custom' => (bool) ($raw['custom'] ?? false),
             'buy' => (bool) ($raw['buy'] ?? false),
-            'plans' => array_values(array_unique(array_map('intval', array_filter((array) ($raw['plans'] ?? []), 'is_numeric')))),
+            'plans' => $ids('plans'),
+            'after' => in_array($after, [self::AFTER_PICKED, self::AFTER_OFF], true) ? $after : self::AFTER_ALL,
+            'after_plans' => $ids('after_plans'),
+            'after_cats' => $ids('after_cats'),
         ];
     }
 
     /** @param  array<string,mixed>  $changes */
     public static function save(Tenant $tenant, array $changes): void
     {
-        $settings = array_merge(self::settings($tenant), array_intersect_key($changes, ['custom' => 1, 'buy' => 1, 'plans' => 1]));
+        $settings = array_merge(self::settings($tenant), array_intersect_key($changes, self::settings($tenant)));
         $branding = $tenant->branding ?? [];
         $branding[self::KEY] = $settings;
         $tenant->update(['branding' => $branding]);
@@ -104,6 +129,52 @@ final class UserCount
         $limits = CustomServiceLimits::forTenant(OfferCode::source($tenant));
 
         return ['min' => (int) $limits['min_users'], 'max' => (int) $limits['max_users'], 'base' => (int) $limits['base_users']];
+    }
+
+    // ── after the purchase ──────────────────────────────────────────────────────────────────
+
+    /** Flip one plan or category (`after_plans` / `after_cats`) in or out. Returns whether it is now on. */
+    public static function toggleAfter(Tenant $tenant, string $list, int $id): bool
+    {
+        $ids = self::settings($tenant)[$list];
+        $on = ! in_array($id, $ids, true);
+        self::save($tenant, [$list => $on ? [...$ids, $id] : array_values(array_diff($ids, [$id]))]);
+
+        return $on;
+    }
+
+    /**
+     * May this customer raise the count of this service now?
+     *
+     * Four conditions: the panel enforces a cap, the seller priced an extra user, the service has a
+     * finite count (0/null is unlimited: adding users would turn it INTO a capped one), and the
+     * seller's switch covers it.
+     */
+    public static function sellsAfter(Tenant $tenant, Account $account): bool
+    {
+        return (bool) $account->panel?->supportsIpLimit()
+            && self::perUser($tenant) > 0
+            && (int) ($account->ip_limit ?? 0) >= 1
+            && self::afterOpenOn($tenant, $account);
+    }
+
+    /** The seller's switch alone: does it cover this service? */
+    public static function afterOpenOn(Tenant $tenant, Account $account): bool
+    {
+        $source = OfferCode::source($tenant);
+        $s = self::settings($source);
+        if ($s['after'] !== self::AFTER_PICKED) {
+            return $s['after'] === self::AFTER_ALL;
+        }
+        // A trial, a custom build and an imported service are on no plan, so no pick covers them.
+        $plan = $s['after_plans'] === [] && $s['after_cats'] === [] ? null : $account->currentPlan();
+        if ($plan === null) {
+            return false;
+        }
+
+        return in_array((int) $plan->id, $s['after_plans'], true)
+            || ($plan->category_id !== null && $s['after_cats'] !== []
+                && array_intersect(CategoryTree::path((int) $plan->category_id, CategoryTree::parents((int) $source->id)), $s['after_cats']) !== []);
     }
 
     // ── the custom build ────────────────────────────────────────────────────────────────────

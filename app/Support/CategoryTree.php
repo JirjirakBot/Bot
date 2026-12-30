@@ -62,4 +62,49 @@ final class CategoryTree
             .($withKind ? ProductKind::badge($category).' ' : '')
             .trim(($category->icon ?? '').' '.$category->name);
     }
+
+    /** @return array<int, int|null> category id → its parent's id, for one shop */
+    public static function parents(int $tenantId): array
+    {
+        return Category::where('tenant_id', $tenantId)->pluck('parent_id', 'id')
+            ->map(fn ($p) => $p === null ? null : (int) $p)->all();
+    }
+
+    /**
+     * The ids from the top down to this category, itself included.
+     *
+     * @param  array<int, int|null>  $parents
+     * @return list<int>
+     */
+    public static function path(int $id, array $parents): array
+    {
+        $path = [];
+        for ($at = $id; $at !== null && array_key_exists($at, $parents) && ! in_array($at, $path, true); $at = $parents[$at]) {
+            $path[] = $at;
+        }
+
+        return array_reverse($path);
+    }
+
+    /**
+     * These categories and everything inside them, at any depth.
+     *
+     * @param  list<int>  $ids
+     * @param  array<int, int|null>  $parents
+     * @return list<int>
+     */
+    public static function withDescendants(array $ids, array $parents): array
+    {
+        $found = array_fill_keys(array_map('intval', $ids), true);
+        do {
+            $before = count($found);
+            foreach ($parents as $id => $parent) {
+                if ($parent !== null && isset($found[$parent])) {
+                    $found[$id] = true;
+                }
+            }
+        } while (count($found) > $before);
+
+        return array_keys($found);
+    }
 }
